@@ -325,6 +325,177 @@ for (const [side, pageNumber] of [
   });
 }
 
+for (const side of ["left", "right"] as const) {
+  test(`an oversized ${side} sidebar description flows without duplicating its entry label`, async ({
+    page,
+  }, info) => {
+    const key = side === "left" ? "erfahrung" : "schule";
+    const markers = Array.from(
+      { length: 124 },
+      (_, index) => `QADESC${String(index + 1).padStart(3, "0")}`,
+    );
+    const description = markers
+      .map((marker) => `${marker} Arbeit dokumentiert und Ergebnisse gemeinsam geprüft.`)
+      .join(" ");
+    await importNativeDossier(page, (input) => {
+      input.cv.portableState.mirrored = side === "right";
+      input.cv.portableState.infoPosition = side === "right" ? "mirrored" : "standard";
+      input.cv.portableState.placements[key] = "side";
+      input.cv.data.sectionLayouts = {
+        ...input.cv.data.sectionLayouts,
+        [key]: {
+          page: side === "left" ? 1 : 2,
+          width: "full",
+          positioning: "flow",
+          packing: "rows",
+        },
+      };
+      input.cv.data[key] = [
+        {
+          ...input.cv.data[key][0],
+          id: "qa-oversized",
+          zeit: "QALONGDATE",
+          titel: "QALONGTITLE",
+          ort: "QALONGPLACE",
+          beschreibung: description,
+        },
+      ];
+    });
+    await page.goto("http://127.0.0.1:4173/lebenslauf", { waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
+    const preview = page.locator(documentRoots("cv").web);
+    const rails = preview.locator(`[data-cv-page] [data-cv-sidebar-side="${side}"]`);
+    const field = `[data-dossier-field-id="cv.entry.${key}:qa-oversized.description"]`;
+    const distribution = () =>
+      rails.evaluateAll(
+        (nodes, selector) => nodes.map((rail) => rail.querySelector(selector)?.textContent ?? ""),
+        field,
+      );
+    await expect.poll(async () => (await distribution()).filter(Boolean).length).toBeGreaterThan(1);
+    const fragments = await distribution();
+    expect(fragments.join("")).toBe(description);
+    expect(fragments.findIndex(Boolean)).toBe(side === "left" ? 0 : 1);
+    await expect(rails.locator(`[data-dossier-field-id="cv.section.${key}.heading"]`)).toHaveCount(
+      1,
+    );
+    for (const label of ["QALONGDATE", "QALONGTITLE", "QALONGPLACE"]) {
+      await expect(rails.getByText(label, { exact: true })).toHaveCount(1);
+      await expect(
+        rails.nth(fragments.findIndex(Boolean)).getByText(label, { exact: true }),
+      ).toBeVisible();
+    }
+    expect(
+      await rails.evaluateAll((nodes) =>
+        nodes.every((node) => node.scrollHeight <= node.clientHeight + 1),
+      ),
+    ).toBe(true);
+
+    await page.reload({ waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
+    await expect.poll(distribution).toEqual(fragments);
+    if (side === "right") {
+      await page.goto("http://127.0.0.1:4173/");
+      await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+    } else {
+      await openDownload(page);
+    }
+    const button =
+      side === "left"
+        ? normal(page)
+        : page
+            .getByRole("dialog", { name: "Dossier herunterladen" })
+            .getByRole("button", { name: /^(PDF herunterladen|Dossier herunterladen)$/ });
+    const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
+    const filename = info.outputPath(`oversized-sidebar-${side}.pdf`);
+    await download.saveAs(filename);
+    const fromPdf = await pdfSidebarMarkers(filename, /QADESC\d{3}|QALONG(?:DATE|TITLE|PLACE)/g);
+    const intro = side === "right" ? 2 : 0;
+    expect(fromPdf).toHaveLength(intro + fragments.length);
+    expect(fromPdf.flat().filter((marker) => marker.startsWith("QADESC"))).toEqual(markers);
+    expect(
+      fromPdf.slice(intro).map((tokens) => tokens.filter((token) => token.startsWith("QADESC"))),
+    ).toEqual(fragments.map((fragment) => fragment.match(/QADESC\d{3}/g) ?? []));
+    for (const label of ["QALONGDATE", "QALONGTITLE", "QALONGPLACE"])
+      expect(fromPdf.flat().filter((part) => part === label)).toHaveLength(1);
+    if (side === "left") {
+      await openDownload(page);
+      const word = page.getByRole("menuitem", { name: "DOCX", exact: true });
+      await expect(word).toBeEnabled();
+      const [docx] = await Promise.all([
+        page.waitForEvent("download", { timeout: 30_000 }),
+        word.click(),
+      ]);
+      const docxPath = info.outputPath("oversized-sidebar-left.docx");
+      await docx.saveAs(docxPath);
+      const document = readZipEntries(await readFile(docxPath)).find(
+        (entry) => entry.name === "word/document.xml",
+      );
+      expect(new TextDecoder().decode(document?.bytes).match(/QADESC\d{3}/g)).toEqual(markers);
+      const form = page.locator('[data-editor-section-title="Praktika & Schnuppertage"]');
+      const toggle = form.getByRole("button", { name: /Praktika & Schnuppertage/ });
+      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+      await form.locator(`input${field}`).fill("Kurze Ergänzung");
+      await expect(rails).toHaveCount(1);
+      await expect.poll(distribution).toEqual(["Kurze Ergänzung"]);
+    }
+  });
+}
+
+test("oversized sidebar list entries retain their text and a single visible bullet", async ({
+  page,
+}, info) => {
+  const lines = (prefix: string) =>
+    Array.from(
+      { length: 74 },
+      (_, index) =>
+        `${prefix}${String(index + 1).padStart(3, "0")} Gemeinsame Aufgaben geplant und schrittweise umgesetzt.`,
+    ).join(" ");
+  const strengths = lines("QASTR");
+  const hobbies = lines("QAINT");
+  await importNativeDossier(page, (input) => {
+    input.cv.data.staerken = [strengths];
+    input.cv.data.hobbys = [hobbies];
+  });
+  await page.goto("http://127.0.0.1:4173/lebenslauf", { waitUntil: "networkidle" });
+  await waitForNativeEditorSaved(page);
+  const preview = page.locator(documentRoots("cv").web);
+  const rails = preview.locator('[data-cv-page] [data-cv-sidebar-side="left"]');
+  for (const [key, original] of [
+    ["staerken", strengths],
+    ["hobbys", hobbies],
+  ] as const) {
+    const fields = rails.locator(`[data-dossier-field-id^="cv.entry.${key}:"]`);
+    await expect.poll(() => fields.count()).toBeGreaterThan(1);
+    expect((await fields.allTextContents()).join("")).toBe(original);
+  }
+  const strengthText = await rails
+    .locator('[data-dossier-field-id^="cv.entry.staerken:"]')
+    .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().left));
+  expect(strengthText.every((left) => Math.abs(left - strengthText[0]) < 0.2)).toBe(true);
+  await expect(
+    rails.locator('[data-cv-fit-section="staerken"] [data-cv-list-marker]:visible'),
+  ).toHaveCount(1);
+  const pageCount = await rails.count();
+  await page.goto("http://127.0.0.1:4173/");
+  await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+  const pdfButton = page
+    .getByRole("dialog", { name: "Dossier herunterladen" })
+    .getByRole("button", { name: /^(PDF herunterladen|Dossier herunterladen)$/ });
+  await expect(pdfButton).toBeEnabled();
+  const [download] = await Promise.all([page.waitForEvent("download"), pdfButton.click()]);
+  const path = info.outputPath("oversized-sidebar-list.pdf");
+  await download.saveAs(path);
+  const output = await pdfSidebarMarkers(path, /QA(?:STR|INT)\d{3}/g);
+  expect(output).toHaveLength(2 + pageCount);
+  for (const [prefix, source] of [
+    ["QASTR", strengths],
+    ["QAINT", hobbies],
+  ])
+    expect(output.flat().filter((token) => token.startsWith(prefix))).toEqual(
+      source.match(/QA(?:STR|INT)\d{3}/g),
+    );
+});
+
 test("two-page letter exports the same split paragraph, header and final attachments as the editor", async ({
   page,
 }, info) => {

@@ -208,6 +208,39 @@ export function paginateCvFlow(
   return pages;
 }
 
+export function cvFlowTextElement(node: HTMLElement): HTMLElement | null {
+  return node.matches("[data-cv-flow-text]")
+    ? node
+    : node.querySelector<HTMLElement>("[data-cv-flow-text]");
+}
+
+/** Measure a candidate in the same template and column as the authored entry. */
+export function measureCvFlowTextFragment(
+  node: HTMLElement,
+  text: string,
+  continuation: boolean,
+  scale: number,
+): number {
+  const clone = node.cloneNode(true) as HTMLElement;
+  clone.style.position = "absolute";
+  clone.style.width = getComputedStyle(node).width;
+  clone.style.left = "0";
+  clone.style.top = "0";
+  clone.style.visibility = "hidden";
+  const body = cvFlowTextElement(clone);
+  if (body) body.textContent = text;
+  if (continuation)
+    for (const lead of clone.querySelectorAll<HTMLElement>("[data-cv-flow-lead]")) {
+      if (lead.dataset.cvFlowLead === "cell") lead.textContent = "";
+      else if (lead.dataset.cvFlowLead === "hide") lead.style.visibility = "hidden";
+      else lead.remove();
+    }
+  node.parentElement!.appendChild(clone);
+  const height = clone.getBoundingClientRect().height / scale;
+  clone.remove();
+  return height;
+}
+
 /** Production DOM adapter. The clone stays in its authored template/column scope. */
 export function cvFlowMeasurer(root: HTMLElement, rows: CvFlowRow[], scale: number): Measure {
   const nodes = new Map<string, HTMLElement>();
@@ -229,25 +262,9 @@ export function cvFlowMeasurer(root: HTMLElement, rows: CvFlowRow[], scale: numb
     else if (
       row.textFlow &&
       node &&
-      (row.textFlow.continuation ||
-        node.querySelector("[data-cv-flow-text]")?.textContent !== row.textFlow.text)
+      (row.textFlow.continuation || cvFlowTextElement(node)?.textContent !== row.textFlow.text)
     ) {
-      const clone = node.cloneNode(true) as HTMLElement;
-      clone.style.position = "absolute";
-      clone.style.width = getComputedStyle(node).width;
-      clone.style.left = "0";
-      clone.style.top = "0";
-      clone.style.visibility = "hidden";
-      const body = clone.querySelector<HTMLElement>("[data-cv-flow-text]");
-      if (body) body.textContent = row.textFlow.text;
-      if (row.textFlow.continuation)
-        for (const lead of clone.querySelectorAll<HTMLElement>("[data-cv-flow-lead]")) {
-          if (lead.dataset.cvFlowLead === "cell") lead.textContent = "";
-          else lead.remove();
-        }
-      node.parentElement!.appendChild(clone);
-      height = clone.getBoundingClientRect().height / scale;
-      clone.remove();
+      height = measureCvFlowTextFragment(node, row.textFlow.text, row.textFlow.continuation, scale);
     } else height = node ? node.getBoundingClientRect().height / scale : 0;
     cache.set(row, height);
     return height;

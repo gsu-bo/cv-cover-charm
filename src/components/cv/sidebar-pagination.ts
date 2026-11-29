@@ -1,17 +1,31 @@
-import { paginateCvFlow, type CvFlowRow } from "./flow-pagination";
+import {
+  cvFlowTextElement,
+  measureCvFlowTextFragment,
+  paginateCvFlow,
+  type CvFlowRow,
+} from "./flow-pagination";
 import type { CvLayoutSectionKey } from "./types";
 
 type SectionKey = Exclude<CvLayoutSectionKey, "person">;
-export type CvSidebarRange = [start: number, end: number, column?: 1 | 2];
+export type CvSidebarRange = {
+  start: number;
+  end: number;
+  column?: 1 | 2;
+  fragments?: Record<number, [start: number, end: number]>;
+};
 export type CvSidebarPage = Partial<Record<SectionKey, CvSidebarRange>>;
 
 type SectionSlice = [key: SectionKey, range: CvSidebarRange];
-type MeasuredRow = { height: number; slices: SectionSlice[] };
+type MeasuredRow = {
+  height: number;
+  slices: SectionSlice[];
+  text?: { entry: HTMLElement; value: string; scale: number; gap: number; heading: number };
+};
 type MeasuredRail = { capacity: number; prefix: number; rows: MeasuredRow[] };
 type MeasuredSection = {
   key: SectionKey;
   bounds: DOMRect;
-  entries: DOMRect[];
+  entries: HTMLElement[];
   half: boolean;
   order: number;
 };
@@ -24,17 +38,26 @@ function sectionRows(sections: MeasuredSection[], scale: number): MeasuredRow[] 
         height: Math.max(...sections.map(({ bounds }) => bounds.height)) / scale,
         slices: sections.map(({ key, entries }, index) => [
           key,
-          [0, entries.length, index === 0 ? 1 : 2],
+          { start: 0, end: entries.length, column: index === 0 ? 1 : 2 },
         ]),
       },
     ];
 
   const { key, bounds, entries } = first;
-  return entries.map((entry, index) => ({
-    height:
-      ((entries[index + 1]?.top ?? bounds.bottom) - (index === 0 ? bounds.top : entry.top)) / scale,
-    slices: [[key, [index, index + 1]]],
-  }));
+  const rects = entries.map((entry) => entry.getBoundingClientRect());
+  return entries.map((entry, index) => {
+    const rect = rects[index];
+    const end = rects[index + 1]?.top ?? bounds.bottom;
+    const heading = index === 0 ? (rect.top - bounds.top) / scale : 0;
+    const text = cvFlowTextElement(entry)?.textContent;
+    return {
+      height: (end - rect.top) / scale + heading,
+      slices: [[key, { start: index, end: index + 1 }]],
+      ...(text?.trim()
+        ? { text: { entry, value: text, scale, gap: (end - rect.bottom) / scale, heading } }
+        : {}),
+    };
+  });
 }
 
 /** Measure the unsplit sidebar in its original page geometry. */
@@ -52,10 +75,7 @@ function measureRail(rail: HTMLElement, first: boolean): MeasuredRail | null {
     (section): MeasuredSection => ({
       key: section.dataset.cvFitSection as SectionKey,
       bounds: section.getBoundingClientRect(),
-      entries: Array.from(
-        section.querySelectorAll<HTMLElement>(":scope > [data-cv-entry]"),
-        (row) => row.getBoundingClientRect(),
-      ),
+      entries: Array.from(section.querySelectorAll<HTMLElement>(":scope > [data-cv-entry]")),
       half: section.style.gridColumn === "span 1",
       order: Number(section.style.order),
     }),
@@ -102,19 +122,41 @@ export function paginateCvSidebar(
     return null;
 
   const prefix = { id: "sidebar-opening", node: null };
-  const measured = new Map<CvFlowRow, MeasuredRow>([
-    [prefix, { height: first.prefix, slices: [] }],
+  const measured = new Map<string, MeasuredRow>([
+    [prefix.id, { height: first.prefix, slices: [] }],
   ]);
   const rows: CvFlowRow[] = [prefix];
   for (const minPage of [0, 1] as const) {
     rails[minPage].rows.forEach((unit, index) => {
-      const row = { id: `${minPage}:${index}`, node: null, minPage };
-      rows.push(row);
-      measured.set(row, unit);
+      const id = `${minPage}:${index}`;
+      const text = unit.text;
+      rows.push({
+        id,
+        node: null,
+        minPage,
+        textFlow: text
+          ? { text: text.value, offset: 0, continuation: false, render: () => null }
+          : undefined,
+      });
+      measured.set(id, unit);
     });
   }
   const capacityFor = (page: number) => (page === 0 ? first : later).capacity;
-  const heightFor = (row: CvFlowRow) => measured.get(row)!.height;
+  const measurements = new WeakMap<CvFlowRow, number>();
+  const heightFor = (row: CvFlowRow) => {
+    const unit = measured.get(row.measureKey ?? row.id)!;
+    if (!row.measureKey || !row.textFlow || !unit.text) return unit.height;
+    const cached = measurements.get(row);
+    if (cached !== undefined) return cached;
+    const { entry, scale, gap, heading } = unit.text;
+    const { text, continuation } = row.textFlow;
+    const height =
+      measureCvFlowTextFragment(entry, text, continuation, scale) +
+      gap +
+      (continuation ? 0 : heading);
+    measurements.set(row, height);
+    return height;
+  };
   const pages = paginateCvFlow(rows, capacityFor, heightFor);
   // An indivisible entry can be taller than a sheet. Keep the authored
   // layout in that case so its overflow warning still names the original page.
@@ -128,8 +170,15 @@ export function paginateCvSidebar(
   return pages.map((rows) => {
     const slice: CvSidebarPage = {};
     for (const row of rows) {
-      for (const [key, [start, end, column]] of measured.get(row)!.slices)
-        slice[key] = column ? [start, end, column] : [slice[key]?.[0] ?? start, end];
+      const unit = measured.get(row.measureKey ?? row.id)!;
+      for (const [key, range] of unit.slices) {
+        const section = (slice[key] ??= { ...range });
+        section.end = range.end;
+        if (row.measureKey && row.textFlow) {
+          const { offset, text } = row.textFlow;
+          (section.fragments ??= {})[range.start] = [offset, offset + text.length];
+        }
+      }
     }
     return slice;
   });

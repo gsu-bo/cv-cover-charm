@@ -60,7 +60,9 @@ export function cvPdfTextContract(
   for (const key of ["hobbys", "staerken"] as const) {
     if (data.hidden[key]) continue;
     if (data[key].some((text) => text.trim())) heading(key);
-    data[key].forEach((text, index) => add(cvLineFieldId(key, index, data.lineIds?.[key]), text));
+    data[key].forEach((text, index) =>
+      add(cvLineFieldId(key, index, data.lineIds?.[key]), text, true),
+    );
   }
   if (!data.hidden.referenzen) {
     const before = fields.length;

@@ -205,13 +205,24 @@ export async function captureCvSidebarTextMetrics(
       }
       return normalFactors.get(font)!;
     };
+    // Read the unbroken sidebar field when the Web layout split it.
+    const splitSidebarFields = new Set(
+      Array.from(
+        host.querySelectorAll<HTMLElement>("[data-cv-page] [data-cv-sidebar-fragment]"),
+        (field) => field.dataset.dossierFieldId,
+      ),
+    );
     // Original complete measurement rows take precedence over visible page fragments.
     const fields = [
       ...host.querySelectorAll<HTMLElement>(
         "[data-cv-measure-page] [data-cv-name], [data-cv-measure-page] [data-dossier-field-id], [data-cv-page] [data-cv-name], [data-cv-page] [data-dossier-field-id]",
       ),
     ]
-      .filter((field) => !field.closest("[data-cv-sidebar-flow-measure]"))
+      .filter(
+        (field) =>
+          !field.closest("[data-cv-sidebar-flow-measure]") ||
+          splitSidebarFields.has(field.dataset.dossierFieldId),
+      )
       .sort(
         (a, b) =>
           Number(!!b.closest("[data-cv-measure-page]")) -
