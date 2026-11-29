@@ -16,12 +16,18 @@ export type CvSidebarRange = {
 export type CvSidebarPage = Partial<Record<SectionKey, CvSidebarRange>>;
 
 type SectionSlice = [key: SectionKey, range: CvSidebarRange];
-type MeasuredRow = {
+type MeasuredEntry = {
   height: number;
   slices: SectionSlice[];
   text?: { entry: HTMLElement; value: string; scale: number; gap: number; heading: number };
 };
-type MeasuredRail = { capacity: number; prefix: number; rows: MeasuredRow[] };
+type MeasuredRow = MeasuredEntry | { height: number; columns: MeasuredEntry[][] };
+type MeasuredRail = {
+  capacity: number;
+  prefix: number;
+  groups: MeasuredSection[][];
+  scale: number;
+};
 type MeasuredSection = {
   key: SectionKey;
   bounds: DOMRect;
@@ -30,20 +36,11 @@ type MeasuredSection = {
   order: number;
 };
 
-function sectionRows(sections: MeasuredSection[], scale: number): MeasuredRow[] {
-  const [first] = sections;
-  if (first.half)
-    return [
-      {
-        height: Math.max(...sections.map(({ bounds }) => bounds.height)) / scale,
-        slices: sections.map(({ key, entries }, index) => [
-          key,
-          { start: 0, end: entries.length, column: index === 0 ? 1 : 2 },
-        ]),
-      },
-    ];
-
-  const { key, bounds, entries } = first;
+function sectionEntries(
+  { key, bounds, entries }: MeasuredSection,
+  scale: number,
+  column?: 1 | 2,
+): MeasuredEntry[] {
   const rects = entries.map((entry) => entry.getBoundingClientRect());
   return entries.map((entry, index) => {
     const rect = rects[index];
@@ -52,12 +49,44 @@ function sectionRows(sections: MeasuredSection[], scale: number): MeasuredRow[] 
     const text = cvFlowTextElement(entry)?.textContent;
     return {
       height: (end - rect.top) / scale + heading,
-      slices: [[key, { start: index, end: index + 1 }]],
+      slices: [[key, { start: index, end: index + 1, column }]],
       ...(text?.trim()
         ? { text: { entry, value: text, scale, gap: (end - rect.bottom) / scale, heading } }
         : {}),
     };
   });
+}
+
+function sectionRows(
+  sections: MeasuredSection[],
+  scale: number,
+  continuationCapacity: number,
+): MeasuredRow[] {
+  const [first] = sections;
+  if (!first.half) return sectionEntries(first, scale);
+
+  const height = Math.max(...sections.map(({ bounds }) => bounds.height)) / scale;
+  // Keep the row together when it can fit on one continuation page. Larger
+  // rows flow independently in each column, retaining their authored tracks.
+  if (height > continuationCapacity)
+    return [
+      {
+        height,
+        columns: sections.map((section, index) =>
+          sectionEntries(section, scale, index === 0 ? 1 : 2),
+        ),
+      },
+    ];
+
+  return [
+    {
+      height,
+      slices: sections.map(({ key, entries }, index) => [
+        key,
+        { start: 0, end: entries.length, column: index === 0 ? 1 : 2 },
+      ]),
+    },
+  ];
 }
 
 /** Measure the unsplit sidebar in its original page geometry. */
@@ -81,8 +110,7 @@ function measureRail(rail: HTMLElement, first: boolean): MeasuredRail | null {
     }),
   ).sort((a, b) => a.bounds.top - b.bounds.top || a.order - b.order);
 
-  // The tall member sets the row height. Move paired half-width sections as a
-  // single unit so each keeps its original track on the continuation page.
+  // Recreate the authored grid rows from the positions in the measuring rail.
   const groups: MeasuredSection[][] = [];
   for (const section of sections) {
     const previous = groups.at(-1);
@@ -100,7 +128,8 @@ function measureRail(rail: HTMLElement, first: boolean): MeasuredRail | null {
     prefix: first
       ? ((sections[0]?.bounds.top ?? content.getBoundingClientRect().bottom) - top) / scale
       : 0,
-    rows: groups.flatMap((group) => sectionRows(group, scale)),
+    groups,
+    scale,
   };
 }
 
@@ -112,7 +141,11 @@ export function paginateCvSidebar(
   const first = measureRail(opening, true);
   const later = measureRail(following, false);
   if (!first || !later) return null;
-  const rails = [first, later];
+  const rails = [first, later].map(({ capacity, prefix, groups, scale }) => ({
+    capacity,
+    prefix,
+    rows: groups.flatMap((group) => sectionRows(group, scale, later.capacity)),
+  }));
   if (
     !rails.some(
       ({ rows, prefix, capacity }) =>
@@ -122,28 +155,49 @@ export function paginateCvSidebar(
     return null;
 
   const prefix = { id: "sidebar-opening", node: null };
-  const measured = new Map<string, MeasuredRow>([
+  const measured = new Map<string, MeasuredEntry>([
     [prefix.id, { height: first.prefix, slices: [] }],
   ]);
+  const sourceRow = (id: string, unit: MeasuredEntry): CvFlowRow => {
+    measured.set(id, unit);
+    return {
+      id,
+      node: null,
+      textFlow: unit.text
+        ? { text: unit.text.value, offset: 0, continuation: false, render: () => null }
+        : undefined,
+    };
+  };
   const rows: CvFlowRow[] = [prefix];
   for (const minPage of [0, 1] as const) {
     rails[minPage].rows.forEach((unit, index) => {
       const id = `${minPage}:${index}`;
-      const text = unit.text;
-      rows.push({
-        id,
-        node: null,
-        minPage,
-        textFlow: text
-          ? { text: text.value, offset: 0, continuation: false, render: () => null }
-          : undefined,
-      });
-      measured.set(id, unit);
+      const row =
+        "columns" in unit
+          ? {
+              id,
+              node: null,
+              columns: {
+                rows: unit.columns.map((entries, column) =>
+                  entries.map((entry, i) => sourceRow(`${id}:${column}:${i}`, entry)),
+                ),
+                render: () => null,
+              },
+            }
+          : sourceRow(id, unit);
+      rows.push({ ...row, minPage });
     });
   }
   const capacityFor = (page: number) => (page === 0 ? first : later).capacity;
   const measurements = new WeakMap<CvFlowRow, number>();
-  const heightFor = (row: CvFlowRow) => {
+  const heightFor = (row: CvFlowRow): number => {
+    if (row.columns)
+      return Math.max(
+        0,
+        ...row.columns.rows.map((column) =>
+          column.reduce((sum, entry) => sum + heightFor(entry), 0),
+        ),
+      );
     const unit = measured.get(row.measureKey ?? row.id)!;
     if (!row.measureKey || !row.textFlow || !unit.text) return unit.height;
     const cached = measurements.get(row);
@@ -169,7 +223,7 @@ export function paginateCvSidebar(
 
   return pages.map((rows) => {
     const slice: CvSidebarPage = {};
-    for (const row of rows) {
+    for (const row of rows.flatMap((row) => row.columns?.rows.flat() ?? [row])) {
       const unit = measured.get(row.measureKey ?? row.id)!;
       for (const [key, range] of unit.slices) {
         const section = (slice[key] ??= { ...range });

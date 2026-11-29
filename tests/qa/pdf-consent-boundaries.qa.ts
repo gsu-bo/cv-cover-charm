@@ -106,6 +106,23 @@ async function openLongSidebar(
       (marker) =>
         `${marker} Fotografie und gemeinsame Projekte mit klaren Arbeitsschritten und Verantwortung.`,
     );
+    if (width === "half") {
+      input.cv.data.sectionLayouts = {
+        ...input.cv.data.sectionLayouts,
+        staerken: { page: firstPage, width: "half", positioning: "flow", packing: "rows" },
+      };
+      const order = input.cv.data.sectionOrder.filter(
+        (key) => key !== "hobbys" && key !== "staerken",
+      );
+      order.splice(
+        order.indexOf("referenzen"),
+        0,
+        ...(side === "left" ? ["hobbys", "staerken"] : ["staerken", "hobbys"]),
+      );
+      input.cv.data.sectionOrder = order;
+      input.cv.data.staerken = ["QAPAIR"];
+      if (side === "right") input.cv.data.hobbys = [input.cv.data.hobbys.join(" ")];
+    }
   });
   await page.goto("http://127.0.0.1:4173/lebenslauf", { waitUntil: "networkidle" });
   await waitForNativeEditorSaved(page);
@@ -140,10 +157,28 @@ for (const [side, pageNumber] of [
   ["left", 1],
   ["right", 2],
 ] as const) {
-  test(`standalone CV prevents a clipped ${side} sidebar PDF on page ${pageNumber} and exports every moved entry`, async ({
+  test(`standalone CV prevents a clipped ${side} sidebar PDF on page ${pageNumber} and exports the indivisible entry after moving it`, async ({
     page,
   }, info) => {
-    await openLongSidebar(page, side, pageNumber, "half");
+    await importNativeDossier(page, (input) => {
+      input.cv.portableState.mirrored = side === "right";
+      input.cv.portableState.infoPosition = side === "right" ? "mirrored" : "standard";
+      input.cv.data.sectionLayouts = {
+        ...input.cv.data.sectionLayouts,
+        sprachen: { page: pageNumber, width: "half", positioning: "flow", packing: "rows" },
+      };
+      input.cv.data.sprachen = [
+        {
+          id: "qa-oversized-language",
+          name: "Deutsch",
+          niveau: hobbyMarkers
+            .map((marker) => `${marker} Beschreibung von Sprachkenntnissen im Alltag.`)
+            .join(" "),
+        },
+      ];
+    });
+    await page.goto("http://127.0.0.1:4173/lebenslauf", { waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
     const preview = page.locator(documentRoots("cv").web);
     const sidebar = preview.locator(
       `[data-cv-page="${pageNumber - 1}"] [data-cv-sidebar-side="${side}"]`,
@@ -160,10 +195,11 @@ for (const [side, pageNumber] of [
     await expect(page.getByRole("status").filter({ hasText: warning })).toBeVisible();
     expect(downloads).toEqual([]);
 
-    const hobbies = page.locator('[data-editor-section-title="Hobbys & Interessen"]');
-    const section = hobbies.getByRole("button", { name: /Hobbys & Interessen/ });
+    const languages = page.locator('[data-editor-section-title="Sprachen"]');
+    const section = languages.getByRole("button", { name: /Sprachen/ });
     if ((await section.getAttribute("aria-expanded")) !== "true") await section.click();
-    await hobbies.getByRole("button", { name: "Main", exact: true }).click();
+    await languages.getByRole("button", { name: "Main", exact: true }).click();
+    await languages.getByLabel("sprachen: Breite").selectOption("full");
     await expect(
       preview.locator("[data-cv-page] [data-cv-main]").getByText(hobbyMarkers.at(-1)!),
     ).toBeVisible();
@@ -243,6 +279,82 @@ for (const [side, pageNumber] of [
       await dossier.saveAs(combinedFilename);
       expect((await pdfSidebarMarkers(combinedFilename)).slice(-before.length)).toEqual(before);
     }
+  });
+
+  test(`a tall half-width ${side} sidebar section continues in its original track`, async ({
+    page,
+  }, info) => {
+    const project = await openLongSidebar(page, side, pageNumber, "half");
+    const preview = page.locator(documentRoots("cv").web);
+    const rails = preview.locator(`[data-cv-page] [data-cv-sidebar-side="${side}"]`);
+    const longSection = rails.locator('[data-cv-fit-section="hobbys"]');
+    await expect.poll(() => longSection.count()).toBeGreaterThan(1);
+    const sectionPosition = (key: string) =>
+      rails.locator(`[data-cv-fit-section="${key}"]`).evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          track: getComputedStyle(node).gridColumnStart,
+          page: Number(node.closest("[data-cv-page]")?.getAttribute("data-cv-page")),
+        })),
+      );
+    const positions = await sectionPosition("hobbys");
+    const pairedPositions = await sectionPosition("staerken");
+    const track = side === "left" ? "1" : "2";
+    expect(positions.every((fragment) => fragment.track === track)).toBe(true);
+    expect(positions[0].page).toBe(pageNumber - 1);
+    expect(pairedPositions).toEqual([{ track: track === "1" ? "2" : "1", page: pageNumber - 1 }]);
+    await expect(rails.getByText("QAPAIR", { exact: true })).toHaveCount(1);
+    await expect(rails.locator('[data-dossier-field-id="cv.section.hobbys.heading"]')).toHaveCount(
+      1,
+    );
+    expect(
+      await rails.evaluateAll((nodes) =>
+        nodes.every((rail) => rail.scrollHeight <= rail.clientHeight + 1),
+      ),
+    ).toBe(true);
+    const distribution = () =>
+      rails.evaluateAll((nodes) =>
+        nodes.map((rail) => rail.textContent?.match(/QAHOBBY\d{3}/g) ?? []),
+      );
+    const before = await distribution();
+    expect(before.flat()).toEqual(hobbyMarkers);
+    if (side === "right") {
+      const fields = await longSection.locator("[data-cv-flow-text]").allTextContents();
+      expect(fields.join("")).toBe(project.cv.data.hobbys[0]);
+    }
+    await page.reload({ waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
+    await expect.poll(distribution).toEqual(before);
+    expect(await sectionPosition("hobbys")).toEqual(positions);
+    const layouts = await page.evaluate(
+      () => JSON.parse(localStorage.getItem("lebenslauf:v1")!).data.sectionLayouts,
+    );
+    expect(layouts).toEqual(project.cv.data.sectionLayouts);
+
+    if (side === "right") {
+      await page.goto("http://127.0.0.1:4173/");
+      await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+    } else {
+      await openDownload(page);
+    }
+    const exportButton =
+      side === "left"
+        ? normal(page)
+        : page
+            .getByRole("dialog", { name: "Dossier herunterladen" })
+            .getByRole("button", { name: /^(PDF herunterladen|Dossier herunterladen)$/ });
+    const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
+    const filename = info.outputPath(`sidebar-${side}-half-continuation.pdf`);
+    await download.saveAs(filename);
+    const pdfPages = (
+      await pdfSidebarMarkers(filename, /Q\s*A\s*(?:H\s*O\s*B\s*B\s*Y(?:\s*\d){3}|P\s*A\s*I\s*R)/g)
+    ).map((tokens) => tokens.map((token) => token.replace(/\s+/g, "")));
+    const intro = side === "right" ? 2 : 0;
+    expect(pdfPages).toHaveLength(intro + before.length);
+    expect(
+      pdfPages.slice(intro).map((tokens) => tokens.filter((token) => token.startsWith("QAHOBBY"))),
+    ).toEqual(before);
+    expect(pdfPages.flat().filter((token) => token === "QAPAIR")).toHaveLength(1);
+    expect(pdfPages[intro + pageNumber - 1]).toContain("QAPAIR");
   });
 
   test(`mixed-width ${side} sidebar flows full-width entries and keeps paired rubrics together`, async ({
