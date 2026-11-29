@@ -911,7 +911,10 @@ export async function renderDossierDocx(
           index++;
         }
         result += table(
-          halfWidthRubricRow(`${block.id}.half-row`, cells[0], cells[1], indentMm),
+          halfWidthRubricRow(`${block.id}.half-row`, cells[0], cells[1], {
+            indentMm,
+            sidebar: block.placement === "side" && model.cv.layout.mode === "sidebar",
+          }),
           widthMm,
           page,
           cumulativeGrid,

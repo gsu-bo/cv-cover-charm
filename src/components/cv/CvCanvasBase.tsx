@@ -20,7 +20,11 @@ import {
   type CustomField,
 } from "@/components/cover/types";
 import { resolveCvPlacement } from "./placement";
-import { cvSidebarGeometry, cvSidebarPhotoWidthMm } from "./sidebar-geometry";
+import {
+  CV_SIDEBAR_SECTION_COLUMN_GAP_MM,
+  cvSidebarGeometry,
+  cvSidebarPhotoWidthMm,
+} from "./sidebar-geometry";
 import { cvSidebarOverflowMessage, cvSidebarTextClips } from "./sidebar-overflow";
 import { paginateCvSidebar, type CvSidebarPage, type CvSidebarRange } from "./sidebar-pagination";
 import type { CvPresentation } from "./presentation";
@@ -2767,7 +2771,7 @@ export function CvCanvas({
             gridTemplateColumns: customSectionLayout
               ? "repeat(2, minmax(0, 1fr))"
               : "minmax(0, 1fr)",
-            columnGap: customSectionLayout ? "2.2mm" : undefined,
+            columnGap: customSectionLayout ? `${CV_SIDEBAR_SECTION_COLUMN_GAP_MM}mm` : undefined,
             alignItems: "start",
           }}
         >

@@ -4,6 +4,8 @@ import type { DossierPageMargins } from "@/lib/dossier-page-margins";
 
 export type CvSidebarGeometry = ReturnType<typeof cvSidebarGeometry>;
 
+export const CV_SIDEBAR_SECTION_COLUMN_GAP_MM = 2.2;
+
 /** Automatic rail portraits use the reviewed compact sizes, not free-photo width. */
 export function cvSidebarPhotoWidthMm(
   frame: CvFrame,

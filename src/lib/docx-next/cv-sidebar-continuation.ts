@@ -97,7 +97,11 @@ function splitHalfWidthRubrics(blocks: DocBlock[], flow: LongFlow): DocBlock[] {
     if (rows.length < 2) result.push(left, ...(right ? [right] : []));
     else
       rows.forEach(([a, b], row) =>
-        result.push(halfWidthRubricRow(`${left.id}.half-row${row ? `.${row}` : ""}`, a, b)),
+        result.push(
+          halfWidthRubricRow(`${left.id}.half-row${row ? `.${row}` : ""}`, a, b, {
+            sidebar: left.placement === "side",
+          }),
+        ),
       );
     if (right) index++;
   }

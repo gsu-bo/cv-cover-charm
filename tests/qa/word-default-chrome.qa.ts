@@ -375,6 +375,53 @@ test("adjacent half-width rubrics keep their native columns across long CV rows"
   expect(body).not.toContain('<w:br w:type="page"/>');
 });
 
+test("long half-width sidebar rubrics use the same column gap on every native continuation", async ({
+  page,
+}) => {
+  const markers = Array.from(
+    { length: 36 },
+    (_, index) => `QAHOBBY${String(index + 1).padStart(3, "0")}`,
+  );
+  await importNativeDossier(page, (input) => {
+    const half = { width: "half", page: 1, positioning: "flow", packing: "rows" } as const;
+    input.cv.data.sectionLayouts = { hobbys: half, staerken: half };
+    const order = input.cv.data.sectionOrder.filter((key) => !["hobbys", "staerken"].includes(key));
+    order.splice(order.indexOf("referenzen"), 0, "hobbys", "staerken");
+    input.cv.data.sectionOrder = order;
+    input.cv.data.hobbys = markers.map(
+      (marker) =>
+        `${marker} Fotografie und gemeinsame Projekte mit klaren Arbeitsschritten und Verantwortung.`,
+    );
+    input.cv.data.staerken = ["QAPAIR"];
+  });
+  await page.goto(`${base}/lebenslauf`, { waitUntil: "networkidle" });
+  await waitForNativeEditorSaved(page);
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 35_000 }),
+    page.getByRole("menuitem", { name: "DOCX", exact: true }).click(),
+  ]);
+  const entries = readZipEntries(await readFile((await download.path())!));
+  const body = new TextDecoder().decode(
+    entries.find((part) => part.name === "word/document.xml")!.bytes,
+  );
+  const grids = [
+    ...body.matchAll(
+      /w:tblCaption w:val="cv\.section\.hobbys\.half-row(?:\.\d+)?"\/><\/w:tblPr><w:tblGrid>(.*?)<\/w:tblGrid>/g,
+    ),
+  ];
+  expect(grids.length).toBeGreaterThan(1);
+  for (const [, grid] of grids) {
+    const widths = [...grid.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map((match) =>
+      Number(match[1]),
+    );
+    expect(widths).toHaveLength(3);
+    expect(Math.abs(widths[1] - Math.round((2.2 * 1440) / 25.4))).toBeLessThanOrEqual(1);
+  }
+  expect(body.match(/QAHOBBY\d{3}/g)).toEqual(markers);
+  expect(body.match(/>QAPAIR</g)).toHaveLength(1);
+});
+
 test("the saved follow-up header mode stays inactive when all CV pages use the same contact header", async ({
   page,
 }, info) => {
