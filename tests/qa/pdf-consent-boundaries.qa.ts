@@ -496,6 +496,51 @@ test("oversized sidebar list entries retain their text and a single visible bull
     );
 });
 
+test("an unbroken sidebar token wraps without losing characters", async ({ page }, info) => {
+  const unicode = "e\u0301a".repeat(1800);
+  await importNativeDossier(page, (input) => {
+    input.cv.design.sidebarPct = 0.22;
+    input.cv.data.hobbys = [unicode];
+  });
+  await page.goto("http://127.0.0.1:4173/lebenslauf", { waitUntil: "networkidle" });
+  await waitForNativeEditorSaved(page);
+  const preview = page.locator(documentRoots("cv").web);
+  const rails = preview.locator('[data-cv-page] [data-cv-sidebar-side="left"]');
+  const field = '[data-dossier-field-id^="cv.entry.hobbys:"]';
+  const fragments = () =>
+    rails.evaluateAll(
+      (nodes, selector) => nodes.map((rail) => rail.querySelector(selector)?.textContent ?? ""),
+      field,
+    );
+  await expect.poll(async () => (await fragments()).filter(Boolean).length).toBeGreaterThan(1);
+  const unicodeFragments = await fragments();
+  expect(unicodeFragments.join("")).toBe(unicode);
+  expect(unicodeFragments.some((part) => /^\p{Mark}/u.test(part))).toBe(false);
+  expect(
+    await rails.evaluateAll((nodes) =>
+      nodes.every(
+        (rail) =>
+          rail.scrollWidth <= rail.clientWidth + 1 && rail.scrollHeight <= rail.clientHeight + 1,
+      ),
+    ),
+  ).toBe(true);
+
+  const section = page.locator('[data-editor-section-title="Hobbys & Interessen"]');
+  const toggle = section.getByRole("button", { name: /Hobbys & Interessen/ });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  const ascii = "Z".repeat(1800);
+  await section.locator(`input${field}`).fill(ascii);
+  await expect.poll(async () => (await fragments()).join("")).toBe(ascii);
+  const before = await fragments();
+  expect(before.filter(Boolean).length).toBeGreaterThan(1);
+  await openDownload(page);
+  const [download] = await Promise.all([page.waitForEvent("download"), normal(page).click()]);
+  const path = info.outputPath("sidebar-unbroken-token.pdf");
+  await download.saveAs(path);
+  const pdfFragments = await pdfSidebarMarkers(path, /(?<![\p{L}\p{N}])Z+(?![\p{L}\p{N}])/gu);
+  expect(pdfFragments.map((page) => page.join(""))).toEqual(before);
+});
+
 test("two-page letter exports the same split paragraph, header and final attachments as the editor", async ({
   page,
 }, info) => {
