@@ -162,11 +162,7 @@ test.describe("DOCX reference download", () => {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
 
-    const option = await openDocxOption(page);
-    await expect(option).toBeDisabled();
-    const requirements = page.locator("[data-dossier-export-check]");
-    await expect(requirements).toContainText(
-      "Der Word-Download unterstützt momentan die Vorlage «Modern» mit seitlicher Spalte im Lebenslauf.",
-    );
+    await openDocxOption(page);
+    await expectUnreviewedDocxBlocked(page);
   });
 });

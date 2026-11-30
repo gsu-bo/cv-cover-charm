@@ -28,7 +28,7 @@ export async function importNativeDossier(
 export async function expectUnreviewedDocxBlocked(page: Page) {
   await expect(page.getByRole("radio", { name: /Bearbeitbares Dossier \(DOCX\)/ })).toBeDisabled();
   await expect(page.locator("[data-dossier-export-check]")).toContainText(
-    "Der Word-Download unterstützt momentan die Vorlage «Modern» mit seitlicher Spalte im Lebenslauf.",
+    /Der Word-Download unterstützt «Modern».+PDF-Download/,
   );
   // An unsupported Word profile must not prevent PDF or lossless project backup.
   await expect(page.getByRole("radio", { name: /Projektdatei \(JSON\)/ })).toBeEnabled();
