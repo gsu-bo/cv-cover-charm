@@ -450,7 +450,7 @@ for (const { label, mirrored, width, long } of [
     const bytes = await readFile(filename);
     const entry = readZipEntries(bytes).find((entry) => entry.name === "word/document.xml");
     const xml = new TextDecoder().decode(entry?.bytes);
-    const split = '<w:br w:type="page"/>';
+    const split = "<w:pageBreakBefore/>";
     const pages = xml.split(split);
     expect(pages).toHaveLength(2);
     expect(pages[0]).toContain('w:val="cv.sidebar"');
@@ -466,5 +466,94 @@ for (const { label, mirrored, width, long } of [
         const field = `w:val="cv.entry.erfahrung:probe-praxis-${index}.title"`;
         expect(pages[index <= 3 ? 0 : 1]).toContain(field);
       }
+  });
+}
+
+for (const [mirrored, withOverflow] of [
+  [false, false],
+  [true, false],
+  [false, true],
+] as const) {
+  const side = mirrored ? "right" : "left";
+  const label = withOverflow ? "left after flowing languages" : side;
+  test(`two-page Word preview: paired rubrics fit in the ${label} sidebar on page two`, async ({
+    page,
+  }, info) => {
+    const input = structuredClone(approvedProject);
+    input.cv.portableState.infoPosition = mirrored ? "mirrored" : "standard";
+    input.cv.portableState.mirrored = mirrored;
+    const half = { page: 2, width: "half", positioning: "flow", packing: "rows" } as const;
+    input.cv.data.sectionLayouts = { hobbys: half, staerken: half };
+    input.cv.data.hobbys = ["Volleyball", "Fotografie"];
+    input.cv.data.staerken = ["Teamarbeit", "Zuverlässigkeit"];
+    if (withOverflow) {
+      const order = input.cv.data.sectionOrder.filter((key) => key !== "sprachen");
+      order.splice(order.indexOf("staerken"), 0, "sprachen");
+      input.cv.data.sectionOrder = order;
+      input.cv.data.sprachen.push(
+        ...Array.from({ length: 18 }, (_, i) => ({
+          id: `qa-language-${i + 1}`,
+          name: `Prüfsprache ${i + 1}`,
+          niveau: "Einfache Gespräche in Alltag und Beruf",
+        })),
+      );
+    }
+    await loadWordProject(page, input);
+    await checkedOutput(page);
+    const preview = page.locator(documentRoots("cv").web);
+    const rail = preview.locator(`[data-cv-page="1"] [data-cv-sidebar-side="${side}"]`);
+    const left = await rail.locator('[data-cv-fit-section="hobbys"]').boundingBox();
+    const right = await rail.locator('[data-cv-fit-section="staerken"]').boundingBox();
+    expect(left).toBeTruthy();
+    expect(right).toBeTruthy();
+    expect(left!.x + left!.width).toBeLessThan(right!.x);
+    expect(Math.abs(left!.y - right!.y)).toBeLessThan(1);
+    if (withOverflow) {
+      const continuation = rail.getByText("Prüfsprache 18", { exact: true });
+      await expect(continuation).toBeVisible();
+      expect((await continuation.boundingBox())!.y).toBeLessThan(left!.y);
+    }
+    await expect(preview.locator('[data-cv-page="0"]')).not.toContainText("Volleyball");
+    await expect(preview.locator('[data-cv-page="0"]')).not.toContainText("Teamarbeit");
+
+    const saved = (await snapshot(page)).saved;
+    const downloading = page.waitForEvent("download");
+    await page.evaluate(async () => {
+      const exporter = "/src/lib/dossier-docx-next-export.ts";
+      await (
+        await import(exporter)
+      ).downloadSavedDossierDocxNext("cv", {
+        cvTwoPagePreview: true,
+      });
+    });
+    const download = await downloading;
+    const filename = info.outputPath(`paired-sidebar-${withOverflow ? "overflow" : side}.docx`);
+    await download.saveAs(filename);
+    expect((await snapshot(page)).saved).toEqual(saved);
+    const part = readZipEntries(await readFile(filename)).find(
+      ({ name }) => name === "word/document.xml",
+    );
+    const xml = new TextDecoder().decode(part?.bytes);
+    const pages = xml.split("<w:pageBreakBefore/>");
+    expect(pages).toHaveLength(2);
+    expect(pages[0]).not.toContain('w:val="cv.section.hobbys.heading"');
+    expect(pages[0]).not.toContain('w:val="cv.section.staerken.heading"');
+    expect(pages[0]).toContain('name="cv.person.photo"');
+    expect(pages[1]).not.toContain('name="cv.person.photo"');
+    const caption = 'w:val="cv.section.hobbys.half-row"';
+    expect(pages[1]).toContain(caption);
+    if (withOverflow) {
+      expect(pages[1]).toContain("Prüfsprache 18");
+      expect(pages[1].indexOf("Prüfsprache 18")).toBeLessThan(pages[1].indexOf(caption));
+    }
+    const pair = pages[1].split(caption)[1].split("</w:tbl>")[0];
+    const cells = pair.split("</w:tc>");
+    expect(cells[0]).toContain("Volleyball");
+    expect(cells[0]).toContain("Fotografie");
+    expect(cells[0]).not.toContain("Teamarbeit");
+    expect(cells[2]).toContain("Teamarbeit");
+    expect(cells[2]).toContain("Zuverlässigkeit");
+    expect(xml.match(/w:tag w:val="cv.section.hobbys.heading"/g)).toHaveLength(1);
+    expect(xml.match(/w:tag w:val="cv.section.staerken.heading"/g)).toHaveLength(1);
   });
 }

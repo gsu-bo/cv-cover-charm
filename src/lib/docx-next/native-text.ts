@@ -90,3 +90,5 @@ export function emptyParagraphWithRuns(
 }
 export const emptyParagraph = emptyParagraphWithRuns();
 export const pageBreak = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+export const pageBreakBefore =
+  '<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>';

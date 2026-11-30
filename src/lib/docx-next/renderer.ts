@@ -67,6 +67,7 @@ import {
   emptyParagraph,
   emptyParagraphWithRuns,
   pageBreak,
+  pageBreakBefore,
 } from "./native-text";
 
 export type RenderOptions = {
@@ -743,7 +744,7 @@ export async function renderDossierDocx(
         block.id,
         `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${Math.max(1, twips(block.heightMm))}" w:lineRule="exact"/></w:pPr></w:p>`,
       );
-    if (block.kind === "page-break") return pageBreak;
+    if (block.kind === "page-break") return block.pageBreakBefore ? pageBreakBefore : pageBreak;
     if (block.kind === "rule") {
       indentMm += block.indentMm ?? 0;
       const length = Math.min(block.lengthMm, widthMm - indentMm);

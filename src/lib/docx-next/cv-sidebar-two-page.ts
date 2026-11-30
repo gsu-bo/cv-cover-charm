@@ -26,6 +26,7 @@ export function composeTwoPageCvSidebar(
 
   function splitStory(blocks: DocBlock[]): [DocBlock[], DocBlock[]] {
     const pages: [DocBlock[], DocBlock[]] = [[], []];
+    const assignedSecondPage: DocBlock[] = [];
     for (const block of blocks) {
       if (
         block.kind === "table" &&
@@ -47,7 +48,16 @@ export function composeTwoPageCvSidebar(
         pages[0].push(block);
         continue;
       }
-      if (block.width !== "full" || !block.blocks.length) return fail();
+      if (!block.blocks.length) return fail();
+      const secondPage = block.startPage === 2 ? assignedSecondPage : pages[1];
+      if (block.width === "half") {
+        // The sidebar pairs adjacent half-width rubrics. Main-column masonry
+        // and a half-width rubric crossing pages need their own composition.
+        if (block.placement !== "side" || pageFor(block) !== block.startPage) return fail();
+        const page = block.startPage === 2 ? secondPage : pages[0];
+        page.push({ ...block, startPage: 1 });
+        continue;
+      }
       const membership = block.blocks.map(pageFor);
       const split = membership.indexOf(2);
       if (
@@ -59,7 +69,7 @@ export function composeTwoPageCvSidebar(
       const first = split === -1 ? block.blocks : block.blocks.slice(0, split);
       if (first.length) pages[0].push({ ...block, startPage: 1, blocks: first });
       if (split !== -1)
-        pages[1].push({
+        secondPage.push({
           ...block,
           id: first.length ? `${block.id}.continuation` : block.id,
           heading: first.length ? undefined : block.heading,
@@ -67,6 +77,8 @@ export function composeTwoPageCvSidebar(
           blocks: block.blocks.slice(split),
         });
     }
+    // The preview flows the remaining page-one rows before rows assigned to page two.
+    pages[1].push(...assignedSecondPage);
     return pages;
   }
 
@@ -87,7 +99,8 @@ export function composeTwoPageCvSidebar(
   part.blocks.splice(
     part.blocks.indexOf(body) + 1,
     0,
-    { kind: "page-break", id: "cv.sidebar.page-break" },
+    // An inline break can move past a full opening table before being applied.
+    { kind: "page-break", id: "cv.sidebar.page-break", pageBreakBefore: true },
     continuation,
   );
 }

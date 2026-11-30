@@ -292,7 +292,7 @@ export type DocBlock =
       keepNext: boolean;
       indentMm?: number;
     }
-  | { kind: "page-break"; id: string };
+  | { kind: "page-break"; id: string; pageBreakBefore?: true };
 export type PageMargins = { top: number; right: number; bottom: number; left: number };
 /** Nonsemantic paint only. Geometry is page-relative; user text never enters an asset. */
 export type DecorativeArtwork = {
