@@ -33,8 +33,6 @@ import type { DocumentPart } from "./model";
 export { DocxDownloadError } from "./download-error";
 
 export type AppDocxNextOptions = {
-  /** Explicit QA path pending acceptance in Desktop Word. */
-  cvTwoPagePreview?: true;
   /** Development-only fallback for comparing the previous header-owned bands.
    * No UI, URL or saved project setting exposes this option. */
   devCompactChromeInHeader?: true;
@@ -83,7 +81,6 @@ export function hasExplicitSecondCvPage({
 export function assertAppDocxNextSource(
   source: DossierAppSnapshot,
   part?: DocumentPart["id"],
-  options?: AppDocxNextOptions,
 ): void {
   const includes = (id: DocumentPart["id"]) => !part || part === id;
   if (
@@ -174,15 +171,12 @@ export function assertAppDocxNextSource(
   if (
     includes("cv") &&
     hasExplicitSecondCvPage(source.cv) &&
-    (!options?.cvTwoPagePreview || source.cv.design.useElements)
+    (part !== "cv" || source.cv.design.useElements)
   )
     throw new DocxDownloadError(CV_EXPLICIT_SECOND_PAGE_ERROR);
 }
 
-export function captureSavedAppDocxNextSource(
-  part?: DocumentPart["id"],
-  options?: AppDocxNextOptions,
-): DossierAppSnapshot {
+export function captureSavedAppDocxNextSource(part?: DocumentPart["id"]): DossierAppSnapshot {
   // Optional documents can still supply the existing synchronized contact and
   // palette intent. Unreadable unrelated content is never rendered or saved.
   const read = <T>(id: DocumentPart["id"], capture: () => T): T | null => {
@@ -223,7 +217,7 @@ export function captureSavedAppDocxNextSource(
     {},
     part,
   );
-  assertAppDocxNextSource(source, part, options);
+  assertAppDocxNextSource(source, part);
   return source;
 }
 

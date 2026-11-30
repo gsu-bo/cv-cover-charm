@@ -129,7 +129,7 @@ export type BuildModelOptions = {
   /** Start a second flowing table row at a measured experience entry in the internal trial. */
   cvSidebarContinuationEntryId?: string;
   /** Explicit QA only. Requires fresh semantic page membership for the Sidebar body. */
-  cvTwoPagePreview?: true;
+  cvTwoPage?: true;
   /** Unaccepted native identity separation for first-page header/footer stories. */
   chromeFirstPageIdentity?: "distinct-stories";
 };
@@ -162,11 +162,9 @@ export function buildDossierDocModel(
       !canMeasureCabinSidebar(input))
   )
     throw Error("DOCX Next: Cabin benötigt die interne Prüfung einer gespiegelten CV-Sidebar.");
-  const twoPageMembership = options.cvTwoPagePreview
-    ? capturedSidebarMetrics?.fieldPages
-    : undefined;
-  if (options.cvTwoPagePreview && (!includeCv || !twoPageMembership))
-    throw Error("DOCX Next two-page preview requires measured CV pages");
+  const twoPageMembership = options.cvTwoPage ? capturedSidebarMetrics?.fieldPages : undefined;
+  if (options.cvTwoPage && (!includeCv || !twoPageMembership))
+    throw Error("DOCX Next two-page export requires measured CV pages");
   const personalMetrics = options.cvPersonalHeaderMetrics;
   if (
     personalMetrics &&
@@ -218,7 +216,7 @@ export function buildDossierDocModel(
     options.cvSidebarContinuationEntryId !== undefined &&
     (exportPart !== "cv" ||
       !capturedSidebarMetrics ||
-      options.cvTwoPagePreview ||
+      options.cvTwoPage ||
       !["terracotta", "studio3"].includes(cv.design.template))
   )
     throw Error(

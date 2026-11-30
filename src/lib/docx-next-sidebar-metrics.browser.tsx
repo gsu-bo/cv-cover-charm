@@ -19,7 +19,7 @@ import { briefFontTextSupported, fontDeadline } from "./docx-next/brief-fonts.br
 import { interiorMetricsKey } from "./docx-next/interior-metrics";
 import { compositeTextColor } from "./docx-next/colors";
 import { cvWordLayout } from "./docx-next/layouts";
-import { CV_TWO_PAGE_PREVIEW_ERROR, DocxDownloadError } from "./docx-next/download-error";
+import { CV_TWO_PAGE_EXPORT_ERROR, DocxDownloadError } from "./docx-next/download-error";
 import {
   canMeasureCabinSidebar,
   type CvSidebarTextMetrics,
@@ -406,7 +406,7 @@ export async function captureCvSidebarTextMetrics(
       }
     }
     if (captureTwoPages && pages.length !== 2)
-      throw new DocxDownloadError(CV_TWO_PAGE_PREVIEW_ERROR);
+      throw new DocxDownloadError(CV_TWO_PAGE_EXPORT_ERROR);
     if (captureTwoPages || (!captureOpening && pages.length > 2)) {
       const membership: NonNullable<CvSidebarTextMetrics["fieldPages"]> = Object.create(null);
       const fieldStarts: Record<string, number> = Object.create(null);

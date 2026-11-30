@@ -364,7 +364,7 @@ async function loadWordProject(page: Page, input: typeof approvedProject) {
   await expect(page.locator('[role="status"][title="Automatisch gespeichert"]')).toBeVisible();
 }
 
-test("two-page: Word menus explain the PDF alternative before download and after reload", async ({
+test("two-page: the editor offers CV DOCX and the dossier retains its PDF alternative after reload", async ({
   page,
 }) => {
   await loadWordProject(page, approvedProject);
@@ -381,8 +381,8 @@ test("two-page: Word menus explain the PDF alternative before download and after
     }
     await page.getByRole("button", { name: "Download", exact: true }).click();
     const menu = page.getByRole("menu");
-    for (const name of ["DOCX", "Dossier DOCX"])
-      await expect(menu.getByRole("menuitem", { name, exact: true })).toBeDisabled();
+    await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeEnabled();
+    await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeDisabled();
     await expect(menu.getByText(reason, { exact: false })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "PDF", exact: true })).toBeEnabled();
     await page.keyboard.press("Escape");
@@ -399,6 +399,13 @@ test("two-page: Word menus explain the PDF alternative before download and after
   await expect(dialog.getByText(reason, { exact: false })).toBeVisible();
 });
 
+async function downloadCvDocx(page: Page) {
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "DOCX", exact: true }).click();
+  return downloading;
+}
+
 for (const { label, mirrored, width, long } of [
   { label: "left", mirrored: false },
   { label: "right", mirrored: true },
@@ -406,7 +413,7 @@ for (const { label, mirrored, width, long } of [
   { label: "wide", mirrored: true, width: 0.5 },
   { label: "long", mirrored: false, long: true },
 ]) {
-  test(`two-page Word preview: ${label} preserves semantic fields in two native tables`, async ({
+  test(`two-page Word download: ${label} preserves semantic fields in two native tables`, async ({
     page,
   }) => {
     const input = structuredClone(approvedProject);
@@ -432,20 +439,11 @@ for (const { label, mirrored, width, long } of [
     await page.reload();
     await waitEditorReady(page);
     await expect.poll(async () => (await snapshot(page)).saved).toEqual(saved);
-    const downloading = page.waitForEvent("download");
-    await page.evaluate(async () => {
-      const exporter = "/src/lib/dossier-docx-next-export.ts";
-      await (
-        await import(exporter)
-      ).downloadSavedDossierDocxNext("cv", {
-        cvTwoPagePreview: true,
-      });
-    });
+    const download = await downloadCvDocx(page);
     expect((await snapshot(page)).saved).toEqual(saved);
 
-    const download = await downloading;
     await mkdir("artifacts/two-page-fit", { recursive: true });
-    const filename = `artifacts/two-page-fit/word-preview-${label}.docx`;
+    const filename = `artifacts/two-page-fit/word-download-${label}.docx`;
     await download.saveAs(filename);
     const bytes = await readFile(filename);
     const entry = readZipEntries(bytes).find((entry) => entry.name === "word/document.xml");
@@ -479,7 +477,7 @@ for (const { mirrored, withOverflow, main } of [
   const side = mirrored ? "right" : "left";
   const area = main ? `main area with ${side} sidebar` : `${side} sidebar`;
   const label = withOverflow ? `${area} after flowing languages` : area;
-  test(`two-page Word preview: paired rubrics fit in the ${label} on page two`, async ({
+  test(`two-page Word download: paired rubrics fit in the ${label} on page two`, async ({
     page,
   }, info) => {
     const input = structuredClone(approvedProject);
@@ -533,16 +531,7 @@ for (const { mirrored, withOverflow, main } of [
 
     const saved = (await snapshot(page)).saved;
     expect(saved.data.sectionLayouts.hobbys.packing).toBe(packing);
-    const downloading = page.waitForEvent("download");
-    await page.evaluate(async () => {
-      const exporter = "/src/lib/dossier-docx-next-export.ts";
-      await (
-        await import(exporter)
-      ).downloadSavedDossierDocxNext("cv", {
-        cvTwoPagePreview: true,
-      });
-    });
-    const download = await downloading;
+    const download = await downloadCvDocx(page);
     const filename = info.outputPath(
       `paired-${main ? "main" : "sidebar"}-${withOverflow ? "overflow" : side}.docx`,
     );

@@ -138,7 +138,7 @@ test("app export rejects changed inputs with stale browser measurements", () => 
   expect(() => buildAppDocxNextModel(source, measured)).toThrow(/veraltet/);
 });
 
-test("the Word preview refuses a page boundary through one native entry without mutating the model", () => {
+test("the two-page Word export refuses a page boundary through one native entry without mutating the model", () => {
   const { source, measured } = setup();
   const { cv } = buildAppDocxNextModel(source, measured, "cv");
   const blocks = walkBlocks(cv.blocks);
@@ -307,7 +307,7 @@ test("Word availability shares the existing source-letter layout gate", () => {
   }
 });
 
-test("explicit second-page CV content only blocks Word downloads that include the CV", () => {
+test("explicit second-page rubrics support standalone CV Word downloads", () => {
   const { source } = setup();
   const data = source.cv.data;
   const secondPage = { page: 2, positioning: "flow", width: "full" } as const;
@@ -318,16 +318,15 @@ test("explicit second-page CV content only blocks Word downloads that include th
   expect(() => assertAppDocxNextSource(source)).not.toThrow();
 
   data.hobbys = hobbies;
-  for (const part of [undefined, "cv"] as const) {
-    expect(() => assertAppDocxNextSource(source, part)).toThrow(/Seite 2.*PDF-Download/);
-  }
-  for (const part of ["cover", "letter"] as const) {
+  expect(() => assertAppDocxNextSource(source)).toThrow(/Seite 2.*PDF-Download/);
+  for (const part of ["cover", "letter", "cv"] as const) {
     expect(() => assertAppDocxNextSource(source, part)).not.toThrow();
   }
+  source.cv.design.useElements = true;
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/Seite 2.*PDF-Download/);
 
   data.sectionLayouts = {};
   source.cv.elements = [{ id: "page-two", label: "Hinweis", text: "Text", page: 2 }];
-  source.cv.design.useElements = true;
   expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/Seite 2.*PDF-Download/);
   source.cv.elementStyles["page-two"] = { hidden: true };
   expect(() => assertAppDocxNextSource(source, "cv")).not.toThrow();

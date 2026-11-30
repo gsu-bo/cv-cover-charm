@@ -41,7 +41,8 @@ export function buildAppDocxNextModel(
   const includeCover = !part || part === "cover",
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
-  assertAppDocxNextSource(source, part, options);
+  assertAppDocxNextSource(source, part);
+  const twoPageCv = part === "cv" && hasExplicitSecondCvPage(source.cv);
   if (includeCover && !measured.cover)
     throw new Error("DOCX Next: Titelblatt-Schriftmesswerte fehlen.");
   if (includeCv && !measured.sidebar) throw new Error("DOCX Next: CV-Schriftmesswerte fehlen.");
@@ -61,9 +62,7 @@ export function buildAppDocxNextModel(
           cvSidebarComposition: "shared-body-stories",
           cvSidebarTextMetrics: measured.sidebar,
           cvPhotoComposition: "ordinary-picture",
-          ...(options?.cvTwoPagePreview && hasExplicitSecondCvPage(source.cv)
-            ? { cvTwoPagePreview: true }
-            : {}),
+          ...(twoPageCv ? { cvTwoPage: true } : {}),
         }
       : {}),
     ...(includeLetter || includeCv ? { interiorTextMetrics: measured.interior } : {}),
@@ -71,7 +70,7 @@ export function buildAppDocxNextModel(
     chromeFirstPageIdentity: "distinct-stories",
     ...(includeLetter ? { letterFlowComposition: "source-lines" } : {}),
   });
-  if (chrome && includeCv && measured.sidebar?.longFlow && !options?.cvTwoPagePreview) {
+  if (chrome && includeCv && measured.sidebar?.longFlow && !twoPageCv) {
     const composed = composeLongCvSidebar(model.cv, measured.sidebar.longFlow);
     if (
       !composed &&
@@ -83,13 +82,8 @@ export function buildAppDocxNextModel(
       );
   }
   // The accepted compact bands are ordinary body-owned drawings. Keep the
-  // previous header-owned version only as an explicit development fallback;
-  // the independent two-page CV experiment retains its existing composition.
-  if (
-    compactChrome &&
-    !options?.devCompactChromeInHeader &&
-    !(includeCv && options?.cvTwoPagePreview)
-  )
+  // header-owned bands in the two-page CV composition and the development fallback.
+  if (compactChrome && !options?.devCompactChromeInHeader && !twoPageCv)
     for (const id of ["letter", "cv"] as const)
       if ((id === "letter" && includeLetter) || (id === "cv" && includeCv))
         model[id].firstPageChromePaintOwner = "body";
@@ -122,10 +116,10 @@ export async function createSavedDossierDocxNext(
   part?: DocumentPart["id"],
   options?: AppDocxNextOptions,
 ) {
-  const source = captureSavedAppDocxNextSource(part, options);
+  const source = captureSavedAppDocxNextSource(part);
   const key = JSON.stringify(source);
   const unchanged = () => {
-    if (JSON.stringify(captureSavedAppDocxNextSource(part, options)) !== key)
+    if (JSON.stringify(captureSavedAppDocxNextSource(part)) !== key)
       throw new DocxDownloadError(
         "Der Entwurf wurde während des Exports geändert. Bitte erneut herunterladen.",
       );
@@ -133,6 +127,7 @@ export async function createSavedDossierDocxNext(
   const includeCover = !part || part === "cover",
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
+  const twoPageCv = part === "cv" && hasExplicitSecondCvPage(source.cv);
   const blocks = includeCover
     ? normalizedCoverLabels(source.cover.blocks, source.cover.data.labelKontakt)
     : [];
@@ -205,11 +200,7 @@ export async function createSavedDossierDocxNext(
           })
         : undefined;
     const sidebar = includeCv
-      ? await captureCvSidebarTextMetrics(
-          source,
-          fonts.profile,
-          options?.cvTwoPagePreview === true && hasExplicitSecondCvPage(source.cv),
-        )
+      ? await captureCvSidebarTextMetrics(source, fonts.profile, twoPageCv)
       : undefined;
     unchanged();
     fonts.verify();
@@ -217,7 +208,7 @@ export async function createSavedDossierDocxNext(
     const blob = await renderDossierDocx(model, {
       part,
       allowUnacceptedModelIssues: true,
-      ...(includeCv && !options?.cvTwoPagePreview ? { cvPhotoCropFallback: true } : {}),
+      ...(includeCv && !twoPageCv ? { cvPhotoCropFallback: true } : {}),
       onDecorationFailure: () => {
         throw new DocxDownloadError(
           `Ein Gestaltungselement konnte nicht erstellt werden. Bitte versuche den Download erneut.`,

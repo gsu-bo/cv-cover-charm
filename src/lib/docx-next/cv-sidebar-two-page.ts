@@ -1,4 +1,4 @@
-import { CV_TWO_PAGE_PREVIEW_ERROR, DocxDownloadError } from "./download-error";
+import { CV_TWO_PAGE_EXPORT_ERROR, DocxDownloadError } from "./download-error";
 import type { CvSidebarTextMetrics } from "./cv-sidebar-text-metrics";
 import { walkBlocks, type DocBlock, type DocumentPart } from "./model";
 
@@ -8,7 +8,7 @@ export function composeTwoPageCvSidebar(
   fieldPages: NonNullable<CvSidebarTextMetrics["fieldPages"]>,
 ): void {
   const fail = (): never => {
-    throw new DocxDownloadError(CV_TWO_PAGE_PREVIEW_ERROR);
+    throw new DocxDownloadError(CV_TWO_PAGE_EXPORT_ERROR);
   };
   const body = part.blocks.find((block) => block.id === "cv.sidebar");
   if (body?.kind !== "table" || body.rows.length !== 1) return fail();
@@ -76,7 +76,7 @@ export function composeTwoPageCvSidebar(
           blocks: block.blocks.slice(split),
         });
     }
-    // The preview flows the remaining page-one rows before rows assigned to page two.
+    // Remaining page-one rows flow before rows assigned to page two.
     pages[1].push(...assignedSecondPage);
     return pages;
   }

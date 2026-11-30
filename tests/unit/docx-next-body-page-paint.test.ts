@@ -120,7 +120,5 @@ test("body paint rejects semantic header content and invalid coverage instead of
     expect(() => validateDossierDocModel(bad)).toThrow(/empty compact/);
   }
   source.settings.chrome!.shared.headerMode = "contact";
-  expect(() =>
-    assertAppDocxNextSource(source, "letter", { devCompactChromeInHeader: true }),
-  ).not.toThrow();
+  expect(() => assertAppDocxNextSource(source, "letter")).not.toThrow();
 });
