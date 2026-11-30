@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile, stat } from "node:fs/promises";
+import { expectUnreviewedDocxBlocked } from "./support/native-docx-fixture";
 
 async function extractPdfPages(path: string): Promise<string[]> {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -1260,12 +1261,7 @@ test.describe("M5.8 dossier regression", () => {
     await expect(dialog).toBeVisible();
 
     const readyPdfOption = dialog.getByRole("radio", { name: /Fertiges Dossier \(PDF\)/ });
-    const readyDocxOption = dialog.getByRole("radio", { name: /Bearbeitbares Dossier \(DOCX\)/ });
-    await expect(readyPdfOption).toBeEnabled();
-    await expect(readyDocxOption).toBeDisabled();
-    await expect(dialog.locator("[data-dossier-export-check]")).toContainText(
-      "Vorlage «Modern» mit seitlicher Spalte",
-    );
+    await expectUnreviewedDocxBlocked(page);
 
     await expect
       .poll(() =>
