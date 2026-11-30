@@ -364,15 +364,13 @@ async function loadWordProject(page: Page, input: typeof approvedProject) {
   await expect(page.locator('[role="status"][title="Automatisch gespeichert"]')).toBeVisible();
 }
 
-test("two-page: the editor offers CV DOCX and the dossier retains its PDF alternative after reload", async ({
+test("two-page: the editor offers CV and dossier DOCX alongside PDF after reload", async ({
   page,
 }) => {
   await loadWordProject(page, approvedProject);
   await two(page);
   await checkedOutput(page);
   const before = (await snapshot(page)).saved;
-  const reason =
-    "Fest auf Seite 2 zugewiesene CV-Rubriken sind im Word-Download noch nicht unterstützt. Bitte verwende den PDF-Download.";
   for (const reload of [false, true]) {
     if (reload) {
       await page.reload();
@@ -382,8 +380,7 @@ test("two-page: the editor offers CV DOCX and the dossier retains its PDF altern
     await page.getByRole("button", { name: "Download", exact: true }).click();
     const menu = page.getByRole("menu");
     await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeEnabled();
-    await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeDisabled();
-    await expect(menu.getByText(reason, { exact: false })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeEnabled();
     await expect(menu.getByRole("menuitem", { name: "PDF", exact: true })).toBeEnabled();
     await page.keyboard.press("Escape");
   }
@@ -393,10 +390,8 @@ test("two-page: the editor offers CV DOCX and the dossier retains its PDF altern
   await page.goto(BASE_URL);
   await page.getByRole("button").filter({ hasText: "Gesamtdossier herunterladen" }).click();
   const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
-  await expect(dialog.getByRole("radio", { name: "Bearbeitbares Dossier (DOCX)" })).toBeDisabled();
+  await expect(dialog.getByRole("radio", { name: "Bearbeitbares Dossier (DOCX)" })).toBeEnabled();
   await expect(dialog.getByRole("radio", { name: "Fertiges Dossier (PDF)" })).toBeEnabled();
-  await dialog.getByText(/Was fehlt noch\?/).click();
-  await expect(dialog.getByText(reason, { exact: false })).toBeVisible();
 });
 
 async function downloadCvDocx(page: Page) {
@@ -481,6 +476,7 @@ for (const { mirrored, withOverflow, main } of [
     page,
   }, info) => {
     const input = structuredClone(approvedProject);
+    if (main && !mirrored) input.chrome.shared.headerMode = "compact";
     input.cv.portableState.infoPosition = mirrored ? "mirrored" : "standard";
     input.cv.portableState.mirrored = mirrored;
     // A saved Classic packing preference is dormant in the Modern sidebar layout.
@@ -566,5 +562,46 @@ for (const { mirrored, withOverflow, main } of [
     expect(cells[2]).toContain("Zuverlässigkeit");
     expect(xml.match(/w:tag w:val="cv.section.hobbys.heading"/g)).toHaveLength(1);
     expect(xml.match(/w:tag w:val="cv.section.staerken.heading"/g)).toHaveLength(1);
+
+    if (mirrored || withOverflow) return;
+    let dossierDownload;
+    if (main) {
+      await page.goto(BASE_URL);
+      await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+      const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
+      await dialog.getByRole("radio", { name: "Bearbeitbares Dossier (DOCX)" }).click();
+      dossierDownload = page.waitForEvent("download");
+      await dialog.getByRole("button", { name: "DOCX herunterladen", exact: true }).click();
+    } else {
+      await page.getByRole("button", { name: "Download", exact: true }).click();
+      dossierDownload = page.waitForEvent("download");
+      await page.getByRole("menuitem", { name: "Dossier DOCX", exact: true }).click();
+    }
+    await mkdir("artifacts/two-page-fit", { recursive: true });
+    const dossierFile = `artifacts/two-page-fit/dossier-paired-${main ? "main" : "sidebar"}.docx`;
+    await (await dossierDownload).saveAs(dossierFile);
+    const dossierPart = readZipEntries(await readFile(dossierFile)).find(
+      ({ name }) => name === "word/document.xml",
+    );
+    const dossierXml = new TextDecoder().decode(dossierPart?.bytes);
+    const sections = dossierXml.split("</w:sectPr>");
+    expect(sections).toHaveLength(4);
+    expect(sections[0]).toContain('r:id="cover-header"');
+    expect(sections[1]).toContain('w:val="letter.subject"');
+    if (main) expect(sections[1]).toContain('name="letter.chrome-paint.first.header"');
+    expect(sections[2]).toContain('r:id="cv-header"');
+    const cvPages = sections[2].split("<w:pageBreakBefore/>");
+    expect(cvPages).toHaveLength(2);
+    expect(cvPages[0]).toContain('name="cv.person.photo"');
+    expect(cvPages[0]).not.toContain(caption);
+    expect(cvPages[1]).not.toContain('name="cv.person.photo"');
+    expect(cvPages[1]).toContain(caption);
+    const dossierPair = cvPages[1].split(caption)[1].split("</w:tbl>")[0];
+    expect(dossierPair.match(/<w:gridCol w:w="\d+"\/>/g)).toEqual(
+      pair.match(/<w:gridCol w:w="\d+"\/>/g),
+    );
+    const dossierCells = dossierPair.split("</w:tc>");
+    expect(dossierCells[0]).toContain("Fotografie");
+    expect(dossierCells[2]).toContain("Teamarbeit");
   });
 }

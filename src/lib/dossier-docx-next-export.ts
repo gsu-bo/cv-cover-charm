@@ -42,7 +42,7 @@ export function buildAppDocxNextModel(
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
   assertAppDocxNextSource(source, part);
-  const twoPageCv = part === "cv" && hasExplicitSecondCvPage(source.cv);
+  const twoPageCv = includeCv && hasExplicitSecondCvPage(source.cv);
   if (includeCover && !measured.cover)
     throw new Error("DOCX Next: Titelblatt-Schriftmesswerte fehlen.");
   if (includeCv && !measured.sidebar) throw new Error("DOCX Next: CV-Schriftmesswerte fehlen.");
@@ -83,10 +83,10 @@ export function buildAppDocxNextModel(
   }
   // The accepted compact bands are ordinary body-owned drawings. Keep the
   // header-owned bands in the two-page CV composition and the development fallback.
-  if (compactChrome && !options?.devCompactChromeInHeader && !twoPageCv)
-    for (const id of ["letter", "cv"] as const)
-      if ((id === "letter" && includeLetter) || (id === "cv" && includeCv))
-        model[id].firstPageChromePaintOwner = "body";
+  if (compactChrome && !options?.devCompactChromeInHeader) {
+    if (includeLetter) model.letter.firstPageChromePaintOwner = "body";
+    if (includeCv && !twoPageCv) model.cv.firstPageChromePaintOwner = "body";
+  }
   // The renderer's diagnostic switch also covers unrelated experiments. This
   // application entry admits exactly the composition above, never all issues.
   if (
@@ -127,7 +127,7 @@ export async function createSavedDossierDocxNext(
   const includeCover = !part || part === "cover",
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
-  const twoPageCv = part === "cv" && hasExplicitSecondCvPage(source.cv);
+  const twoPageCv = includeCv && hasExplicitSecondCvPage(source.cv);
   const blocks = includeCover
     ? normalizedCoverLabels(source.cover.blocks, source.cover.data.labelKontakt)
     : [];

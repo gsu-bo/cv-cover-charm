@@ -168,11 +168,7 @@ export function assertAppDocxNextSource(
     throw new DocxDownloadError(
       "Der Word-Download unterstützt kompakte Kopf- und Fussstreifen mit Vollfarben, ohne zusätzliche Kopf-/Fusszeilentexte und ohne verschobene Absender-/Empfängerblöcke.",
     );
-  if (
-    includes("cv") &&
-    hasExplicitSecondCvPage(source.cv) &&
-    (part !== "cv" || source.cv.design.useElements)
-  )
+  if (includes("cv") && source.cv.design.useElements && hasExplicitSecondCvPage(source.cv))
     throw new DocxDownloadError(CV_EXPLICIT_SECOND_PAGE_ERROR);
 }
 

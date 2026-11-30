@@ -307,7 +307,7 @@ test("Word availability shares the existing source-letter layout gate", () => {
   }
 });
 
-test("explicit second-page rubrics support standalone CV Word downloads", () => {
+test("explicit second-page rubrics support CV and dossier Word downloads", () => {
   const { source } = setup();
   const data = source.cv.data;
   const secondPage = { page: 2, positioning: "flow", width: "full" } as const;
@@ -318,11 +318,12 @@ test("explicit second-page rubrics support standalone CV Word downloads", () => 
   expect(() => assertAppDocxNextSource(source)).not.toThrow();
 
   data.hobbys = hobbies;
-  expect(() => assertAppDocxNextSource(source)).toThrow(/Seite 2.*PDF-Download/);
+  expect(() => assertAppDocxNextSource(source)).not.toThrow();
   for (const part of ["cover", "letter", "cv"] as const) {
     expect(() => assertAppDocxNextSource(source, part)).not.toThrow();
   }
   source.cv.design.useElements = true;
+  expect(() => assertAppDocxNextSource(source)).toThrow(/Seite 2.*PDF-Download/);
   expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/Seite 2.*PDF-Download/);
 
   data.sectionLayouts = {};
