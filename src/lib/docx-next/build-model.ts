@@ -947,7 +947,7 @@ export function buildDossierDocModel(
     const measuredMasonryColumns = readingRows
       ? capturedInteriorMetrics?.cvMasonryColumns
       : undefined;
-    if (measuredMasonryColumns?.length)
+    if (measuredMasonryColumns)
       cvSections.sort((a, b) => cvSectionLayout(data, a).page - cvSectionLayout(data, b).page);
     for (const key of cvSections) {
       let blocks: DocBlock[] = [],

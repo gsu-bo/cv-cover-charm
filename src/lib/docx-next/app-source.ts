@@ -45,6 +45,25 @@ export function docxDownloadErrorMessage(error: unknown): string {
     : "Die DOCX-Datei konnte mit diesen Einstellungen nicht erstellt werden. Bitte prüfe dein Dossier.";
 }
 
+function hasCvSectionContent(
+  data: DossierCvSource["data"],
+  key: ReturnType<typeof cvSectionOrder>[number],
+) {
+  if (key === "person") {
+    const { adresse, plzOrt, telefon, email } = data.person;
+    return (
+      [adresse, plzOrt, telefon, email].some((value) => value.trim()) ||
+      cvPersonalInfoRows(data.person).length > 0
+    );
+  }
+  if (isCustomSectionKey(key)) return !!customSectionForKey(data, key)?.entries.some(entryFilled);
+  if (data.hidden[key]) return false;
+  if (key === "schule" || key === "erfahrung") return data[key].some(entryFilled);
+  if (key === "sprachen") return data[key].some(({ name, niveau }) => name.trim() || niveau.trim());
+  if (key === "referenzen") return data[key].some(referenceHasContent);
+  return data[key].some((value) => value.trim());
+}
+
 /** Only populated blocks create explicit page assignments in the Word model. */
 export function hasExplicitSecondCvPage({
   data,
@@ -52,29 +71,37 @@ export function hasExplicitSecondCvPage({
   elements,
   elementStyles,
 }: DossierCvSource) {
-  const hasSecondPageRubric = cvSectionOrder(data).some((key) => {
-    if (cvSectionLayout(data, key).page !== 2) return false;
-    if (key === "person") {
-      const { adresse, plzOrt, telefon, email } = data.person;
-      return (
-        [adresse, plzOrt, telefon, email].some((value) => value.trim()) ||
-        cvPersonalInfoRows(data.person).length > 0
-      );
-    }
-    if (isCustomSectionKey(key)) return customSectionForKey(data, key)?.entries.some(entryFilled);
-    if (data.hidden[key]) return false;
-    if (key === "schule" || key === "erfahrung") return data[key].some(entryFilled);
-    if (key === "sprachen")
-      return data[key].some(({ name, niveau }) => name.trim() || niveau.trim());
-    if (key === "referenzen") return data[key].some(referenceHasContent);
-    return data[key].some((value) => value.trim());
-  });
+  const hasSecondPageRubric = cvSectionOrder(data).some(
+    (key) => cvSectionLayout(data, key).page === 2 && hasCvSectionContent(data, key),
+  );
   if (hasSecondPageRubric || !design.useElements) return hasSecondPageRubric;
   return elements.some((element) => {
     if (element.page !== 2 || elementStyles[element.id]?.hidden) return false;
     const kind = customKind(element);
     return kind === "shape" || !!element.src || (kind === "text" && !!element.text?.trim());
   });
+}
+
+function supportsClassicMasonry(source: DossierAppSnapshot): boolean {
+  const { data, design } = source.cv;
+  const order = cvSectionOrder(data);
+  const person = cvSectionLayout(data, "person");
+  if (
+    source.settings.cvLayout !== "classic" ||
+    design.useElements ||
+    order[0] !== "person" ||
+    person.page !== 1 ||
+    person.width !== "full" ||
+    person.packing !== "rows"
+  )
+    return false;
+  const layouts = order
+    .filter((key) => key === "person" || hasCvSectionContent(data, key))
+    .map((key) => cvSectionLayout(data, key));
+  return (
+    layouts.every((layout) => layout.positioning === "flow") &&
+    layouts.some((layout) => layout.width === "half" && layout.packing === "masonry")
+  );
 }
 
 /** The reviewed application composition, independently of the older URL-only trials. */
@@ -87,7 +114,8 @@ export function assertAppDocxNextSource(
     (includes("cover") && source.cover.template !== "modern") ||
     (includes("letter") && source.letter.design.template !== "modern") ||
     (includes("cv") &&
-      (source.cv.design.template !== "modern" || source.settings.cvLayout !== "sidebar"))
+      (source.cv.design.template !== "modern" ||
+        (source.settings.cvLayout !== "sidebar" && !supportsClassicMasonry(source))))
   )
     throw new DocxDownloadError(
       part === "cover"
@@ -95,8 +123,8 @@ export function assertAppDocxNextSource(
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlage «Modern»."
           : part === "cv"
-            ? "Der CV-Word-Download unterstützt momentan die Vorlage «Modern» mit seitlicher Spalte."
-            : "Der Word-Download unterstützt momentan die Vorlage «Modern» mit seitlicher Spalte im Lebenslauf.",
+            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken im klassischen Layout. Bitte verwende sonst den PDF-Download."
+            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken im klassischen Lebenslauf. Bitte verwende sonst den PDF-Download.",
     );
   if (
     (includes("cv") && source.cv.design.font !== "sans") ||

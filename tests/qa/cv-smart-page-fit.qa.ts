@@ -331,13 +331,38 @@ test("measured Masonry leaves the taller final rubric its own column", async ({ 
   });
 });
 
+async function loadClassicMasonryProject(page: Page, data: CvData) {
+  const input = {
+    ...approvedProject,
+    cv: {
+      ...approvedProject.cv,
+      data,
+      portableState: { ...approvedProject.cv.portableState, layout: "classic" },
+    },
+  };
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto(BASE_URL);
+  const reloaded = page.waitForEvent("domcontentloaded", { timeout: 20_000 });
+  await page.locator('input[type="file"][accept*="json"]').setInputFiles({
+    name: "masonry-word.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(input)),
+  });
+  await reloaded;
+  await page.goto(`${BASE_URL}/lebenslauf`);
+  await waitEditorReady(page);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('[role="status"][title="Automatisch gespeichert"]')).toBeVisible();
+}
+
 for (const secondPage of [false, true]) {
-  test(`classic Masonry Word preview matches measured columns on page ${secondPage ? 2 : 1}`, async ({
+  test(`classic Masonry DOCX download matches measured columns on page ${secondPage ? 2 : 1}`, async ({
     page,
   }) => {
     const data = unevenMasonryFixture(secondPage ? 2 : 1);
     data.sectionOrder = ["person", "custom:short-b", "custom:short-c", "custom:tall-a"];
     if (secondPage) {
+      data.person.foto = approvedProject.cv.data.person.foto;
       data.sectionOrder.splice(2, 0, "referenzen");
       data.sectionLayouts!.referenzen = {
         page: 1,
@@ -346,27 +371,7 @@ for (const secondPage of [false, true]) {
         positioning: "flow",
       };
     }
-    const input = {
-      ...approvedProject,
-      cv: {
-        ...approvedProject.cv,
-        data,
-        portableState: { ...approvedProject.cv.portableState, layout: "classic" },
-      },
-    };
-    page.on("dialog", (dialog) => dialog.accept());
-    await page.goto(BASE_URL);
-    const reloaded = page.waitForEvent("domcontentloaded", { timeout: 20_000 });
-    await page.locator('input[type="file"][accept*="json"]').setInputFiles({
-      name: "masonry-word.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(input)),
-    });
-    await reloaded;
-    await page.goto(`${BASE_URL}/lebenslauf`);
-    await waitEditorReady(page);
-    await page.evaluate(() => document.fonts.ready);
-    await expect(page.locator('[role="status"][title="Automatisch gespeichert"]')).toBeVisible();
+    await loadClassicMasonryProject(page, data);
     const before = await saved(page);
     const expected = [["custom:short-b", "custom:short-c"], ["custom:tall-a"]];
     const pageIndex = secondPage ? 1 : 0;
@@ -419,33 +424,23 @@ for (const secondPage of [false, true]) {
       await task.destroy();
     }
 
-    const result = await page.evaluate(async () => {
-      const exporter = "/src/lib/brief-docx-next-export.ts";
-      const renderer = "/src/lib/docx-next/renderer.ts";
-      const source = "/src/lib/docx-next/app-source.ts";
-      const { createSavedAuthoredCoverDocxNext } = await import(exporter);
-      const { renderDossierDocx } = await import(renderer);
-      const { savedAppDocxNextAvailability } = await import(source);
-      const { model } = await createSavedAuthoredCoverDocxNext("modern", true, {
-        inspectNativeInteriors: true,
-        cvContentComposition: "reading-rows",
-      });
-      const blob = await renderDossierDocx(model, { part: "cv", allowUnacceptedModelIssues: true });
-      return {
-        bytes: Array.from(new Uint8Array(await blob.arrayBuffer())),
-        productAvailability: savedAppDocxNextAvailability("cv"),
-      };
-    });
-    expect(result.productAvailability).toMatchObject({ available: false });
-    expect(result.productAvailability.reason).toContain("mit seitlicher Spalte");
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    const cvDownload = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "DOCX", exact: true }).click();
+    const path = `${directory}/word-masonry-page-${pageIndex + 1}.docx`;
+    await (await cvDownload).saveAs(path);
     expect(await saved(page)).toEqual(before);
-
-    const bytes = Uint8Array.from(result.bytes);
-    const entry = readZipEntries(bytes).find((item) => item.name === "word/document.xml");
+    const entry = readZipEntries(await readFile(path)).find(
+      (item) => item.name === "word/document.xml",
+    );
     const xml = new TextDecoder().decode(entry?.bytes);
     const pages = xml.split('<w:br w:type="page"/>');
     expect(pages).toHaveLength(secondPage ? 2 : 1);
-    if (secondPage) expect(pages[0]).toContain("Herr Thomas Weber");
+    if (secondPage) {
+      expect(pages[0]).toContain("Herr Thomas Weber");
+      expect(pages[0]).toContain('name="cv.person.photo"');
+      expect(pages[1]).not.toContain('name="cv.person.photo"');
+    }
     const table = pages[pageIndex].match(/<w:tc(?:>|\s)[\s\S]*?<\/w:tc>/g) ?? [];
     const columns = table
       .map((cell) =>
@@ -456,9 +451,47 @@ for (const secondPage of [false, true]) {
       )
       .filter((column) => column.length);
     expect(columns).toEqual(expected);
-    await writeFile(`${directory}/word-masonry-page-${pageIndex + 1}.docx`, bytes);
+    if (secondPage) {
+      await page.getByRole("button", { name: "Download", exact: true }).click();
+      const dossierDownload = page.waitForEvent("download");
+      await page.getByRole("menuitem", { name: "Dossier DOCX", exact: true }).click();
+      const dossierPath = `${directory}/dossier-masonry-page-2.docx`;
+      await (await dossierDownload).saveAs(dossierPath);
+      expect(await saved(page)).toEqual(before);
+      const part = readZipEntries(await readFile(dossierPath)).find(
+        (item) => item.name === "word/document.xml",
+      );
+      const [cover, letter, cv] = new TextDecoder().decode(part?.bytes).split("</w:sectPr>");
+      expect(cover).toContain('r:id="cover-header"');
+      expect(letter).toContain('w:val="letter.subject"');
+      expect(cv).toContain('name="cv.person.photo"');
+      expect(cv.split('<w:br w:type="page"/>')[1]).toContain("Ausführliches Projekt");
+    }
   });
 }
+
+test("classic Masonry spanning pages keeps the PDF fallback", async ({ page }) => {
+  const data = unevenMasonryFixture();
+  const tall = data.customSections![0];
+  tall.entries = Array.from({ length: 6 }, (_, i) => ({
+    ...tall.entries[0],
+    id: `tall-entry-${i}`,
+    titel: `Projektabschnitt ${i + 1}`,
+  }));
+  await loadClassicMasonryProject(page, data);
+  const preview = page.locator(documentRoots("cv").web).first();
+  await expect(preview.locator('[data-cv-page="1"] [data-cv-section-masonry]')).toBeVisible();
+  const before = await saved(page);
+
+  const menu = page.getByRole("menu");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await menu.getByRole("menuitem", { name: "DOCX", exact: true }).click();
+  await expect(menu.getByRole("alert")).toContainText(
+    "Bitte verwende für dieses Layout den PDF-Download.",
+  );
+  await expect(menu.getByRole("menuitem", { name: "PDF", exact: true })).toBeEnabled();
+  expect(await saved(page)).toEqual(before);
+});
 
 async function unchangedOnePage(
   page: Page,

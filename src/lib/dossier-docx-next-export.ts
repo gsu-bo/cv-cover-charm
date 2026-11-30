@@ -17,6 +17,7 @@ import {
 } from "./docx-next/app-source";
 import { prepareBriefFontProfile } from "./docx-next/brief-fonts.browser";
 import { captureCoverBadgeAdvances } from "./docx-next/cover-badges.browser";
+import { captureCvPersonalHeaderMetrics } from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
 import { captureInteriorTextMetrics } from "./docx-next-interior-metrics.browser";
 import { buildDossierDocModel } from "./docx-next/build-model";
@@ -26,7 +27,7 @@ import type { DossierAppSnapshot } from "./docx-next/source";
 import type { CoverTextMetrics } from "@/components/cover/text-metrics";
 import type { CvSidebarTextMetrics } from "./docx-next/cv-sidebar-text-metrics";
 import { composeLongCvSidebar } from "./docx-next/cv-sidebar-continuation";
-import type { InteriorTextMetrics } from "./docx-next/interior-metrics";
+import type { CvPersonalHeaderMetrics, InteriorTextMetrics } from "./docx-next/interior-metrics";
 
 export function buildAppDocxNextModel(
   source: DossierAppSnapshot,
@@ -34,6 +35,7 @@ export function buildAppDocxNextModel(
     cover?: CoverTextMetrics;
     sidebar?: CvSidebarTextMetrics;
     interior?: InteriorTextMetrics;
+    personal?: CvPersonalHeaderMetrics;
   },
   part?: DocumentPart["id"],
   options?: AppDocxNextOptions,
@@ -42,10 +44,14 @@ export function buildAppDocxNextModel(
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
   assertAppDocxNextSource(source, part);
-  const twoPageCv = includeCv && hasExplicitSecondCvPage(source.cv);
+  const classicCv = includeCv && source.settings.cvLayout === "classic";
+  const sidebarCv = includeCv && !classicCv;
+  const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
   if (includeCover && !measured.cover)
     throw new Error("DOCX Next: Titelblatt-Schriftmesswerte fehlen.");
-  if (includeCv && !measured.sidebar) throw new Error("DOCX Next: CV-Schriftmesswerte fehlen.");
+  if (sidebarCv && !measured.sidebar) throw new Error("DOCX Next: CV-Schriftmesswerte fehlen.");
+  if (classicCv && !measured.interior?.cvMasonryColumns)
+    throw new Error("DOCX Next: Gemessene Masonry-Spalten fehlen.");
   if ((includeLetter || includeCv) && !measured.interior)
     throw new Error("DOCX Next: Header-Schriftmesswerte fehlen.");
   const chrome =
@@ -57,7 +63,7 @@ export function buildAppDocxNextModel(
     ...(part ? { exportPart: part } : {}),
     coverComposition: "authored-frames",
     ...(includeCover ? { coverTextMetrics: measured.cover, coverBadgePlacement: "body" } : {}),
-    ...(includeCv
+    ...(sidebarCv
       ? {
           cvSidebarComposition: "shared-body-stories",
           cvSidebarTextMetrics: measured.sidebar,
@@ -65,12 +71,19 @@ export function buildAppDocxNextModel(
           ...(twoPageCv ? { cvTwoPage: true } : {}),
         }
       : {}),
+    ...(classicCv
+      ? {
+          cvContentComposition: "reading-rows",
+          cvContactComposition: "compact-grid",
+          ...(measured.personal ? { cvPersonalHeaderMetrics: measured.personal } : {}),
+        }
+      : {}),
     ...(includeLetter || includeCv ? { interiorTextMetrics: measured.interior } : {}),
     ...(compactChrome ? { compactChromeComposition: "source-bands" } : {}),
     chromeFirstPageIdentity: "distinct-stories",
     ...(includeLetter ? { letterFlowComposition: "source-lines" } : {}),
   });
-  if (chrome && includeCv && measured.sidebar?.longFlow && !twoPageCv) {
+  if (chrome && sidebarCv && measured.sidebar?.longFlow && !twoPageCv) {
     const composed = composeLongCvSidebar(model.cv, measured.sidebar.longFlow);
     if (
       !composed &&
@@ -85,7 +98,7 @@ export function buildAppDocxNextModel(
   // header-owned bands in the two-page CV composition and the development fallback.
   if (compactChrome && !options?.devCompactChromeInHeader) {
     if (includeLetter) model.letter.firstPageChromePaintOwner = "body";
-    if (includeCv && !twoPageCv) model.cv.firstPageChromePaintOwner = "body";
+    if (sidebarCv && !twoPageCv) model.cv.firstPageChromePaintOwner = "body";
   }
   // The renderer's diagnostic switch also covers unrelated experiments. This
   // application entry admits exactly the composition above, never all issues.
@@ -127,7 +140,9 @@ export async function createSavedDossierDocxNext(
   const includeCover = !part || part === "cover",
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
-  const twoPageCv = includeCv && hasExplicitSecondCvPage(source.cv);
+  const classicCv = includeCv && source.settings.cvLayout === "classic";
+  const sidebarCv = includeCv && !classicCv;
+  const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
   const blocks = includeCover
     ? normalizedCoverLabels(source.cover.blocks, source.cover.data.labelKontakt)
     : [];
@@ -195,20 +210,28 @@ export async function createSavedDossierDocxNext(
     const interior =
       includeLetter || includeCv
         ? await captureInteriorTextMetrics(source, fonts.profile, {
-            headersOnly: true,
+            ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
             ...(part === "cv" || part === "letter" ? { scope: part } : {}),
           })
         : undefined;
-    const sidebar = includeCv
+    const sidebar = sidebarCv
       ? await captureCvSidebarTextMetrics(source, fonts.profile, twoPageCv)
+      : undefined;
+    const personal = classicCv
+      ? await captureCvPersonalHeaderMetrics(source, fonts.profile)
       : undefined;
     unchanged();
     fonts.verify();
-    const model = buildAppDocxNextModel(source, { cover, interior, sidebar }, part, options);
+    const model = buildAppDocxNextModel(
+      source,
+      { cover, interior, sidebar, personal },
+      part,
+      options,
+    );
     const blob = await renderDossierDocx(model, {
       part,
       allowUnacceptedModelIssues: true,
-      ...(includeCv && !twoPageCv ? { cvPhotoCropFallback: true } : {}),
+      ...(sidebarCv && !twoPageCv ? { cvPhotoCropFallback: true } : {}),
       onDecorationFailure: () => {
         throw new DocxDownloadError(
           `Ein Gestaltungselement konnte nicht erstellt werden. Bitte versuche den Download erneut.`,

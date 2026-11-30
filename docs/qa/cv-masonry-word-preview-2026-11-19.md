@@ -20,7 +20,7 @@ den gespeicherten Entwurf vor und nach den Exporten.
 
 Die Nachweise entstehen in `artifacts/smart-fit-29okt/` als
 `pdf-masonry-page-{1,2}.pdf` und `word-masonry-page-{1,2}.docx`. Reproduziert
-werden sie mit dem Filter `classic Masonry Word preview` in der
+werden sie mit dem Filter `classic Masonry DOCX download` in der
 [Smart-Fit-Suite](../../tests/qa/playwright.smart-fit.config.ts).
 LibreOffice Writer Dev 26.8.0.0.alpha0 wurde für Seitenzahl, Textvollständigkeit
 und visuelle Spaltenlage eingesetzt.
@@ -29,6 +29,14 @@ Lokal bestanden 30 Smart-Fit-, 16 Zweiseiten- und 13 Einseiten-Browserfälle
 sowie 1’549 Unit-Tests. Die beiden neuen Fälle bestanden auch mit Download und
 Textkoordinatenprüfung der App-PDFs.
 
-Offen sind der Abgleich in Microsoft Word Desktop und die Produktfreigabe
-für Classic. Der reguläre Word-Download unterstützt Modern-CVs mit seitlicher
-Spalte.
+## Regulärer Download
+
+Der reguläre Download auf `dev` übernimmt gemessene Classic-Masonry-Spalten
+für Modern mit Sans. Die Browserprüfung lädt den einzelnen CV und das
+Gesamtdossier über das Editor-Menü herunter. Die drei Dateien behalten beim
+Bearbeiten, Speichern und Wiederöffnen in LibreOffice ihre Seitenzahl,
+Spalten und Inhalte. Der zweiseitige CV behält das Foto und die Referenz
+auf der ersten CV-Seite.
+
+Bei frei platzierten Rubriken und bei Masonry-Gruppen, deren Aufteilung auf
+Druckseiten vom DOCX-Modell abweicht, bietet die App den PDF-Download an.

@@ -19,7 +19,9 @@ import { effectiveDossierHeaderModeForOptions } from "./dossier-chrome";
 import { resolveCvRubricOptions } from "@/components/cv/citrus-rubric";
 import { cvContentBox, cvFrameFor } from "@/components/cv/archetype";
 import { letterPageGeometry } from "@/components/letter/layout-system";
+import { cvSectionLayout, cvSectionOrder } from "@/components/cv/types";
 import { briefFontTextSupported } from "./docx-next/brief-fonts.browser";
+import { DocxDownloadError } from "./docx-next/download-error";
 
 const mm = (px: number) => (px * 25.4) / 96;
 const rgb = (value: string) => {
@@ -37,7 +39,7 @@ const rgb = (value: string) => {
 export async function captureInteriorTextMetrics(
   source: DossierAppSnapshot,
   profile: string,
-  capture: { headersOnly?: true; scope?: "cv" | "letter"; cvMasonry?: true } = {},
+  capture: { headersOnly?: true; scope?: "cv" | "letter"; cvMasonry?: true | "whole-pages" } = {},
 ): Promise<InteriorTextMetrics> {
   if (
     (!capture.scope && source.cover.template !== "modern") ||
@@ -413,21 +415,43 @@ export async function captureInteriorTextMetrics(
       );
       result.cvFlowScale = cvReadingFlowZoom(host);
       if (capture.cvMasonry) {
+        const columns = (group: Element): [string[], string[]] => {
+          if (group.getAttribute("data-cv-masonry-measured") !== "true")
+            throw Error("DOCX Next: Die Masonry-Spalten sind noch nicht gemessen.");
+          const sections = (column: number) =>
+            Array.from(
+              group.querySelectorAll<HTMLElement>(
+                `[data-cv-masonry-column="${column}"] [data-cv-rubric]`,
+              ),
+              (rubric) => `cv.section.${rubric.dataset.cvRubric}`,
+            );
+          return [sections(1), sections(2)];
+        };
         result.cvMasonryColumns = Array.from(
           host.querySelectorAll("[data-cv-measure-page] [data-cv-section-masonry]"),
-          (group) => {
-            if (group.getAttribute("data-cv-masonry-measured") !== "true")
-              throw Error("DOCX Next: Die Masonry-Spalten sind noch nicht gemessen.");
-            const sections = (column: number) =>
-              Array.from(
-                group.querySelectorAll<HTMLElement>(
-                  `[data-cv-masonry-column="${column}"] [data-cv-rubric]`,
-                ),
-                (rubric) => `cv.section.${rubric.dataset.cvRubric}`,
-              );
-            return [sections(1), sections(2)];
-          },
+          columns,
         );
+        if (capture.cvMasonry === "whole-pages") {
+          const { data } = source.cv;
+          const authoredPages = new Map(
+            cvSectionOrder(data).map((key) => [
+              `cv.section.${key}`,
+              cvSectionLayout(data, key).page,
+            ]),
+          );
+          const groups = host.querySelectorAll("[data-cv-page] [data-cv-section-masonry]");
+          const rendered = Array.from(groups, (group) => {
+            const page = Number(group.closest("[data-cv-page]")?.getAttribute("data-cv-page")) + 1;
+            return JSON.stringify([page, columns(group)]);
+          }).sort();
+          const expected = result.cvMasonryColumns
+            .map((group) => JSON.stringify([authoredPages.get(group.flat()[0]), group]))
+            .sort();
+          if (JSON.stringify(rendered) !== JSON.stringify(expected))
+            throw new DocxDownloadError(
+              "Die Masonry-Rubriken verteilen sich über mehrere Seiten. Bitte verwende für dieses Layout den PDF-Download.",
+            );
+        }
       }
       if (hasPills) result.rubrics = {};
       for (const el of hasPills
