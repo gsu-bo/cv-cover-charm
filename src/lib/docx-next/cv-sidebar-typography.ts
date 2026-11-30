@@ -16,6 +16,7 @@ import { cvFrameFor, cvSurface } from "@/components/cv/archetype";
 import { MODERN_SHEET_CIRCLE } from "@/components/dossier/sheet-geometry";
 import { datedFlowAfterMm, NATIVE_BOUNDARY_HEIGHT_MM } from "./flow-boundaries";
 import { compositeTextColor } from "./colors";
+import { CV_MAIN_RUBRIC_COLUMN_GAP_MM } from "./cv-half-width-row";
 import { imageZoneExtent } from "./image-zone";
 import {
   DEFAULT_DOSSIER_CHROME_STATE,
@@ -258,6 +259,8 @@ export function applyCvSidebarTypography(
   function visit(block: DocBlock, widthMm: number): void {
     if (block.kind === "paragraph") paragraph(block, widthMm);
     else if (block.kind === "section") {
+      if (metrics.fieldPages && block.placement === "main" && block.width === "half")
+        widthMm = (widthMm - CV_MAIN_RUBRIC_COLUMN_GAP_MM) / 2;
       if (block.heading) paragraph(block.heading, widthMm);
       block.blocks.forEach((b) => visit(b, widthMm - (block.contentIndentMm ?? 0)));
     } else if (block.kind === "entry" || block.kind === "group") {

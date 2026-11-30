@@ -469,21 +469,28 @@ for (const { label, mirrored, width, long } of [
   });
 }
 
-for (const [mirrored, withOverflow] of [
-  [false, false],
-  [true, false],
-  [false, true],
+for (const { mirrored, withOverflow, main } of [
+  { mirrored: false, withOverflow: false, main: false },
+  { mirrored: true, withOverflow: false, main: false },
+  { mirrored: false, withOverflow: true, main: false },
+  { mirrored: false, withOverflow: false, main: true },
+  { mirrored: true, withOverflow: false, main: true },
 ] as const) {
   const side = mirrored ? "right" : "left";
-  const label = withOverflow ? "left after flowing languages" : side;
-  test(`two-page Word preview: paired rubrics fit in the ${label} sidebar on page two`, async ({
+  const area = main ? `main area with ${side} sidebar` : `${side} sidebar`;
+  const label = withOverflow ? `${area} after flowing languages` : area;
+  test(`two-page Word preview: paired rubrics fit in the ${label} on page two`, async ({
     page,
   }, info) => {
     const input = structuredClone(approvedProject);
     input.cv.portableState.infoPosition = mirrored ? "mirrored" : "standard";
     input.cv.portableState.mirrored = mirrored;
-    const half = { page: 2, width: "half", positioning: "flow", packing: "rows" } as const;
+    // A saved Classic packing preference is dormant in the Modern sidebar layout.
+    const packing = main && mirrored ? "masonry" : "rows";
+    const half = { page: 2, width: "half", positioning: "flow", packing } as const;
     input.cv.data.sectionLayouts = { hobbys: half, staerken: half };
+    if (main)
+      Object.assign(input.cv.portableState.placements, { hobbys: "main", staerken: "main" });
     input.cv.data.hobbys = ["Volleyball", "Fotografie"];
     input.cv.data.staerken = ["Teamarbeit", "Zuverlässigkeit"];
     if (withOverflow) {
@@ -501,9 +508,17 @@ for (const [mirrored, withOverflow] of [
     await loadWordProject(page, input);
     await checkedOutput(page);
     const preview = page.locator(documentRoots("cv").web);
-    const rail = preview.locator(`[data-cv-page="1"] [data-cv-sidebar-side="${side}"]`);
-    const left = await rail.locator('[data-cv-fit-section="hobbys"]').boundingBox();
-    const right = await rail.locator('[data-cv-fit-section="staerken"]').boundingBox();
+    const rail = preview
+      .locator('[data-cv-page="1"]')
+      .locator(main ? "[data-cv-main]" : `[data-cv-sidebar-side="${side}"]`);
+    const section = main ? "data-cv-rubric" : "data-cv-fit-section";
+    if (packing === "masonry")
+      await expect(rail.locator('[data-cv-rubric="hobbys"]')).toHaveAttribute(
+        "data-cv-section-packing",
+        "rows",
+      );
+    const left = await rail.locator(`[${section}="hobbys"]`).boundingBox();
+    const right = await rail.locator(`[${section}="staerken"]`).boundingBox();
     expect(left).toBeTruthy();
     expect(right).toBeTruthy();
     expect(left!.x + left!.width).toBeLessThan(right!.x);
@@ -517,6 +532,7 @@ for (const [mirrored, withOverflow] of [
     await expect(preview.locator('[data-cv-page="0"]')).not.toContainText("Teamarbeit");
 
     const saved = (await snapshot(page)).saved;
+    expect(saved.data.sectionLayouts.hobbys.packing).toBe(packing);
     const downloading = page.waitForEvent("download");
     await page.evaluate(async () => {
       const exporter = "/src/lib/dossier-docx-next-export.ts";
@@ -527,7 +543,9 @@ for (const [mirrored, withOverflow] of [
       });
     });
     const download = await downloading;
-    const filename = info.outputPath(`paired-sidebar-${withOverflow ? "overflow" : side}.docx`);
+    const filename = info.outputPath(
+      `paired-${main ? "main" : "sidebar"}-${withOverflow ? "overflow" : side}.docx`,
+    );
     await download.saveAs(filename);
     expect((await snapshot(page)).saved).toEqual(saved);
     const part = readZipEntries(await readFile(filename)).find(
@@ -547,6 +565,10 @@ for (const [mirrored, withOverflow] of [
       expect(pages[1].indexOf("Prüfsprache 18")).toBeLessThan(pages[1].indexOf(caption));
     }
     const pair = pages[1].split(caption)[1].split("</w:tbl>")[0];
+    const grid = [...pair.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map(([, width]) => Number(width));
+    expect(grid).toHaveLength(3);
+    expect(Math.abs(grid[0] - grid[2])).toBeLessThanOrEqual(1);
+    expect(Math.abs(grid[1] - Math.round(((main ? 6 : 2.2) * 1440) / 25.4))).toBeLessThanOrEqual(1);
     const cells = pair.split("</w:tc>");
     expect(cells[0]).toContain("Volleyball");
     expect(cells[0]).toContain("Fotografie");

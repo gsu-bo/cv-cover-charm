@@ -51,9 +51,8 @@ export function composeTwoPageCvSidebar(
       if (!block.blocks.length) return fail();
       const secondPage = block.startPage === 2 ? assignedSecondPage : pages[1];
       if (block.width === "half") {
-        // The sidebar pairs adjacent half-width rubrics. Main-column masonry
-        // and a half-width rubric crossing pages need their own composition.
-        if (block.placement !== "side" || pageFor(block) !== block.startPage) return fail();
+        // A paired rubric stays whole on the authored page.
+        if (pageFor(block) !== block.startPage) return fail();
         const page = block.startPage === 2 ? secondPage : pages[0];
         page.push({ ...block, startPage: 1 });
         continue;
