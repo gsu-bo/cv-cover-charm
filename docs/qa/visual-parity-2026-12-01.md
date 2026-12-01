@@ -1,0 +1,42 @@
+# Web, PDF und DOCX im Vorlagenvergleich
+
+01.12.2026 · [#227](https://github.com/modebrecht/cv-cover-charm/issues/227) ·
+geprüfter Produktstand `19f3a1c78f3925e1fe9ec2a09375f47925f18261` auf `dev`.
+
+- **Web/PDF PASS:** 39 von 39 Browserfällen und 117 Seitenpaare. Sichtbarer
+  Text und gemessene Schrift stimmen in Web und kanonischer PDF-Vorlage
+  überein. Die Positions- und Grössentoleranz pro gemessenem Element
+  beträgt 0,3 mm. Der echte PDF-Download enthält je drei Seiten. Der
+  RGB-SSIM der Rasterbilder liegt im Mittel bei 0,993, im Minimum bei 0,975.
+- **DOCX PARTIAL:** Ein regulärer Download (Modern) und 38 erwartete Sperren
+  im Dossiermenü. Die drei internen Exporte umfassen Brief als Dossier
+  sowie Kolumne und Studio 3 als einzelne CV-Seiten. Alle vier Pakete
+  öffnen in LibreOffice 25.8.7.3 (LibreOfficeKit) und ergeben zusammen acht
+  Vergleichsseiten. Die übrigen 109 Seiten haben in diesem Lauf keinen
+  DOCX-Vergleich. Die Galerie verwendet kurze Referenzen mit Testfoto.
+  Die DOCX-Fälle verwenden Sans. Kolumne und Studio 3 haben die Sidebar
+  rechts. Mehrseitige CVs und Speicherzyklen sind separate Prüffälle.
+
+| DOCX-Fall | PDF/DOCX RGB-SSIM | Sichtbarer Befund im Writer-Render |
+| --- | ---: | --- |
+| Modern, regulär | 0,942 / 0,862 / 0,797 | Die früher fehlende Sidebar-Fläche ist vorhanden. Bei x = 10,5 mm und y = 207,9 mm liegt sie bei RGB 248/239/240, gegenüber 245/239/239 im PDF. Die CV-Referenz beginnt 3,6 mm tiefer. |
+| Brief, interne Dossier-Vorschau | 0,930 / 0,721 / 0,570 | Kopf- und Fussbänder fehlen auf Brief und CV. In beiden Teilen erscheint unten der Name als Textfusszeile. Die Anrede beginnt 8,8 mm tiefer, die Grusszeile 12,9 mm und die CV-Referenz 18,2 mm. |
+| Kolumne, interne CV-Vorschau | 0,840 | Foto, rechte Sidebar und Inhalt sind sichtbar. Die linken Querbänder sind kürzer und heller als im App-PDF. |
+| Studio 3, interne CV-Vorschau | 0,791 | Foto und rechte Sidebar sind sichtbar. Oben erscheint ein durchgehender dunkler Balken anstelle der hellen Eckfläche. Die Kontaktadresse beginnt 1,7 mm tiefer. |
+
+Die SSIM-Werte für Dossiers folgen der Reihenfolge Titelblatt, Anschreiben,
+Lebenslauf. Sie messen Rasterähnlichkeit. Die vertikalen Abstände stammen aus
+den PDF-Textrechtecken. Der kurze Studio-3-Fall ergänzt die frühere
+Cabin-Abnahme des dreiseitigen CVs in Word Desktop.
+
+[Messwerte aller 117 Seiten](visual-parity-2026-12-01/metrics.csv) ·
+[Brief und CV im direkten Vergleich](visual-parity-2026-12-01/brief-chrome.webp) ·
+[Historischer Lauf und Reproduktion](../../History/CVCC-227-GALLERY-2026-11-19/README.md)
+
+Für die Reproduktion auf dem geprüften Commit den Modus `gallery` im Workflow
+`Dossier Visual Parity` wählen oder die verlinkten lokalen Befehle verwenden.
+Der Browserlauf nutzte Playwright 1.56.1 und Chromium 141. Für die stabilen
+Writer-Renderings wurde die bereits im Projekt gepinnte 25.8.7.3-Laufzeit mit
+dem [LibreOfficeKit-Adapter](../../scripts/docx-next-lo-kit-setup.py) verwendet.
+Die nächste gezielte Layoutprüfung in [#201](https://github.com/modebrecht/cv-cover-charm/issues/201)
+betrifft die kompakten Brief-Bänder und die überzählige Textfusszeile.
