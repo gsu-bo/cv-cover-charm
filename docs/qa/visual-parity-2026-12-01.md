@@ -122,3 +122,30 @@ und dieselben 33 nach dem Speichern. Das ist kein neuer Regressionsbefund
 und kein Nachweis für Word Desktop oder die gepinnte Writer-Version.
 
 [LibreOffice- und Word-Befunde zu Bildern und Feldkennungen separat](docx-writer-word-compatibility.md).
+
+## Brief: Fotoausschnitt nach Writer-Save/Reopen
+
+Mit LibreOffice 25.8.7.3 (TDF-Build `30742500f2d3eb4366ac312fa33d3dcabdb3eba5`,
+LibreOfficeKit) war der rundeckige, frei platzierte Standard-Fotorahmen
+beim ersten Öffnen korrekt. Nach Speichern und Wiederöffnen fehlte der
+gelbe untere Bereich des synthetischen Testfotos. Writer hatte den
+nativen Bildausschnitt als stark gestreckte Formfüllung wieder gespeichert.
+Der Fehler trat trotz unveränderter 80 Feldkennungen und drei Seiten auf.
+
+Die interne Brief-Vorschau nutzt dafür den vorhandenen Formfüllungs-Fallback,
+wenn der berechnete Ausschnitt dafür geeignet ist. Native Bildvariante,
+Anker, Ausmasse und Original-Bildbeziehung bleiben unverändert; es wird
+keine zugeschnittene zweite Bitmap erzeugt. Der normale Download bleibt
+gesperrt, andere Vorlagen und Foto-Platzierungen bleiben unverändert.
+
+Der neue Browser-zu-Writer-Test schlägt ohne Korrektur am unteren
+Farbmesspunkt im wieder geöffneten PDF fehl. Mit Korrektur bestehen
+das kurze und das lange Dossier in genau demselben TDF-Build: drei bzw.
+sechs Seiten, 80 bzw. 164 identische Feldkennungen und alle Marker
+bleiben erhalten; alle drei Farbmesspunkte stimmen vor und nach dem
+Speichern. Die Prüfung ist keine Word-Desktop-Freigabe.
+
+```sh
+CV_QA_LO_KIT=/path/to/runtime/lo-kit \
+  npx playwright test --config tests/qa/playwright.brief-docx-roundtrip.config.ts
+```

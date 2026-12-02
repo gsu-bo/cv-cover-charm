@@ -283,6 +283,7 @@ export async function createSavedAuthoredCoverDocxNext(
     validateBriefIntegrationModel(model, template);
     const blob = await renderDossierDocx(model, {
       allowUnacceptedModelIssues: true,
+      ...(template === "brief" ? { cvPhotoCropFallback: "brief-preview" as const } : {}),
       onDecorationFailure: (id) => {
         throw new Error(
           `Brief DOCX Next: Gestaltungselement «${id}» konnte nicht erstellt werden.`,
