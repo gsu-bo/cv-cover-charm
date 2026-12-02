@@ -1,5 +1,10 @@
 import { cvPalette } from "@/components/cv/palette";
 
+export const BRIEF_CHROME_COLORS = {
+  header: "#111111",
+  footer: "#4b5563",
+} as const;
+
 function normalizedHex(value: string | null | undefined): string | null {
   if (!value) return null;
   const color = value.trim().toLowerCase();

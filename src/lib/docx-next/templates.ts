@@ -1,3 +1,5 @@
+import { BRIEF_CHROME_COLORS } from "@/lib/dossier-chrome-colors";
+import type { SourceCompactBandPolicy } from "./compact-chrome";
 import type { Alignment, PageMargins } from "./model";
 
 /** Page-width-relative nonsemantic geometry; absent height follows its chrome band. */
@@ -94,7 +96,7 @@ export type TemplateDefinition = {
   };
   chrome: {
     /** Opt-in native paint for the source's empty compact header/footer bands. */
-    sourceCompactBands?: { footerOpacity: number };
+    sourceCompactBands?: SourceCompactBandPolicy;
     /** Readable native footer ink on descriptor-owned footer artwork. Explicit text colors win. */
     footerSurfaceSlot?: string;
     headerDistanceMm: number;
@@ -163,7 +165,15 @@ export const BRIEF: TemplateDefinition = {
     photoWidthMm: 40,
   },
   letter: { paragraphSpaceMm: 3, lineHeight: 1.2, recipientGapMm: 12, fontSource: "standalone" },
-  chrome: { headerDistanceMm: 16, footerDistanceMm: 12 },
+  chrome: {
+    headerDistanceMm: 16,
+    footerDistanceMm: 12,
+    sourceCompactBands: {
+      footerOpacity: 1,
+      defaultColors: BRIEF_CHROME_COLORS,
+      preserveUnsupportedChrome: true,
+    },
+  },
   cv: { sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3 },
   artwork: [],
 };

@@ -5,9 +5,17 @@ import {
   type DossierChromeOptions,
 } from "@/lib/dossier-chrome";
 import type { DossierChromeDocumentContent } from "@/lib/dossier-chrome-content";
+import { automaticBorderColor } from "@/lib/dossier-chrome-colors";
+import { cvPalette } from "@/components/cv/palette";
 import type { DocumentPart } from "./model";
 import { color } from "./colors";
 import { applyCvPaintedFooterReserve } from "./cv-painted-footer";
+
+export type SourceCompactBandPolicy = {
+  footerOpacity: number;
+  defaultColors?: { header: string; footer: string };
+  preserveUnsupportedChrome?: true;
+};
 
 /** Source-owned decorative bands. Word story distances never enlarge their paint.
  * Empty compact Web chrome has no implicit name. CV uses the shared band reserve.
@@ -17,8 +25,13 @@ export function composeSourceCompactBands(
   part: DocumentPart,
   options: DossierChromeOptions,
   content: DossierChromeDocumentContent,
-  policy: { footerOpacity: number },
+  policy: SourceCompactBandPolicy,
 ) {
+  const headerColor = options.headerBackgroundColor ?? policy.defaultColors?.header;
+  const footerColor = options.footerBackgroundColor ?? policy.defaultColors?.footer;
+  const incompatible = (reason: string) => {
+    if (!policy.preserveUnsupportedChrome) throw Error(`DOCX Next compact chrome: ${reason}`);
+  };
   if (
     options.headerMode !== "compact" ||
     effectiveDossierHeaderModeForOptions(options, 1) !== "compact" ||
@@ -26,11 +39,11 @@ export function composeSourceCompactBands(
     Object.values(content).some((text) => text?.trim()) ||
     options.headerGradientColor ||
     options.footerGradientColor ||
-    !options.headerBackgroundColor ||
-    !options.footerBackgroundColor
+    !headerColor ||
+    !footerColor
   )
-    throw Error(
-      "DOCX Next compact chrome: Dieser Modern-Test unterstützt nur leere kompakte Kopf- und Fussstreifen ohne Verlauf. Benutzertexte und andere Modi benötigen eine eigene Layoutprüfung.",
+    return incompatible(
+      "Leere kompakte Kopf- und Fussstreifen benötigen eine Vollfarbe. Benutzertexte und andere Modi benötigen eine eigene Layoutprüfung.",
     );
   if (
     !Number.isFinite(policy.footerOpacity) ||
@@ -51,17 +64,13 @@ export function composeSourceCompactBands(
     border < 0 ||
     border > Math.min(headerHeight, footerHeight)
   )
-    throw Error(
-      "DOCX Next compact chrome: Streifen und Trennlinien überschreiten die unterstützte Geometrie.",
-    );
+    return incompatible("Streifen und Trennlinien überschreiten die unterstützte Geometrie.");
 
   // Retain the renderer's existing empty header carrier: it owns page paint.
   // Replacing it with the renderer's exact-height empty story changes import
   // ordering of opaque page paper in supplementary Writer rendering.
   if ([...part.header, ...(part.firstHeader ?? [])].some((p) => p.runs.some((r) => r.text.trim())))
-    throw Error(
-      "DOCX Next compact chrome: Nichtleere Kopfzeile benötigt eine eigene Layoutprüfung.",
-    );
+    return incompatible("Nichtleere Kopfzeile benötigt eine eigene Layoutprüfung.");
   part.footer = [];
   applyCvPaintedFooterReserve(part, options);
   // Word PDF output can scale separately anchored shallow paint differently
@@ -95,17 +104,29 @@ export function composeSourceCompactBands(
   };
   // CSS border-box edges replace the surface in their strip; avoid double alpha.
   if (headerHeight > border)
-    paint("header", 0, headerHeight - border, color(options.headerBackgroundColor, "FFFFFF"), 1);
+    paint("header", 0, headerHeight - border, color(headerColor, "FFFFFF"), 1);
   if (footerHeight > border)
     paint(
       "footer",
       part.page.heightMm - footerHeight + border,
       footerHeight - border,
-      color(options.footerBackgroundColor, "FFFFFF"),
+      color(footerColor, "FFFFFF"),
       policy.footerOpacity,
     );
   if (border) {
-    const edge = color(options.borderColor, "000000");
+    const colors = options.resolvedPalette?.colors ?? {};
+    const edge = color(
+      options.borderColor ??
+        automaticBorderColor({
+          colors,
+          palette: cvPalette(colors),
+          headerBackground: headerColor,
+          footerBackground: footerColor,
+          headerGradient: null,
+          footerGradient: null,
+        }),
+      "000000",
+    );
     paint("header-edge", headerHeight - border, border, edge, 1);
     paint("footer-edge", part.page.heightMm - footerHeight, border, edge, policy.footerOpacity);
   }

@@ -40,3 +40,29 @@ Writer-Renderings wurde die bereits im Projekt gepinnte 25.8.7.3-Laufzeit mit
 dem [LibreOfficeKit-Adapter](../../scripts/docx-next-lo-kit-setup.py) verwendet.
 Die nächste gezielte Layoutprüfung in [#201](https://github.com/modebrecht/cv-cover-charm/issues/201)
 betrifft die kompakten Brief-Bänder und die überzählige Textfusszeile.
+
+## Brief: kompakte Bänder korrigiert am 02.12.2026
+
+Die interne Vorschau zeichnet die einfarbigen kompakten Kopf- und
+Fussbänder von Anschreiben und CV aus den gespeicherten Einstellungen.
+Sie verwendet dieselben Brief-Standardfarben wie Web/PDF und entfernt
+die automatisch eingefügte Namenszeile aus dem leeren kompakten Footer.
+Der Test mit deaktivierter Synchronisation bestätigt, dass eine
+eigene Kopfbandfarbe und Fussbandhöhe im CV übernommen werden und der
+individuelle Fusszeilentext im Anschreiben erhalten bleibt.
+
+| Prüfung | Ergebnis in LibreOffice 25.8.7.3 |
+| --- | --- |
+| Kurze Galerie-Referenz | Drei Seiten. Die Bandfarben an der Messstelle stimmen mit dem App-PDF überein (RGB 17/17/17 oben und 76/85/100 unten). |
+| Zwei Textänderungen, Speichern und Wiederöffnen | Drei Seiten. «Neues entwickle» im Anschreiben und «Schnupperlehre Netzwerke» im CV sind gespeichert. Die Bandpixel an der Messlinie bleiben gleich, die Fotos bleiben erhalten und «Herr Thomas Weber» steht weiterhin im CV. |
+| Langes Dossier, Speichern und Wiederöffnen | Sieben Seiten, davon drei Anschreiben- und drei CV-Seiten. Alle 15 Briefabsätze und 17 Praxisstationen bleiben vorhanden. Alle sechs Innenseiten tragen beide Bänder. |
+
+Die kurze Vorlage stammt aus dem Galerie-Browserfall `reference 1/39 brief`.
+Für den langen Fall wurden derselben Galerie-Referenz 15 nummerierte
+Absätze und 17 nummerierte Praktikumseinträge gegeben. Das Speichern und
+Wiederöffnen lief über die gepinnte Writer-Laufzeit. Vorher und nachher
+wurden die Seitenzahl, der Inhalt und die Bandpixel bei x = 9 mm und
+y = 2/295 mm geprüft. Die unterschiedlichen Sans-Schriftmetriken und
+Textabstände im Brief bleiben eine separate Layoutfrage in #227. Der
+reguläre Brief-DOCX-Export ist weiterhin gesperrt. Der reguläre
+Modern-Galeriefall hat den separaten Kontrolllauf bestanden.

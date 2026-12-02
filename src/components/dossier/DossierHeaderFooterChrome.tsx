@@ -16,7 +16,7 @@ import type { DossierChromeDocumentContent } from "@/lib/dossier-chrome-content"
 import { resolveTemplateChromeOptions } from "@/lib/template-chrome";
 import { pdfChromeTextContract, type PdfChromeTextField } from "@/lib/pdf-chrome-text-contract";
 import { dossierChromeFieldId } from "@/lib/dossier-semantic-fields";
-import { automaticBorderColor } from "@/lib/dossier-chrome-colors";
+import { automaticBorderColor, BRIEF_CHROME_COLORS } from "@/lib/dossier-chrome-colors";
 import "./chrome-policy.css";
 import "./chrome-template-surfaces.css";
 
@@ -135,11 +135,11 @@ export function DossierHeaderFooterChrome({
   const sourcePalette = cvPalette(colors);
   const primary =
     paletteTemplate === "brief"
-      ? "#111111"
+      ? BRIEF_CHROME_COLORS.header
       : (colors.primary ?? colors.accent ?? colors.secondary ?? sourcePalette.accent);
   const secondary =
     paletteTemplate === "brief"
-      ? "#4b5563"
+      ? BRIEF_CHROME_COLORS.footer
       : (colors.accent ?? colors.secondary ?? sourcePalette.accent);
   const headerBackground = headerVisualOptions.headerBackgroundColor ?? primary;
   const footerBackground = visualOptions.footerBackgroundColor ?? secondary;

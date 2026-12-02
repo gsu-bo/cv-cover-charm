@@ -271,14 +271,9 @@ export async function createSavedAuthoredCoverDocxNext(
       ...(candidate.coverBadgeComposition
         ? { coverBadgeComposition: candidate.coverBadgeComposition }
         : {}),
-      ...(template === "modern"
-        ? {
-            // Audit the existing contact-header composition explicitly; the
-            // visually reviewed Modern path continues rejecting these modes.
-            ...(contactHeaderAudit ? {} : { compactChromeComposition: "source-bands" as const }),
-            coverBadgePlacement: "body" as const,
-          }
-        : {}),
+      // Keep the separate Modern contact-header audit on its measured path.
+      ...(contactHeaderAudit ? {} : { compactChromeComposition: "source-bands" as const }),
+      ...(template === "modern" ? { coverBadgePlacement: "body" as const } : {}),
     });
     validateBriefIntegrationModel(model, template);
     const blob = await renderDossierDocx(model, {
