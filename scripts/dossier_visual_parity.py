@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean
@@ -194,37 +195,49 @@ def rasterize_pdf(
     finally:
         document.close()
 
-def convert_all_docx_to_pdf(cases: list[TemplateCase], out_dir: Path) -> dict[str, Path]:
+def convert_all_docx_to_pdf(
+    cases: list[TemplateCase], out_dir: Path, libreofficekit: Path | None = None,
+) -> dict[str, Path]:
     files = {case.base: path for case in cases if (path := case.docx_path) is not None}
     if not files:
         return {}
-    require_command("libreoffice")
+    if libreofficekit is None:
+        require_command("libreoffice")
     out_dir.mkdir(parents=True, exist_ok=True)
-    profile = out_dir / "lo-profile"
-    profile_uri = profile.resolve().as_uri()
     for path in files.values():
         (out_dir / f"{path.stem}.pdf").unlink(missing_ok=True)
 
-    try:
-        run(
-            [
-                "libreoffice",
-                "--headless",
-                "--nologo",
-                "--nodefault",
-                "--nolockcheck",
-                "--nofirststartwizard",
-                f"-env:UserInstallation={profile_uri}",
-                "--convert-to",
-                "pdf",
-                "--outdir",
-                str(out_dir),
-                *[str(path) for path in files.values()],
-            ],
-            timeout=600,
-        )
-    finally:
-        shutil.rmtree(profile, ignore_errors=True)
+    with TemporaryDirectory(prefix="cvcc-parity-") as profile:
+        if libreofficekit is None:
+            run(
+                [
+                    "libreoffice",
+                    "--headless",
+                    "--nologo",
+                    "--nodefault",
+                    "--nolockcheck",
+                    "--nofirststartwizard",
+                    f"-env:UserInstallation={Path(profile).as_uri()}",
+                    "--convert-to",
+                    "pdf",
+                    "--outdir",
+                    str(out_dir),
+                    *[str(path) for path in files.values()],
+                ],
+                timeout=600,
+            )
+        else:
+            for index, source in enumerate(files.values()):
+                run(
+                    [
+                        str(libreofficekit),
+                        (Path(profile) / str(index)).as_uri(),
+                        source.resolve().as_uri(),
+                        (out_dir / f"{source.stem}.pdf").resolve().as_uri(),
+                        "pdf",
+                    ],
+                    timeout=180,
+                )
 
     result: dict[str, Path] = {}
     for base, source in files.items():
@@ -233,6 +246,7 @@ def convert_all_docx_to_pdf(cases: list[TemplateCase], out_dir: Path) -> dict[st
             raise RuntimeError(f"LibreOffice did not create a usable PDF for {source.name}")
         result[base] = pdf
     return result
+
 
 def analysis_arrays(path: Path) -> tuple[np.ndarray, np.ndarray]:
     with Image.open(path) as image:
@@ -295,8 +309,24 @@ def assert_no_exact_duplicate_images(
         )
 
 
-def renderer_versions() -> list[str]:
-    libreoffice = run(["libreoffice", "--version"], timeout=30).stdout.strip()
+def renderer_versions(libreofficekit: Path | None = None) -> list[str]:
+    if libreofficekit is None:
+        libreoffice = run(["libreoffice", "--version"], timeout=30).stdout.strip()
+    else:
+        with TemporaryDirectory(prefix="cvcc-parity-version-") as profile:
+            output = run(
+                [str(libreofficekit), "--version", Path(profile).as_uri()], timeout=30,
+            ).stdout.strip()
+        try:
+            version = json.loads(output.splitlines()[-1])
+            if version["ProductName"] != "LibreOffice":
+                raise ValueError("Unexpected renderer product")
+            libreoffice = (
+                f'LibreOfficeKit {version["ProductVersion"]}{version["ProductExtension"]}'
+                f' ({version["BuildId"]})'
+            )
+        except (IndexError, KeyError, TypeError, ValueError) as error:
+            raise RuntimeError("Unrecognised LibreOfficeKit version response") from error
     return [
         f"Python {sys.version.split()[0]}",
         libreoffice,
@@ -407,9 +437,14 @@ def main() -> int:
     parser.add_argument("--batch-dir", type=Path, nargs="+", required=True)
     parser.add_argument("--sha", required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument(
+        "--libreofficekit", type=lambda value: Path(value).resolve(),
+        help="Use an explicit LibreOfficeKit adapter instead of the system libreoffice CLI.",
+    )
     args = parser.parse_args()
 
     cases = read_gallery_cases(args.batch_dir, args.sha)
+    versions = renderer_versions(args.libreofficekit)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     normalized = args.out_dir / "normalized"
     pdf_png_dir = normalized / "pdf"
@@ -420,7 +455,7 @@ def main() -> int:
     rows: list[dict[str, object]] = []
     image_lookup: dict[tuple[str, str, str], Path] = {}
 
-    docx_pdfs = convert_all_docx_to_pdf(cases, docx_pdf_dir)
+    docx_pdfs = convert_all_docx_to_pdf(cases, docx_pdf_dir, args.libreofficekit)
     print(f"Converted {len(docx_pdfs)} DOCX files through LibreOffice.", flush=True)
 
     for index, case in enumerate(cases, start=1):
@@ -485,7 +520,6 @@ def main() -> int:
     for pair in PAIR_KEYS:
         create_worst_sheet(rows, pair, image_lookup, args.out_dir / f"worst-{pair.replace('_', '-vs-')}.jpg")
 
-    versions = renderer_versions()
     counts = {
         "templates": len(cases),
         "regular_docx_exports": sum(case.docx_kind == "regular" for case in cases),

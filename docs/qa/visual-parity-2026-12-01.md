@@ -149,3 +149,17 @@ Speichern. Die Prüfung ist keine Word-Desktop-Freigabe.
 CV_QA_LO_KIT=/path/to/runtime/lo-kit \
   npx playwright test --config tests/qa/playwright.brief-docx-roundtrip.config.ts
 ```
+
+Für einen vollständigen Galerielauf lässt sich derselbe Writer-Build bei
+der Auswertung explizit wählen. Ohne Parameter verwendet das Skript
+weiterhin die System-CLI.
+
+```sh
+python scripts/dossier_visual_parity.py --batch-dir /path/to/gallery \
+  --sha FULL_SOURCE_SHA --out-dir /path/to/report \
+  --libreofficekit /path/to/runtime/lo-kit
+```
+
+Das Protokoll erfasst Schnittstelle, Version und Build. Jeder Kit-Aufruf
+lädt ein eigenes temporäres Profil. Fehlt eine neue Ausgabe, bricht das
+Skript ab, statt ein altes PDF zu übernehmen.
