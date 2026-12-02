@@ -120,3 +120,5 @@ lokale Vorabversion erhält nicht alle Inhaltsfeld-Tags beim Speichern:
 Im kurzen Fall waren es sowohl vor als auch nach dem Fix 80 beim Export
 und dieselben 33 nach dem Speichern. Das ist kein neuer Regressionsbefund
 und kein Nachweis für Word Desktop oder die gepinnte Writer-Version.
+
+[LibreOffice- und Word-Befunde zu Bildern und Feldkennungen separat](docx-writer-word-compatibility.md).
