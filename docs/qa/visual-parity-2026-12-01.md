@@ -66,3 +66,34 @@ y = 2/295 mm geprüft. Die unterschiedlichen Sans-Schriftmetriken und
 Textabstände im Brief bleiben eine separate Layoutfrage in #227. Der
 reguläre Brief-DOCX-Export ist weiterhin gesperrt. Der reguläre
 Modern-Galeriefall hat den separaten Kontrolllauf bestanden.
+
+## Brief: Textfluss der Sans-Vorschau angeglichen am 02.12.2026
+
+Die interne Brief-Vorschau verwendet für einfachen Sans-Brieftext in
+der kompakten Gestaltung den gemeinsamen nativen Textfluss. Die
+Seitenränder kommen aus der Geometrie des Web-Briefs. Das wirkt sich
+auf Absender, Empfänger, Textkörper und Schluss aus. Bei formatiertem
+Text, eigenen Rändern oder verschobenen Adressblöcken greift die
+bisherige Vorschau-Komposition.
+
+| Messpunkt im kurzen Anschreiben | Vor dem Textfluss-Fix | Danach | Referenz im Web |
+| --- | ---: | ---: | ---: |
+| Linke Textkante | 20,0 mm | 24,0 mm | 24,0 mm |
+| Empfängerblock, Beginn von oben | 68,7 mm | 55,5 mm | 54,3 mm |
+| Anrede, Beginn von oben | 115,8 mm | 108,9 mm | 107,4 mm |
+| Grusszeile, Beginn von oben | 186,0 mm | 175,1 mm | 173,5 mm |
+
+Die Writer-Messpunkte sind PDF-Textrechtecke, die Web-Werte sind
+Oberkanten der zugehörigen DOM-Felder. Die Ähnlichkeit der Briefseite
+zwischen App-PDF und Writer steigt im kurzen Fall von 0,751 auf 0,866
+(RGB-SSIM, nach der Korrektur der Bänder). Dieselben zwei Textänderungen
+bleiben gespeichert. Das kurze Dossier behält drei Seiten, beide
+Fotos und alle 80 Inhaltsfeld-Tags. Das lange Dossier behält sieben
+Seiten, alle 164 Inhaltsfeld-Tags, 15 Absätze und 17 Praxisstationen
+nach Speichern und Wiederöffnen mit LibreOffice 25.8.7.3.
+
+Der vollständige Galerielauf auf dem Stand der Bandkorrektur
+`51c5938` besteht 39 Browserfälle und 117 Web/PDF-Vergleiche.
+Vier DOCX-Dateien ergeben zusammen acht Vergleichsseiten. Für die
+Textflusskorrektur wurden Brief kurz und lang gezielt erneut geprüft.
+Der CV-Textfluss und der reguläre Freigabeumfang sind eigene Prüfpunkte.

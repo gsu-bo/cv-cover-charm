@@ -12,6 +12,7 @@ const MAX_KEPT_LETTER_FLOW_MM = 80;
 /** The source-only part of the existing renderer gate also drives download availability. */
 export function sourceLetterFlowInputIssue(
   source: DossierAppSnapshot,
+  template: "brief" | "modern" = "modern",
 ): "rich-text" | "layout" | null {
   const { data, design } = source.letter;
   if (data.richTextHtml?.trim()) return "rich-text";
@@ -33,8 +34,8 @@ export function sourceLetterFlowInputIssue(
     design.attachmentsFontSizePt,
   ].some((value) => value !== undefined && value !== null);
   if (
-    design.template !== "modern" ||
-    (design.fontOverride ?? design.font) !== "sans" ||
+    design.template !== template ||
+    (template === "brief" ? design.font : (design.fontOverride ?? design.font)) !== "sans" ||
     customised ||
     !data.text.trim() ||
     !data.betreff.trim() ||
@@ -55,26 +56,39 @@ export function sourceLetterFlowInputIssue(
   return null;
 }
 
-/** Internal Modern/Sans plain-letter trial. All line heights remain growable.
+/** Source spacing for plain Modern/Sans letters and the opt-in Brief preview.
+ * All line heights remain growable.
  * CSS div lines have no paragraph margin; explicit blank lines own their space.
  * Compact chrome keeps the plain sender in the body; contact chrome owns it
  * in the header. Custom typography/spacing and rich structures remain gated.
  * Recipient height grows
  * through a native minimum-height row; no text-width/line-count guess is used.
  */
-export function composeSourceLetterFlow(part: DocumentPart, source: DossierAppSnapshot): void {
+export function composeSourceLetterFlow(
+  part: DocumentPart,
+  source: DossierAppSnapshot,
+  template: "brief" | "modern" = "modern",
+): void {
   const { data, design } = source.letter;
   const { options: chrome } = resolveDossierChromeSnapshot(
     source,
     source.settings.chrome ?? DEFAULT_DOSSIER_CHROME_STATE,
   ).letter;
   const compact = chrome.headerMode === "compact";
-  const fail = (): never => {
-    throw Error("DOCX Next: Source-Letter-Fluss unterstützt nur einfache Modern/Sans-Briefe.");
+  const incompatible = () => {
+    // Rougher spacing is preferable to dropping a Brief preview the old
+    // composition could export. The reviewed Modern path stays strict.
+    if (template === "modern")
+      throw Error("DOCX Next: Source-Letter-Fluss unterstützt nur einfache Modern/Sans-Briefe.");
   };
   if (
     part.id !== "letter" ||
-    sourceLetterFlowInputIssue(source) ||
+    sourceLetterFlowInputIssue(source, template) ||
+    (template === "brief" &&
+      (part.pagePaintComposition !== "single-asset" ||
+        !compact ||
+        chrome.headerContentOffsetYMm ||
+        chrome.letterRecipientOffsetYMm)) ||
     part.blocks.some(
       (b) =>
         b.kind !== "paragraph" &&
@@ -84,15 +98,14 @@ export function composeSourceLetterFlow(part: DocumentPart, source: DossierAppSn
         ),
     )
   )
-    fail();
+    return incompatible();
   const paragraphs = part.blocks.filter((b): b is Paragraph => b.kind === "paragraph");
   const recipients = paragraphs.filter((p) => p.id.startsWith("letter.recipient."));
   const senders = paragraphs.filter((p) => p.id.startsWith("letter.sender."));
   const recipientStart = part.blocks.findIndex((block) => block === recipients[0]);
   const bodies = paragraphs.filter((p) => p.id.startsWith("letter.body.paragraph:"));
-  // Modern's band archetype uses 24/23 mm in LetterCanvas. The template's
-  // previous 24/22 mm fallback widens native lines by another millimetre.
-  const width = part.page.widthMm - 24 - 23;
+  const geometry = letterPageGeometry(data, design, { chromeOptions: chrome, pageMargins: null });
+  const { left, right, width, bottom } = geometry.content;
   if (
     !recipients.length ||
     !bodies.length ||
@@ -104,7 +117,7 @@ export function composeSourceLetterFlow(part: DocumentPart, source: DossierAppSn
     ) ||
     [...recipients, ...senders].some((p) => p.runs.some((r) => /[\n\t]/.test(r.text)))
   )
-    fail();
+    return incompatible();
   // Check every eligible field before changing the model. No partial mutation on failure.
   const known = (id: string) =>
     (compact && id.startsWith("letter.sender.")) ||
@@ -119,7 +132,7 @@ export function composeSourceLetterFlow(part: DocumentPart, source: DossierAppSn
       "letter.signature",
       "letter.attachments-heading",
     ].includes(id);
-  if (paragraphs.some((p) => !known(p.id))) fail();
+  if (paragraphs.some((p) => !known(p.id))) return incompatible();
   const senderValues: Record<string, string> = {
     "letter.sender.name": data.absenderName,
     "letter.sender.address": data.absenderAdresse,
@@ -127,16 +140,14 @@ export function composeSourceLetterFlow(part: DocumentPart, source: DossierAppSn
     "letter.sender.phone": data.absenderTelefon,
     "letter.sender.email": data.absenderEmail,
   };
-  if (senders.some((p) => p.runs.map((r) => r.text).join("") !== senderValues[p.id])) fail();
-  part.page.margins.left = 24;
-  part.page.margins.right = 23;
+  if (senders.some((p) => p.runs.map((r) => r.text).join("") !== senderValues[p.id]))
+    return incompatible();
+  part.page.margins.left = left;
+  part.page.margins.right = right;
   // A painted compact footer already occupies its source band. Empty Word
   // footer stories must not keep the larger legacy text-footer reserve.
   if (chrome.footerMode === "compact" && !part.footer.length && !part.firstFooter?.length) {
-    part.page.margins.bottom = letterPageGeometry(data, design, {
-      chromeOptions: chrome,
-      pageMargins: null,
-    }).content.bottom;
+    part.page.margins.bottom = bottom;
     part.page.footerDistanceMm = 0;
   }
   const attachments = paragraphs.some((p) => p.id === "letter.attachments-heading");

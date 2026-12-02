@@ -3,6 +3,8 @@ import { briefDocxNextUiEnabled } from "../../src/lib/docx-next/brief-visibility
 import { validateBriefIntegrationModel } from "../../src/lib/brief-docx-next-export";
 import { fontDeadline } from "../../src/lib/docx-next/brief-fonts.browser";
 import { buildDossierDocModel } from "../../src/lib/docx-next/build-model";
+import { composeSourceLetterFlow } from "../../src/lib/docx-next/letter-source-flow";
+import { walkBlocks } from "../../src/lib/docx-next/model";
 import { DEFAULT_DOSSIER_CHROME_STATE } from "../../src/lib/dossier-chrome";
 import { briefFixture } from "../fixtures/docx-next/brief";
 
@@ -90,6 +92,48 @@ test("Brief preview paints the compact bands with saved colours and keeps author
     { id: "cv.compact.header", yMm: 0, heightMm: 4, fill: { color: "254461" } },
     { id: "cv.compact.footer", yMm: 291, heightMm: 6, fill: { color: "4B5563" } },
   ]);
+});
+
+test("Brief preview uses source letter insets and spacing while preserving native fields", () => {
+  const source = briefFixture();
+  source.letter.design.font = "sans";
+  source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+  const options = {
+    coverComposition: "authored-frames",
+    compactChromeComposition: "source-bands",
+  } as const;
+  const previous = buildDossierDocModel(source, options);
+  const next = structuredClone(previous);
+  composeSourceLetterFlow(next.letter, source, "brief");
+  expect(() => validateBriefIntegrationModel(next)).not.toThrow();
+  expect(next.letter.page.margins).toMatchObject({ left: 24, right: 23, bottom: 5 });
+  expect(next.letter.blocks).toContainEqual(
+    expect.objectContaining({ id: "letter.recipient.gap", heightMm: 6 }),
+  );
+  const fields = (blocks: typeof next.letter.blocks) =>
+    walkBlocks(blocks)
+      .flatMap((block) => (block.kind === "paragraph" ? block.runs : []))
+      .map(({ fieldId, text }) => [fieldId, text]);
+  expect(fields(next.letter.blocks)).toEqual(fields(previous.letter.blocks));
+
+  for (const customize of [
+    (saved: typeof source) => {
+      saved.letter.data.richTextHtml = "<p><strong>Anders</strong></p>";
+    },
+    (saved: typeof source) => {
+      saved.settings.chrome!.shared.letterRecipientOffsetYMm = 3;
+    },
+    (saved: typeof source) => {
+      saved.letter.data.empfaengerFirma = "Zwei\nZeilen";
+    },
+  ]) {
+    const saved = structuredClone(source);
+    customize(saved);
+    const model = buildDossierDocModel(saved, options);
+    const original = structuredClone(model.letter);
+    composeSourceLetterFlow(model.letter, saved, "brief");
+    expect(model.letter).toEqual(original);
+  }
 });
 
 test("font capture has a bounded failure instead of hanging or returning unavailable metrics", async () => {

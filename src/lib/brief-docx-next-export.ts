@@ -18,6 +18,7 @@ import {
 } from "@/lib/dossier-project";
 import { downloadBlob, safeFileName } from "@/lib/download";
 import { captureDossierDocxNextSnapshot } from "./docx-next/snapshot";
+import { composeSourceLetterFlow } from "./docx-next/letter-source-flow";
 import { buildDossierDocModel } from "./docx-next/build-model";
 import { renderDossierDocx } from "./docx-next/renderer";
 import { walkBlocks, type DossierDocModel } from "./docx-next/model";
@@ -275,6 +276,7 @@ export async function createSavedAuthoredCoverDocxNext(
       ...(contactHeaderAudit ? {} : { compactChromeComposition: "source-bands" as const }),
       ...(template === "modern" ? { coverBadgePlacement: "body" as const } : {}),
     });
+    if (template === "brief") composeSourceLetterFlow(model.letter, snapshot, template);
     validateBriefIntegrationModel(model, template);
     const blob = await renderDossierDocx(model, {
       allowUnacceptedModelIssues: true,
