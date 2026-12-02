@@ -97,6 +97,8 @@ export type BuildModelOptions = {
   letterFlowComposition?: "source-lines";
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
+  /** Compact native spacing in the internal Brief reading preview only. */
+  cvReadingRhythm?: "brief-preview";
   /** Use the Web reserve for an empty painted footer in the explicit CV reading trial. */
   cvFooterComposition?: "painted-compact";
   /** Explicit one-template Word trial; no default serialization change. */
@@ -307,6 +309,12 @@ export function buildDossierDocModel(
           : cover.template,
     ),
   );
+  const briefReadingFlow = options.cvReadingRhythm === "brief-preview";
+  if (
+    options.cvReadingRhythm !== undefined &&
+    (!briefReadingFlow || !readingRows || template.id !== "brief" || !includeCv)
+  )
+    throw Error("DOCX Next compact Brief spacing requires the Brief reading preview");
   if (
     options.coverComposition === "graphic-family-qa" &&
     template.cover.nativePhotoPlaceholder !== "editable-initials"
@@ -781,6 +789,7 @@ export function buildDossierDocModel(
   if (includeCv) {
     const body = { sizePt: template.typography.bodyPt * (cd.bodyScale ?? 1), color: cvInk };
     const rubric = resolveCvRubricOptions(cd, template.cv.headingBadge);
+    const headingHasRule = cd.headingRule !== "none" && template.cv.headingRule;
     const sectionGapMm =
       typeof settings.cvSectionGapMm === "number" && Number.isFinite(settings.cvSectionGapMm)
         ? Math.max(0, Math.min(12, settings.cvSectionGapMm))
@@ -802,16 +811,19 @@ export function buildDossierDocModel(
         {
           role: "heading",
           beforeMm: sectionGapMm,
-          // Match default-pagination-density.css in the shared classic reading flow.
-          // The old 7 px fallback added 1.35 mm per heading to Word. Keep an
-          // explicit user value (including zero); null in older JSON means unset.
+          // The Brief preview uses a native bottom border where Web draws the
+          // rule alongside the title. Avoid charging default space twice;
+          // an explicit margin (including zero) still takes precedence.
           afterMm:
-            cd.sectionTitleMarginBottomPx == null && readingRows
-              ? 0.5
+            readingRows && cd.sectionTitleMarginBottomPx == null
+              ? briefReadingFlow && headingHasRule && cd.headingRule !== "short"
+                ? 0
+                : 0.5
               : ((cd.sectionTitleMarginBottomPx ?? 7) * 25.4) / 96,
+          ...(briefReadingFlow ? { lineHeight: 1 } : {}),
           keepNext: true,
           keepLines: true,
-          ...(cd.headingRule !== "none" && template.cv.headingRule ? { ruleColor: cvAccent } : {}),
+          ...(headingHasRule ? { ruleColor: cvAccent } : {}),
         },
       );
     if (cd.showDocumentTitle !== false && data.titel?.trim())
@@ -1121,12 +1133,14 @@ export function buildDossierDocModel(
                   {
                     keepNext: !!e.niveau,
                     ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
+                    ...(briefReadingFlow ? { lineHeight: 1 } : {}),
                   },
                 ),
                 ...(e.niveau
                   ? [
                       p(`cv.entry.sprachen:${e.id}.level`, e.niveau, body, {
                         ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
+                        ...(briefReadingFlow ? { lineHeight: 1 } : {}),
                       }),
                     ]
                   : []),

@@ -143,3 +143,44 @@ test("font capture has a bounded failure instead of hanging or returning unavail
     "load failed",
   );
 });
+
+test("Brief reading preview keeps editable rubric rules without double-counting their default spacing", () => {
+  const source = briefFixture();
+  source.cv.design.headingRule = "full";
+  source.cv.data.sprachen = [{ id: "language", name: "Deutsch", niveau: "Muttersprache" }];
+  const headingId = "cv.section.sprachen.heading";
+  const native = (input: typeof source, reading = true) =>
+    walkBlocks(
+      buildDossierDocModel(input, {
+        cvContentComposition: "reading-rows",
+        ...(reading ? { cvReadingRhythm: "brief-preview" } : {}),
+      }).cv.blocks,
+    );
+  const paragraph = (blocks: ReturnType<typeof native>, id: string) =>
+    blocks.find((block) => block.kind === "paragraph" && block.id === id);
+  const preview = native(source);
+  expect(paragraph(preview, headingId)).toMatchObject({
+    beforeMm: 1.2,
+    afterMm: 0,
+    lineHeight: 1,
+    ruleColor: expect.any(String),
+    keepNext: true,
+  });
+  for (const field of ["name", "level"])
+    expect(paragraph(preview, `cv.entry.sprachen:language.${field}`)).toMatchObject({
+      afterMm: 0.6,
+      lineHeight: 1,
+      runs: [{ fieldId: `cv.entry.sprachen:language.${field}` }],
+    });
+
+  expect(paragraph(native(source, false), headingId)).toMatchObject({ lineHeight: 1.2 });
+  source.cv.design.sectionTitleMarginBottomPx = 12;
+  expect(paragraph(native(source), headingId)).toMatchObject({
+    afterMm: (12 * 25.4) / 96,
+  });
+  source.cv.design.sectionTitleMarginBottomPx = 0;
+  source.cv.design.headingRule = "none";
+  expect(paragraph(native(source), headingId)).toMatchObject({ afterMm: 0 });
+  delete source.cv.design.sectionTitleMarginBottomPx;
+  expect(paragraph(native(source), headingId)).toMatchObject({ afterMm: 0.5 });
+});

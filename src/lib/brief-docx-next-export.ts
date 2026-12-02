@@ -260,7 +260,10 @@ export async function createSavedAuthoredCoverDocxNext(
     const model = buildDossierDocModel(snapshot, {
       ...(cvPersonalHeaderMetrics ? { cvPersonalHeaderMetrics } : {}),
       ...(candidate.cvContentComposition
-        ? { cvContentComposition: candidate.cvContentComposition }
+        ? {
+            cvContentComposition: candidate.cvContentComposition,
+            ...(template === "brief" ? { cvReadingRhythm: "brief-preview" as const } : {}),
+          }
         : {}),
       ...(candidate.cvRubricSpacing ? { cvRubricSpacing: candidate.cvRubricSpacing } : {}),
       ...(interiorMetrics ? { interiorTextMetrics: interiorMetrics } : {}),

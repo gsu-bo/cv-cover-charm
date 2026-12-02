@@ -97,3 +97,26 @@ Der vollständige Galerielauf auf dem Stand der Bandkorrektur
 Vier DOCX-Dateien ergeben zusammen acht Vergleichsseiten. Für die
 Textflusskorrektur wurden Brief kurz und lang gezielt erneut geprüft.
 Der CV-Textfluss und der reguläre Freigabeumfang sind eigene Prüfpunkte.
+
+## Brief: vertikalen Rubrikabstand im CV eingegrenzt am 02.12.2026
+
+Die interne Brief-DOCX-Vorschau verwendet einen kompakten nativen
+Zeilenabstand für Rubriktitel und Sprachzeilen. Wo die native Linie unter
+dem Titel bereits Platz belegt, kommt kein zweiter Standardabstand hinzu.
+Explizit gesetzte Abstände behalten Vorrang. Die reguläre DOCX-Freigabe
+bleibt unverändert.
+
+Gleiche kurze Galerie-Referenz mit Foto, Chrom und Sans: «Referenzen»
+beginnt in Writer bei 231,2 mm statt 241,8 mm (Web-Box: 227,6 mm;
+Writer-Koordinate aus dem PDF-Textrechteck). Nach Speichern und
+Wiederöffnen blieb der Messpunkt gleich. Web-Bild und Web/PDF-Messdaten
+waren vor und nach der Änderung identisch.
+
+Der kurze und ein längerer Browserexport behielten nach dem Speichern
+und Wiederöffnen in der lokalen Writer-Version 26.8.0.0.alpha0 ihre
+drei beziehungsweise sechs Seiten sowie den sichtbaren Text. Im langen
+Fall waren alle 15 Briefabsätze und 17 Praxisstationen erhalten. Die
+lokale Vorabversion erhält nicht alle Inhaltsfeld-Tags beim Speichern:
+Im kurzen Fall waren es sowohl vor als auch nach dem Fix 80 beim Export
+und dieselben 33 nach dem Speichern. Das ist kein neuer Regressionsbefund
+und kein Nachweis für Word Desktop oder die gepinnte Writer-Version.
