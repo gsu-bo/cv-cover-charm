@@ -1,5 +1,10 @@
 # Microsoft Word smoke acceptance
 
+This is a diagnostic catalogue for the listed experiments, not a standing
+manual acceptance requirement. The current [project rule](../../AGENTS.md#docx-verification)
+and [case-specific Word evidence](../qa/docx-writer-word-compatibility.md#microsoft-word-desktop-belegte-einzelf%C3%A4lle-203)
+take precedence. Do not reissue these historical packets as routine testing.
+
 For the current Sidebar architecture decision, first follow the [eight-case native pagination investigation](sidebar-pagination-status.md). Record full tail visibility and title/description attachment for `smaller-body` and `paragraph-default-margin` before changing native composition or lifting header/margin guards. LibreOffice observations are diagnostic evidence, not Word acceptance.
 
 ## Separate Prism review package

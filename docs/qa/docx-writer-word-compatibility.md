@@ -97,18 +97,27 @@ Die reproduzierbaren Befehle sind in diesen Berichten und in
 [`playwright.brief-docx-roundtrip.config.ts`](../../tests/qa/playwright.brief-docx-roundtrip.config.ts)
 referenziert.
 
-## Microsoft Word Desktop: separat beobachtet
+## Microsoft Word Desktop: belegte Einzelfälle (#203)
 
-- Im dokumentierten [Word-Rücklauf für den Sidebar-Kandidaten](docx-next-sidebar-word-return-24okt.md)
-  blieben Original-PNG (1920×2880), Zuschnitt und 28×35-mm-Rahmen erhalten.
-  Alle 145 Feldvorkommen waren zuordenbar; 144 hatten exakten Text. Das
-  ist ein einzelner Word-Rücklauf, kein Nachweis für zwei unberührte
-  Speicherzyklen oder andere Exporte.
-- [Studio 3 mit Cabin](https://github.com/modebrecht/cv-cover-charm/issues/203)
-  wurde als dreiseitiger Fall in Word Desktop abgenommen. Die Bearbeitung,
-  das Foto auf Seite 1 und die Referenz auf Seite 3 wurden geprüft. Eine
-  vollständige technische SDT- oder Originalpixelprüfung wurde dafür
-  nicht ausgewiesen.
+Kein neuer Word-Lauf am 3. Dezember. Die folgenden Befunde bleiben an die
+damalige Datei und den beschriebenen Ablauf gebunden. Die Bestandsaufnahme
+liest vorhandene Artefakte, nicht das aktuelle Dokument in Word.
+
+| Fall                                                 | Belegt                                                                                                                                                                                                                                                                                                                                                                                                                                             | Nicht belegt                                                                                                                              |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Modern-Rubrikabstände, Kandidat 04 vom 18. Oktober   | In der [Word-Rückgabe](docx-next-modern-cv-spacing-settings-18okt.md) liegen alle sieben Rubriken im farbigen Rahmen. Das Word-PDF hat vier A4-Seiten. Im erneuten Paketvergleich: 82 von 82 Hauptdokument-Tags in gleicher Reihenfolge und alle 13 eingebetteten Mediendateien mit identischen SHA-256-Hashes. 80 Textwerte sind exakt gleich; die beiden anderen Abweichungen betreffen die Titeländerung und Leerzeichen im Seitenabstandsfeld. | Der genaue Schliessen-/Wiederöffnen-Ablauf war nicht direkt beobachtet; kein Nachweis für den heutigen Download oder alle Modern-Layouts. |
+| Historischer linker Sidebar-Fall, automatisches Foto | Im [einzelnen Word-Rücklauf](docx-next-sidebar-word-return-24okt.md) blieben das Original-PNG (1920 × 2880), der numerische Zuschnitt und der 28 × 35-mm-Rahmen erhalten. Alle 145 Feldvorkommen waren zuordenbar; 144 hatten exakten Text.                                                                                                                                                                                                        | Freie Bildpositionierung war eingeschränkt; keine zwei unberührten Speicherzyklen und keine Aussage über freie oder gespiegelte Fotos.    |
+| Experimentelles Dreiseiten-Dossier, 31. Oktober      | Der [Rich-Text-Bildfall direkt in Word](word-practical-acceptance-31okt.md) hat zwei reparaturfreie Speicher-/Wiederöffnungszyklen und ein sichtbares Foto. Daneben wurden bei einer anderen experimentellen Bildstruktur eine Word-Reparatur und bei einem Writer-zu-Word-Rücklauf ein leeres Bild separat beobachtet.                                                                                                                            | Keine Freigabe der experimentellen Sidebar. Die Gegenbelege werden nicht auf den normalen Modern-Download übertragen.                     |
+| Modern-Farb-/Klickfix, 18. November                  | Die [bestätigte Ansicht und Textauswahl](../../History/PROJECT_STATUS_2026-11-18.md) gelten für die damaligen, an einen SHA-256 gebundenen Downloadbytes.                                                                                                                                                                                                                                                                                          | Kein ausdrücklich beobachteter Save/Reopen-Zyklus für diese Datei; kein neuer Auftrag, dieselbe Datei nochmals zu prüfen.                 |
+| Studio 3 mit Cabin, 30. November                     | [Dreiseitiger Prüf-CV in Word Desktop](https://github.com/modebrecht/cv-cover-charm/issues/203): «Praxisstation 18» bearbeitet, gespeichert und wieder geöffnet; drei Seiten, Foto auf Seite 1 und Referenz auf Seite 3 geprüft. Der leichte Versatz bei «KONTAKT» bleibt als Beobachtung vermerkt.                                                                                                                                                | Keine technische Vollprüfung von Originalpixeln, Crop und Feldkennungen sowie keine Freigabe anderer Studio-3-/Cabin-Fälle.               |
+
+Der neu gelesene Modern-Rücklauf ist über die Quell-SHA
+`22babce0e1893557011e65384e151711d98913f1cefd2a3ea08563e0d2c7c39c` und
+Rücklauf-SHA `070a09c1928d7244a75aa49fed7614942b97e68f86a16afefeccee504f1c4d23`
+gebunden. Verglichen wurden die geordnete Liste der `w:tag`-Vorkommen und
+die Hashes der Medien im DOCX-Archiv; das allein prüft weder die Position
+der Rubriken noch Word-Interaktionen. Die Positionsbeobachtung stammt aus
+dem damaligen tatsächlich ausgegebenen Word-PDF.
 
 ## Konsequenz für die Freigabe
 
@@ -116,5 +125,12 @@ Die [Projektregel](../../AGENTS.md#docx-verification) bleibt unverändert:
 Automatisierte Prüfungen und bestandener LibreOffice-Save/Reopen reichen
 für den konkret geprüften Fall. Writer-Befunde sind keine Word-Befunde
 und umgekehrt. Aufgezeichnete Foto-, Zuschnitt- oder Feldverluste werden
-nicht durch eine grüne Sichtprüfung aufgehoben. Dieses Protokoll erteilt
-keine breitere Exportfreigabe und fordert keinen weiteren manuellen Word-Test.
+nicht durch eine grüne Sichtprüfung aufgehoben. Damit ist die Erfassung der vorhandenen Word-Befunde in #203 abgeschlossen,
+nicht eine flächendeckende Word-Abnahme. Eine neue Desktop-Prüfung wird nur
+bei einer konkreten neuen Word-Abweichung oder auf ausdrücklichen Wunsch
+eröffnet: aktuelle Exportdatei samt Hash, genaues Fehlersymptom und
+erwartetes Ergebnis festhalten; dann nur den betroffenen Fall prüfen.
+Die Grenzen der experimentellen Sidebar bleiben in
+[#191](https://github.com/modebrecht/cv-cover-charm/issues/191), die breitere
+Exportentscheidung in [#192](https://github.com/modebrecht/cv-cover-charm/issues/192).
+Dieses Protokoll ändert keine Produktfreigabe.
