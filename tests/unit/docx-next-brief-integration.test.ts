@@ -184,3 +184,19 @@ test("Brief reading preview keeps editable rubric rules without double-counting 
   delete source.cv.design.sectionTitleMarginBottomPx;
   expect(paragraph(native(source), headingId)).toMatchObject({ afterMm: 0.5 });
 });
+
+test("the Brief preview only admits a first-page footer cloned from that part's default footer", () => {
+  const source = briefFixture();
+  source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+  source.letter.design.chromeContent = {
+    footerTextEnabled: true,
+    footerText: "Persönlicher Hinweis",
+  };
+  const model = buildDossierDocModel(source, { chromeFirstPageIdentity: "distinct-stories" });
+  expect(model.letter.firstHeader?.length).toBeGreaterThan(0);
+  expect(model.letter.firstFooter?.[0]?.runs[0]?.text).toBe("Persönlicher Hinweis");
+  expect(() => validateBriefIntegrationModel(model)).toThrow("nicht freigegeben");
+  expect(() => validateBriefIntegrationModel(model, "brief", true)).not.toThrow();
+  model.letter.firstFooter![0].runs[0].text = "Nicht der gespeicherte Footer";
+  expect(() => validateBriefIntegrationModel(model, "brief", true)).toThrow("nicht freigegeben");
+});

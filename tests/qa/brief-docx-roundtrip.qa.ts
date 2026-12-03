@@ -49,6 +49,17 @@ async function expectOriginalPhoto(path: string, photo: Awaited<ReturnType<typeo
   );
 }
 
+async function headerTags(path: string) {
+  const { stdout: entries } = await run("unzip", ["-Z1", path]);
+  const xml = await Promise.all(
+    entries
+      .split("\n")
+      .filter((name) => /^word\/[^/]*header[^/]*\.xml$/i.test(name))
+      .map(async (name) => (await run("unzip", ["-p", path, name])).stdout),
+  );
+  return xml.flatMap(contentTags).sort();
+}
+
 async function expectCvPhotoCrop(path: string, pageNumber: number) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({
@@ -149,6 +160,12 @@ for (const size of ["short", "long"] as const) {
     const tags = contentTags(sourceXml);
     expect(tags).toContain("cv.section.referenzen.heading");
     expect(contentTags(savedXml)).toEqual(tags);
+    const originalHeaders = await headerTags(original);
+    for (const part of ["cv", "letter"]) {
+      expect(originalHeaders.filter((id) => id === `${part}.header.surface`)).toHaveLength(1);
+      expect(originalHeaders.filter((id) => id === `${part}.header.first.surface`)).toHaveLength(1);
+    }
+    expect(await headerTags(saved)).toEqual(originalHeaders);
     for (const xml of [sourceXml, savedXml])
       expect(xml).toMatch(/<wp:docPr\b[^>]*\bname="cv.person.photo"/);
     const cvPage =

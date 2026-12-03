@@ -66,6 +66,7 @@ export function captureSavedAuthoredSnapshot(template: "brief" | "modern") {
 export function validateBriefIntegrationModel(
   model: DossierDocModel,
   template: "brief" | "modern" = "brief",
+  distinctBriefChrome = false,
 ) {
   if (model.issues.length)
     throw new Error(
@@ -74,8 +75,23 @@ export function validateBriefIntegrationModel(
   if (model.templateId !== template || model.floatingTableTextFlow !== undefined)
     throw new Error("Brief DOCX Next: Nicht freigegebene Vorlage oder Dokumentkomposition.");
   for (const part of [model.cover, model.letter, model.cv]) {
+    const matchingFirstFooter =
+      distinctBriefChrome &&
+      template === "brief" &&
+      part.firstHeader !== undefined &&
+      JSON.stringify(part.firstFooter) ===
+        JSON.stringify(
+          part.footer.map((paragraph) => ({
+            ...paragraph,
+            id: paragraph.id.replace(`${part.id}.footer.`, `${part.id}.footer.first.`),
+            runs: paragraph.runs.map((run) => ({
+              ...run,
+              id: run.id.replace(`${part.id}.footer.`, `${part.id}.footer.first.`),
+            })),
+          })),
+        );
     if (
-      part.firstFooter ||
+      (part.firstFooter !== undefined && !matchingFirstFooter) ||
       walkBlocks([
         ...part.blocks,
         ...part.header,
@@ -277,10 +293,12 @@ export async function createSavedAuthoredCoverDocxNext(
         : {}),
       // Keep the separate Modern contact-header audit on its measured path.
       ...(contactHeaderAudit ? {} : { compactChromeComposition: "source-bands" as const }),
-      ...(template === "modern" ? { coverBadgePlacement: "body" as const } : {}),
+      ...(template === "modern"
+        ? { coverBadgePlacement: "body" as const }
+        : { chromeFirstPageIdentity: "distinct-stories" as const }),
     });
     if (template === "brief") composeSourceLetterFlow(model.letter, snapshot, template);
-    validateBriefIntegrationModel(model, template);
+    validateBriefIntegrationModel(model, template, template === "brief");
     const blob = await renderDossierDocx(model, {
       allowUnacceptedModelIssues: true,
       ...(template === "brief" ? { cvPhotoCropFallback: "brief-preview" as const } : {}),
