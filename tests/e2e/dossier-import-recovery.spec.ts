@@ -1022,7 +1022,16 @@ test("free element geometry and the CV page survive a real JSON roundtrip", asyn
   await expectGeometry();
 });
 
-async function expectRestoredParts(page: Page, input: RoundtripParts) {
+type RestoredLetterBody = {
+  bodyMode: "imported-unified-v1";
+  importedBody: { text: string; richTextHtml?: string };
+};
+
+async function expectRestoredParts(
+  page: Page,
+  input: RoundtripParts,
+  priorMigration?: RestoredLetterBody,
+) {
   const stored = await page.evaluate((keys) => {
     const read = (key: string) => JSON.parse(localStorage.getItem(key) ?? "null");
     return {
@@ -1033,11 +1042,29 @@ async function expectRestoredParts(page: Page, input: RoundtripParts) {
       unrelated: localStorage.getItem("unrelated-app"),
     };
   }, partKeys);
-  for (const part of ["cover", "letter", "cv"] as const) {
+  for (const part of ["cover", "cv"] as const) {
     expect(stored[part].data, `${part} data after confirmed import`).toEqual(input[part].data);
   }
+  const split = (data: RoundtripParts["letter"]["data"] & Partial<RestoredLetterBody>) => {
+    const { bodyMode, importedBody, ...original } = data;
+    return { bodyMode, importedBody, original };
+  };
+  const migrated = split(stored.letter.data);
+  const original = split(input.letter.data).original;
+  expect(migrated.original, "all original letter fields are preserved exactly").toEqual(original);
+  expect(migrated.bodyMode).toBe("imported-unified-v1");
+  expect(migrated.importedBody?.text).toBeTruthy();
+  for (const line of [original.anrede, original.gruss, original.unterschrift]) {
+    if (line?.trim()) expect(migrated.importedBody?.text).toContain(line.trim());
+  }
+  const migration = {
+    bodyMode: "imported-unified-v1",
+    importedBody: migrated.importedBody!,
+  } as const;
+  if (priorMigration) expect(migration, "migration must be idempotent").toEqual(priorMigration);
   expect(stored.journal).toBeNull();
   expect(stored.unrelated).toBe("must survive");
+  return migration;
 }
 
 const dossierFormats = {
@@ -1171,7 +1198,7 @@ for (const fixture of roundtripFixtures) {
     await boot(page);
     await seed(page);
     await confirmProjectFile(page, basename(fixture.path), raw);
-    await expectRestoredParts(page, input);
+    const migration = await expectRestoredParts(page, input);
 
     // Exercise an actual editor save and track a unique value in the downstream downloads.
     await page.goto(`${BASE}/anschreiben`);
@@ -1222,7 +1249,11 @@ for (const fixture of roundtripFixtures) {
     expect(exported.cover).toMatchObject(
       fixture.word ? { ...input.cover, layout: { modern: {} } } : input.cover,
     );
-    expect(exported.letter.data).toMatchObject({ ...input.letter.data, betreff: subject });
+    expect(exported.letter.data).toMatchObject({
+      ...input.letter.data,
+      ...migration,
+      betreff: subject,
+    });
     expect(exported.cv.data).toEqual(input.cv.data);
     if (fixture.word) {
       expect(exported.cv.design).toMatchObject(input.cv.design);
@@ -1284,7 +1315,7 @@ for (const fixture of roundtripFixtures) {
     await seed(page);
     await boot(page);
     await confirmProjectFile(page, json.filename, json.bytes);
-    await expectRestoredParts(page, exported);
+    await expectRestoredParts(page, exported, migration);
     if (legacyFontFixtures.includes(fixture.path)) {
       await page.goto(`${BASE}/anschreiben`);
       await expect(page.locator("[data-letter-canvas]").first()).toHaveAttribute(
@@ -1632,8 +1663,18 @@ for (const [route, part] of [
         (keys) => keys.map((key) => localStorage.getItem(key)),
         Object.values(partKeys),
       );
-    const unchanged = await savedParts();
     await menu.click();
+    if (part === "letter") {
+      // The legacy letter editor normalizes its saved fields and shares its
+      // font with the CV on mount. Snapshot after those unrelated writes.
+      await expect
+        .poll(async () => {
+          const [, letter, cv] = await savedParts();
+          return [JSON.parse(letter!).data.anrede, JSON.parse(cv!).design.font];
+        })
+        .toEqual(["Guten Tag", "freundlich"]);
+    }
+    const unchanged = await savedParts();
     const cancelled = page.waitForEvent("dialog", { timeout: 5000 });
     await input.setInputFiles(file);
     const dialog = await cancelled;
