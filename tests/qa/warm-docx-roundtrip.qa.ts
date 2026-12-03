@@ -1,0 +1,126 @@
+import { expect, test } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  applyGalleryCase,
+  BASE_URL,
+  GALLERY_CASES,
+  seedCanonicalDossier,
+} from "../e2e/support/dossier-gallery-shared";
+import { captureGalleryDocx, galleryInputHash } from "./dossier-gallery-docx";
+import { readDocxDocument, readTextPages, writer } from "./docx-writer";
+
+const warm = GALLERY_CASES.find(({ id }) => id === "freundlich")!;
+const ids = Array.from({ length: 16 }, (_, index) => String(index + 1).padStart(2, "0"));
+const tags = (xml: string) =>
+  Array.from(xml.matchAll(/<w:tag\b[^>]*\bw:val="([^"]+)"/g), ([, id]) => id).sort();
+
+const normalizedPages = (pages: Awaited<ReturnType<typeof readTextPages>>) =>
+  pages.map((items) =>
+    items
+      .map((item) => item.str)
+      .join(" ")
+      .replaceAll("\uF0B7", "•")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
+
+function referenceBaseline(page: Awaited<ReturnType<typeof readTextPages>>[number]) {
+  const positions = page
+    .filter((item) => item.str.trim() === "Referenzen")
+    .map((item) => item.transform[5]);
+  expect(positions, "one References heading on the short CV page").toHaveLength(1);
+  return positions[0];
+}
+
+for (const length of ["short", "long"] as const) {
+  test(`Warm DOCX gallery retains native entries and reading rhythm: ${length}`, async ({
+    page,
+  }, info) => {
+    const dir = info.outputPath("writer");
+    await mkdir(dir, { recursive: true });
+    const stored = await seedCanonicalDossier(page);
+    const photo = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 80;
+      canvas.height = 100;
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = "#c94838";
+      context.fillRect(0, 0, 80, 100);
+      context.fillStyle = "#246baf";
+      context.fillRect(40, 0, 40, 100);
+      context.fillStyle = "#e5c551";
+      context.fillRect(0, 70, 80, 30);
+      return canvas.toDataURL("image/png");
+    });
+    stored.cover.data.foto = stored.cv.data.person.foto = photo;
+    if (length === "long") {
+      for (const id of ids)
+        stored.cv.data.erfahrung.push({
+          id: `qa-warm-${id}`,
+          zeit: "2026",
+          titel: `WarmPraktikum${id}`,
+          ort: "Synthetischer QA-Betrieb",
+          beschreibung:
+            "Projektarbeit, Teamübergabe und nachvollziehbare Dokumentation. ".repeat(5) +
+            `WarmAbschluss${id}`,
+        });
+    }
+    await applyGalleryCase(page, stored, warm);
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "lebenslauf:photo:v2",
+        JSON.stringify({ shape: "circle", zoom: 1.35, x: 30, y: 70, borderWidth: 0.3 }),
+      ),
+    );
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    const inputHash = await galleryInputHash(page);
+    const appPdf = join(dir, "app.pdf");
+    if (length === "short") {
+      await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+      const button = page.getByRole("dialog").getByRole("button", {
+        name: "PDF herunterladen",
+        exact: true,
+      });
+      await expect(button).toBeEnabled({ timeout: 30_000 });
+      const download = page.waitForEvent("download");
+      await button.click();
+      await (await download).saveAs(appPdf);
+    }
+    const capture = await captureGalleryDocx(page, dir, length, warm.id);
+    expect(capture.regular.status).toBe("blocked");
+    expect(capture.preview.status).toBe("exported");
+    expect(await galleryInputHash(page)).toBe(inputHash);
+
+    const original = join(dir, `${length}--preview.docx`);
+    const firstPdf = join(dir, "first.pdf");
+    const saved = join(dir, "saved.docx");
+    const reopened = join(dir, "reopened.pdf");
+    await writer(original, firstPdf, "pdf");
+    await writer(original, saved, "docx");
+    await writer(saved, reopened, "pdf");
+
+    const [first, after] = await Promise.all([readTextPages(firstPdf), readTextPages(reopened)]);
+    expect(normalizedPages(after)).toEqual(normalizedPages(first));
+    const originalTags = tags(await readDocxDocument(original));
+    expect(originalTags).toContain("cv.section.referenzen.heading");
+    expect(tags(await readDocxDocument(saved))).toEqual(originalTags);
+
+    if (length === "short") {
+      expect(first).toHaveLength(3);
+      const app = await readTextPages(appPdf);
+      expect(app).toHaveLength(3);
+      // The older native single-line spacing drifted by over 30 mm by the
+      // References heading. The test compares actual same-input PDF baselines.
+      const driftMm =
+        (Math.abs(referenceBaseline(first[2]) - referenceBaseline(app[2])) * 25.4) / 72;
+      expect(driftMm).toBeLessThan(25);
+      expect(Math.abs(referenceBaseline(first[2]) - referenceBaseline(after[2]))).toBeLessThan(0.5);
+    } else {
+      expect(first.length).toBeGreaterThan(3);
+      const text = normalizedPages(after).join(" ");
+      expect(text.match(/WarmPraktikum\d+/g)).toEqual(ids.map((id) => `WarmPraktikum${id}`));
+      expect(text.match(/WarmAbschluss\d+/g)).toEqual(ids.map((id) => `WarmAbschluss${id}`));
+    }
+  });
+}

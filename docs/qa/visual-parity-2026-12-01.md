@@ -286,3 +286,16 @@ im Hauptdokument und alle 20 Kopfzeilenkennungen. Das Porträt deckt
 keinen Text ab. Titelblatt und Anschreiben wurden im Vorher-/Nachher-
 Vergleich identisch gerendert. Die unterschiedliche Schriftdarstellung
 und die verbleibenden Abstände sind keine visuelle Freigabe.
+
+Der eigenständige Browser-zu-Writer-Test prüft zusätzlich, dass die
+«Referenzen»-Abweichung im kurzen Fall unter 25 mm bleibt. Im langen
+Fall müssen 16 Praxisstationen und alle 16 Endmarkierungen der
+mehrzeiligen Beschreibungen genau einmal, in derselben Reihenfolge
+und über mehrere CV-Seiten erhalten bleiben. Beide Fälle vergleichen
+sichtbaren Text und die Kennungen des Hauptdokuments vor und nach
+Speichern/Wiederöffnen. Die reguläre DOCX-Sperre wird mitgeprüft.
+
+```sh
+CV_QA_LO_KIT=/path/to/runtime/lo-kit \
+  npx playwright test --config tests/qa/playwright.warm-docx-roundtrip.config.ts
+```
