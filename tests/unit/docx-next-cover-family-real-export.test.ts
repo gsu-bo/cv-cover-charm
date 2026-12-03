@@ -207,3 +207,36 @@ test("graphic gallery compacts only eligible CVs and keeps both other documents 
     "Standardrubriken",
   );
 });
+
+test("graphic gallery reserves the left portrait rail only in the compact contact table", () => {
+  const snapshot = graphicCandidateFixture("neon");
+  const contact = (options: Parameters<typeof buildFullCoverFamilyQaModel>[1]) => {
+    const cv = buildFullCoverFamilyQaModel(snapshot, options).cv;
+    const table = walkBlocks(cv.blocks).find((block) => block.id === "cv.person.contact");
+    if (table?.kind !== "table") throw Error("Missing contact table");
+    return table;
+  };
+  const compact = { cvProfile: "compact-gallery" } as const;
+  const withoutPhoto = contact(compact);
+  expect(withoutPhoto.indentMm).toBeUndefined();
+
+  snapshot.cv.data.person.foto = "synthetic-photo-data";
+  snapshot.settings.cvPhotoPlacement = {
+    mode: "left",
+    xMm: 22,
+    yMm: 21,
+    widthMm: 34,
+    frameColor: null,
+  };
+  const withPhoto = contact(compact);
+  expect(withPhoto.indentMm).toBeGreaterThanOrEqual(37);
+  expect(withPhoto.rows).toEqual(withoutPhoto.rows);
+  expect(
+    walkBlocks(buildFullCoverFamilyQaModel(snapshot).cv.blocks).some(
+      (block) => block.kind === "table" && block.id === "cv.person.contact" && !!block.indentMm,
+    ),
+  ).toBe(false);
+
+  snapshot.settings.cvPhotoPlacement.mode = "right";
+  expect(contact(compact).indentMm).toBeUndefined();
+});

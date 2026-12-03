@@ -220,3 +220,11 @@ sichtbaren Text erhalten. Der Textvergleich vereinheitlicht nur die
 Extraktion des Aufzählungszeichens am Zeilenanfang. Warm bleibt bei
 vier Seiten eine separat gekennzeichnete Diagnose. Die Seitenzahl-
 Übereinstimmung ist keine vollständige visuelle Abnahme oder Freigabe.
+
+Beim Bildfall mit links positioniertem Porträt schiebt Writer Absätze,
+aber nicht die native Kontakttabelle aus dem Bildbereich. Das kompakte
+Galerieprofil reserviert deshalb die Bildbreite samt Abstand für diese
+Tabelle. In beiden Writer-Builds beginnen die Adressen vor und nach
+Speichern/Wiederöffnen 4,4 mm rechts vom Bildrand. Kein Textrechteck
+überschneidet das Porträt; drei Seiten und alle 80 Feld-Tags bleiben je
+Dossier erhalten. Die anderen Exportpfade sind unverändert.

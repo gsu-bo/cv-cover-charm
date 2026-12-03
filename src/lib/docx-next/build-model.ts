@@ -1082,11 +1082,27 @@ export function buildDossierDocModel(
                 ),
               ),
             );
+            // An anchored photo wraps ordinary paragraphs but does not move
+            // a native table in Writer. Reserve the left portrait rail in the
+            // compact gallery explicitly, using its authored width and frame.
+            const galleryPhoto =
+              options.cvReadingRhythm === "graphic-gallery"
+                ? cvPart.blocks.find(
+                    (block) => block.kind === "image" && block.id === "cv.person.photo",
+                  )
+                : undefined;
+            const photoIndentMm =
+              galleryPhoto?.kind === "image" && galleryPhoto.placement === "left"
+                ? galleryPhoto.widthMm +
+                  (galleryPhoto.gapMm ?? 0) +
+                  (galleryPhoto.frame?.borderWidthMm ?? 0) / 2
+                : 0;
             const contentWidth =
               cvPart.page.widthMm -
               cvPart.page.margins.left -
               cvPart.page.margins.right -
-              cvFlow.indentMm;
+              cvFlow.indentMm -
+              photoIndentMm;
             if (personalMetrics && personalMetrics.valueOffsetMm >= contentWidth)
               throw Error("DOCX Next: Die gemessene Kontaktspalte überschreitet den Textbereich.");
             blocks = rows.length
@@ -1096,6 +1112,7 @@ export function buildDossierDocModel(
                     id: "cv.person.contact",
                     widths: columns,
                     widthMm: Math.min(contentWidth, columns[0] + columns[1]),
+                    ...(photoIndentMm ? { indentMm: photoIndentMm } : {}),
                     ...(personalMetrics
                       ? {
                           widthMm: contentWidth,
