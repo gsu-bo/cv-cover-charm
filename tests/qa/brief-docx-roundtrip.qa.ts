@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -7,9 +9,11 @@ import {
   applyGalleryCase,
   seedCanonicalDossier,
 } from "../e2e/support/dossier-gallery-shared";
+import { promisify } from "node:util";
 import { captureGalleryDocx, galleryFixtureForDocx } from "./dossier-gallery-docx";
 import { readDocxDocument, readPages, writer } from "./docx-writer";
 
+const run = promisify(execFile);
 const brief = GALLERY_CASES.find(({ id }) => id === "brief")!;
 const markers = (count: number, prefix: string) =>
   Array.from({ length: count }, (_, index) => `${prefix} ${String(index + 1).padStart(2, "0")}`);
@@ -17,6 +21,33 @@ const markers = (count: number, prefix: string) =>
 const contentTags = (xml: string) =>
   Array.from(xml.matchAll(/<w:tag\b[^>]*\bw:val="([^"]+)"/g), ([, id]) => id).sort();
 const normalized = (page: string) => page.replaceAll("\uF0B7", "•").replace(/\s+/g, " ").trim();
+
+function decodedPictureDigest(image: Awaited<ReturnType<typeof loadImage>>) {
+  const canvas = createCanvas(image.width, image.height);
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(image, 0, 0);
+  return createHash("sha256")
+    .update(ctx.getImageData(0, 0, image.width, image.height).data)
+    .digest("hex");
+}
+
+async function expectOriginalPhoto(path: string, photo: Awaited<ReturnType<typeof loadImage>>) {
+  const originals: string[] = [];
+  const { stdout: listing } = await run("unzip", ["-Z1", path]);
+  for (const name of listing.split("\n")) {
+    if (!/^word\/media\/.*\.png$/i.test(name)) continue;
+    const { stdout: bytes } = await run("unzip", ["-p", path, name], {
+      encoding: "buffer",
+      maxBuffer: 8 * 1024 * 1024,
+    });
+    const image = await loadImage(bytes);
+    if (image.width === photo.width && image.height === photo.height)
+      originals.push(decodedPictureDigest(image));
+  }
+  expect(originals, `full-resolution original photo pixels in ${path}`).toContain(
+    decodedPictureDigest(photo),
+  );
+}
 
 async function expectCvPhotoCrop(path: string, pageNumber: number) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -108,6 +139,10 @@ for (const size of ["short", "long"] as const) {
     expect(after.join(" ")).toContain("Herr Thomas Weber");
     for (const marker of [...paragraphs, ...experience])
       expect(normalized(after.join(" "))).toContain(marker);
+
+    const decodedPhoto = await loadImage(photo);
+    await expectOriginalPhoto(original, decodedPhoto);
+    await expectOriginalPhoto(saved, decodedPhoto);
 
     const sourceXml = await readDocxDocument(original);
     const savedXml = await readDocxDocument(saved);
