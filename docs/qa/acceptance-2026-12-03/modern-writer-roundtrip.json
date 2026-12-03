@@ -1,0 +1,183 @@
+{
+  "source_sha256": "10e185cbf15f8fa889b42bc0c96333c23cb744ecc6301a56bbd3f523c8be26ac",
+  "writers": [
+    {
+      "pass": true,
+      "pages_before": 3,
+      "pages_after": 3,
+      "tags_before": 80,
+      "tags_after": 80,
+      "same_tags": true,
+      "header_tags_before": 4,
+      "header_tags_after": 4,
+      "same_header_tags": true,
+      "footer_tags_before": 0,
+      "footer_tags_after": 0,
+      "retained_footer_tags": true,
+      "same_visible_text": true,
+      "visual_photo_swatches": {
+        "cover": {
+          "before": {
+            "detected": true,
+            "bbox_mm": [
+              129.07,
+              47.09,
+              180.91,
+              98.94
+            ],
+            "swatch_share": [
+              0.4046,
+              0.4066,
+              0.1888
+            ]
+          },
+          "after": {
+            "detected": true,
+            "bbox_mm": [
+              129.07,
+              47.09,
+              180.91,
+              98.94
+            ],
+            "swatch_share": [
+              0.4046,
+              0.4066,
+              0.1888
+            ]
+          },
+          "same_visible_crop_marks": true
+        },
+        "cv": {
+          "before": {
+            "detected": true,
+            "bbox_mm": [
+              8.46,
+              24.34,
+              35.97,
+              51.85
+            ],
+            "swatch_share": [
+              0.4112,
+              0.4029,
+              0.186
+            ]
+          },
+          "after": {
+            "detected": true,
+            "bbox_mm": [
+              8.46,
+              24.34,
+              35.97,
+              51.85
+            ],
+            "swatch_share": [
+              0.4112,
+              0.4029,
+              0.186
+            ]
+          },
+          "same_visible_crop_marks": true
+        }
+      },
+      "same_original_photo_pixels": true,
+      "original_photo_assets": 1,
+      "writer": [
+        "Python 3.12.16",
+        "LibreOfficeKit 25.8.7.3 (30742500f2d3eb4366ac312fa33d3dcabdb3eba5)",
+        "PyMuPDF 1.26.6",
+        "Pillow 13.0.0",
+        "NumPy 2.3.5",
+        "scikit-image 0.25.2"
+      ]
+    },
+    {
+      "pass": true,
+      "pages_before": 3,
+      "pages_after": 3,
+      "tags_before": 80,
+      "tags_after": 80,
+      "same_tags": true,
+      "header_tags_before": 4,
+      "header_tags_after": 4,
+      "same_header_tags": true,
+      "footer_tags_before": 0,
+      "footer_tags_after": 0,
+      "retained_footer_tags": true,
+      "same_visible_text": true,
+      "visual_photo_swatches": {
+        "cover": {
+          "before": {
+            "detected": true,
+            "bbox_mm": [
+              129.07,
+              47.09,
+              180.91,
+              98.94
+            ],
+            "swatch_share": [
+              0.4046,
+              0.4066,
+              0.1888
+            ]
+          },
+          "after": {
+            "detected": true,
+            "bbox_mm": [
+              129.07,
+              47.09,
+              180.91,
+              98.94
+            ],
+            "swatch_share": [
+              0.4046,
+              0.4066,
+              0.1888
+            ]
+          },
+          "same_visible_crop_marks": true
+        },
+        "cv": {
+          "before": {
+            "detected": true,
+            "bbox_mm": [
+              8.46,
+              24.34,
+              35.97,
+              51.85
+            ],
+            "swatch_share": [
+              0.4112,
+              0.4029,
+              0.186
+            ]
+          },
+          "after": {
+            "detected": true,
+            "bbox_mm": [
+              8.46,
+              24.34,
+              35.97,
+              51.85
+            ],
+            "swatch_share": [
+              0.4112,
+              0.4029,
+              0.186
+            ]
+          },
+          "same_visible_crop_marks": true
+        }
+      },
+      "same_original_photo_pixels": true,
+      "original_photo_assets": 1,
+      "writer": [
+        "Python 3.12.16",
+        "LibreOfficeKit 25.8.7.3 (580(Build:3))",
+        "PyMuPDF 1.26.6",
+        "Pillow 13.0.0",
+        "NumPy 2.3.5",
+        "scikit-image 0.25.2"
+      ]
+    }
+  ]
+}

@@ -628,3 +628,27 @@ test("standalone letter still blocks rich text and metadata comes from its own s
   source.letter.data.richTextHtml = "<p><strong>Formatted</strong></p>";
   expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/formatierten Brieftext/);
 });
+
+test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed dossier", () => {
+  const parts = ["cover", "letter", "cv"] as const;
+  for (const id of Object.keys(NEXT_TEMPLATES)) {
+    for (const part of parts) {
+      const { source } = setup();
+      const template = id as typeof source.cover.template;
+      if (part === "cover") source.cover.template = template;
+      if (part === "letter") source.letter.design.template = template;
+      if (part === "cv") source.cv.design.template = template;
+      const solo = () => assertAppDocxNextSource(source, part);
+      const dossier = () => assertAppDocxNextSource(source);
+      if (id === "modern") {
+        expect(solo).not.toThrow();
+        expect(dossier).not.toThrow();
+      } else {
+        expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);
+        expect(dossier, `${id}/${part} in a mixed dossier`).toThrow(/unterstützt.*Modern/);
+        for (const other of parts.filter((candidate) => candidate !== part))
+          expect(() => assertAppDocxNextSource(source, other)).not.toThrow();
+      }
+    }
+  }
+});
