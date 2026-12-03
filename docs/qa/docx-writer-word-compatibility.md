@@ -130,7 +130,6 @@ nicht eine flächendeckende Word-Abnahme. Eine neue Desktop-Prüfung wird nur
 bei einer konkreten neuen Word-Abweichung oder auf ausdrücklichen Wunsch
 eröffnet: aktuelle Exportdatei samt Hash, genaues Fehlersymptom und
 erwartetes Ergebnis festhalten; dann nur den betroffenen Fall prüfen.
-Die Grenzen der experimentellen Sidebar bleiben in
-[#191](https://github.com/modebrecht/cv-cover-charm/issues/191), die breitere
+Die experimentelle Sidebar bleibt nach dem [negativen Versuch #191](sidebar-photo-owner-2026-12-03.md) gesperrt; die breitere
 Exportentscheidung in [#192](https://github.com/modebrecht/cv-cover-charm/issues/192).
 Dieses Protokoll ändert keine Produktfreigabe.
