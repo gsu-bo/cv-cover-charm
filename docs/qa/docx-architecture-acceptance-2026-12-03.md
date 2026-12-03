@@ -3,7 +3,7 @@
 Stand: 3. Dezember 2026 · [Issue #190](https://github.com/modebrecht/cv-cover-charm/issues/190)
 · geprüfter Produktstand [`5b32492`](https://github.com/modebrecht/cv-cover-charm/commit/5b32492cd52b2a48243b5c2d27f8a700d8c57e05).
 Diese Abnahme ändert weder den Exportcode noch die freigegebenen Vorlagen.
-Sie ist keine Veröffentlichung.
+Sie ist keine Veröffentlichung. Der [abschliessende Entscheid #192](docx-release-decision-2026-12-03.md) hält die Grenze für den regulären Download fest.
 
 ## Entscheidung
 

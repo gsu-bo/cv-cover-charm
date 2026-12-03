@@ -232,3 +232,85 @@ for (const name of runCases) {
     );
   });
 }
+
+test("mixed JSON roundtrip preserves its template and keeps the PDF fallback usable", async ({
+  page,
+  browser,
+}, info) => {
+  const marker = "Archivmarke Freigabeprüfung";
+  const input = await importNativeDossier(page, (project) => {
+    project.cv.design.template = "brief";
+    project.cv.data.person.untertitel = marker;
+  });
+  const openPreview = async (target: typeof page) => {
+    await target.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+    return target.getByRole("dialog", { name: "Dossier herunterladen" });
+  };
+  let dialog = await openPreview(page);
+  await expect(
+    dialog.getByRole("radio", { name: /^Bearbeitbares Dossier \(DOCX\)/ }),
+  ).toBeDisabled();
+  const snapshot = () =>
+    page.evaluate(() =>
+      ["titelblatt:v3", "lebenslauf:v1", "anschreiben:v1"].map((key) => localStorage.getItem(key)),
+    );
+  const before = await snapshot();
+  await dialog.getByRole("radio", { name: /^Projektdatei \(JSON\)/ }).click();
+  const stored = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
+  const backup = await stored;
+  expect(backup.suggestedFilename()).toMatch(/\.json$/);
+  const backupBytes = await readFile((await backup.path())!);
+  const exported = JSON.parse(backupBytes.toString("utf8"));
+  expect(exported.cv.design.template).toBe("brief");
+  expect(exported.cv.data.person.untertitel).toBe(marker);
+  expect(exported.cover.template).toBe(input.cover.template);
+  expect(exported.letter.design.template).toBe(input.letter.design.template);
+
+  if (!(await dialog.isVisible())) dialog = await openPreview(page);
+  await dialog.getByRole("radio", { name: /^Fertiges Dossier \(PDF\)/ }).click();
+  const pdfButton = dialog.getByRole("button", { name: "PDF herunterladen", exact: true });
+  await expect(pdfButton).toBeEnabled({ timeout: 30_000 });
+  const pendingPdf = page.waitForEvent("download");
+  await pdfButton.click();
+  const pdf = await pendingPdf;
+  expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
+  const path = info.outputPath("mixed-template.pdf");
+  await pdf.saveAs(path);
+  const pages = await readPages(path);
+  expect(pages).toHaveLength(3);
+  expect(pages[2].replace(/\s+/g, " ")).toContain(marker);
+  expect(await snapshot()).toEqual(before);
+
+  const clean = await browser.newContext();
+  try {
+    const reopened = await clean.newPage();
+    await reopened.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
+    await expect(
+      reopened.getByRole("button", { name: "Dossier laden", exact: true }),
+    ).toBeVisible();
+    reopened.once("dialog", (dialog) => void dialog.accept());
+    const ready = reopened.waitForEvent("domcontentloaded", { timeout: 20_000 });
+    await reopened.locator('input[type="file"][accept*="json"]').setInputFiles({
+      name: "mixed-roundtrip.json",
+      mimeType: "application/json",
+      buffer: backupBytes,
+    });
+    await ready;
+    const restored = await openPreview(reopened);
+    await expect(
+      restored.getByRole("radio", { name: /^Bearbeitbares Dossier \(DOCX\)/ }),
+    ).toBeDisabled();
+    await expect(restored.getByRole("radio", { name: /^Fertiges Dossier \(PDF\)/ })).toBeEnabled();
+    await expect
+      .poll(() =>
+        reopened.evaluate(() => {
+          const cv = JSON.parse(localStorage.getItem("lebenslauf:v1") ?? "{}");
+          return [cv.design?.template, cv.data?.person?.untertitel];
+        }),
+      )
+      .toEqual(["brief", marker]);
+  } finally {
+    await clean.close();
+  }
+});

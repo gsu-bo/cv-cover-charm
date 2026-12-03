@@ -5,7 +5,7 @@ Stand: 3. Dezember 2026 · [Issue #189](https://github.com/modebrecht/cv-cover-c
 [117 Einzelteilzeilen](acceptance-2026-12-03/sections.csv) ·
 [Zählung und Rendererversionen](acceptance-2026-12-03/summary.json).
 Dieses Ticket schliesst die Inventarisierung und Abnahmegrenzen ab, nicht den
-breiten DOCX-Rollout. Es werden keine Schalter oder Vorlagen freigegeben.
+breiten DOCX-Rollout. Die abschliessende [Freigabeentscheidung #192](docx-release-decision-2026-12-03.md) behält das bestehende Modern-Profil bei.
 
 Der aktuelle Lauf hat **39 echte Dossier-PDFs / 117 Seitenpaare** ergeben.
 RGB-SSIM für Web ↔ PDF: im Mittel 0,992887, Minimum 0,975313.
@@ -22,7 +22,7 @@ für die übrigen Abschnitte stehen die früheren Messungen separat in der Matri
 | Regulärer DOCX-Download, Modern                               | **GO nur für das bestehende geprüfte Profil.** Titelblatt und Anschreiben im unterstützten Modern/Sans-Aufbau; CV mit Sidebar links/rechts oder tatsächlich fliessenden klassischen Masonry-Rubriken. Die Einzelteile haben eigene Prüfgrenzen. Eine andere Vorlage im Dossier darf nicht den Modern-Pfad erben. [Download- und Writer-Belege](docx-writer-word-compatibility.md), [Foto-/Crop-Matrix](modern-photo-matrix-2026-12-03.md), [Stressfälle](docx-next-stress-edges-2026-12-03.md). |
 | Modern mit abweichenden Optionen                              | **Keine pauschale Freigabe.** Nur die konkret geprüften Profile, etwa [kompakte wiederholte Bänder](dossier-chrome-continuation-2026-12-03.md), sowie explizit geprüfte mehrseitige CV-/Brief-Fälle. Freie Briefelemente, nicht unterstützte Typografie und automatisch über Seiten geteilte Masonry-Blöcke implizieren keine DOCX-Freigabe.                                                                                                                                                    |
 | 38 andere Vorlagen und alle nicht belegten DOCX-Kombinationen | **NO-GO für eine breitere Freigabe; PDF verwenden.** Auch ein intern gerendertes oder in Writer speicherbares Dokument ist kein regulärer Download. Titelblatt-, Anschreiben- und CV-Grenze werden separat am echten Quell-Gate getestet.                                                                                                                                                                                                                                                       |
-| Word Desktop                                                  | **Kein neuer Word-Test und keine Vollfreigabe.** Die früheren überprüften Studio-3- und Sidebar-Fotofälle gelten für genau die damaligen Dateien; keine Übertragung auf andere Vorlagen oder Speicherabläufe. [Word-Nachweis und Grenzen](docx-writer-word-compatibility.md#microsoft-word-desktop-separat-beobachtet) · [#203](https://github.com/modebrecht/cv-cover-charm/issues/203).                                                                                                       |
+| Word Desktop                                                  | **Kein neuer Word-Test und keine Vollfreigabe.** Die früheren überprüften Studio-3- und Sidebar-Fotofälle gelten für genau die damaligen Dateien; keine Übertragung auf andere Vorlagen oder Speicherabläufe. [Word-Nachweis und Grenzen](docx-writer-word-compatibility.md#microsoft-word-desktop-belegte-einzelf%C3%A4lle-203) · [#203](https://github.com/modebrecht/cv-cover-charm/issues/203).                                                                                             |
 
 ## Aktueller regulärer Modern-Rundlauf
 
