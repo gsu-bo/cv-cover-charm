@@ -77,8 +77,6 @@ export function FormBewerbung({ data, onChange }: Props) {
       ...(application.lehrbetrieb?.trim() ? { lehrbetrieb: application.lehrbetrieb } : {}),
       ...(application.ansprechperson?.trim() ? { ansprechperson: application.ansprechperson } : {}),
       ...(application.betriebAdresse?.trim() ? { betriebAdresse: application.betriebAdresse } : {}),
-      ...(application.ort?.trim() ? { ort: application.ort } : {}),
-      ...(application.datum?.trim() ? { datum: application.datum } : {}),
       ...(application.showBetriebOnCover === true ? { showBetriebOnCover: true } : {}),
     });
 
@@ -379,27 +377,6 @@ export function FormBeilagen({
           </p>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-export function FormOrtDatum({ data, onChange }: Props) {
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      <Field label="Ort">
-        <input
-          className={inputCls}
-          value={data.ort}
-          onChange={(e) => onChange({ ort: e.target.value })}
-        />
-      </Field>
-      <Field label="Datum">
-        <input
-          className={inputCls}
-          value={data.datum}
-          onChange={(e) => onChange({ datum: e.target.value })}
-        />
-      </Field>
     </div>
   );
 }
