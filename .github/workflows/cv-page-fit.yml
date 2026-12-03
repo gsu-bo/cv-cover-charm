@@ -61,6 +61,7 @@ jobs:
             artifacts/two-page-fit/*.json
             artifacts/two-page-fit/*.pdf
             artifacts/two-page-fit/*.docx
+            artifacts/sidebar-free-photo/
             artifacts/one-page-fit/*.json
             artifacts/one-page-fit/*.pdf
             artifacts/one-page-fit/*.docx
