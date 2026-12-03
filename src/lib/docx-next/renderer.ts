@@ -82,7 +82,7 @@ export type RenderOptions = {
   /** Research only: rich-text keeps the picture; rich-text-tile uses a filled shape and hidden range marker. */
   directPictureVariant?: "picture" | "rich-text" | "rich-text-tile";
   /** Keep rounded CV crops available in editors that rewrite cropped photos as shape fills. */
-  cvPhotoCropFallback?: true | "brief-preview";
+  cvPhotoCropFallback?: true | "brief-preview" | "modern-classic";
   rasterizeDecoration?: DecorationRasterizer;
   onDecorationFailure?: (id: string, error: unknown) => void;
 };
@@ -96,6 +96,11 @@ export async function renderDossierDocx(
     (!options.allowUnacceptedModelIssues || model.templateId !== "brief")
   )
     throw Error("DOCX Next: Brief crop fallback requires the internal preview.");
+  if (
+    options.cvPhotoCropFallback === "modern-classic" &&
+    (model.templateId !== "modern" || model.cv.layout.mode !== "classic")
+  )
+    throw Error("DOCX Next: Classic crop fallback requires the Modern classic CV.");
   if (options.directPictureOwnership && !options.allowUnacceptedModelIssues)
     throw new Error("DOCX Next direct picture ownership is unaccepted; diagnostic opt-in required");
   if (options.directPictureVariant !== undefined && !options.directPictureOwnership)
@@ -424,6 +429,7 @@ export async function renderDossierDocx(
       false,
       value.id === "cv.person.photo" &&
         ((options.cvPhotoCropFallback === true && value.nativeOwner === "page-picture") ||
+          (options.cvPhotoCropFallback === "modern-classic" && value.nativeOwner === undefined) ||
           (options.cvPhotoCropFallback === "brief-preview" &&
             value.nativeOwner === undefined &&
             value.placement === "free" &&

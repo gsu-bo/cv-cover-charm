@@ -12,6 +12,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import approvedProject from "../fixtures/import/modern-sidebar-from-23okt.json" with { type: "json" };
 import { readZipEntries } from "../../src/lib/docx-next/zip";
+import { createCanvas } from "@napi-rs/canvas";
 
 function splitFixture() {
   const data = structuredClone(DEMO_CV);
@@ -331,13 +332,17 @@ test("measured Masonry leaves the taller final rubric its own column", async ({ 
   });
 });
 
-async function loadClassicMasonryProject(page: Page, data: CvData) {
+async function loadClassicMasonryProject(
+  page: Page,
+  data: CvData,
+  photoOptions?: Partial<typeof approvedProject.cv.portableState>,
+) {
   const input = {
     ...approvedProject,
     cv: {
       ...approvedProject.cv,
       data,
-      portableState: { ...approvedProject.cv.portableState, layout: "classic" },
+      portableState: { ...approvedProject.cv.portableState, ...photoOptions, layout: "classic" },
     },
   };
   page.on("dialog", (dialog) => dialog.accept());
@@ -439,6 +444,8 @@ for (const secondPage of [false, true]) {
     if (secondPage) {
       expect(pages[0]).toContain("Herr Thomas Weber");
       expect(pages[0]).toContain('name="cv.person.photo"');
+      expect(pages[0]).toContain('<mc:Choice Requires="a14"><a:graphic>');
+      expect(pages[0]).toContain("<a:tile ");
       expect(pages[1]).not.toContain('name="cv.person.photo"');
     }
     const table = pages[pageIndex].match(/<w:tc(?:>|\s)[\s\S]*?<\/w:tc>/g) ?? [];
@@ -467,6 +474,105 @@ for (const secondPage of [false, true]) {
       expect(cv).toContain('name="cv.person.photo"');
       expect(cv.split('<w:br w:type="page"/>')[1]).toContain("Ausführliches Projekt");
     }
+  });
+}
+
+const portraitCropMatrix = [
+  {
+    name: "edge-square",
+    shape: "square",
+    width: 240,
+    height: 132,
+    format: "jpeg",
+    zoom: 1.75,
+    x: 0,
+    y: 100,
+    borderWidth: 0.7,
+  },
+  {
+    name: "circle",
+    shape: "circle",
+    width: 150,
+    height: 150,
+    format: "webp",
+    zoom: 1.8,
+    x: 90,
+    y: 10,
+    borderWidth: 0.3,
+  },
+  {
+    name: "uncropped-portrait",
+    shape: "portrait",
+    width: 120,
+    height: 150,
+    format: "png",
+    zoom: 1,
+    x: 50,
+    y: 50,
+    borderWidth: 0,
+  },
+  {
+    name: "edge-rect",
+    shape: "rect",
+    width: 120,
+    height: 220,
+    format: "png",
+    zoom: 2.2,
+    x: 100,
+    y: 0,
+    borderWidth: 1.2,
+  },
+] as const;
+
+for (const { name, shape, width, height, format, zoom, x, y, borderWidth } of portraitCropMatrix) {
+  test(`classic Masonry DOCX portrait round trip input: ${name}`, async ({ page }) => {
+    const data = unevenMasonryFixture();
+    data.sectionOrder = ["person", "custom:short-b", "custom:short-c", "custom:tall-a"];
+    const canvas = createCanvas(width, height);
+    const context = canvas.getContext("2d");
+    const gradient = context.createLinearGradient(0, 0, width, 0);
+    gradient.addColorStop(0, "#120011");
+    gradient.addColorStop(1, "#f000dc");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, width, height);
+    const vertical = context.createLinearGradient(0, 0, 0, height);
+    vertical.addColorStop(0, "#00200000");
+    vertical.addColorStop(1, "#00e800ee");
+    context.fillStyle = vertical;
+    context.fillRect(0, 0, width, height);
+    data.person.foto = canvas.toDataURL(`image/${format}`);
+    await loadClassicMasonryProject(page, data, {
+      photoStyle: { shape, zoom, x, y, borderWidth },
+      photoPlacement: { ...approvedProject.cv.portableState.photoPlacement, frameColor: "#6430a2" },
+    });
+    const root = page.locator(documentRoots("cv").web).first();
+    await expect(root.locator('[data-cv-page="0"] [data-cv-photo] img').first()).toBeVisible();
+    const directory = "artifacts/smart-fit-29okt";
+    await mkdir(directory, { recursive: true });
+    const before = await saved(page);
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "DOCX", exact: true }).click();
+    const path = `${directory}/masonry-portrait-${name}.docx`;
+    await (await download).saveAs(path);
+    const entries = readZipEntries(await readFile(path));
+    const xml = new TextDecoder().decode(
+      entries.find((e) => e.name === "word/document.xml")?.bytes,
+    );
+    expect(xml).toContain('name="cv.person.photo"');
+    const anchor = xml
+      .match(/<wp:anchor\b[^>]*>[\s\S]*?<\/wp:anchor>/g)
+      ?.find((element) => element.includes('name="cv.person.photo"'));
+    expect(anchor).toBeDefined();
+    if (zoom === 1) {
+      expect(anchor).not.toContain("<a:tile ");
+      expect(anchor).toContain('<a:srcRect l="0" t="0" r="0" b="0"/>');
+    } else {
+      expect(anchor).toContain("<a:tile ");
+      expect(anchor).toContain('<mc:Choice Requires="a14">');
+      expect(anchor).toContain(`<a:srgbClr val="6430A2"`);
+    }
+    expect(await saved(page)).toEqual(before);
   });
 }
 

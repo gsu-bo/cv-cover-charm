@@ -231,7 +231,14 @@ export async function createSavedDossierDocxNext(
     const blob = await renderDossierDocx(model, {
       part,
       allowUnacceptedModelIssues: true,
-      ...(sidebarCv && !twoPageCv ? { cvPhotoCropFallback: true } : {}),
+      // A cropped rounded picture saved as a Writer stretch-fill can lose
+      // its source pixels and distort on re-open. Word keeps the native picture;
+      // Writer uses the bounded original-pixel tile fallback.
+      ...(classicCv
+        ? { cvPhotoCropFallback: "modern-classic" as const }
+        : sidebarCv && !twoPageCv
+          ? { cvPhotoCropFallback: true }
+          : {}),
       onDecorationFailure: () => {
         throw new DocxDownloadError(
           `Ein Gestaltungselement konnte nicht erstellt werden. Bitte versuche den Download erneut.`,
