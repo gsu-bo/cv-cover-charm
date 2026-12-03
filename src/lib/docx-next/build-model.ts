@@ -311,6 +311,10 @@ export function buildDossierDocModel(
     ),
   );
   const groupedGalleryCv = options.cvReadingRhythm === "grouped-gallery-contact";
+  // Relative Word spacing uses the target font’s full line box. The grouped
+  // gallery uses denser body rows to match the authored Web baseline spacing,
+  // without fixing the line height or shrinking editable text.
+  const groupedGalleryEntryLineHeight = 0.88;
   const compactReadingFlow =
     groupedGalleryCv ||
     options.cvReadingRhythm === "brief-preview" ||
@@ -452,7 +456,8 @@ export function buildDossierDocModel(
     align: "left",
     beforeMm: 0,
     afterMm: 1.5,
-    lineHeight: groupedGalleryCv && id.startsWith("cv.entry.") ? 1 : 1.2,
+    lineHeight:
+      groupedGalleryCv && id.startsWith("cv.entry.") ? groupedGalleryEntryLineHeight : 1.2,
     keepNext: false,
     keepLines: false,
     ...layout,
@@ -1158,14 +1163,14 @@ export function buildDossierDocModel(
                   {
                     keepNext: !!e.niveau,
                     ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
-                    ...(compactReadingFlow ? { lineHeight: 1 } : {}),
+                    ...(compactReadingFlow && !groupedGalleryCv ? { lineHeight: 1 } : {}),
                   },
                 ),
                 ...(e.niveau
                   ? [
                       p(`cv.entry.sprachen:${e.id}.level`, e.niveau, body, {
                         ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
-                        ...(compactReadingFlow ? { lineHeight: 1 } : {}),
+                        ...(compactReadingFlow && !groupedGalleryCv ? { lineHeight: 1 } : {}),
                       }),
                     ]
                   : []),

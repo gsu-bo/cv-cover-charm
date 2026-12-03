@@ -270,3 +270,19 @@ Rundung zulässig. Eine echte Überschneidung, ein veränderter Ausschnitt
 oder ein nicht eindeutig identifizierbares Bild lassen den
 ausdrücklich aktivierten Prüflauf fehlschlagen. Andere Vorlagen und
 normale Downloads bleiben unverändert.
+
+## Warm: Abstand der CV-Zeilen zum App-PDF verkleinert am 03.12.2026
+
+Nur die kompakte interne Warm-Galerie verwendet dichtere native
+Zeilenabstände für die CV-Einträge. Der Abstand bleibt relativ zur
+Schriftgrösse; weder Schriftgrösse noch Rubriken, Titelblatt, Brief
+oder normaler Export ändern sich.
+
+Im kurzen Galeriefall rückt die Oberkante von «Referenzen» in Writer
+von 248,7–248,9 mm auf 235,1–235,3 mm; im App-PDF liegt sie bei 217,0 mm.
+Die Abweichung sinkt damit von rund 32 auf 18 mm. Beide Writer-Builds
+bewahren drei Seiten, denselben sichtbaren Text, alle 69 Feldkennungen
+im Hauptdokument und alle 20 Kopfzeilenkennungen. Das Porträt deckt
+keinen Text ab. Titelblatt und Anschreiben wurden im Vorher-/Nachher-
+Vergleich identisch gerendert. Die unterschiedliche Schriftdarstellung
+und die verbleibenden Abstände sind keine visuelle Freigabe.

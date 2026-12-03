@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildFullCoverFamilyQaModel } from "../../src/lib/cover-family-docx-next-export";
-import { walkBlocks } from "../../src/lib/docx-next/model";
+import { walkBlocks, type Paragraph } from "../../src/lib/docx-next/model";
 import { renderDossierDocx } from "../../src/lib/docx-next/renderer";
 import { readZipEntries } from "../../src/lib/docx-next/zip";
 import { paintPng } from "../../src/lib/docx-next/artwork";
@@ -291,7 +291,20 @@ test("Warm gallery keeps source contact groups and gold band, shortening only CV
         block.id.startsWith("cv.entry."),
     );
   expect(visit(regular.cv)).toMatchObject({ lineHeight: 1.2 });
-  expect(visit(gallery.cv)).toMatchObject({ lineHeight: 1 });
+  expect(visit(gallery.cv)).toMatchObject({ lineHeight: 0.88 });
+  expect(
+    walkBlocks(gallery.cv.blocks).find((block) => block.id === "cv.section.schule.heading"),
+  ).toMatchObject({ lineHeight: 1 });
+  const editableRows = walkBlocks(gallery.cv.blocks).filter(
+    (block): block is Paragraph => block.kind === "paragraph" && block.id.startsWith("cv.entry."),
+  );
+  expect(editableRows.length).toBeGreaterThan(0);
+  expect(editableRows.every((row) => row.lineHeight === 0.88)).toBe(true);
+  const originalEntry = visit(regular.cv);
+  const compactEntry = visit(gallery.cv);
+  if (originalEntry?.kind !== "paragraph" || compactEntry?.kind !== "paragraph")
+    throw Error("Expected the same editable entry paragraph in both models.");
+  expect(compactEntry.runs).toEqual(originalEntry.runs);
   expect(snapshot).toEqual(before);
 
   snapshot.cv.design.chromeContent = { headerTitleEnabled: true, headerTitle: "Eigener Kopf" };
