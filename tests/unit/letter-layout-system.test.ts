@@ -6,6 +6,7 @@ import { freshLetterSpec } from "../../src/components/letter/fresh-letter-system
 import {
   LETTER_PAGE_MM,
   letterArchetypeFor,
+  letterDefaultPageMargins,
   letterPageGeometry,
   type LetterArchetype,
 } from "../../src/components/letter/layout-system";
@@ -85,7 +86,7 @@ describe("central motivation-letter layout system", () => {
     const groups = new Map<LetterArchetype, Set<string>>();
 
     for (const template of LETTER_TEMPLATE_IDS) {
-      if (FRESH_IDS.has(template) || template === "freundlich") continue;
+      if (FRESH_IDS.has(template) || template === "freundlich" || template === "brief") continue;
 
       const archetype = letterArchetypeFor(template);
       const geometry = letterPageGeometry(DEMO_LETTER, designFor(template, "compact", "compact"));
@@ -96,6 +97,23 @@ describe("central motivation-letter layout system", () => {
     }
 
     for (const signatures of groups.values()) expect(signatures.size).toBe(1);
+  });
+
+  test("standard Brief uses 20 mm sides on both pages and keeps saved custom margins", () => {
+    const design = designFor("brief", "compact", "compact");
+    const defaults = letterDefaultPageMargins(DEMO_LETTER, design, { pageMargins: null });
+    expect(defaults).toMatchObject({ left: 20, right: 20 });
+    for (const pageIndex of [0, 1]) {
+      expect(
+        letterPageGeometry(DEMO_LETTER, design, { pageIndex, pageMargins: null }).content,
+      ).toMatchObject({ left: 20, right: 20, width: 170 });
+      expect(
+        letterPageGeometry(DEMO_LETTER, design, {
+          pageIndex,
+          pageMargins: { ...defaults, left: 27, right: 29 },
+        }).content,
+      ).toMatchObject({ left: 27, right: 29, width: 154 });
+    }
   });
 
   test("Warm compact first page reserves its real visual masthead", () => {

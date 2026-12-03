@@ -106,7 +106,7 @@ test("Brief preview uses source letter insets and spacing while preserving nativ
   const next = structuredClone(previous);
   composeSourceLetterFlow(next.letter, source, "brief");
   expect(() => validateBriefIntegrationModel(next)).not.toThrow();
-  expect(next.letter.page.margins).toMatchObject({ left: 24, right: 23, bottom: 5 });
+  expect(next.letter.page.margins).toMatchObject({ left: 20, right: 20, bottom: 5 });
   expect(next.letter.blocks).toContainEqual(
     expect.objectContaining({ id: "letter.recipient.gap", heightMm: 6 }),
   );

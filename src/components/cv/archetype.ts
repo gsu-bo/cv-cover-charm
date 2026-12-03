@@ -1,4 +1,5 @@
 import type { TemplateId } from "@/components/cover/types";
+import { CANONICAL_DOSSIER_PRESENTATION } from "@/lib/dossier-default-presentation";
 import {
   DEFAULT_DOSSIER_CHROME_OPTIONS,
   dossierFooterContentBottomMmForOptions,
@@ -143,7 +144,7 @@ export function templatesForArchetype(id: CvArchetypeId): TemplateId[] {
 export type CvContentBox = { left: number; right: number; top: number; bottom: number };
 export type CvRenderLayout = "classic" | "modern";
 
-const MARGIN_X = 20;
+const MARGIN_X = CANONICAL_DOSSIER_PRESENTATION.sideMarginMm;
 const GAP = 8;
 export const FOOTER_MM = 9;
 
