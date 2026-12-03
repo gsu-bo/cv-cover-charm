@@ -111,11 +111,12 @@ export function assertAppDocxNextSource(
   part?: DocumentPart["id"],
 ): void {
   const includes = (id: DocumentPart["id"]) => !part || part === id;
+  const briefLetter = part === "letter" && source.letter.design.template === "brief";
   if (
     (includes("cover") &&
       source.cover.template !== "modern" &&
       !(part === "cover" && source.cover.template === "brief")) ||
-    (includes("letter") && source.letter.design.template !== "modern") ||
+    (includes("letter") && source.letter.design.template !== "modern" && !briefLetter) ||
     (includes("cv") &&
       (source.cv.design.template !== "modern" ||
         (source.settings.cvLayout !== "sidebar" && !supportsClassicMasonry(source))))
@@ -124,7 +125,7 @@ export function assertAppDocxNextSource(
       part === "cover"
         ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern» und «Brief»."
         : part === "letter"
-          ? "Der Brief-Word-Download unterstützt momentan die Vorlage «Modern»."
+          ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern» und «Brief»."
           : part === "cv"
             ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken im klassischen Layout. Bitte verwende sonst den PDF-Download."
             : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken im klassischen Lebenslauf. Bitte verwende sonst den PDF-Download.",
@@ -167,7 +168,9 @@ export function assertAppDocxNextSource(
     throw new DocxDownloadError(
       "Freie Elemente im Anschreiben werden im Word-Download noch nicht unterstützt. Bitte verwende den PDF-Download.",
     );
-  const letterIssue = includes("letter") ? sourceLetterFlowInputIssue(source) : null;
+  const letterIssue = includes("letter")
+    ? sourceLetterFlowInputIssue(source, briefLetter ? "brief" : "modern")
+    : null;
   if (letterIssue)
     throw new DocxDownloadError(
       letterIssue === "rich-text"
@@ -179,6 +182,14 @@ export function assertAppDocxNextSource(
     source,
     source.settings.chrome ?? DEFAULT_DOSSIER_CHROME_STATE,
   );
+  if (
+    briefLetter &&
+    (chrome.letter.options.headerMode !== "compact" ||
+      chrome.letter.options.headerDifferentFirstPage)
+  )
+    throw new DocxDownloadError(
+      "Der Word-Download für «Brief» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",
+    );
   if (
     (part ? [chrome[part]] : [chrome.letter, chrome.cv]).some(
       ({ options }) =>

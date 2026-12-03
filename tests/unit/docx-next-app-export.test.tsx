@@ -636,7 +636,14 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
       const { source } = setup();
       const template = id as typeof source.cover.template;
       if (part === "cover") source.cover.template = template;
-      if (part === "letter") source.letter.design.template = template;
+      if (part === "letter") {
+        source.letter.design.template = template;
+        if (id === "brief") {
+          source.settings.chrome!.sync = false;
+          source.settings.chrome!.letter.headerMode = "compact";
+          source.settings.chrome!.letter.headerDifferentFirstPage = false;
+        }
+      }
       if (part === "cv") source.cv.design.template = template;
       const solo = () => assertAppDocxNextSource(source, part);
       const dossier = () => assertAppDocxNextSource(source);
@@ -644,7 +651,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
         expect(solo).not.toThrow();
         expect(dossier).not.toThrow();
       } else {
-        if (id === "brief" && part === "cover") expect(solo).not.toThrow();
+        if (id === "brief" && part !== "cv") expect(solo).not.toThrow();
         else expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);
         expect(dossier, `${id}/${part} in a mixed dossier`).toThrow(/unterstützt.*Modern/);
         for (const other of parts.filter((candidate) => candidate !== part))
@@ -652,4 +659,28 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
       }
     }
   }
+});
+
+test("Brief-specific plain letter flow is fail-closed without the compact profile", () => {
+  const { source } = setup();
+  source.letter.design.template = "brief";
+  source.settings.chrome!.sync = false;
+  const chrome = source.settings.chrome!.letter;
+  chrome.headerMode = "compact";
+  chrome.headerDifferentFirstPage = false;
+  const model = buildAppDocxNextModel(source, {}, "letter");
+  expect(model.templateId).toBe("brief");
+  expect(model.exportPart).toBe("letter");
+  expect(model.letter.blocks.some((block) => block.id === "letter.recipient.minimum-block")).toBe(
+    true,
+  );
+  expect(() => assertAppDocxNextSource(source)).toThrow();
+  chrome.headerMode = "contact";
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/kompakten Kopfstreifen/);
+  expect(() =>
+    buildDossierDocModel(source, {
+      exportPart: "letter",
+      letterFlowComposition: "brief-source-lines",
+    }),
+  ).toThrow(/Brief\/Sans/);
 });

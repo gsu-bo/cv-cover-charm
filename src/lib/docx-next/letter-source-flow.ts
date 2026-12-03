@@ -69,6 +69,7 @@ export function composeSourceLetterFlow(
   source: DossierAppSnapshot,
   template: "brief" | "modern" = "modern",
   preserveFirstRecipientField = false,
+  requireSupportedFlow = template === "modern",
 ): void {
   const { data, design } = source.letter;
   const { options: chrome } = resolveDossierChromeSnapshot(
@@ -78,9 +79,13 @@ export function composeSourceLetterFlow(
   const compact = chrome.headerMode === "compact";
   const incompatible = () => {
     // Rougher spacing is preferable to dropping a Brief preview the old
-    // composition could export. The reviewed Modern path stays strict.
-    if (template === "modern")
-      throw Error("DOCX Next: Source-Letter-Fluss unterstützt nur einfache Modern/Sans-Briefe.");
+    // composition could export. Both regular paths stay strict.
+    if (requireSupportedFlow)
+      throw Error(
+        template === "brief"
+          ? "DOCX Next: Source-Letter-Fluss unterstützt nur einfache Brief/Sans-Anschreiben."
+          : "DOCX Next: Source-Letter-Fluss unterstützt nur einfache Modern/Sans-Briefe.",
+      );
   };
   if (
     part.id !== "letter" ||

@@ -392,3 +392,81 @@ for (const withPhoto of [true, false]) {
     }
   });
 }
+
+for (const length of ["short", "long"] as const) {
+  test(`Brief letter regular DOCX stays in its own document: ${length}`, async ({ page }, info) => {
+    const markers =
+      length === "short" ? ["Kurztext"] : Array.from({ length: 8 }, (_, i) => `Abschnitt ${i + 1}`);
+    const input = await importNativeDossier(page, (project) => {
+      project.letter.design.template = "brief";
+      project.letter.design.font = "sans";
+      project.letter.design.fontOverride = "sans";
+      project.chrome.sync = false;
+      project.chrome.letter.headerMode = "compact";
+      project.chrome.letter.headerDifferentFirstPage = false;
+      project.chrome.letter.footerMode = "compact";
+      if (length === "long") {
+        project.letter.data.empfaengerFirma = "";
+        Object.assign(project.letter.data, {
+          bodyMode: "unified-v1",
+          anrede: "",
+          gruss: "",
+          unterschrift: "",
+        });
+      }
+      project.letter.data.text = markers
+        .map(
+          (marker) =>
+            `${marker}: ${"Bei diesem synthetischen Prüftext geht es um Planung, Dokumentation und Zusammenarbeit. ".repeat(length === "short" ? 1 : 5)}`,
+        )
+        .join("\n\n");
+    });
+    await page.goto("http://127.0.0.1:4173/anschreiben", { waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
+    const currentParts = () =>
+      page.evaluate(() =>
+        ["titelblatt:v3", "lebenslauf:v1", "anschreiben:v1"].map((key) =>
+          localStorage.getItem(key),
+        ),
+      );
+    const before = await currentParts();
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    const menu = page.locator("[data-editor-download-menu]");
+    const docx = menu.getByRole("menuitem", { name: "DOCX", exact: true });
+    await expect(docx).toBeEnabled();
+    await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeDisabled();
+    const requested = page.waitForEvent("download", { timeout: 20_000 });
+    await docx.click();
+    const result = await requested.catch(async (error: unknown) => {
+      throw Error(`Brief letter export: ${await menu.textContent()} (${String(error)})`);
+    });
+    expect(result.suggestedFilename()).toMatch(/^Motivationsschreiben-.*\.docx$/);
+    const source = info.outputPath("Brief-letter.docx");
+    await result.saveAs(source);
+    const xml = await readDocxDocument(source);
+    const tags = fieldTags(xml);
+    expect(tags).toContain("letter.subject");
+    expect(xml).toContain(input.letter.data.betreff);
+    for (const marker of markers) expect(xml).toContain(marker);
+    const first = length === "short" ? "letter.recipient.company" : "letter.recipient.name";
+    expect(tags.filter((id) => id === first)).toHaveLength(1);
+    expect(tags.every((tag) => tag.startsWith("letter."))).toBe(true);
+    expect(await currentParts()).toEqual(before);
+    if (testWriter) {
+      const initial = info.outputPath("source.pdf");
+      await writer(source, initial, "pdf");
+      const words = await visibleWords(initial);
+      expect(words).toHaveLength(length === "short" ? 1 : 2);
+      let prior = source;
+      for (let index = 1; index <= 2; index++) {
+        const saved = info.outputPath(`save-${index}.docx`);
+        const pdf = info.outputPath(`save-${index}.pdf`);
+        await writer(prior, saved, "docx");
+        await writer(saved, pdf, "pdf");
+        expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
+        expect(await visibleWords(pdf)).toEqual(words);
+        prior = saved;
+      }
+    }
+  });
+}

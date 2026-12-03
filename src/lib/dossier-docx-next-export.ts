@@ -44,6 +44,7 @@ export function buildAppDocxNextModel(
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
   assertAppDocxNextSource(source, part);
+  const briefLetter = part === "letter" && source.letter.design.template === "brief";
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
@@ -52,7 +53,7 @@ export function buildAppDocxNextModel(
   if (sidebarCv && !measured.sidebar) throw new Error("DOCX Next: CV-Schriftmesswerte fehlen.");
   if (classicCv && !measured.interior?.cvMasonryColumns)
     throw new Error("DOCX Next: Gemessene Masonry-Spalten fehlen.");
-  if ((includeLetter || includeCv) && !measured.interior)
+  if ((includeLetter || includeCv) && !briefLetter && !measured.interior)
     throw new Error("DOCX Next: Header-Schriftmesswerte fehlen.");
   const chrome =
     includeLetter || includeCv
@@ -87,7 +88,13 @@ export function buildAppDocxNextModel(
     ...(compactChrome ? { compactChromeComposition: "source-bands" } : {}),
     chromeFirstPageIdentity: "distinct-stories",
     ...(includeLetter
-      ? { letterFlowComposition: part ? "source-lines" : "source-lines-with-recipient-guard" }
+      ? {
+          letterFlowComposition: briefLetter
+            ? "brief-source-lines"
+            : part
+              ? "source-lines"
+              : "source-lines-with-recipient-guard",
+        }
       : {}),
   });
   if (chrome && sidebarCv && measured.sidebar?.longFlow && !twoPageCv) {
@@ -147,6 +154,7 @@ export async function createSavedDossierDocxNext(
   const includeCover = !part || part === "cover",
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
+  const briefLetter = part === "letter" && source.letter.design.template === "brief";
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
@@ -215,7 +223,7 @@ export async function createSavedDossierDocxNext(
         );
     }
     const interior =
-      includeLetter || includeCv
+      (includeLetter || includeCv) && !briefLetter
         ? await captureInteriorTextMetrics(source, fonts.profile, {
             ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
             ...(part === "cv" || part === "letter" ? { scope: part } : {}),
