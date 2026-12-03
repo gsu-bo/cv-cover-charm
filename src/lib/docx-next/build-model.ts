@@ -35,6 +35,7 @@ import type {
 } from "./model";
 import { walkBlocks } from "./model";
 import { nextTemplate } from "./templates";
+import { nativeCoverPagination } from "./native-cover-pagination";
 import { color, compositeTextColor } from "./colors";
 export { color } from "./colors";
 import { composeAuthoredCover } from "./cover-authored";
@@ -82,6 +83,7 @@ import {
 } from "@/lib/dossier-photo";
 import { normalizeCvPhotoPlacement, resolveCvPhotoPosition } from "@/components/cv/photo-place";
 import { resolveLetterPalette, resolveLetterPaperColor } from "@/components/letter/letter-paper";
+import { letterPageGeometry } from "@/components/letter/layout-system";
 import { resolveCvPalette } from "@/components/cv/cv-paper";
 
 import type { DossierAppSnapshot } from "./source";
@@ -103,7 +105,8 @@ export type BuildModelOptions = {
     | "brief-preview"
     | "graphic-gallery"
     | "grouped-gallery-contact"
-    | "warm-variants-gallery";
+    | "warm-variants-gallery"
+    | "native-pagination-qa";
   /** Use the Web reserve for an empty painted footer in the explicit CV reading trial. */
   cvFooterComposition?: "painted-compact";
   /** Explicit one-template Word trial; no default serialization change. */
@@ -115,6 +118,10 @@ export type BuildModelOptions = {
   compactChromeComposition?: "source-bands";
   /** Guarded fixed-page candidate; not a production export switch. */
   coverComposition?: "authored-frames" | "graphic-family-qa";
+  /** Independent internal native title-page pagination candidate. */
+  coverPagination?: "native-gallery";
+  /** Independent internal Letter flow, with the source’s plain paragraph spacing. */
+  letterPagination?: "native-gallery";
   /** Explicit candidate: keep authored text badge paint in the active body story. */
   coverBadgePlacement?: "body";
   /** Explicit candidate: one native shape contains badge paint and editable text. */
@@ -305,7 +312,7 @@ export function buildDossierDocModel(
     cvVariant === "sidebar"
       ? { ...DEFAULT_CV_PLACEMENTS, ...settings.placements }
       : settings.placements;
-  const template = nextTemplate(
+  const sourceTemplate = nextTemplate(
     String(
       exportPart === "cv"
         ? cv.design.template
@@ -314,13 +321,23 @@ export function buildDossierDocModel(
           : cover.template,
     ),
   );
+  if (
+    options.coverPagination !== undefined &&
+    (options.coverPagination !== "native-gallery" ||
+      exportPart !== "cover" ||
+      options.coverComposition)
+  )
+    throw Error("DOCX Next native pagination requires an independent flowing cover");
+  const template = options.coverPagination ? nativeCoverPagination(sourceTemplate) : sourceTemplate;
   const groupedGalleryCv = options.cvReadingRhythm === "grouped-gallery-contact";
   const warmVariantsGalleryCv = options.cvReadingRhythm === "warm-variants-gallery";
+  const nativePaginationCv = options.cvReadingRhythm === "native-pagination-qa";
   // Relative Word spacing uses the target font’s full line box. These
   // galleries use denser body rows to match the authored Web baseline spacing,
   // without fixing the line height or shrinking editable text.
   const compactGalleryEntryLineHeight = 0.88;
   const compactReadingFlow =
+    nativePaginationCv ||
     warmVariantsGalleryCv ||
     groupedGalleryCv ||
     options.cvReadingRhythm === "brief-preview" ||
@@ -328,6 +345,7 @@ export function buildDossierDocModel(
   if (options.cvReadingRhythm !== undefined) {
     const supported =
       (options.cvReadingRhythm === "brief-preview" && template.id === "brief") ||
+      (nativePaginationCv && exportPart === "cv" && cv.design.template === template.id) ||
       (warmVariantsGalleryCv &&
         ["warm2", "warm3"].includes(template.id) &&
         cv.design.template === template.id &&
@@ -468,7 +486,8 @@ export function buildDossierDocModel(
     beforeMm: 0,
     afterMm: 1.5,
     lineHeight:
-      (groupedGalleryCv || warmVariantsGalleryCv) && id.startsWith("cv.entry.")
+      (groupedGalleryCv || warmVariantsGalleryCv || nativePaginationCv) &&
+      id.startsWith("cv.entry.")
         ? compactGalleryEntryLineHeight
         : 1.2,
     keepNext: false,
@@ -511,6 +530,34 @@ export function buildDossierDocModel(
       ]);
     return paragraph;
   };
+  const nativePaginationLetter = options.letterPagination === "native-gallery";
+  if (
+    options.letterPagination !== undefined &&
+    (!nativePaginationLetter || exportPart !== "letter" || options.letterFlowComposition)
+  )
+    throw Error("DOCX Next native pagination requires an independent flowing Letter");
+  const nativeLetterContentBox =
+    nativePaginationLetter && settings.chrome
+      ? letterPageGeometry(letter.data, letter.design, {
+          chromeOptions: resolveDossierChromeSnapshot({ cover, letter, cv }, settings.chrome).letter
+            .options,
+          pageMargins: settings.margins?.letter ?? null,
+        }).content
+      : undefined;
+  const nativeCvContentBox =
+    nativePaginationCv && settings.chrome
+      ? cvContentBox(
+          cvFrameFor(cv.design.template),
+          0,
+          "classic",
+          cv.design.sidebarPct,
+          resolveDossierChromeSnapshot({ cover, letter, cv }, settings.chrome).cv.options,
+          {
+            pageMargins: settings.margins?.cv ?? null,
+            continuationTopMarginMm: settings.cvContinuationTopMarginMm ?? null,
+          },
+        )
+      : undefined;
   const part = (id: DocumentPart["id"]): DocumentPart => ({
     id,
     blocks: [],
@@ -520,6 +567,12 @@ export function buildDossierDocModel(
       margins: {
         ...template.margins,
         ...(id === "cover" ? template.cover.margins : settings.margins?.[id]),
+        ...(id === "cv" && nativeCvContentBox
+          ? { left: nativeCvContentBox.left, right: nativeCvContentBox.right }
+          : {}),
+        ...(id === "letter" && nativeLetterContentBox
+          ? { left: nativeLetterContentBox.left, right: nativeLetterContentBox.right }
+          : {}),
       },
       headerDistanceMm: template.chrome.headerDistanceMm,
       footerDistanceMm: template.chrome.footerDistanceMm,
@@ -746,7 +799,9 @@ export function buildDossierDocModel(
       ld.richTextHtml,
       ld.text,
       bodyStyle,
-      template.letter.paragraphSpaceMm,
+      // In plain Web letters authored blank lines already separate prose.
+      // Do not add a native margin on both sides of those empty lines.
+      nativePaginationLetter && !ld.richTextHtml?.trim() ? 0 : template.letter.paragraphSpaceMm,
       template.letter.lineHeight,
     );
     letterPart.blocks.push(...letterBody);
@@ -1379,7 +1434,7 @@ export function buildDossierDocModel(
         id: `cv.section.${key}`,
         ...((readingRows || personalMetrics) &&
         key === "person" &&
-        !(warmVariantsGalleryCv && data.labels.kontakt?.trim())
+        !((warmVariantsGalleryCv || nativePaginationCv) && data.labels.kontakt?.trim())
           ? {}
           : { heading: sectionHeading }),
         blocks,
@@ -1832,7 +1887,22 @@ export function buildDossierDocModel(
           (options.headerGapMm ?? 4);
       if (scope === "cv" && headerHeight)
         cvHeaderReserveMm = headerHeight + (options.headerGapMm ?? 4);
-      if (paintedReadingFooter) {
+      const nativeContentBox = scope === "cv" ? nativeCvContentBox : nativeLetterContentBox;
+      if (nativeContentBox && !paintedReadingFooter) {
+        // Web already reserves the footer zone. Do not add its height again
+        // to the old template text margin; separately reserve the editable
+        // footer at its own native inset, even if it wraps to several lines.
+        const insetMm = Math.max(0, target.page.footerDistanceMm);
+        const textReserveMm = target.footer.length
+          ? insetMm + chromeTextHeight(target.footer, width, 1.4) + 1
+          : 0;
+        const paintReserveMm = target.chrome.footerBackground ? insetMm + footerHeight : 0;
+        target.page.margins.bottom = Math.max(
+          nativeContentBox.bottom,
+          textReserveMm,
+          paintReserveMm,
+        );
+      } else if (paintedReadingFooter) {
         // The empty native story breaks section inheritance. Its distance is zero
         // so only the painted band's Web reserve consumes CV body space.
         target.page.margins.bottom = cvContentBox(

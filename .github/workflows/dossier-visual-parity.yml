@@ -210,7 +210,7 @@ jobs:
         run: |
           .parity-venv/bin/python scripts/dossier_visual_parity.py \
             --batch-dir artifacts/parity-batches/dossier-visual-parity-source-*/gallery \
-            --sha "$GITHUB_SHA" --require-native-matrix \
+            --sha "$GITHUB_SHA" --require-native-matrix --require-short-pagination \
             --out-dir artifacts/dossier-visual-parity-39
 
       - name: Publish parity summary
@@ -228,7 +228,7 @@ jobs:
             artifacts/dossier-visual-parity-39/docx-pdf
 
       - name: Upload x39 visual parity report
-        if: env.QA_MODE == 'gallery'
+        if: always() && env.QA_MODE == 'gallery'
         uses: actions/upload-artifact@v4
         with:
           name: dossier-visual-parity-39

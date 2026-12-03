@@ -736,6 +736,10 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--require-native-matrix", action="store_true")
     parser.add_argument(
+        "--require-short-pagination", action="store_true",
+        help="Fail after retaining evidence if any short reference gains a Writer page.",
+    )
+    parser.add_argument(
         "--libreofficekit", type=lambda value: Path(value).resolve(),
         help="Use an explicit LibreOfficeKit adapter instead of the system libreoffice CLI.",
     )
@@ -744,6 +748,8 @@ def main() -> int:
         help="Save/reopen flagged previews and standalone native matrix candidates; requires --libreofficekit.",
     )
     args = parser.parse_args()
+    if args.require_short_pagination and not args.require_native_matrix:
+        parser.error("--require-short-pagination requires --require-native-matrix")
     if args.verify_diagnostic_roundtrips and args.libreofficekit is None:
         parser.error("--verify-diagnostic-roundtrips requires --libreofficekit")
 
@@ -1004,7 +1010,12 @@ def main() -> int:
     (args.out_dir / "SUMMARY.md").write_text("\n".join(summary_lines) + "\n", encoding="utf-8")
     print("\n".join(summary_lines[:36]))
     print(f"\nReport written to {args.out_dir}")
-    return int(any(not result["pass"] for result in roundtrips.values()))
+    short_pagination_failed = args.require_short_pagination and any(
+        row["native_pages"] != 1 for row in rows
+    )
+    if short_pagination_failed:
+        print("Short pagination gate: at least one of the 117 references is not one Writer page.", file=sys.stderr)
+    return int(short_pagination_failed or any(not result["pass"] for result in roundtrips.values()))
 
 
 if __name__ == "__main__":

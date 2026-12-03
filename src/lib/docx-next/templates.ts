@@ -45,6 +45,8 @@ export type TemplateDefinition = {
     order: readonly string[];
     align: Alignment;
     heroSpaceMm: number;
+    /** Cap only the default metadata rhythm in an explicit native cover candidate. */
+    metadataLineHeightCap?: number;
     photoWidthMm: number;
     photoAlign?: Alignment;
     /** Shared, opt-in native fallback for a photo not uploaded yet.

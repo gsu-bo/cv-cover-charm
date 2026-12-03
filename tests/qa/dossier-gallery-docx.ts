@@ -205,7 +205,20 @@ export async function captureNativeGalleryMatrix(
         )
           throw Error("Missing or mismatched saved dossier for the native gallery matrix.");
         const source = snapshot.captureDossierDocxNextSnapshot(cover, letter, cv, {}, part);
-        const model = builder.buildDossierDocModel(source, { exportPart: part });
+        const compactCv =
+          part === "cv" && source.settings.cvLayout === "classic" && !source.cv.design.useElements;
+        const model = builder.buildDossierDocModel(source, {
+          exportPart: part,
+          ...(part === "cover" ? { coverPagination: "native-gallery" as const } : {}),
+          ...(part === "letter" ? { letterPagination: "native-gallery" as const } : {}),
+          ...(compactCv
+            ? ({
+                cvContentComposition: "reading-rows",
+                cvReadingRhythm: "native-pagination-qa",
+                cvContactComposition: "compact-grid",
+              } as const)
+            : {}),
+        });
         if (model.templateId !== template || model.exportPart !== part)
           throw Error("The native gallery model selected a different template or part.");
         const blob = await renderer.renderDossierDocx(model, {
