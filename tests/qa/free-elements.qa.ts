@@ -24,6 +24,8 @@ async function pdf(page: Page, select: () => Promise<void>) {
 async function expectImageAt(
   document: Awaited<ReturnType<typeof getDocument>["promise"]>,
   pageNo: number,
+  xMm = 155,
+  yMm = 210,
 ) {
   const page = await document.getPage(pageNo);
   const viewport = page.getViewport({ scale: 1 });
@@ -32,8 +34,8 @@ async function expectImageAt(
   const pixel = canvas
     .getContext("2d")
     .getImageData(
-      Math.round((155 / 210) * viewport.width),
-      Math.round((210 / 297) * viewport.height),
+      Math.round((xMm / 210) * viewport.width),
+      Math.round((yMm / 297) * viewport.height),
       1,
       1,
     ).data;
@@ -225,3 +227,120 @@ test("single-page mobile preview: drag, resize, recover blank text and remove it
   await toolbar(page).getByRole("button", { name: "Entfernen" }).click();
   await expect(element).toHaveCount(0);
 });
+
+for (const target of ["lebenslauf", "anschreiben"] as const) {
+  test(`cover element import into ${target}: select, cancel, independent edit, JSON and PDF`, async ({
+    page,
+  }) => {
+    const trigger = page.getByRole("button", {
+      name: "Freie Elemente vom Titelblatt",
+      exact: true,
+    });
+    const picker = page.getByRole("dialog", { name: "Freie Elemente vom Titelblatt" });
+    await page.goto(base + "/" + target, { waitUntil: "networkidle" });
+    await trigger.click();
+    await expect(
+      picker.getByText("Auf dem Titelblatt sind noch keine freien Elemente gespeichert."),
+    ).toBeVisible();
+    await expect(picker.getByRole("button", { name: "Kopieren", exact: true })).toBeDisabled();
+    await picker.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(picker).toBeHidden();
+
+    const tile = createCanvas(32, 32);
+    const ink = tile.getContext("2d");
+    ink.fillStyle = "#21c445";
+    ink.fillRect(0, 0, 32, 32);
+    const image = tile.toDataURL("image/png");
+    const fixtures = [
+      { id: "custom-copy-1", kind: "text", label: "Randnotiz", text: "AUTHOREDNOTE" },
+      { id: "custom-copy-2", kind: "image", label: "Grüne Kachel", text: "", src: image },
+      { id: "custom-copy-3", kind: "shape", label: "Nicht ausgewählt", text: "", shape: "line" },
+    ];
+    await importNativeDossier(page, (project) => {
+      Object.assign(project.cover, {
+        customs: fixtures,
+        layout: {
+          ...project.cover.layout,
+          "custom-copy-1": { x: 80, y: 230, w: 75 },
+          "custom-copy-2": { x: 151, y: 211, w: 30, ratio: 1 },
+        },
+      });
+    });
+    await page.goto(base + "/" + target, { waitUntil: "networkidle" });
+    const elements =
+      target === "lebenslauf"
+        ? page.locator("main [data-cv-elements] [data-block-id]")
+        : visual(page).locator("[data-letter-free-elements] [data-block-id]");
+    const coverBefore = await page.evaluate(() => localStorage.getItem("titelblatt:v3"));
+    expect(coverBefore).toBeTruthy();
+    await expect(elements).toHaveCount(0);
+    await add(page, /Textfeld/);
+    await expect(elements).toHaveCount(1);
+    await trigger.click();
+    await expect(picker.getByRole("checkbox")).toHaveCount(3);
+    await picker.getByRole("checkbox", { name: "Randnotiz" }).check();
+    await picker.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(elements).toHaveCount(1);
+    await trigger.click();
+    await expect(picker.getByRole("checkbox", { name: "Randnotiz" })).not.toBeChecked();
+    await picker.getByRole("checkbox", { name: "Randnotiz" }).check();
+    await picker.getByRole("checkbox", { name: "Grüne Kachel" }).check();
+    await picker.getByRole("button", { name: "2 kopieren" }).click();
+    await expect(elements).toHaveCount(3);
+    const copiedNote = elements.filter({ hasText: "AUTHOREDNOTE" });
+    await expect(copiedNote).not.toHaveAttribute("data-block-id", "custom-copy-1");
+    await expect(copiedNote).toHaveAttribute("style", /left: 20mm/);
+    await page.getByRole("textbox", { name: "Randnotiz", exact: true }).fill("EDITEDCOPY");
+    await expect(elements.filter({ hasText: "EDITEDCOPY" })).toHaveCount(1);
+    await expect(elements.filter({ hasText: "Neuer Text" })).toHaveCount(1);
+    await expect
+      .poll(async () =>
+        page.evaluate((target) => {
+          const draft = JSON.parse(localStorage.getItem(target + ":v1") ?? "{}");
+          return (
+            target === "lebenslauf" ? draft.elements : draft.design?.freeElements?.items
+          )?.some((entry: { text: string }) => entry.text === "EDITEDCOPY");
+        }, target),
+      )
+      .toBe(true);
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(elements.filter({ hasText: "EDITEDCOPY" })).toHaveCount(1);
+    expect(await page.evaluate(() => localStorage.getItem("titelblatt:v3"))).toBe(coverBefore);
+
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    const menu = page.locator("[data-editor-download-menu]");
+    if (target === "anschreiben") {
+      await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeDisabled();
+    }
+    const standalone = await pdf(page, () =>
+      menu.getByRole("menuitem", { name: "PDF", exact: true }).click(),
+    );
+    await expectImageAt(await standalone.promise, 1, 39, 49);
+    await standalone.destroy();
+
+    await page.goto(base, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
+    await dialog.getByRole("radio", { name: "Projektdatei (JSON)" }).click();
+    const downloaded = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
+    const file = (await (await downloaded).path())!;
+    const parsed = JSON.parse(await readFile(file, "utf8"));
+    expect(parsed.cover.customs).toEqual(fixtures);
+    const destination =
+      target === "lebenslauf" ? parsed.cv.elements : parsed.letter.design.freeElements.items;
+    expect(destination.map((item: { label: string }) => item.label)).toEqual([
+      "Eigenes Feld 1",
+      "Randnotiz",
+      "Grüne Kachel",
+    ]);
+    await page.keyboard.press("Escape");
+    page.once("dialog", (d) => void d.accept());
+    const reloaded = page.waitForEvent("domcontentloaded");
+    await page.locator('input[type="file"][accept*="json"]').setInputFiles(file);
+    await reloaded;
+    await page.goto(base + "/" + target, { waitUntil: "networkidle" });
+    await expect(elements.filter({ hasText: "EDITEDCOPY" })).toHaveCount(1);
+    await expect(elements.locator("img")).toHaveCount(1);
+  });
+}

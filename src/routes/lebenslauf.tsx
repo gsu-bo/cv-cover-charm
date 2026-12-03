@@ -1,3 +1,5 @@
+import { CoverElementImport } from "@/components/dossier/CoverElementImport";
+import { copyCoverElements } from "@/components/dossier/cover-element-copy";
 import { importDossierProjectSafely } from "@/lib/dossier-import";
 import { confirmDossierProjectImport, parseLegacyDossierPart } from "@/lib/dossier-project-file";
 import { useDossierChromePalette } from "@/lib/dossier-chrome-palette.browser";
@@ -1542,6 +1544,24 @@ function Lebenslauf() {
                   >
                     Alles übernehmen
                   </button>
+
+                  <CoverElementImport
+                    target="Lebenslauf"
+                    willRevealExisting={!design.useElements && elements.length > 0}
+                    onImport={(source, ids) => {
+                      const copies = copyCoverElements(source, ids, elements);
+                      if (!copies.length) return;
+                      setElements((current) => [...current, ...copies.map(({ field }) => field)]);
+                      setElementStyles((current) => ({
+                        ...current,
+                        ...Object.fromEntries(copies.map(({ field, style }) => [field.id, style])),
+                      }));
+                      setDesign((current) => ({ ...current, useElements: true }));
+                      setSelectedSection(null);
+                      setSelected(copies[0].field.id);
+                      setStatus({ kind: "ok", text: `${copies.length} vom Titelblatt kopiert` });
+                    }}
+                  />
 
                   {coverChanged ? (
                     <div

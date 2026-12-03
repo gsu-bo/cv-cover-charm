@@ -1,3 +1,5 @@
+import { CoverElementImport } from "@/components/dossier/CoverElementImport";
+import { copyCoverElements } from "@/components/dossier/cover-element-copy";
 import { useLetterElementTools } from "@/components/letter/LetterElementTools";
 import { EMPTY_LETTER_ELEMENTS, type LetterElements } from "@/components/letter/free-elements";
 import {
@@ -1139,6 +1141,34 @@ function Anschreiben() {
                 >
                   Alles übernehmen
                 </button>
+
+                <CoverElementImport
+                  target="Anschreiben"
+                  onImport={(source, ids) => {
+                    const copies = copyCoverElements(source, ids, design.freeElements?.items ?? []);
+                    if (!copies.length) return;
+                    setDesign((current) => ({
+                      ...current,
+                      freeElements: {
+                        items: [
+                          ...(current.freeElements?.items ?? []),
+                          ...copies.map(({ field }) => ({ ...field, page: 1 })),
+                        ],
+                        styles: {
+                          ...current.freeElements?.styles,
+                          ...Object.fromEntries(
+                            copies.map(({ field, style }) => [field.id, style]),
+                          ),
+                        },
+                      },
+                    }));
+                    letterElements.editor.onSelect(copies[0].field.id);
+                    setTransferNote({
+                      kind: "ok",
+                      text: `${copies.length} vom Titelblatt kopiert`,
+                    });
+                  }}
+                />
 
                 <div className="grid gap-1 text-[11px] text-muted-foreground">
                   <span>
