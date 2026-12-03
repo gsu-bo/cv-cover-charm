@@ -32,3 +32,32 @@ Windows-/Word-Substitutionsprüfung wurde nicht ausgeführt.
 Der [automatisierte Pakettest](../../tests/unit/docx-next-fonts.test.ts)
 kontrolliert die Lauf- und Tabelleneinträge, fehlende Cabin-Einbettung im
 normalen Modus und den vollständigen Sonderzeichentext.
+
+## Reproduzierbarer Writer-Rundlauf (3. Dezember 2026)
+
+```sh
+CV_QA_LO_KIT=/path/to/lo-kit bun scripts/docx-next-cabin-roundtrip.ts /tmp/fresh-cabin-run
+```
+
+Die Laufzeitprüfung benötigt `pdffonts` (Poppler) und den LibreOfficeKit-Adapter.
+Sie rendert den identischen synthetischen Brief-CV in drei Varianten, prüft den
+Text einschliesslich Sonderzeichen und liest die tatsächlich verwendeten
+PDF-Schriften aus. Sie öffnet und speichert jede exportierte DOCX-Datei zweimal,
+jeweils mit einem frischen Writer-Profil.
+
+| Export-Vorgabe                                            | DOCX-Textläufe  | Tatsächliche Schrift im Writer-PDF |
+| --------------------------------------------------------- | --------------- | ---------------------------------- |
+| Zielprogramm entscheidet                                  | Trebuchet MS    | Noto Sans                          |
+| Trebuchet MS und Liberation Sans im vorgegebenen Inventar | Trebuchet MS    | Noto Sans                          |
+| Nur Liberation Sans im vorgegebenen Inventar              | Liberation Sans | Liberation Sans                    |
+
+Beide LibreOffice-25.8.7.3-Builds (TDF
+`30742500f2d3eb4366ac312fa33d3dcabdb3eba5` und Ubuntu `580(Build:3)`) lieferten
+für alle Varianten beim Erstexport und nach beiden Save/Reopen-Zyklen je zwei
+Seiten. Text pro Seite und PDF-Schriften blieben innerhalb jeder Variante
+unverändert. Es gab insgesamt zwölf Save/Reopen-Zyklen.
+
+Das vorgegebene Inventar simuliert nur die Font-Auswahl **vor dem Schreiben der
+DOCX**. Es installiert keine Trebuchet-MS-Dateien in Writer. Beide Linux-Builds
+hatten Trebuchet MS nicht installiert; das Ergebnis belegt daher ausdrücklich
+keine Windows-/Word-Substitution und ändert keine Produktfreigabe.
