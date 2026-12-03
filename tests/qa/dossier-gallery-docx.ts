@@ -294,7 +294,32 @@ export async function captureGalleryDocx(
   if (template !== "brief" && !family) return { regular, preview: { status: "not-configured" } };
 
   const flag = family ? "docx-next-cover-family-qa" : "docx-next-brief-qa";
+  if (family) {
+    const rejection = await page.evaluate(async () => {
+      const path = "/src/lib/cover-family-docx-next-export.ts";
+      const { createSavedCoverFamilyDocxNext } = await import(path);
+      try {
+        await createSavedCoverFamilyDocxNext();
+      } catch (error) {
+        return String(error);
+      }
+      return null;
+    });
+    expect(rejection).toContain("Testexport ist nicht aktiviert");
+  }
   await page.goto(`${BASE_URL}/?${flag}=1`, { waitUntil: "networkidle" });
+  if (family) {
+    // The diagnostic URL must not silently unlock either normal DOCX route.
+    await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+    await expectUnreviewedDocxBlocked(page);
+    const standalone = await page.evaluate(async () => {
+      const path = "/src/lib/docx-next/app-source.ts";
+      const { savedAppDocxNextAvailability } = await import(path);
+      return savedAppDocxNextAvailability("cover");
+    });
+    expect(standalone.available).toBe(false);
+    expect(standalone.reason).toMatch(/Titelblatt.*Modern/);
+  }
   const bytes = await page.evaluate(
     async ({ expected, family }) => {
       const path = family

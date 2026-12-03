@@ -18,6 +18,8 @@ import type { CoverTextMetrics } from "../../src/components/cover/text-metrics";
 import type { CvSidebarTextMetrics } from "../../src/lib/docx-next/cv-sidebar-text-metrics";
 import type { InteriorTextMetrics } from "../../src/lib/docx-next/interior-metrics";
 import { DEFAULT_DOSSIER_CHROME_STATE } from "../../src/lib/dossier-chrome";
+import { NEXT_TEMPLATES } from "../../src/lib/docx-next/templates";
+import { isCoverFamilyDocxQaTemplate } from "../../src/lib/docx-next/cover-family-visibility";
 
 function setup() {
   return {
@@ -29,6 +31,31 @@ function setup() {
     },
   };
 }
+
+test("native title-page descriptors and diagnostic capabilities do not imply Word download support", () => {
+  const ids = Object.keys(NEXT_TEMPLATES);
+  expect(ids).toHaveLength(39);
+  expect(ids.filter(isCoverFamilyDocxQaTemplate).sort()).toEqual(["freundlich", "neon", "verlauf"]);
+  expect(
+    ids
+      .filter((id) => NEXT_TEMPLATES[id].cover.nativePhotoPlaceholder === "editable-initials")
+      .sort(),
+  ).toEqual(["freundlich", "neon", "verlauf"]);
+
+  for (const id of ids) {
+    expect(NEXT_TEMPLATES[id].id).toBe(id);
+    const { source } = setup();
+    source.cover.template = id as typeof source.cover.template;
+    // Leave the other two parts on the reviewed fixture: the cover itself
+    // must block the dossier, independently of Letter or CV selection.
+    for (const part of ["cover", undefined] as const) {
+      const approve = () => assertAppDocxNextSource(source, part);
+      if (id === "modern") expect(approve).not.toThrow();
+      else
+        expect(approve, `${id} must not inherit Modern's release`).toThrow(/unterstützt.*Modern/);
+    }
+  }
+});
 
 test("application composition retains the reviewed ordinary photo, recipient flow and measured headers", () => {
   const { source, measured } = setup(),

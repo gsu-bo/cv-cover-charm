@@ -68,6 +68,12 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Verify native cover family gates on dev
+        if: github.ref_name == 'dev' && env.QA_MODE == 'smoke'
+        env:
+          DOSSIER_VISUAL_PARITY_DIR: artifacts/parity-source/cover-family-review
+        run: npx playwright test --config tests/qa/playwright.web-pdf-gallery.config.ts -g ' (modern|freundlich|neon|verlauf)$'
+
       - name: Start application
         if: env.QA_MODE != 'gallery'
         shell: bash
