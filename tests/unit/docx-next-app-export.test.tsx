@@ -684,3 +684,44 @@ test("Brief-specific plain letter flow is fail-closed without the compact profil
     }),
   ).toThrow(/Brief\/Sans/);
 });
+
+test("Brief CV's standalone classic rows do not unlock other layouts or the dossier", () => {
+  const { source } = setup();
+  source.cv.design.template = "brief";
+  source.cv.design.sectionTitlePill = false;
+  source.cv.design.useElements = false;
+  source.settings.cvLayout = "classic";
+  source.cv.data.sectionLayouts = {};
+  source.settings.chrome!.sync = false;
+  const chrome = source.settings.chrome!.cv;
+  chrome.headerMode = "compact";
+  chrome.headerDifferentFirstPage = false;
+  chrome.footerMode = "compact";
+  const samplePhoto = source.cv.data.person.foto;
+  source.cv.data.person.foto = null;
+  const model = buildAppDocxNextModel(source, {}, "cv");
+  expect(model.templateId).toBe("brief");
+  expect(model.exportPart).toBe("cv");
+  expect(model.cv.layout.mode).toBe("classic");
+  expect(model.cover.blocks).toEqual([]);
+  expect(model.letter.blocks).toEqual([]);
+  expect(() => assertAppDocxNextSource(source)).toThrow();
+  source.cv.data.person.foto = samplePhoto;
+  source.settings.cvPhotoPlacement = { ...source.settings.cvPhotoPlacement!, mode: "right" };
+  expect(() => buildAppDocxNextModel(source, {}, "cv")).toThrow(/Brief-Fotobreite/);
+  const withPhoto = buildAppDocxNextModel(source, { briefAutoPhotoWidth: 30 }, "cv");
+  const photo = withPhoto.cv.blocks.find((block) => block.id === "cv.person.photo");
+  expect(photo?.kind === "image" && photo.widthMm).toBe(30);
+  source.settings.cvPhotoPlacement.mode = "left";
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/Foto rechts oder frei/);
+  source.cv.data.person.foto = null;
+  chrome.headerMode = "contact";
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/kompakten Kopfstreifen/);
+  chrome.headerMode = "compact";
+  source.cv.data.sectionLayouts.person = { width: "half" };
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
+  source.cv.data.sectionLayouts.person = { page: 2 };
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
+  source.cv.data.sectionLayouts.person = { positioning: "free" };
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
+});

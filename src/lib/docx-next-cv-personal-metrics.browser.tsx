@@ -32,30 +32,7 @@ export async function captureCvPersonalHeaderMetrics(
   if (source.cv.design.font !== "sans") return;
   if (!source.settings.chrome || !profile.startsWith("brief-sans-v1;"))
     throw Error("DOCX Next: Persönliche Angaben benötigen frische Sans-Messwerte.");
-  const chrome = resolveDossierChromeSnapshot(source, source.settings.chrome).cv;
-  const host = document.createElement("div");
-  host.style.cssText = "position:fixed;left:-20000px;top:0;width:210mm;pointer-events:none";
-  document.body.append(host);
-  const root = createRoot(host);
-  try {
-    flushSync(() =>
-      root.render(
-        <CvCanvas
-          data={source.cv.data}
-          design={source.cv.design}
-          elements={source.cv.elements}
-          elementStyles={source.cv.elementStyles}
-          chromeOptions={chrome.options}
-          chromeContact={chrome.contact}
-          manageGlobalTemplateScope={false}
-          exportMode
-        />,
-      ),
-    );
-    await document.fonts.ready;
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    );
+  return withMeasuredClassicCv(source, (host) => {
     const header = host.querySelector<HTMLElement>("[data-cv-header]");
     const grid = header?.querySelector<HTMLElement>("[data-cv-contact-grid]");
     if (!header || !grid || getComputedStyle(grid).display !== "grid") return;
@@ -125,6 +102,57 @@ export async function captureCvPersonalHeaderMetrics(
         capture(id + ".label", el.previousElementSibling as HTMLElement);
     }
     return result;
+  });
+}
+
+/** Automatic Classic portraits use CSS shape dimensions, not the saved free-frame width. */
+export async function captureBriefCvAutoPhotoWidth(source: DossierAppSnapshot): Promise<number> {
+  if (
+    !source.settings.chrome ||
+    source.cv.design.template !== "brief" ||
+    source.settings.cvLayout !== "classic"
+  )
+    throw Error("DOCX Next: Keine Brief-Messfläche für das automatische Foto.");
+  return withMeasuredClassicCv(source, (host) => {
+    const photo = host.querySelector<HTMLElement>(
+      '[data-cv-page="0"] [data-cv-photo]:not([data-cv-photo-free])',
+    );
+    const width = photo ? mm(parseFloat(getComputedStyle(photo).width)) : NaN;
+    if (!Number.isFinite(width) || width < 15 || width > 60)
+      throw Error("DOCX Next: Ungültige Brief-Fotobreite.");
+    return width;
+  });
+}
+
+async function withMeasuredClassicCv<T>(
+  source: DossierAppSnapshot,
+  measure: (host: HTMLElement) => T,
+): Promise<T> {
+  const chrome = resolveDossierChromeSnapshot(source, source.settings.chrome!).cv;
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-20000px;top:0;width:210mm;pointer-events:none";
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    flushSync(() =>
+      root.render(
+        <CvCanvas
+          data={source.cv.data}
+          design={source.cv.design}
+          elements={source.cv.elements}
+          elementStyles={source.cv.elementStyles}
+          chromeOptions={chrome.options}
+          chromeContact={chrome.contact}
+          manageGlobalTemplateScope={false}
+          exportMode
+        />,
+      ),
+    );
+    await document.fonts.ready;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    return measure(host);
   } finally {
     flushSync(() => root.unmount());
     host.remove();

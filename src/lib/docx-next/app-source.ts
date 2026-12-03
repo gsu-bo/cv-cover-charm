@@ -7,6 +7,7 @@ import {
   entryFilled,
   isCustomSectionKey,
 } from "@/components/cv/types";
+import { normalizeCvPhotoPlacement, resolveCvPhotoPosition } from "@/components/cv/photo-place";
 import { letterReadiness } from "@/components/letter/preflight";
 import { cvPersonalInfoRows } from "@/lib/cv-personal-info";
 import { referenceHasContent } from "@/lib/dossier-semantic-fields";
@@ -105,6 +106,35 @@ function supportsClassicMasonry(source: DossierAppSnapshot): boolean {
   );
 }
 
+export function isBriefStandaloneCv(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+  return part === "cv" && source.cv.design.template === "brief";
+}
+
+export function briefCvPhotoPosition(source: DossierAppSnapshot) {
+  return resolveCvPhotoPosition(normalizeCvPhotoPlacement(source.settings.cvPhotoPlacement), {
+    template: "brief",
+    layout: "classic",
+    legacyMirrored: source.settings.sidebarSide === "right",
+  });
+}
+
+function supportsBriefClassicRows(source: DossierAppSnapshot) {
+  const { data, design } = source.cv;
+  const order = cvSectionOrder(data);
+  return (
+    source.settings.cvLayout === "classic" &&
+    !design.useElements &&
+    !design.sectionTitlePill &&
+    order[0] === "person" &&
+    order
+      .filter((key) => key === "person" || hasCvSectionContent(data, key))
+      .every((key) => {
+        const { page, width, positioning, packing } = cvSectionLayout(data, key);
+        return page === 1 && width === "full" && positioning === "flow" && packing === "rows";
+      })
+  );
+}
+
 /** The reviewed application composition, independently of the older URL-only trials. */
 export function assertAppDocxNextSource(
   source: DossierAppSnapshot,
@@ -112,14 +142,17 @@ export function assertAppDocxNextSource(
 ): void {
   const includes = (id: DocumentPart["id"]) => !part || part === id;
   const briefLetter = part === "letter" && source.letter.design.template === "brief";
+  const briefCv = isBriefStandaloneCv(source, part);
   if (
     (includes("cover") &&
       source.cover.template !== "modern" &&
       !(part === "cover" && source.cover.template === "brief")) ||
     (includes("letter") && source.letter.design.template !== "modern" && !briefLetter) ||
     (includes("cv") &&
-      (source.cv.design.template !== "modern" ||
-        (source.settings.cvLayout !== "sidebar" && !supportsClassicMasonry(source))))
+      (briefCv
+        ? !supportsBriefClassicRows(source)
+        : source.cv.design.template !== "modern" ||
+          (source.settings.cvLayout !== "sidebar" && !supportsClassicMasonry(source))))
   )
     throw new DocxDownloadError(
       part === "cover"
@@ -127,8 +160,12 @@ export function assertAppDocxNextSource(
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern» und «Brief»."
           : part === "cv"
-            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken im klassischen Layout. Bitte verwende sonst den PDF-Download."
+            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
             : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken im klassischen Lebenslauf. Bitte verwende sonst den PDF-Download.",
+    );
+  if (briefCv && source.cv.data.person.foto && briefCvPhotoPosition(source) === "left")
+    throw new DocxDownloadError(
+      "Bei «Brief» das Foto rechts oder frei platzieren, um Word herunterzuladen. Alternativ kannst du das PDF herunterladen.",
     );
   if (
     (includes("cv") && source.cv.design.font !== "sans") ||
@@ -186,6 +223,13 @@ export function assertAppDocxNextSource(
     briefLetter &&
     (chrome.letter.options.headerMode !== "compact" ||
       chrome.letter.options.headerDifferentFirstPage)
+  )
+    throw new DocxDownloadError(
+      "Der Word-Download für «Brief» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",
+    );
+  if (
+    briefCv &&
+    (chrome.cv.options.headerMode !== "compact" || chrome.cv.options.headerDifferentFirstPage)
   )
     throw new DocxDownloadError(
       "Der Word-Download für «Brief» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",

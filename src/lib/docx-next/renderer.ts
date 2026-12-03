@@ -82,7 +82,7 @@ export type RenderOptions = {
   /** Research only: rich-text keeps the picture; rich-text-tile uses a filled shape and hidden range marker. */
   directPictureVariant?: "picture" | "rich-text" | "rich-text-tile";
   /** Keep rounded CV crops available in editors that rewrite cropped photos as shape fills. */
-  cvPhotoCropFallback?: true | "brief-preview" | "modern-classic";
+  cvPhotoCropFallback?: true | "brief-preview" | "brief-classic" | "modern-classic";
   /** Same compatibility fallback for the supported cover's page-anchored portrait. */
   appCoverPhotoCropFallback?: true;
   /** Anchor authored free Sidebar pictures relative to the opening section's margins. */
@@ -100,6 +100,13 @@ export async function renderDossierDocx(
     (!options.allowUnacceptedModelIssues || model.templateId !== "brief")
   )
     throw Error("DOCX Next: Brief crop fallback requires the internal preview.");
+  if (
+    options.cvPhotoCropFallback === "brief-classic" &&
+    (model.templateId !== "brief" ||
+      model.cv.layout.mode !== "classic" ||
+      model.exportPart !== "cv")
+  )
+    throw Error("DOCX Next: Brief classic crop fallback requires the standalone Brief CV.");
   if (
     options.cvPhotoCropFallback === "modern-classic" &&
     (model.templateId !== "modern" || model.cv.layout.mode !== "classic")
@@ -452,7 +459,9 @@ export async function renderDossierDocx(
     const useCropFallback =
       (value.id === "cv.person.photo" &&
         ((options.cvPhotoCropFallback === true && value.nativeOwner === "page-picture") ||
-          (options.cvPhotoCropFallback === "modern-classic" && value.nativeOwner === undefined) ||
+          ((options.cvPhotoCropFallback === "modern-classic" ||
+            options.cvPhotoCropFallback === "brief-classic") &&
+            value.nativeOwner === undefined) ||
           (options.cvPhotoCropFallback === "brief-preview" && ordinaryPagePhoto))) ||
       (value.id === "cover.photo" && options.appCoverPhotoCropFallback && ordinaryPagePhoto);
     return pictureRun(
