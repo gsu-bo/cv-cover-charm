@@ -1,12 +1,25 @@
 import { expect, type Page } from "@playwright/test";
 import approvedProject from "../../fixtures/import/modern-sidebar-from-23okt.json" with { type: "json" };
 
+type ApprovedProject = typeof approvedProject;
+type ApprovedCvState = ApprovedProject["cv"]["portableState"];
+type EditablePhotoPlacement = Omit<ApprovedCvState["photoPlacement"], "frameColor"> &
+  Pick<import("@/components/cv/photo-place").CvPhotoPlacement, "frameColor">;
+
+export type EditableProject = Omit<ApprovedProject, "cv"> & {
+  cv: Omit<ApprovedProject["cv"], "portableState"> & {
+    portableState: Omit<ApprovedCvState, "photoPlacement"> & {
+      photoPlacement: EditablePhotoPlacement;
+    };
+  };
+};
+
 /** Use the reviewed native profile through the real project importer. */
 export async function importNativeDossier(
   page: Page,
-  configure?: (project: typeof approvedProject) => void,
+  configure?: (project: EditableProject) => void,
 ) {
-  const project = structuredClone(approvedProject);
+  const project: EditableProject = structuredClone(approvedProject);
   configure?.(project);
   await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
   // Initial IndexedDB recovery and lazy route hydration complete before import.

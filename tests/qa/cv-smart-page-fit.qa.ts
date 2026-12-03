@@ -1,3 +1,4 @@
+import type { EditableProject } from "../e2e/support/native-docx-fixture";
 import { expect, test, type Page } from "@playwright/test";
 import {
   DEMO_CV,
@@ -335,7 +336,7 @@ test("measured Masonry leaves the taller final rubric its own column", async ({ 
 async function loadClassicMasonryProject(
   page: Page,
   data: CvData,
-  photoOptions?: Partial<typeof approvedProject.cv.portableState>,
+  photoOptions?: Partial<EditableProject["cv"]["portableState"]>,
 ) {
   const input = {
     ...approvedProject,

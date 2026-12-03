@@ -5,12 +5,16 @@ import { join } from "node:path";
 import project from "../fixtures/import/modern-sidebar-from-23okt.json" with { type: "json" };
 import { DEFAULT_DOSSIER_CHROME_STATE } from "../../src/lib/dossier-chrome";
 import { readZipEntries } from "../../src/lib/docx-next/zip";
-import { importNativeDossier, waitForNativeEditorSaved } from "../e2e/support/native-docx-fixture";
+import {
+  importNativeDossier,
+  waitForNativeEditorSaved,
+  type EditableProject,
+} from "../e2e/support/native-docx-fixture";
 
 const out = "artifacts/word-default-chrome";
 const base = "http://127.0.0.1:4173";
 
-function configureContactCv(input: typeof project, mode: "compact" | "none", count: number) {
+function configureContactCv(input: EditableProject, mode: "compact" | "none", count: number) {
   input.chrome.sync = false;
   Object.assign(input.chrome.cv, {
     headerDifferentFirstPage: true,
@@ -23,7 +27,7 @@ function configureContactCv(input: typeof project, mode: "compact" | "none", cou
   fillCvExperience(input, count);
 }
 
-function fillCvExperience(input: typeof project, count: number) {
+function fillCvExperience(input: EditableProject, count: number) {
   input.cv.data.erfahrung = Array.from({ length: count }, (_, index) => ({
     id: `follow-up-${index}`,
     zeit: "2026",

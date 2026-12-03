@@ -10,6 +10,8 @@ on:
       - "src/components/cv/portable-state.ts"
       - "src/components/dossier/ProjectFileControls.tsx"
       - "tests/e2e/dossier-import-recovery.spec.ts"
+      - "tests/e2e/support/native-docx-fixture.ts"
+      - "tests/qa/cv-*-page-fit.qa.ts"
       - "tests/unit/dossier-project*.test.ts"
       - "tests/qa/playwright.import-recovery.config.ts"
       - "scripts/historical_roundtrip_report.py"
