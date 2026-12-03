@@ -99,7 +99,11 @@ export type BuildModelOptions = {
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
   /** Compact native spacing in explicitly selected QA reading previews only. */
-  cvReadingRhythm?: "brief-preview" | "graphic-gallery" | "grouped-gallery-contact";
+  cvReadingRhythm?:
+    | "brief-preview"
+    | "graphic-gallery"
+    | "grouped-gallery-contact"
+    | "warm-variants-gallery";
   /** Use the Web reserve for an empty painted footer in the explicit CV reading trial. */
   cvFooterComposition?: "painted-compact";
   /** Explicit one-template Word trial; no default serialization change. */
@@ -311,17 +315,24 @@ export function buildDossierDocModel(
     ),
   );
   const groupedGalleryCv = options.cvReadingRhythm === "grouped-gallery-contact";
-  // Relative Word spacing uses the target font’s full line box. The grouped
-  // gallery uses denser body rows to match the authored Web baseline spacing,
+  const warmVariantsGalleryCv = options.cvReadingRhythm === "warm-variants-gallery";
+  // Relative Word spacing uses the target font’s full line box. These
+  // galleries use denser body rows to match the authored Web baseline spacing,
   // without fixing the line height or shrinking editable text.
-  const groupedGalleryEntryLineHeight = 0.88;
+  const compactGalleryEntryLineHeight = 0.88;
   const compactReadingFlow =
+    warmVariantsGalleryCv ||
     groupedGalleryCv ||
     options.cvReadingRhythm === "brief-preview" ||
     options.cvReadingRhythm === "graphic-gallery";
   if (options.cvReadingRhythm !== undefined) {
     const supported =
       (options.cvReadingRhythm === "brief-preview" && template.id === "brief") ||
+      (warmVariantsGalleryCv &&
+        ["warm2", "warm3"].includes(template.id) &&
+        cv.design.template === template.id &&
+        cover.template === template.id &&
+        letter.design.template === template.id) ||
       ((options.cvReadingRhythm === "graphic-gallery" || groupedGalleryCv) &&
         options.coverComposition === "graphic-family-qa");
     if (!supported || !readingRows || !includeCv)
@@ -457,7 +468,9 @@ export function buildDossierDocModel(
     beforeMm: 0,
     afterMm: 1.5,
     lineHeight:
-      groupedGalleryCv && id.startsWith("cv.entry.") ? groupedGalleryEntryLineHeight : 1.2,
+      (groupedGalleryCv || warmVariantsGalleryCv) && id.startsWith("cv.entry.")
+        ? compactGalleryEntryLineHeight
+        : 1.2,
     keepNext: false,
     keepLines: false,
     ...layout,
@@ -1095,7 +1108,7 @@ export function buildDossierDocModel(
             // a native table in Writer. Reserve the left portrait rail in the
             // compact gallery explicitly, using its authored width and frame.
             const galleryPhoto =
-              groupedGalleryCv || options.cvReadingRhythm === "graphic-gallery"
+              compactReadingFlow && options.cvReadingRhythm !== "brief-preview"
                 ? cvPart.blocks.find(
                     (block) => block.kind === "image" && block.id === "cv.person.photo",
                   )
@@ -1364,7 +1377,9 @@ export function buildDossierDocModel(
       cvPart.blocks.push({
         kind: "section",
         id: `cv.section.${key}`,
-        ...((readingRows || personalMetrics) && key === "person"
+        ...((readingRows || personalMetrics) &&
+        key === "person" &&
+        !(warmVariantsGalleryCv && data.labels.kontakt?.trim())
           ? {}
           : { heading: sectionHeading }),
         blocks,

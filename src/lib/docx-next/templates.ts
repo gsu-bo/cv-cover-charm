@@ -2063,9 +2063,12 @@ export const WARM_2: TemplateDefinition = {
   margins: { top: 32, right: 24, bottom: 23, left: 25 },
   cover: {
     ...HORIZON.cover,
+    // The cover eyebrow/date starts at 14 mm in the Web template; leave the
+    // contact and attachments room to flow without changing Letter or CV.
+    margins: { top: 14, right: 16, bottom: 12, left: 16 },
     fontSource: "dossier",
     photoAlign: "center",
-    heroLeadMm: 40,
+    heroLeadMm: 49,
     photoAbsentLeadMm: 105,
     fieldColorSlots: { eyebrow: "bg", ortDatum: "bg" },
     motifs: [
@@ -2125,10 +2128,13 @@ export const WARM_3: TemplateDefinition = {
   margins: { top: 32, right: 24, bottom: 23, left: 27 },
   cover: {
     ...HORIZON.cover,
+    // The cover eyebrow/date starts at 14 mm in the Web template; leave the
+    // contact and attachments room to flow without changing Letter or CV.
+    margins: { top: 14, right: 24, bottom: 12, left: 16 },
     fontSource: "dossier",
     photoWidthMm: 48,
     photoAlign: "right",
-    heroLeadMm: 35,
+    heroLeadMm: 32,
     photoAbsentLeadMm: 103,
     fieldColorSlots: { eyebrow: "bg", ortDatum: "bg" },
     motifs: [

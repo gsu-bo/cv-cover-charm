@@ -121,7 +121,7 @@ def read_gallery_cases(directories: list[Path], sha: str) -> list[TemplateCase]:
                 row = docx[kind]
                 if row["status"] == empty_status:
                     if (
-                        any(key in row for key in ("file", "part", "pageCountDiagnostic", "cvPortraitDiagnostic"))
+                        any(key in row for key in ("file", "part", "pageCountDiagnostic", "roundtripDiagnostic", "cvPortraitDiagnostic"))
                         or (kind == "regular" and not row.get("reason", "").strip())
                     ):
                         raise RuntimeError(f"Invalid {kind} status for {base}")
@@ -135,6 +135,10 @@ def read_gallery_cases(directories: list[Path], sha: str) -> list[TemplateCase]:
                     kind != "preview" or row["pageCountDiagnostic"] is not True or "part" in row
                 ):
                     raise RuntimeError(f"Unexpected {kind} pagination diagnostic for {base}")
+                if "roundtripDiagnostic" in row and (
+                    kind != "preview" or row["roundtripDiagnostic"] is not True or "part" in row
+                ):
+                    raise RuntimeError(f"Unexpected {kind} roundtrip diagnostic for {base}")
                 if "cvPortraitDiagnostic" in row and (
                     kind != "preview" or row["cvPortraitDiagnostic"] is not True
                     or row.get("pageCountDiagnostic") is not True
@@ -452,7 +456,10 @@ def verify_diagnostic_roundtrips(
             if (
                 source is None
                 or case.docx_kind != "preview"
-                or case.docx["preview"].get("pageCountDiagnostic") is not True
+                or not any(
+                    case.docx["preview"].get(flag) is True
+                    for flag in ("pageCountDiagnostic", "roundtripDiagnostic")
+                )
             ):
                 continue
             saved = root / f"{case.base}--saved.docx"

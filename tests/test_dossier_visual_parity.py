@@ -85,11 +85,12 @@ class PaginationDiagnosticTests(unittest.TestCase):
             document.save(path)
         return path
 
-    def case(self, root, kind="preview", opt_in=False, cv_only=False):
+    def case(self, root, kind="preview", opt_in=False, cv_only=False, roundtrip=False):
         return parity.TemplateCase(
             "15-Neon", "neon", "Neon", root, "",
             {kind: {"status": "exported", "file": "output.docx",
                     **({"pageCountDiagnostic": True} if opt_in else {}),
+                    **({"roundtripDiagnostic": True} if roundtrip else {}),
                     **({"part": "cv"} if cv_only else {})}},
         )
 
@@ -118,6 +119,15 @@ class PaginationDiagnosticTests(unittest.TestCase):
             )
             self.assertEqual(tuple(aligned), parity.PAGE_KINDS)
             self.assertIsNone(observation)
+
+    def test_save_reopen_only_preview_still_rejects_extra_pages(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            extra = self.make_pdf(root, 4)
+            with self.assertRaisesRegex(RuntimeError, "expected 3 PDF pages, found 4"):
+                parity.rasterize_case_docx(
+                    self.case(root, roundtrip=True), extra, root / "out", root / "pagination-diagnostics",
+                )
 
     def test_missing_pages_and_normal_exports_keep_the_strict_gate(self):
         with TemporaryDirectory() as work:

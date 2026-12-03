@@ -331,3 +331,22 @@ Speichern und Wiederöffnen gleich. Der kurze Writer-Test prüft
 die Zeile vor und nach dem Wiederöffnen gegen die Bandkante.
 Normaler Download, frei eingegebener Kopftext, Titelblatt und
 Anschreiben werden nicht umgestellt.
+
+## Warm 2 und Warm 3: Zusatzseiten in der internen DOCX-Galerie korrigiert
+
+Das Titelblatt verwendet eigene, an der Web-Vorlage orientierte Ränder
+statt der tieferen Ränder von Anschreiben und Lebenslauf. Kontakt und
+Beilagen bleiben im editierbaren Textfluss. Im CV hält nur das interne
+Galerieprofil Datum und Eintrag sowie Sprache und Niveau nebeneinander.
+Die Kontaktzeilen reservieren bei einem linken Porträt einen eigenen
+Abstand, damit die native Tabelle das Foto nicht überdeckt.
+
+Beide kurzen Referenzdossiers passen in Writer auf **drei statt fünf
+Seiten**, also je eine Seite für Titelblatt, Anschreiben und CV. Die
+Galerie behandelt eine weitere Zusatzseite bei diesen beiden kurzen
+Quellen jetzt als Fehler. Der separate Browser-/Writer-Test verlangt
+auch ohne Foto drei Seiten und prüft bei langen CVs alle 16 zusätzlichen
+Praxisstationen und die 16 Beschreibungsenden nach Speichern und
+Wiederöffnen. Die sichtbare Seiteneinteilung und Feldkennungen bleiben
+dabei erhalten. Die regulären DOCX-Downloads bleiben gesperrt; der
+Seitenumbruchtest verlangt keine pixelgleiche Darstellung oder Word-Abnahme.

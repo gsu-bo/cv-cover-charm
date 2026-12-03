@@ -144,7 +144,11 @@ async function captureGalleryNativeDossier(
     )
       throw Error("Missing or mismatched saved dossier for the native gallery candidate.");
     const source = snapshot.captureDossierDocxNextSnapshot(cover, letter, cv);
-    const model = builder.buildDossierDocModel(source);
+    const model = builder.buildDossierDocModel(source, {
+      cvContentComposition: "reading-rows",
+      cvReadingRhythm: "warm-variants-gallery",
+      cvContactComposition: "compact-grid",
+    });
     if (model.templateId !== expected || model.issues.length)
       throw Error("Native gallery model reported unsupported settings.");
     const blob = await renderer.renderDossierDocx(model, {
@@ -156,7 +160,7 @@ async function captureGalleryNativeDossier(
   }, template);
   const file = `${base}--preview.docx`;
   await writeFile(join(directory, file), Buffer.from(bytes));
-  return { ...(await documentRecord(directory, file)), pageCountDiagnostic: true as const };
+  return { ...(await documentRecord(directory, file)), roundtripDiagnostic: true as const };
 }
 
 async function documentRecord(directory: string, file: string) {
