@@ -240,6 +240,7 @@ export async function createSavedDossierDocxNext(
           ? { cvPhotoCropFallback: true }
           : {}),
       ...(includeCover ? { modernCoverPhotoCropFallback: true } : {}),
+      ...(sidebarCv ? { sidebarFreePhotoMarginAnchor: true } : {}),
       onDecorationFailure: () => {
         throw new DocxDownloadError(
           `Ein Gestaltungselement konnte nicht erstellt werden. Bitte versuche den Download erneut.`,

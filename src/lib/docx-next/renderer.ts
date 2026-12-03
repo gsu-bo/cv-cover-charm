@@ -85,6 +85,8 @@ export type RenderOptions = {
   cvPhotoCropFallback?: true | "brief-preview" | "modern-classic";
   /** Same compatibility fallback for the regular Modern cover's page-anchored portrait. */
   modernCoverPhotoCropFallback?: true;
+  /** Anchor authored free Sidebar pictures relative to the opening section's margins. */
+  sidebarFreePhotoMarginAnchor?: true;
   rasterizeDecoration?: DecorationRasterizer;
   onDecorationFailure?: (id: string, error: unknown) => void;
 };
@@ -105,6 +107,8 @@ export async function renderDossierDocx(
     throw Error("DOCX Next: Classic crop fallback requires the Modern classic CV.");
   if (options.modernCoverPhotoCropFallback && model.templateId !== "modern")
     throw Error("DOCX Next: Cover crop fallback requires the Modern cover.");
+  if (options.sidebarFreePhotoMarginAnchor && model.cv.layout.mode !== "sidebar")
+    throw Error("DOCX Next: Free Sidebar photo anchor requires a Sidebar CV.");
   if (options.directPictureOwnership && !options.allowUnacceptedModelIssues)
     throw new Error("DOCX Next direct picture ownership is unaccepted; diagnostic opt-in required");
   if (options.directPictureVariant !== undefined && !options.directPictureOwnership)
@@ -399,22 +403,39 @@ export async function renderDossierDocx(
               pageOrigin ? inset : 0,
               Math.min(page.heightMm - finalHeight - inset, value.yMm),
             );
+      // This picture lives in the opening table row. Writer imports an
+      // absolute page Y as margin Y there, and also adds the section's
+      // left margin for a mirrored CV. Express the same authored point
+      // as a signed offset from the margins in both editors.
+      const freeSidebarPagePhoto =
+        options.sidebarFreePhotoMarginAnchor &&
+        value.id === "cv.person.photo" &&
+        value.nativeOwner === "page-picture" &&
+        value.verticalOrigin === undefined &&
+        !value.measuredPageAnchor &&
+        pageOrigin;
       // Writer includes the left margin in a page-relative picture offset
       // inside the mirrored CV table. Preserve the authored position explicitly.
       const relativeToMargin =
         page.margins.left > 0 &&
-        (value.measuredPageAnchor ||
+        (freeSidebarPagePhoto ||
+          value.measuredPageAnchor ||
           (value.nativeOwner === "page-picture" &&
             value.verticalOrigin === "paragraph" &&
             value.wrapMode === "none"));
       const horizontal = relativeToMargin ? "margin" : pageOrigin ? "page" : "column";
-      const vertical = value.measuredPageAnchor
-        ? (value.verticalOrigin ?? "paragraph")
-        : (value.verticalOrigin ??
-          (authoredParagraphOffsets ? "line" : pageOrigin ? "page" : "paragraph"));
+      const vertical = freeSidebarPagePhoto
+        ? "margin"
+        : value.measuredPageAnchor
+          ? (value.verticalOrigin ?? "paragraph")
+          : (value.verticalOrigin ??
+            (authoredParagraphOffsets ? "line" : pageOrigin ? "page" : "paragraph"));
       const offsetX = relativeToMargin ? x - page.margins.left : x;
-      const offsetY = value.measuredPageAnchor ? y - page.margins.top : y;
-      drawing = `<wp:anchor ${distances} simplePos="0" relativeHeight="${paintLayer ?? id}" behindDoc="${behind ? 1 : 0}" locked="0" layoutInCell="${value.nativeOwner === "page-picture" ? 0 : 1}" allowOverlap="${behind || noTextWrap ? 1 : 0}"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="${horizontal}"><wp:posOffset>${emu(offsetX)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="${vertical}"><wp:posOffset>${emu(offsetY)}</wp:posOffset></wp:positionV>${extent}${behind || noTextWrap ? "<wp:wrapNone/>" : '<wp:wrapSquare wrapText="bothSides"/>'}${properties}${graphic}</wp:anchor>`;
+      const offsetY = value.measuredPageAnchor || freeSidebarPagePhoto ? y - page.margins.top : y;
+      // Free placement overlays the Web layout. Square wrap also clamps
+      // negative margin offsets to the body, incorrectly dropping the photo.
+      const overlay = behind || noTextWrap || freeSidebarPagePhoto;
+      drawing = `<wp:anchor ${distances} simplePos="0" relativeHeight="${paintLayer ?? id}" behindDoc="${behind ? 1 : 0}" locked="0" layoutInCell="${value.nativeOwner === "page-picture" ? 0 : 1}" allowOverlap="${overlay ? 1 : 0}"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="${horizontal}"><wp:posOffset>${emu(offsetX)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="${vertical}"><wp:posOffset>${emu(offsetY)}</wp:posOffset></wp:positionV>${extent}${overlay ? "<wp:wrapNone/>" : '<wp:wrapSquare wrapText="bothSides"/>'}${properties}${graphic}</wp:anchor>`;
     }
     return `<w:r><w:drawing>${drawing}</w:drawing></w:r>`;
   }

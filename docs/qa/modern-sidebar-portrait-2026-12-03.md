@@ -66,3 +66,35 @@ python scripts/modern_sidebar_portrait_roundtrip.py \
 
 Der native Test benötigt Pillow, NumPy und PyMuPDF. Im Ausgabeordner
 bleiben gerenderte PDFs, gespeicherte DOCXs und der JSON-Prüfbericht.
+
+## Ergänzung: frei platzierte Sidebar-Porträts
+
+Ein zusätzlicher Check auf `0bf739a` zeigte einen davon unabhängigen Fehler:
+Die vollständigen Bildpixel blieben zwar erhalten, Writer verschob das frei
+platzierte Porträt aber schon beim ersten Öffnen um rund 52 mm nach unten.
+Im gespiegelten Fall kamen horizontal 20 mm dazu. Das Bild konnte somit
+nach Save/Reopen stabil, aber an der falschen Stelle stehen.
+
+Die regulären Sidebar-Downloads projizieren den frei gespeicherten Punkt
+jetzt auf passende Word-Anker relativ zum Seitenrand. Freie Bilder bleiben
+wie im Web über dem Layout positioniert; kein Textumfluss klemmt negative
+Abstände oberhalb des Textbereichs auf dessen Oberkante. Automatisch
+platzierte Bilder, bereits gemessene Anker und Classic/Masonry bleiben
+unverändert.
+
+Geprüft wurden zwei gespeicherte Positionen (im linken Seitenstreifen
+bei 12/38 mm und im Hauptbereich des gespiegelten zweiseitigen CV bei
+22/70 mm). Beide wurden als CV und als Gesamtdossier heruntergeladen.
+**Vier Dateien, zweimal Save/Reopen in je zwei Writer-Builds: 16 bestanden.**
+Die Ausschnittposition wich höchstens 0,14 mm von der gemessenen Web-Position
+ab; kein Unterschied vor/nach Speichern in 25 Farbstichproben.
+Vollständige Originalpixel, Rahmen, Seitenzahl, Wörter pro Seite und
+CV-Feldkennungen blieben erhalten. Andere freie Positionen, andere
+Vorlagen und Word Desktop sind nicht pauschal freigegeben.
+
+```sh
+npx playwright test --config tests/qa/playwright.two-page-fit.config.ts \
+  --grep 'actual sidebar free portrait'
+python scripts/modern_sidebar_free_photo_roundtrip.py artifacts/sidebar-free-photo \
+  --engine /path/to/lo-kit --output /tmp/modern-sidebar-free-portraits
+```
