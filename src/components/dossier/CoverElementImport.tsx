@@ -57,8 +57,8 @@ export function CoverElementImport({
         <DialogHeader>
           <DialogTitle>Freie Elemente vom Titelblatt</DialogTitle>
           <DialogDescription>
-            Wähle, was du ins Dokument «{target}» kopieren möchtest. Die Kopien lassen sich dort
-            separat bearbeiten.
+            Wähle, was du ins Dokument «{target}» kopieren möchtest. Das Titelblatt bleibt
+            unverändert. Spätere Änderungen werden nicht zwischen den Dokumenten übernommen.
           </DialogDescription>
         </DialogHeader>
         {blocks.length ? (
