@@ -12,13 +12,15 @@ import { auditDocument, loadFixture } from "./pagination-browser";
 import { paginationFixture, type FixtureOptions } from "./pagination-fixtures";
 import { normalizeContent } from "./pagination-assertions";
 
+// This suite follows the standalone flowing candidates. The reviewed regular
+// Modern/Masonry entry point has dedicated one/two-page download tests in
+// cv-smart-page-fit.qa.ts; automatic splits remain explicitly gated there.
 const configurations = [
   ["ledger", "cv", "one", { works: 1, schools: 1 }],
   ["ledger", "cv", "two", { works: 6, schools: 2 }],
   ["ledger", "cv", "many", { works: 18, schools: 3 }],
   ["studio3", "cv", "sidebar-left", { layout: "modern", works: 14, schools: 3 }],
   ["studio3", "cv", "sidebar-right", { layout: "modern", mirrored: true, works: 14, schools: 3 }],
-  ["modern", "cv", "masonry", { layout: "classic", masonry: true, works: 12, schools: 3 }],
   ["studio2", "cv", "minimal", { layout: "minimal", works: 12, schools: 3 }],
   ["gallery", "cv", "timeline", { layout: "timeline", works: 12, schools: 3 }],
   ["ribbon", "cv", "editorial", { layout: "editorial", works: 12, schools: 3 }],
@@ -42,14 +44,12 @@ for (const [template, part, length, options] of configurations) {
     const storageKey = part === "cv" ? "lebenslauf:v1" : "anschreiben:v1";
     const saved = JSON.parse(fixture.storage[storageKey]);
     if (length.startsWith("sidebar-")) saved.design.sidebarPct = 0.3;
-    if (length === "masonry") saved.design.font = "sans";
-    if (length !== "masonry")
-      saved.design.chromeContent = {
-        headerTitleEnabled: true,
-        headerTitle: "MATRIXKOPF TEST",
-        footerTitleEnabled: true,
-        footerTitle: "MATRIXFUSS TEST",
-      };
+    saved.design.chromeContent = {
+      headerTitleEnabled: true,
+      headerTitle: "MATRIXKOPF TEST",
+      footerTitleEnabled: true,
+      footerTitle: "MATRIXFUSS TEST",
+    };
     fixture.storage[storageKey] = JSON.stringify(saved);
     const chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
     chrome.sync = false;
@@ -70,25 +70,12 @@ for (const [template, part, length, options] of configurations) {
     expect(app.findings).toEqual([]);
     expect(app.pdf?.pages.length).toBe(app.web.length);
     // The test deliberately preserves the same saved input across every renderer.
-    let source: string;
-    if (length === "masonry") {
-      // Compare Modern/Masonry through its existing product entry point, not
-      // the older standalone native candidate that does not own this layout.
-      await page.getByRole("button", { name: "Download", exact: true }).click();
-      const entry = page.getByRole("menuitem", { name: "DOCX", exact: true });
-      await expect(entry).toBeEnabled();
-      const download = page.waitForEvent("download");
-      await entry.click();
-      source = join(dir, "modern-masonry-regular.docx");
-      await (await download).saveAs(source);
-    } else {
-      await page.goto(BASE_URL, { waitUntil: "networkidle" });
-      const records = await captureNativeGalleryMatrix(page, dir, length, template, [part]);
-      expect(records).toHaveLength(1);
-      expect(records[0].modelIssues).toEqual([]);
-      source = join(dir, records[0].file);
-    }
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    const records = await captureNativeGalleryMatrix(page, dir, length, template, [part]);
+    expect(records).toHaveLength(1);
+    expect(records[0].modelIssues).toEqual([]);
     expect(await galleryInputHash(page)).toBe(inputHash);
+    const source = join(dir, records[0].file);
     const first = join(dir, "writer.pdf");
     const roundtrip = join(dir, "roundtrip.docx");
     const reopened = join(dir, "reopened.pdf");
@@ -113,7 +100,7 @@ for (const [template, part, length, options] of configurations) {
       writer: pages.length,
       reopened: after.length,
       inputHash,
-      source: length === "masonry" ? "regular" : "native-candidate",
+      source: "native-candidate",
     };
     await writeFile(join(dir, "pagination.json"), JSON.stringify(evidence, null, 2));
     if (length === "one") {
@@ -131,10 +118,8 @@ for (const [template, part, length, options] of configurations) {
       }
     }
     for (const text of content(after)) {
-      if (length !== "masonry") {
-        expect(text).toContain("MATRIXKOPFTEST");
-        expect(text).toContain("MATRIXFUSSTEST");
-      }
+      expect(text).toContain("MATRIXKOPFTEST");
+      expect(text).toContain("MATRIXFUSSTEST");
       expect(text).toMatch(/QA[A-Z]+\d{3}/);
     }
   });
