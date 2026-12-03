@@ -189,3 +189,13 @@ keine Exportfreigabe.
 Der vollständige Lauf bestätigt weiterhin 39 Vorlagen und 117 Web/PDF-
 Seitenpaare. Die Anzahl direkt vergleichbarer Writer-Seiten bleibt acht.
 Hinzu kommen zwölf gerenderte, separat dokumentierte Diagnose-Seiten.
+
+Für einen reproduzierbaren Save/Reopen-Nachweis kann demselben
+Galerie-Befehl `--verify-diagnostic-roundtrips` hinzugefügt werden.
+Die Option benötigt `--libreofficekit` und prüft nur die explizit
+markierten internen Layout-Diagnosen. Der Bericht hält fest, ob
+Seitenzahl, sichtbarer Text pro Seite und sämtliche Inhaltsfeld-Tags
+(einschliesslich mehrfacher Vorkommen) beim Wiederöffnen erhalten bleiben.
+Ein festgestellter Unterschied bleibt im Bericht sichtbar und setzt den
+Exit-Status auf Fehler. Die Prüfung bewertet weder Bildpixel noch
+Microsoft-Word-Kompatibilität.

@@ -13,6 +13,7 @@ or incomplete source packages do fail the run.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import csv
 import hashlib
 import json
@@ -25,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean
 from typing import Iterable, TypedDict
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 import fitz
@@ -283,6 +285,71 @@ def convert_all_docx_to_pdf(
     return result
 
 
+def docx_document_tags(path: Path) -> Counter[str]:
+    namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    with ZipFile(path) as archive:
+        document = ElementTree.fromstring(archive.read("word/document.xml"))
+    return Counter(
+        element.attrib[f"{{{namespace}}}val"]
+        for element in document.findall(".//w:sdtPr/w:tag", {"w": namespace})
+    )
+
+
+def preview_roundtrip_result(
+    source: Path, saved: Path, initial_pdf: Path, reopened_pdf: Path,
+) -> dict[str, object]:
+    initial, after_save = docx_document_tags(source), docx_document_tags(saved)
+
+    def visible_pages(path: Path) -> list[str]:
+        with fitz.open(path) as document:
+            return [" ".join(page.get_text().replace("\uf0b7", "•").split()) for page in document]
+
+    before, reopened = visible_pages(initial_pdf), visible_pages(reopened_pdf)
+    same_pages = bool(before) and len(before) == len(reopened) and all(before)
+    same_tags = bool(initial) and initial == after_save
+    same_text = same_pages and before == reopened
+    return {
+        "pass": same_pages and same_tags and same_text,
+        "pages_before": len(before),
+        "pages_after": len(reopened),
+        "tags_before": sum(initial.values()),
+        "tags_after": sum(after_save.values()),
+        "same_tags": same_tags,
+        "same_visible_text": same_text,
+    }
+
+
+def verify_diagnostic_roundtrips(
+    cases: list[TemplateCase], initial: dict[str, Path], libreofficekit: Path,
+) -> dict[str, dict[str, object]]:
+    results = {}
+    with TemporaryDirectory(prefix="cvcc-preview-roundtrip-") as temp:
+        root = Path(temp)
+        for case in cases:
+            source = case.docx_path
+            if (
+                source is None
+                or case.docx_kind != "preview"
+                or case.docx["preview"].get("pageCountDiagnostic") is not True
+            ):
+                continue
+            saved = root / f"{case.base}--saved.docx"
+            reopened = root / f"{case.base}--reopened.pdf"
+            for path, output, mode in ((source, saved, "docx"), (saved, reopened, "pdf")):
+                run(
+                    [
+                        str(libreofficekit),
+                        (root / f"{case.base}--{mode}-profile").as_uri(),
+                        path.resolve().as_uri(),
+                        output.as_uri(),
+                        mode,
+                    ],
+                    timeout=180,
+                )
+            results[case.base] = preview_roundtrip_result(source, saved, initial[case.base], reopened)
+    return results
+
+
 def analysis_arrays(path: Path) -> tuple[np.ndarray, np.ndarray]:
     with Image.open(path) as image:
         if image.size != TARGET_SIZE:
@@ -476,7 +543,13 @@ def main() -> int:
         "--libreofficekit", type=lambda value: Path(value).resolve(),
         help="Use an explicit LibreOfficeKit adapter instead of the system libreoffice CLI.",
     )
+    parser.add_argument(
+        "--verify-diagnostic-roundtrips", action="store_true",
+        help="Also save/reopen each flagged diagnostic preview; requires --libreofficekit.",
+    )
     args = parser.parse_args()
+    if args.verify_diagnostic_roundtrips and args.libreofficekit is None:
+        parser.error("--verify-diagnostic-roundtrips requires --libreofficekit")
 
     cases = read_gallery_cases(args.batch_dir, args.sha)
     versions = renderer_versions(args.libreofficekit)
@@ -493,6 +566,10 @@ def main() -> int:
 
     docx_pdfs = convert_all_docx_to_pdf(cases, docx_pdf_dir, args.libreofficekit)
     print(f"Converted {len(docx_pdfs)} DOCX files through LibreOffice.", flush=True)
+    roundtrips = (
+        verify_diagnostic_roundtrips(cases, docx_pdfs, args.libreofficekit)
+        if args.verify_diagnostic_roundtrips else {}
+    )
 
     for index, case in enumerate(cases, start=1):
         print(f"[{index:02d}/39] {case.base} {case.label}", flush=True)
@@ -575,6 +652,7 @@ def main() -> int:
         "counts": counts,
         "renderer_versions": versions,
         "docx_pagination_diagnostics": pagination_diagnostics,
+        "docx_diagnostic_roundtrips": roundtrips,
         "templates": [
             {
                 "base": case.base, "template": case.template, "label": case.label,
@@ -638,6 +716,19 @@ def main() -> int:
             f"{preview} | {scores} |"
         )
 
+    if args.verify_diagnostic_roundtrips:
+        summary_lines += [
+            "", "## Diagnostic Writer save/reopen (not Word acceptance)", "",
+            "| Template | Pages before / after | Field tags before / after | Retained |",
+            "| --- | ---: | ---: | --- |",
+        ]
+        for key, result in roundtrips.items():
+            verdict = "pass" if result["pass"] else "mismatch"
+            summary_lines.append(
+                f"| {key} | {result['pages_before']} / {result['pages_after']} | "
+                f"{result['tags_before']} / {result['tags_after']} | {verdict} |"
+            )
+
     for pair in PAIR_KEYS:
         ranked = sorted((row for row in rows if pair in row), key=lambda row: float(row[pair]))
         summary_lines += [
@@ -654,7 +745,7 @@ def main() -> int:
     (args.out_dir / "SUMMARY.md").write_text("\n".join(summary_lines) + "\n", encoding="utf-8")
     print("\n".join(summary_lines[:36]))
     print(f"\nReport written to {args.out_dir}")
-    return 0
+    return int(any(not result["pass"] for result in roundtrips.values()))
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from urllib.parse import unquote, urlparse
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dossier_visual_parity as parity
@@ -139,6 +140,54 @@ class PaginationDiagnosticTests(unittest.TestCase):
                 parity.rasterize_case_docx(
                     self.case(root, opt_in=True, cv_only=True), extra, root / "out", root / "pagination-diagnostics",
                 )
+
+
+class SaveReopenEvidenceTests(unittest.TestCase):
+    @staticmethod
+    def package(path, *tags):
+        contents = "".join(
+            f'<w:sdt><w:sdtPr><w:tag w:val="{tag}"/></w:sdtPr></w:sdt>' for tag in tags
+        )
+        ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        with ZipFile(path, "w") as archive:
+            archive.writestr("word/document.xml", f'<w:document xmlns:w="{ns}">{contents}</w:document>')
+        return path
+
+    @staticmethod
+    def pdf(path, *texts):
+        with fitz.open() as doc:
+            for text in texts:
+                doc.new_page().insert_text((30, 40), text)
+            doc.save(path)
+        return path
+
+    def test_visible_pages_and_full_multiplicity_of_tags_accept_same_content(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            source = self.package(root / "before.docx", "sample", "sample", "photo")
+            saved = self.package(root / "after.docx", "photo", "sample", "sample")
+            before = self.pdf(root / "before.pdf", "Cover", "Letter", "CV")
+            reopened = self.pdf(root / "after.pdf", "Cover", "Letter", "CV")
+            self.assertTrue(parity.preview_roundtrip_result(source, saved, before, reopened)["pass"])
+
+    def test_counter_and_same_page_text_reject_independent_changes(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            source = self.package(root / "before.docx", "sample", "other")
+            same_count = self.package(root / "after.docx", "sample", "sample")
+            before = self.pdf(root / "before.pdf", "Cover", "Letter", "CV")
+            reopened = self.pdf(root / "after.pdf", "Cover", "Changed", "CV")
+            tags = parity.preview_roundtrip_result(source, same_count, before, before)
+            text = parity.preview_roundtrip_result(source, source, before, reopened)
+            shorter = self.pdf(root / "shorter.pdf", "Cover", "Letter")
+            missing = parity.preview_roundtrip_result(source, source, before, shorter)
+            self.assertFalse(tags["pass"])
+            self.assertFalse(tags["same_tags"])
+            self.assertTrue(tags["same_visible_text"])
+            self.assertFalse(text["pass"])
+            self.assertTrue(text["same_tags"])
+            self.assertFalse(missing["pass"])
+            self.assertEqual(missing["pages_after"], 2)
 
 
 if __name__ == "__main__":
