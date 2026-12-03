@@ -1,7 +1,9 @@
 """Regression checks for explicit Writer runtime selection."""
 import fitz
+from io import BytesIO
 import json
 from pathlib import Path
+from PIL import Image
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -264,6 +266,62 @@ class SaveReopenEvidenceTests(unittest.TestCase):
             self.assertTrue(text["same_tags"])
             self.assertFalse(missing["pass"])
             self.assertEqual(missing["pages_after"], 2)
+
+
+class PortraitDiagnosticTests(unittest.TestCase):
+    @staticmethod
+    def docx(path):
+        wp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        with ZipFile(path, "w") as archive:
+            archive.writestr(
+                "word/document.xml", f'<document xmlns:wp="{wp}">'
+                '<wp:anchor><wp:extent cx="508000" cy="508000"/>'
+                '<wp:docPr name="cv.person.photo"/></wp:anchor></document>',
+            )
+        return path
+
+    @staticmethod
+    def pdf(path, color="red", offset=0, overlap=False, ambiguous=False):
+        pixels = BytesIO()
+        Image.new("RGB", (40, 40), color).save(pixels, format="PNG")
+        with fitz.open() as document:
+            document.new_page()
+            document.new_page()
+            page = document.new_page()
+            rect = fitz.Rect(40 + offset, 60, 80 + offset, 100)
+            page.insert_image(rect, stream=pixels.getvalue())
+            if ambiguous:
+                page.insert_image(fitz.Rect(200, 60, 240, 100), stream=pixels.getvalue())
+            page.insert_text((60 if overlap else 90, 80), "Address")
+            document.save(path)
+        return path
+
+    def test_rounding_with_identical_portrait_and_clear_text_passes(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            docx = self.docx(root / "source.docx")
+            before = self.pdf(root / "before.pdf")
+            after = self.pdf(root / "reopened.pdf", offset=0.05)
+            result = parity.preview_portrait_result(docx, before, after)
+            self.assertTrue(result["pass"])
+            self.assertTrue(result["same_cropped_image_and_mask"])
+            self.assertEqual(result["overlapping_text_boxes_after"], 0)
+
+    def test_detects_overlap_portrait_drift_or_ambiguous_image(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            docx = self.docx(root / "source.docx")
+            before = self.pdf(root / "before.pdf")
+            overlap = self.pdf(root / "overlap.pdf", overlap=True)
+            drift = self.pdf(root / "drift.pdf", offset=1)
+            changed = self.pdf(root / "changed.pdf", color="blue")
+            ambiguous = self.pdf(root / "ambiguous.pdf", ambiguous=True)
+            for after in (overlap, drift, changed, ambiguous):
+                with self.subTest(after=after):
+                    self.assertFalse(parity.preview_portrait_result(docx, before, after)["pass"])
+            self.assertEqual(
+                parity.preview_portrait_result(docx, before, overlap)["overlapping_text_boxes_after"], 1,
+            )
 
 
 if __name__ == "__main__":

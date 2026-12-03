@@ -198,8 +198,8 @@ markierten internen Layout-Diagnosen. Der Bericht hält fest, ob
 Seitenzahl, sichtbarer Text pro Seite und sämtliche Inhaltsfeld-Tags
 (einschliesslich mehrfacher Vorkommen) beim Wiederöffnen erhalten bleiben.
 Ein festgestellter Unterschied bleibt im Bericht sichtbar und setzt den
-Exit-Status auf Fehler. Die Prüfung bewertet weder Bildpixel noch
-Microsoft-Word-Kompatibilität.
+Exit-Status auf Fehler. Der Text-/Feldvergleich prüft keine
+Bildpixel und bestätigt keine Microsoft-Word-Kompatibilität.
 
 ## Kompakter Galerie-CV für Neon und Verlauf
 
@@ -257,3 +257,16 @@ behalten. LibreOffice kann einen geerbten Fuss separat für die erste
 Seite speichern. Der Bericht zeigt die zusätzlichen Kopien an, erlaubt
 aber weder verlorene noch neue Fuss-Kennungen. Die sichtbaren Texte
 werden weiterhin pro Seite verglichen.
+
+
+## Automatischer Foto-Freistand im kurzen Galerie-Fall
+
+Für Warm, Neon und Verlauf prüft derselbe Writer-Roundtrip jetzt auch
+das CV-Porträt. Das Prüfskript identifiziert das benannte Bild anhand
+seiner gespeicherten DOCX-Grösse auf der ersten CV-Seite, sucht
+überschneidende Textrechtecke und vergleicht Ausschnitt, Maske und
+Position nach dem Wiederöffnen. Bis zu 0,25 pt Abweichung sind als
+Rundung zulässig. Eine echte Überschneidung, ein veränderter Ausschnitt
+oder ein nicht eindeutig identifizierbares Bild lassen den
+ausdrücklich aktivierten Prüflauf fehlschlagen. Andere Vorlagen und
+normale Downloads bleiben unverändert.

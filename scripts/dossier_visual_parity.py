@@ -120,7 +120,10 @@ def read_gallery_cases(directories: list[Path], sha: str) -> list[TemplateCase]:
             for kind, empty_status in (("regular", "blocked"), ("preview", "not-configured")):
                 row = docx[kind]
                 if row["status"] == empty_status:
-                    if "file" in row or "part" in row or "pageCountDiagnostic" in row or (kind == "regular" and not row.get("reason", "").strip()):
+                    if (
+                        any(key in row for key in ("file", "part", "pageCountDiagnostic", "cvPortraitDiagnostic"))
+                        or (kind == "regular" and not row.get("reason", "").strip())
+                    ):
                         raise RuntimeError(f"Invalid {kind} status for {base}")
                     continue
                 file = f"{base}--{kind}.docx"
@@ -132,6 +135,11 @@ def read_gallery_cases(directories: list[Path], sha: str) -> list[TemplateCase]:
                     kind != "preview" or row["pageCountDiagnostic"] is not True or "part" in row
                 ):
                     raise RuntimeError(f"Unexpected {kind} pagination diagnostic for {base}")
+                if "cvPortraitDiagnostic" in row and (
+                    kind != "preview" or row["cvPortraitDiagnostic"] is not True
+                    or row.get("pageCountDiagnostic") is not True
+                ):
+                    raise RuntimeError(f"Unexpected {kind} portrait diagnostic for {base}")
                 document = directory / file
                 if hashlib.sha256(document.read_bytes()).hexdigest() != row["sha256"]:
                     raise RuntimeError(f"DOCX digest mismatch for {file}")
@@ -368,6 +376,71 @@ def preview_roundtrip_result(
     }
 
 
+def native_portrait_extent_pt(source: Path) -> tuple[float, float]:
+    wp = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+    with ZipFile(source) as archive:
+        root = ElementTree.fromstring(archive.read("word/document.xml"))
+    extents = [
+        figure.find(f"{wp}extent")
+        for kind in ("anchor", "inline")
+        for figure in root.iter(f"{wp}{kind}")
+        if (properties := figure.find(f"{wp}docPr")) is not None
+        and properties.get("name") == "cv.person.photo"
+    ]
+    if len(extents) != 1 or extents[0] is None:
+        raise ValueError("Expected exactly one named native CV portrait")
+    return (int(extents[0].attrib["cx"]) / 12700, int(extents[0].attrib["cy"]) / 12700)
+
+
+def preview_portrait_result(source: Path, initial_pdf: Path, reopened_pdf: Path) -> dict[str, object]:
+    size = native_portrait_extent_pt(source)
+    geometry_tolerance = 0.25  # points, accommodating native rounding without hiding a real shift
+    extent_tolerance = 0.8
+
+    def inspect(path: Path):
+        with fitz.open(path) as document:
+            cv_page_index = PAGE_KINDS.index("cv")
+            if len(document) <= cv_page_index:
+                return None
+            page = document[cv_page_index]
+            candidates = []
+            for info in page.get_image_info(xrefs=True):
+                rect = fitz.Rect(info["bbox"])
+                if (
+                    abs(rect.width - size[0]) <= extent_tolerance
+                    and abs(rect.height - size[1]) <= extent_tolerance
+                ):
+                    candidates.append((info, rect))
+            if len(candidates) != 1:
+                return None
+            info, rect = candidates[0]
+            if not page.rect.contains(rect):
+                return None
+            mask_refs = {image[0]: image[1] for image in page.get_images(full=True)}
+            mask = mask_refs.get(info["xref"])
+            identity = info["digest"], fitz.Pixmap(document, mask).digest if mask else None
+            overlap = sum(
+                (fitz.Rect(word[:4]) & rect).get_area() > 0.1
+                for word in page.get_text("words")
+            )
+            return rect, identity, overlap
+
+    before, after = inspect(initial_pdf), inspect(reopened_pdf)
+    if before is None or after is None:
+        return {"pass": False, "error": "Could not identify one full portrait on the first CV page"}
+    rect_a, asset_a, overlap_a = before
+    rect_b, asset_b, overlap_b = after
+    delta = max(abs(a - b) for a, b in zip(rect_a, rect_b, strict=True))
+    same_asset = asset_a == asset_b
+    return {
+        "pass": same_asset and delta <= geometry_tolerance and overlap_a == overlap_b == 0,
+        "same_cropped_image_and_mask": same_asset,
+        "max_position_delta_pt": round(delta, 3),
+        "overlapping_text_boxes_before": overlap_a,
+        "overlapping_text_boxes_after": overlap_b,
+    }
+
+
 def verify_diagnostic_roundtrips(
     cases: list[TemplateCase], initial: dict[str, Path], libreofficekit: Path,
 ) -> dict[str, dict[str, object]]:
@@ -395,7 +468,12 @@ def verify_diagnostic_roundtrips(
                     ],
                     timeout=180,
                 )
-            results[case.base] = preview_roundtrip_result(source, saved, initial[case.base], reopened)
+            result = preview_roundtrip_result(source, saved, initial[case.base], reopened)
+            if case.docx["preview"].get("cvPortraitDiagnostic") is True:
+                portrait = preview_portrait_result(source, initial[case.base], reopened)
+                result["cv_portrait"] = portrait
+                result["pass"] = bool(result["pass"] and portrait["pass"])
+            results[case.base] = result
     return results
 
 
@@ -768,16 +846,21 @@ def main() -> int:
     if args.verify_diagnostic_roundtrips:
         summary_lines += [
             "", "## Diagnostic Writer save/reopen (not Word acceptance)", "",
-            "| Template | Pages before / after | Body tags | Header tags | Footer tags | Retained |",
-            "| --- | ---: | ---: | ---: | ---: | --- |",
+            "| Template | Pages before / after | Body tags | Header tags | Footer tags | CV portrait | Retained |",
+            "| --- | ---: | ---: | ---: | ---: | --- | --- |",
         ]
         for key, result in roundtrips.items():
             verdict = "pass" if result["pass"] else "mismatch"
+            portrait = result.get("cv_portrait")
+            portrait_verdict = (
+                ("pass" if portrait["pass"] else "mismatch") if isinstance(portrait, dict) else "—"
+            )
             summary_lines.append(
                 f"| {key} | {result['pages_before']} / {result['pages_after']} | "
                 f"{result['tags_before']} / {result['tags_after']} | "
                 f"{result['header_tags_before']} / {result['header_tags_after']} | "
-                f"{result['footer_tags_before']} / {result['footer_tags_after']} | {verdict} |"
+                f"{result['footer_tags_before']} / {result['footer_tags_after']} | "
+                f"{portrait_verdict} | {verdict} |"
             )
 
     for pair in PAIR_KEYS:

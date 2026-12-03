@@ -178,7 +178,9 @@ export async function captureGalleryDocx(
     regular,
     preview: {
       ...(await documentRecord(directory, file)),
-      ...(family ? { pageCountDiagnostic: true as const } : {}),
+      ...(family
+        ? { pageCountDiagnostic: true as const, cvPortraitDiagnostic: true as const }
+        : {}),
     },
   };
 }
