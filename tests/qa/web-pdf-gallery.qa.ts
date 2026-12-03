@@ -17,6 +17,7 @@ import {
 } from "../e2e/support/dossier-gallery-shared";
 import {
   captureGalleryDocx,
+  captureNativeGalleryMatrix,
   galleryFixtureForDocx,
   galleryInputHash,
   hasGalleryCvPreview,
@@ -95,6 +96,7 @@ async function measure(sheet: Locator) {
       ),
     ).filter((node) => node.getBoundingClientRect().width > 0);
     const photo = page.querySelector('[data-block-id="foto"], [data-cv-photo]');
+    const sidebar = page.querySelector("[data-cv-sidebar]");
     return {
       text: (page as HTMLElement).innerText,
       nodes: nodes.map((node) => ({
@@ -103,6 +105,7 @@ async function measure(sheet: Locator) {
         font: getComputedStyle(node).font,
       })),
       photo: photo?.querySelector("img") ? box(photo) : null,
+      sidebar: sidebar ? box(sidebar) : null,
     };
   });
 }
@@ -210,10 +213,26 @@ for (const { item, globalIndex: index } of selectedGalleryCases(batch)) {
     await (await pending).saveAs(join(out, `${base}.pdf`));
     if (parityDir) {
       const docx = await captureGalleryDocx(page, out, base, item.id);
+      const matrixParts =
+        docx.regular.status === "exported"
+          ? []
+          : docx.preview.status === "exported"
+            ? hasGalleryCvPreview(item.id)
+              ? (["cover", "letter"] as const)
+              : []
+            : (["cover", "letter", "cv"] as const);
+      const nativeMatrix =
+        process.env.DOSSIER_VISUAL_PARITY_NATIVE_MATRIX === "1"
+          ? await captureNativeGalleryMatrix(page, out, base, item.id, matrixParts)
+          : undefined;
       expect(await galleryInputHash(page)).toBe(inputHash);
       await writeFile(
         join(out, `${base}--docx-status.json`),
-        JSON.stringify({ base, template: item.id, label: item.label, inputHash, docx }, null, 2),
+        JSON.stringify(
+          { base, template: item.id, label: item.label, inputHash, docx, nativeMatrix },
+          null,
+          2,
+        ),
       );
     }
   });

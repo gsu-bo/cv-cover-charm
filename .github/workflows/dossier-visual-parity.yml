@@ -85,6 +85,7 @@ jobs:
         if: env.QA_MODE == 'gallery'
         env:
           DOSSIER_VISUAL_PARITY_DIR: artifacts/parity-source/gallery
+          DOSSIER_VISUAL_PARITY_NATIVE_MATRIX: "1"
           DOSSIER_VISUAL_PARITY_BATCH_INDEX: ${{ matrix.batch }}
         run: npx playwright test --config tests/qa/playwright.web-pdf-gallery.config.ts
 
@@ -209,7 +210,7 @@ jobs:
         run: |
           .parity-venv/bin/python scripts/dossier_visual_parity.py \
             --batch-dir artifacts/parity-batches/dossier-visual-parity-source-*/gallery \
-            --sha "$GITHUB_SHA" \
+            --sha "$GITHUB_SHA" --require-native-matrix \
             --out-dir artifacts/dossier-visual-parity-39
 
       - name: Publish parity summary

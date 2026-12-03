@@ -163,6 +163,76 @@ async function captureGalleryNativeDossier(
   return { ...(await documentRecord(directory, file)), roundtripDiagnostic: true as const };
 }
 
+type NativeMatrixPart = "cover" | "letter" | "cv";
+
+/** Independent QA sources avoid guessing dossier section boundaries after a native overflow. */
+export async function captureNativeGalleryMatrix(
+  page: Page,
+  directory: string,
+  base: string,
+  template: string,
+  parts: readonly NativeMatrixPart[],
+) {
+  const records = [];
+  for (const part of parts) {
+    const result = await page.evaluate(
+      async ({ template, part }) => {
+        const [project, documents, snapshot, builder, renderer] = await Promise.all([
+          import(String("/src/lib/dossier-project.ts")) as Promise<
+            typeof import("../../src/lib/dossier-project")
+          >,
+          import(String("/src/lib/dossier-pdf-document.ts")) as Promise<
+            typeof import("../../src/lib/dossier-pdf-document")
+          >,
+          import(String("/src/lib/docx-next/snapshot.ts")) as Promise<
+            typeof import("../../src/lib/docx-next/snapshot")
+          >,
+          import(String("/src/lib/docx-next/build-model.ts")) as Promise<
+            typeof import("../../src/lib/docx-next/build-model")
+          >,
+          import(String("/src/lib/docx-next/renderer.ts")) as Promise<
+            typeof import("../../src/lib/docx-next/renderer")
+          >,
+        ]);
+        const get = project.readStoredDossierPart;
+        const cover = documents.coverPdfDocumentFromSaved(get(project.COVER_STORAGE_KEY));
+        const letter = documents.letterPdfDocumentFromSaved(get(project.LETTER_STORAGE_KEY));
+        const cv = documents.cvPdfDocumentFromSaved(get(project.CV_STORAGE_KEY));
+        if (
+          cover?.template !== template ||
+          letter?.design.template !== template ||
+          cv?.design.template !== template
+        )
+          throw Error("Missing or mismatched saved dossier for the native gallery matrix.");
+        const source = snapshot.captureDossierDocxNextSnapshot(cover, letter, cv, {}, part);
+        const model = builder.buildDossierDocModel(source, { exportPart: part });
+        if (model.templateId !== template || model.exportPart !== part)
+          throw Error("The native gallery model selected a different template or part.");
+        const blob = await renderer.renderDossierDocx(model, {
+          // A gallery-only measurement of the candidate, never a product export.
+          allowUnacceptedModelIssues: true,
+          onDecorationFailure: (id, cause) => {
+            throw Error(id, { cause });
+          },
+        });
+        return {
+          bytes: Array.from(new Uint8Array(await blob.arrayBuffer())),
+          modelIssues: [...new Set(model.issues.map((issue) => issue.code))].sort(),
+        };
+      },
+      { template, part },
+    );
+    const file = `${base}--native-${part}.docx`;
+    await writeFile(join(directory, file), Buffer.from(result.bytes));
+    records.push({
+      ...(await documentRecord(directory, file)),
+      part,
+      modelIssues: result.modelIssues,
+    });
+  }
+  return records;
+}
+
 async function documentRecord(directory: string, file: string) {
   const bytes = await readFile(join(directory, file));
   expect(bytes.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));

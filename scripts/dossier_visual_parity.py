@@ -3,7 +3,8 @@
 
 Each browser batch captures visible Web pages, a real PDF download and the
 observed DOCX availability from the same saved fixture. It supplies a DOCX
-only for regular downloads and configured internal previews.
+for regular downloads and configured internal previews, with separate
+internal native candidates for missing parts in the full matrix.
 
 The script converts PDF/DOCX to normalized A4 PNGs, computes SSIM for
 Web<->PDF, Web<->DOCX and PDF<->DOCX, and emits CSV/Markdown plus visual
@@ -37,6 +38,8 @@ import skimage
 from PIL import Image, ImageDraw, ImageOps
 from skimage.metrics import structural_similarity
 
+from dossier_matrix_observations import section_observations
+
 PAGE_KINDS = ("cover", "letter", "cv")
 PAIR_KEYS = ("web_pdf", "web_docx", "pdf_docx")
 LAYOUT_KEYS = tuple(f"{key}_layout" for key in PAIR_KEYS)
@@ -57,6 +60,7 @@ class TemplateCase:
     directory: Path
     input_hash: str
     docx: dict
+    native_matrix: dict[str, dict] | None = None
 
     @property
     def docx_kind(self) -> str | None:
@@ -92,6 +96,43 @@ def run(cmd: list[str], *, timeout: int = 180) -> subprocess.CompletedProcess[st
 def require_command(name: str) -> None:
     if shutil.which(name) is None:
         raise RuntimeError(f"Required command not found: {name}")
+
+
+def verify_docx_source(document: Path, digest: str) -> None:
+    if hashlib.sha256(document.read_bytes()).hexdigest() != digest:
+        raise RuntimeError(f"DOCX digest mismatch for {document.name}")
+    with ZipFile(document) as package:
+        if package.testzip() or not {
+            "[Content_Types].xml", "word/document.xml", "word/styles.xml",
+            "word/_rels/document.xml.rels",
+        }.issubset(package.namelist()):
+            raise RuntimeError(f"Incomplete DOCX package {document.name}")
+
+
+def read_native_matrix(item: dict, expected: set[str], directory: Path) -> dict[str, dict] | None:
+    if "nativeMatrix" not in item:
+        return None
+    base = item["base"]
+    records = item["nativeMatrix"]
+    if not isinstance(records, list):
+        raise RuntimeError(f"Invalid native matrix for {base}")
+    by_part = {}
+    for row in records:
+        part = row.get("part")
+        file = f"{base}--native-{part}.docx"
+        issues = row.get("modelIssues")
+        if (
+            part not in expected or part in by_part or row.get("file") != file
+            or row.get("status") != "exported" or not isinstance(issues, list)
+            or not all(isinstance(issue, str) and re.fullmatch(r"[a-z0-9-]+", issue) for issue in issues)
+            or len(set(issues)) != len(issues)
+        ):
+            raise RuntimeError(f"Invalid native matrix part for {base}: {part}")
+        verify_docx_source(directory / file, row["sha256"])
+        by_part[part] = row
+    if set(by_part) != expected:
+        raise RuntimeError(f"Missing native matrix parts for {base}: {sorted(expected - set(by_part))}")
+    return by_part
 
 
 def read_gallery_cases(directories: list[Path], sha: str) -> list[TemplateCase]:
@@ -145,20 +186,16 @@ def read_gallery_cases(directories: list[Path], sha: str) -> list[TemplateCase]:
                 ):
                     raise RuntimeError(f"Unexpected {kind} portrait diagnostic for {base}")
                 document = directory / file
-                if hashlib.sha256(document.read_bytes()).hexdigest() != row["sha256"]:
-                    raise RuntimeError(f"DOCX digest mismatch for {file}")
-                with ZipFile(document) as package:
-                    if package.testzip() or not {
-                        "[Content_Types].xml", "word/document.xml", "word/styles.xml",
-                        "word/_rels/document.xml.rels",
-                    }.issubset(package.namelist()):
-                        raise RuntimeError(f"Incomplete DOCX package {file}")
+                verify_docx_source(document, row["sha256"])
                 expected_docx.add(document)
             if all(row["status"] == "exported" for row in docx.values()):
                 raise RuntimeError(f"Multiple comparison sources for {base}")
             expected_pdf.add(directory / f"{base}.pdf")
             expected_web.update(directory / f"{base}--{kind}.png" for kind in PAGE_KINDS)
-            cases.append(TemplateCase(base, item["template"], item["label"], directory, item["inputHash"], docx))
+            case = TemplateCase(base, item["template"], item["label"], directory, item["inputHash"], docx)
+            matrix = read_native_matrix(item, set(PAGE_KINDS) - set(case.docx_pages), directory)
+            expected_docx.update(directory / row["file"] for row in (matrix or {}).values())
+            cases.append(TemplateCase(base, item["template"], item["label"], directory, item["inputHash"], docx, matrix))
         for pattern, expected in (("*.docx", expected_docx), ("*.pdf", expected_pdf), ("*.png", expected_web)):
             if set(directory.glob(pattern)) != expected:
                 raise RuntimeError(f"Unexpected or missing {pattern} sources in {directory}")
@@ -169,6 +206,8 @@ def read_gallery_cases(directories: list[Path], sha: str) -> list[TemplateCase]:
         or len({case.template for case in cases}) != 39
     ):
         raise RuntimeError("Gallery contains duplicate or missing template keys")
+    if any(case.native_matrix is not None for case in cases) and any(case.native_matrix is None for case in cases):
+        raise RuntimeError("Native matrix capture is missing for one or more cases")
     return sorted(cases, key=lambda case: case.base)
 
 
@@ -249,6 +288,10 @@ def convert_all_docx_to_pdf(
     cases: list[TemplateCase], out_dir: Path, libreofficekit: Path | None = None,
 ) -> dict[str, Path]:
     files = {case.base: path for case in cases if (path := case.docx_path) is not None}
+    files.update({
+        f"{case.base}--{part}": case.directory / record["file"]
+        for case in cases for part, record in (case.native_matrix or {}).items()
+    })
     if not files:
         return {}
     if libreofficekit is None:
@@ -448,39 +491,39 @@ def preview_portrait_result(source: Path, initial_pdf: Path, reopened_pdf: Path)
 def verify_diagnostic_roundtrips(
     cases: list[TemplateCase], initial: dict[str, Path], libreofficekit: Path,
 ) -> dict[str, dict[str, object]]:
+    candidates = {}
+    for case in cases:
+        source = case.docx_path
+        if source and case.docx_kind == "preview" and any(
+            case.docx["preview"].get(flag) is True
+            for flag in ("pageCountDiagnostic", "roundtripDiagnostic")
+        ):
+            candidates[case.base] = (source, case.docx["preview"].get("cvPortraitDiagnostic") is True)
+        for part, record in (case.native_matrix or {}).items():
+            candidates[f"{case.base}--{part}"] = (case.directory / record["file"], False)
     results = {}
     with TemporaryDirectory(prefix="cvcc-preview-roundtrip-") as temp:
         root = Path(temp)
-        for case in cases:
-            source = case.docx_path
-            if (
-                source is None
-                or case.docx_kind != "preview"
-                or not any(
-                    case.docx["preview"].get(flag) is True
-                    for flag in ("pageCountDiagnostic", "roundtripDiagnostic")
-                )
-            ):
-                continue
-            saved = root / f"{case.base}--saved.docx"
-            reopened = root / f"{case.base}--reopened.pdf"
+        for key, (source, verify_portrait) in candidates.items():
+            saved = root / f"{key}--saved.docx"
+            reopened = root / f"{key}--reopened.pdf"
             for path, output, mode in ((source, saved, "docx"), (saved, reopened, "pdf")):
                 run(
                     [
                         str(libreofficekit),
-                        (root / f"{case.base}--{mode}-profile").as_uri(),
+                        (root / f"{key}--{mode}-profile").as_uri(),
                         path.resolve().as_uri(),
                         output.as_uri(),
                         mode,
                     ],
                     timeout=180,
                 )
-            result = preview_roundtrip_result(source, saved, initial[case.base], reopened)
-            if case.docx["preview"].get("cvPortraitDiagnostic") is True:
-                portrait = preview_portrait_result(source, initial[case.base], reopened)
+            result = preview_roundtrip_result(source, saved, initial[key], reopened)
+            if verify_portrait:
+                portrait = preview_portrait_result(source, initial[key], reopened)
                 result["cv_portrait"] = portrait
                 result["pass"] = bool(result["pass"] and portrait["pass"])
-            results[case.base] = result
+            results[key] = result
     return results
 
 
@@ -598,7 +641,9 @@ def create_template_sheet(case: TemplateCase, rows: list[dict[str, object]], ima
         "preview": "DOCX / LibreOffice (internal preview)",
         None: "DOCX unavailable",
     }[case.docx_kind]
-    if case.docx_pages == ("cv",):
+    if case.native_matrix:
+        docx_label = "DOCX / LibreOffice (internal matrix or preview)"
+    elif case.docx_pages == ("cv",):
         docx_label = "DOCX / LibreOffice (CV preview)"
     for col, label in enumerate(("WEB (visible site)", "PDF", docx_label)):
         x = margin + col * (thumb_w + col_gap)
@@ -616,6 +661,8 @@ def create_template_sheet(case: TemplateCase, rows: list[dict[str, object]], ima
             ),
             fill="black",
         )
+        if (row.get("native_pages") or 0) > 1:
+            draw.text((margin, y + 17), f"First view only; Writer rendered {row['native_pages']} pages.", fill="black")
         y += row_caption_h
         for col, source in enumerate(("web", "pdf", "docx")):
             if path := image_map.get(source, {}).get(kind):
@@ -668,24 +715,41 @@ def average(rows: Iterable[dict[str, object]], key: str) -> str:
     return format_score(mean(values) if values else None)
 
 
+def native_part_view(path: Path, out: Path, overflow_dir: Path, base: str, part: str):
+    """Show the identified first section page; never score it as aligned if it overflows."""
+    with fitz.open(path) as pdf:
+        count = pdf.page_count
+    if count == 1:
+        return rasterize_pdf(path, out, base, (part,))[part], None
+    labels = tuple(f"{part}-page-{index:02d}" for index in range(1, count + 1))
+    evidence = rasterize_pdf(path, overflow_dir, base, labels)
+    return evidence[labels[0]], {
+        "expected_pages": 1, "actual_pages": count,
+        "raster_names": [image.name for image in evidence.values()],
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--batch-dir", type=Path, nargs="+", required=True)
     parser.add_argument("--sha", required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--require-native-matrix", action="store_true")
     parser.add_argument(
         "--libreofficekit", type=lambda value: Path(value).resolve(),
         help="Use an explicit LibreOfficeKit adapter instead of the system libreoffice CLI.",
     )
     parser.add_argument(
         "--verify-diagnostic-roundtrips", action="store_true",
-        help="Also save/reopen each flagged diagnostic preview; requires --libreofficekit.",
+        help="Save/reopen flagged previews and standalone native matrix candidates; requires --libreofficekit.",
     )
     args = parser.parse_args()
     if args.verify_diagnostic_roundtrips and args.libreofficekit is None:
         parser.error("--verify-diagnostic-roundtrips requires --libreofficekit")
 
     cases = read_gallery_cases(args.batch_dir, args.sha)
+    if args.require_native_matrix and not all(case.native_matrix is not None for case in cases):
+        raise RuntimeError("Complete native matrix source capture is required")
     versions = renderer_versions(args.libreofficekit)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     normalized = args.out_dir / "normalized"
@@ -696,6 +760,8 @@ def main() -> int:
 
     rows: list[dict[str, object]] = []
     pagination_diagnostics: dict[str, DocxPaginationDiagnostic] = {}
+    native_overflows: dict[str, DocxPaginationDiagnostic] = {}
+    observations: dict[str, dict] = {}
     image_lookup: dict[tuple[str, str, str], Path] = {}
 
     docx_pdfs = convert_all_docx_to_pdf(cases, docx_pdf_dir, args.libreofficekit)
@@ -717,6 +783,13 @@ def main() -> int:
                 pagination_diagnostics[case.base] = diagnostic
 
         template_images: dict[str, dict[str, Path]] = {"web": {}, "pdf": pdf_pages}
+        for part in case.native_matrix or {}:
+            key = f"{case.base}--{part}"
+            docx_pages[part], overflow = native_part_view(
+                docx_pdfs[key], docx_png_dir, args.out_dir / "pagination-diagnostics", case.base, part,
+            )
+            if overflow:
+                native_overflows[key] = overflow
         if docx_pages:
             template_images["docx"] = docx_pages
         template_rows: list[dict[str, object]] = []
@@ -726,14 +799,26 @@ def main() -> int:
             normalize_image(source_web, normalized_web)
             template_images["web"][kind] = normalized_web
 
-            scores = pair_scores(normalized_web, pdf_pages[kind], docx_pages.get(kind))
+            native = (case.native_matrix or {}).get(kind)
+            overflow = native_overflows.get(f"{case.base}--{kind}")
+            scores = pair_scores(normalized_web, pdf_pages[kind], None if overflow else docx_pages.get(kind))
             row = {
                 "base": case.base,
                 "label": case.label,
                 "page": kind,
-                "docx_source": case.docx_kind if kind in docx_pages else "unavailable",
+                "docx_source": "native-matrix" if native else (case.docx_kind if kind in docx_pages else "unavailable"),
+                "native_pages": overflow["actual_pages"] if overflow else (1 if kind in docx_pages else None),
                 **scores,
             }
+            if case.native_matrix is not None and kind in docx_pages:
+                writer_key = f"{case.base}--{kind}" if native else case.base
+                writer_page = 0 if native else case.docx_pages.index(kind)
+                observations[f"{case.base}--{kind}"] = section_observations(
+                    case.directory / f"{case.base}.json", kind, PAGE_KINDS.index(kind),
+                    {"web": normalized_web, "pdf": pdf_pages[kind], "docx": docx_pages[kind]},
+                    case.directory / f"{case.base}.pdf", docx_pdfs[writer_key], writer_page,
+                    aligned=not bool(overflow),
+                )
             rows.append(row)
             template_rows.append(row)
             for source, pages in template_images.items():
@@ -747,6 +832,8 @@ def main() -> int:
             args.out_dir / "templates" / f"{case.base}.jpg",
         )
 
+    if args.require_native_matrix and len(observations) != 117:
+        raise RuntimeError(f"Expected 117 identifiable section comparisons, found {len(observations)}")
     if len(rows) != 117:
         raise RuntimeError(f"Expected 117 parity rows, found {len(rows)}")
 
@@ -754,9 +841,10 @@ def main() -> int:
     # low-similarity observation. This specifically guards against gallery state
     # races that can silently capture a previous template under a new filename.
     for source in ("web", "pdf", "docx"):
-        assert_no_exact_duplicate_images(source, rows, image_lookup)
+        audited = [row for row in rows if row["docx_source"] != "native-matrix"] if source == "docx" else rows
+        assert_no_exact_duplicate_images(source, audited, image_lookup)
 
-    fields = ["base", "label", "page", "docx_source", *PAIR_KEYS, *LAYOUT_KEYS]
+    fields = ["base", "label", "page", "docx_source", "native_pages", *PAIR_KEYS, *LAYOUT_KEYS]
     with (args.out_dir / "metrics.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
@@ -777,6 +865,9 @@ def main() -> int:
         "cv_only_previews": sum(case.docx_pages == ("cv",) for case in cases),
         "web_pdf_pairs": len(rows),
         "pages_with_docx": sum(row["docx_source"] != "unavailable" for row in rows),
+        "docx_aligned_sections": sum("web_docx" in row for row in rows),
+        "native_matrix_sections": sum(row["docx_source"] == "native-matrix" for row in rows),
+        "native_matrix_overflows": len(native_overflows),
         "docx_pagination_diagnostics": len(pagination_diagnostics),
         "docx_diagnostic_pages": sum(record["actual_pages"] for record in pagination_diagnostics.values()),
     }
@@ -786,11 +877,20 @@ def main() -> int:
         "counts": counts,
         "renderer_versions": versions,
         "docx_pagination_diagnostics": pagination_diagnostics,
+        "native_matrix_overflows": native_overflows,
+        "section_observations": observations,
+        "desktop_word": "not-run",
+        "verdicts": {
+            "web_pdf_coverage": "PASS",
+            "docx_audit_coverage": "PASS" if len(observations) == 117 else "PARTIAL",
+            "docx_render_equivalence": "PARTIAL" if len(observations) == 117 else "NOT-ASSESSED",
+            "desktop_word_equivalence": "NOT-RUN",
+        },
         "docx_diagnostic_roundtrips": roundtrips,
         "templates": [
             {
                 "base": case.base, "template": case.template, "label": case.label,
-                "input_hash": case.input_hash, "docx": case.docx,
+                "input_hash": case.input_hash, "docx": case.docx, "native_matrix": case.native_matrix,
             }
             for case in cases
         ],
@@ -803,18 +903,22 @@ def main() -> int:
         "# Dossier Visual Parity x39",
         "",
         f"Source: `{args.sha}`",
+        f"Audit verdicts: {report['verdicts']}.",
         f"DOCX comparison coverage: **{report['docx_coverage'].upper()}**.",
         "",
         f"- Web/PDF: **{counts['web_pdf_pairs']} page pairs**.",
         f"- Regular DOCX: **{counts['regular_docx_exports']} exported**, **{counts['regular_docx_blocked']} expected blocks**.",
         f"- Internal DOCX previews: **{counts['preview_docx_exports']} exported**, "
         f"{counts['cv_only_previews']} CV-only.",
-        f"- DOCX comparisons in LibreOffice: **{counts['pages_with_docx']} pages**.",
+        f"- DOCX sections with LibreOffice evidence: **{counts['pages_with_docx']}**; "
+        f"**{counts['docx_aligned_sections']}** one-page pairs.",
+        f"- Internal standalone candidates: **{counts['native_matrix_sections']}**; "
+        f"**{counts['native_matrix_overflows']}** with extra pages and no one-to-one score.",
         f"- Extra-page diagnostics: **{counts['docx_pagination_diagnostics']} previews**, "
         f"{counts['docx_diagnostic_pages']} rendered pages without one-to-one scores in `pagination-diagnostics/`.",
         "",
         "Each comparison uses the same saved input within a template. Modern and Brief use Sans.",
-        "Blank scores indicate unavailable outputs. SSIM describes raster similarity.",
+        "Blank scores indicate unavailable or non-alignable output. SSIM is raster similarity, not release approval.",
         "Internal previews and LibreOffice renders carry no desktop Word acceptance.",
         "",
         "## Renderer versions",
@@ -827,7 +931,7 @@ def main() -> int:
         "| --- | ---: | ---: | ---: |",
         f"| All Web/PDF pages | {average(rows, 'web_pdf')} | — | — |",
     ]
-    for kind in ("regular", "preview"):
+    for kind in ("regular", "preview", "native-matrix"):
         group = [row for row in rows if row["docx_source"] == kind]
         summary_lines.append(f"| DOCX {kind} | {' | '.join(average(group, key) for key in PAIR_KEYS)} |")
 
@@ -850,6 +954,20 @@ def main() -> int:
             f"{preview} | {scores} |"
         )
 
+    if native_overflows:
+        summary_lines += ["", "## Standalone sections with additional Writer pages", "",
+                          "| Section | App PDF | Writer |", "| --- | ---: | ---: |"]
+        for key, result in sorted(native_overflows.items()):
+            summary_lines.append(f"| {key} | 1 | {result['actual_pages']} |")
+    if observations:
+        summary_lines += [
+            "", "## Section evidence", "",
+            "Per-section measurements in `report.json` document text bounds, native glyph fonts/sizes, ",
+            "portrait swatch position/crop indicators, the Web sidebar footprint, and regional raster similarity. ",
+            "The sheets show actual differences in position, typography, paint and columns. ",
+            "An extra native page is a layout mismatch, not a missing source; additional pages are retained. ",
+            "Desktop Word was not run for this matrix. Region scores are not a semantic-equivalence claim.",
+        ]
     if args.verify_diagnostic_roundtrips:
         summary_lines += [
             "", "## Diagnostic Writer save/reopen (not Word acceptance)", "",

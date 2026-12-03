@@ -1,5 +1,7 @@
 """Regression checks for explicit Writer runtime selection."""
 import fitz
+import hashlib
+import numpy as np
 from io import BytesIO
 import json
 from pathlib import Path
@@ -152,6 +154,60 @@ class PaginationDiagnosticTests(unittest.TestCase):
                 parity.rasterize_case_docx(
                     self.case(root, opt_in=True, cv_only=True), extra, root / "out", root / "pagination-diagnostics",
                 )
+
+
+class NativeMatrixTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        name = "01-Native--native-cover.docx"
+        with ZipFile(self.root / name, "w") as doc:
+            for entry in ("[Content_Types].xml", "word/document.xml", "word/styles.xml",
+                          "word/_rels/document.xml.rels"):
+                doc.writestr(entry, "<test/>")
+        self.source = {"part": "cover", "status": "exported", "file": name,
+                       "sha256": hashlib.sha256((self.root / name).read_bytes()).hexdigest(),
+                       "modelIssues": []}
+
+    def test_matrix_is_optional_for_old_batches_but_exact_if_present(self):
+        item = {"base": "01-Native"}
+        self.assertIsNone(parity.read_native_matrix(item, {"cover"}, self.root))
+        item["nativeMatrix"] = [self.source]
+        self.assertEqual(parity.read_native_matrix(item, {"cover"}, self.root), {"cover": self.source})
+        with self.assertRaisesRegex(RuntimeError, "Missing native matrix parts"):
+            parity.read_native_matrix(item, {"cover", "cv"}, self.root)
+        with self.assertRaisesRegex(RuntimeError, "Invalid native matrix part"):
+            parity.read_native_matrix(item, {"cv"}, self.root)
+        with self.assertRaisesRegex(RuntimeError, "Invalid native matrix part"):
+            parity.read_native_matrix({**item, "nativeMatrix": [self.source, self.source]}, {"cover"}, self.root)
+        with self.assertRaisesRegex(RuntimeError, "DOCX digest mismatch"):
+            bad = {**self.source, "sha256": "a" * 64}
+            parity.read_native_matrix({**item, "nativeMatrix": [bad]}, {"cover"}, self.root)
+
+    def test_overflow_retains_each_page_under_the_correct_part(self):
+        path = self.root / "writer.pdf"
+        with fitz.open() as pdf:
+            for value in ("CV first page", "CV extra page"):
+                pdf.new_page().insert_text((30, 50), value)
+            pdf.save(path)
+        first, diagnostic = parity.native_part_view(
+            path, self.root / "aligned", self.root / "overflow", "01-Native", "cv",
+        )
+        self.assertEqual(first.name, "01-Native--cv-page-01.png")
+        self.assertEqual(diagnostic["actual_pages"], 2)
+        self.assertEqual(len(list((self.root / "overflow").glob("*.png"))), 2)
+        self.assertFalse((self.root / "aligned").exists())
+
+    def test_photo_evidence_requires_all_fixture_markers(self):
+        from dossier_matrix_observations import PORTRAIT_SWATCHES, portrait_swatch_evidence
+        pixels = np.full((100, 100, 3), 255, dtype=np.int16)
+        for ix, color in enumerate(PORTRAIT_SWATCHES):
+            self.assertFalse(portrait_swatch_evidence(pixels)["detected"])
+            pixels[20:40, ix * 10:ix * 10 + 10] = color
+        found = portrait_swatch_evidence(pixels)
+        self.assertTrue(found["detected"])
+        self.assertEqual(found["bbox_mm"], [0.0, 59.4, 63.0, 118.8])
 
 
 class SaveReopenEvidenceTests(unittest.TestCase):
