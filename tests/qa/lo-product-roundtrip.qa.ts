@@ -1,6 +1,8 @@
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { expect, test } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { importNativeDossier, waitForNativeEditorSaved } from "../e2e/support/native-docx-fixture";
 import { readZipEntries } from "../../src/lib/docx-next/zip";
@@ -9,7 +11,7 @@ import { readDocxDocument, readPages, writer } from "./docx-writer";
 
 const out = "artifacts/lo-product-roundtrip";
 const testWriter = Boolean(process.env.CV_QA_LO_KIT ?? process.env.CLASSIC_CV_QA_LO_KIT);
-const cases = ["cv-left", "cv-right", "letter-two-pages", "dossier"] as const;
+const cases = ["cover-only", "cv-left", "cv-right", "letter-two-pages", "dossier"] as const;
 const runCases = testWriter
   ? ([...cases, "dossier-no-company", "dossier-compact-long"] as const)
   : cases;
@@ -24,10 +26,35 @@ async function visibleWords(file: string) {
   );
 }
 
+async function photoPixels(bytes: Uint8Array) {
+  const image = await loadImage(Buffer.from(bytes));
+  if (image.width !== 160 || image.height !== 200) return null;
+  const canvas = createCanvas(160, 200);
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(image, 0, 0);
+  return createHash("sha256")
+    .update(ctx.getImageData(0, 0, 160, 200).data)
+    .digest("hex");
+}
+
+async function originalPhotoPresent(path: string, fingerprint: string) {
+  // Writer uses deflate; the app ZIP reader deliberately accepts only its own
+  // stored entries. Read Writer packages with the same unzip used for XML.
+  const media = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" })
+    .split("\n")
+    .filter((name) => /^word\/media\/.*\.(?:png|jpe?g)$/i.test(name));
+  for (const name of media) {
+    const bytes = execFileSync("unzip", ["-p", path, name], { maxBuffer: 8 * 1024 * 1024 });
+    if ((await photoPixels(bytes)) === fingerprint) return true;
+  }
+  return false;
+}
+
 for (const name of runCases) {
   test(`LibreOffice input through actual DOCX download: ${name}`, async ({ page }, info) => {
     await mkdir(out, { recursive: true });
     const dossier = name.startsWith("dossier");
+    const hasPhoto = name !== "letter-two-pages";
     const compactLong = name === "dossier-compact-long";
     const photo = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -74,11 +101,14 @@ for (const name of runCases) {
         ).join("\n\n");
       }
     });
-    const route = name.startsWith("cv")
-      ? "lebenslauf"
-      : name === "letter-two-pages"
-        ? "anschreiben"
-        : "";
+    const route =
+      name === "cover-only"
+        ? "titelblatt"
+        : name.startsWith("cv")
+          ? "lebenslauf"
+          : name === "letter-two-pages"
+            ? "anschreiben"
+            : "";
     await page.goto(`http://127.0.0.1:4173/${route}`, { waitUntil: "networkidle" });
     if (route) await waitForNativeEditorSaved(page);
     if (name === "letter-two-pages") {
@@ -128,6 +158,15 @@ for (const name of runCases) {
       ),
     ).toEqual(before);
     const bytes = await readFile(join(out, `${name}.docx`));
+    if (name === "cover-only") {
+      const content = await readDocxDocument(join(out, `${name}.docx`));
+      expect(content).toContain('name="cover.photo"');
+      expect(fieldTags(content).some((id) => /^(letter|cv)\./.test(id))).toBe(false);
+    }
+    const fingerprint = await photoPixels(Buffer.from(photo.split(",")[1], "base64"));
+    if (!fingerprint) throw new Error("Expected the synthetic 160×200 photo");
+    if (hasPhoto)
+      expect(await originalPhotoPresent(join(out, `${name}.docx`), fingerprint)).toBe(true);
     if (dossier) {
       const document = readZipEntries(bytes).find((entry) => entry.name === "word/document.xml");
       const xml = new TextDecoder().decode(document?.bytes);
@@ -137,21 +176,25 @@ for (const name of runCases) {
       expect(photo).toContain("<a:tile ");
       expect(photo).toContain('<mc:Choice Requires="a14">');
     }
-    if (testWriter && (dossier || name === "letter-two-pages")) {
-      await test.step("Keep native address fields through repeated Writer save/reopen", async () => {
+    if (testWriter) {
+      await test.step("Keep native fields and original photo pixels through Writer save/reopen", async () => {
         const directory = info.outputPath("writer");
         await mkdir(directory, { recursive: true });
         const source = join(out, `${name}.docx`);
         const originalFields = fieldTags(await readDocxDocument(source));
         const firstField =
           name === "dossier-no-company" ? "letter.recipient.name" : "letter.recipient.company";
-        expect(originalFields.filter((id) => id === firstField)).toHaveLength(1);
+        expect(originalFields.length).toBeGreaterThan(0);
+        if (dossier || name === "letter-two-pages")
+          expect(originalFields.filter((id) => id === firstField)).toHaveLength(1);
         if (name === "dossier-no-company")
           expect(originalFields).not.toContain("letter.recipient.company");
         const firstPdf = join(directory, "first.pdf");
         await writer(source, firstPdf, "pdf");
         const originalWords = await visibleWords(firstPdf);
-        expect(originalWords).toHaveLength(compactLong ? 4 : dossier ? 3 : 2);
+        expect(originalWords).toHaveLength(
+          compactLong ? 4 : dossier ? 3 : name === "letter-two-pages" ? 2 : 1,
+        );
         let previous = source;
         for (let cycle = 1; cycle <= 3; cycle++) {
           const saved = join(directory, `save-${cycle}.docx`);
@@ -165,6 +208,11 @@ for (const name of runCases) {
           expect(await visibleWords(pdf), `visible content after save ${cycle}`).toEqual(
             originalWords,
           );
+          if (hasPhoto)
+            expect(
+              await originalPhotoPresent(saved, fingerprint),
+              `photo after save ${cycle}`,
+            ).toBe(true);
           previous = saved;
         }
       });

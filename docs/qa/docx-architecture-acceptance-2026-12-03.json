@@ -1,0 +1,26 @@
+{
+  "product_sha": "5b32492cd52b2a48243b5c2d27f8a700d8c57e05",
+  "input": "synthetic Modern/Sans dossiers through the standard UI",
+  "writer_runs": [
+    {
+      "renderer": "LibreOffice 25.8.7.3",
+      "build": "30742500f2d3eb4366ac312fa33d3dcabdb3eba5",
+      "cases": 7,
+      "save_reopen_cycles": 21,
+      "photo_pixel_cycles": 18,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "renderer": "LibreOffice 25.8.7.3",
+      "build": "580(Build:3)",
+      "cases": 7,
+      "save_reopen_cycles": 21,
+      "photo_pixel_cycles": 18,
+      "failed": 0,
+      "skipped": 0
+    }
+  ],
+  "desktop_word": "not-run",
+  "web_pdf_evidence": "acceptance-2026-12-03/summary.json"
+}

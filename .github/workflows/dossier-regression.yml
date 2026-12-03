@@ -118,6 +118,10 @@ jobs:
             ownsServer: true
             files: >-
               --config=tests/qa/playwright.letter-complete-body.config.ts
+          - group: docx-product-downloads
+            ownsServer: true
+            files: >-
+              --config=tests/qa/playwright.lo-product-roundtrip.config.ts
           - group: free-elements
             ownsServer: true
             files: >-
