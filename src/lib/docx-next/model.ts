@@ -45,8 +45,8 @@ export type Paragraph = {
   bottomRule?: { color: string; heightMm: number; gapMm: number };
   indentMm?: number;
   rightIndentMm?: number;
-  /** Unaccepted native run-level control placement; the whole paragraph remains intact. */
-  controlPlacement?: "inline";
+  /** QA-only native placement: row identity, or independent fields in a header row. */
+  controlPlacement?: "inline" | "field-runs";
   /** Authored native tab stops within one measured line; no spacer paragraphs. */
   tabStopsMm?: number[];
   /** Native inline controls retain each source field inside an authored row. */

@@ -161,7 +161,9 @@ export async function captureGalleryDocx(
       const exporter = await import(path);
       const { blob, model } = await (family
         ? exporter.createSavedCoverFamilyDocxNext(
-            expected === "neon" || expected === "verlauf" ? { cvProfile: "compact-gallery" } : {},
+            expected === "neon" || expected === "verlauf" || expected === "freundlich"
+              ? { cvProfile: "compact-gallery" }
+              : {},
           )
         : exporter.createSavedBriefDocxNext());
       if (model.templateId !== expected || model.issues.length)

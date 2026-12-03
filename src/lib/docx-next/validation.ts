@@ -184,8 +184,13 @@ export function validateDossierDocModel(model: DossierDocModel): void {
         block.kind === "paragraph" &&
         (block.fieldControls !== undefined || block.tabStopsMm !== undefined)
       ) {
+        const nativeContactRow =
+          block.controlPlacement === "field-runs" &&
+          block.role === "contact" &&
+          (part.header.includes(block) || part.firstHeader?.includes(block)) &&
+          block.tabStopsMm === undefined;
         if (
-          !part.headerFrames?.some((f) => f.paragraphs.includes(block)) ||
+          (!nativeContactRow && !part.headerFrames?.some((f) => f.paragraphs.includes(block))) ||
           block.fieldControls !== true ||
           block.tabStopsMm?.some(
             (n, i, a) => !Number.isFinite(n) || n <= 0 || (i > 0 && n <= a[i - 1]),
@@ -349,7 +354,14 @@ export function validateDossierDocModel(model: DossierDocModel): void {
             typeof block.listMarkerStyle.bold !== "boolean")
         )
           throw new Error(`DOCX Next invalid list marker style ${block.id}`);
-        if (block.controlPlacement !== undefined && block.controlPlacement !== "inline")
+        if (
+          block.controlPlacement !== undefined &&
+          block.controlPlacement !== "inline" &&
+          (block.controlPlacement !== "field-runs" ||
+            block.fieldControls !== true ||
+            block.role !== "contact" ||
+            (!part.header.includes(block) && !part.firstHeader?.includes(block)))
+        )
           throw new Error(`DOCX Next invalid paragraph control placement ${block.id}`);
         block.runs.forEach((run) => fontDefinition(run.style.font, cabinInCv));
         if (

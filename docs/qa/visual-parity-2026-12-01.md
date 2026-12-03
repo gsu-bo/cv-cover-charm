@@ -228,3 +228,21 @@ Tabelle. In beiden Writer-Builds beginnen die Adressen vor und nach
 Speichern/Wiederöffnen 4,4 mm rechts vom Bildrand. Kein Textrechteck
 überschneidet das Porträt; drei Seiten und alle 80 Feld-Tags bleiben je
 Dossier erhalten. Die anderen Exportpfade sind unverändert.
+
+## Warm: Kopfband und einseitiger CV im Galerie-Prüffall
+
+Die kurze interne Warm-Vorschau übernimmt das 32-mm-Kopfband und die
+Kontaktzeilen-Gruppierung (Name, Adresse/Ort, Telefon/E-Mail) aus Web/PDF.
+Die beiden goldenen Formen bleiben im Kopfband. Die fünf Kontaktfelder
+behalten ihre eigenen editierbaren Kennungen, auch bei gruppierten
+Zeilen. Ein eigener Kopftext bleibt beim bisherigen Header-Aufbau.
+
+Der Dossier-Prüffall hat statt vier nun drei Seiten. Der CV-Titel beginnt
+in Writer bei 43,7–44,0 mm statt 54,3 mm (Web/PDF: 44,5 mm). Das Foto
+überlappt keine Textrechtecke. Beide Writer-Builds bewahren beim
+Speichern und Wiederöffnen drei Seiten, den Text, alle 69 Tags im
+Hauptdokument und alle 20 Header-Tags. Nur die doppelte Standardrubrik
+«Kontakt» und der nicht im Web angezeigte, automatisch gesetzte CV-Fussname
+entfallen im Vergleich zum Ausgangsexport. Titelblatt, Brief und
+regulärer Downloadpfad bleiben unverändert. «Referenzen» liegt weiterhin
+rund 32 mm tiefer als in Web/PDF; die visuelle Abnahme bleibt offen.

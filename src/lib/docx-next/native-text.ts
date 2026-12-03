@@ -75,6 +75,7 @@ export function paragraph(
     .map((r) => (value.fieldControls && r.fieldId ? control(r.fieldId, run(r)) : run(r)))
     .join("");
   const props = `<w:pPr><w:pStyle w:val="${style}"/><w:keepNext w:val="${value.keepNext ? 1 : 0}"/><w:keepLines w:val="${value.keepLines ? 1 : 0}"/>${frameProperties}<w:widowControl/>${value.list ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numberingId}"/></w:numPr>` : ""}${rule}${tabs}<w:spacing w:before="${twips(value.beforeMm)}" w:after="${twips(value.afterMm)}" ${lineSpacing}/>${value.indentMm !== undefined || value.rightIndentMm !== undefined || value.listIndentMm !== undefined ? `<w:ind w:left="${twips((value.indentMm ?? 0) + (value.listIndentMm ?? 0))}"${value.rightIndentMm === undefined ? "" : ` w:right="${twips(value.rightIndentMm)}"`}${value.listIndentMm === undefined ? "" : ` w:hanging="${twips(value.listIndentMm)}"`}/>` : ""}<w:jc w:val="${value.align === "justify" ? "both" : value.align}"/>${value.list && value.runs[0] ? runProperties({ ...value.runs[0].style, ...value.listMarkerStyle }) : ""}</w:pPr>`;
+  if (value.controlPlacement === "field-runs") return `<w:p>${props}${drawingRuns}${runs}</w:p>`;
   if (frame || value.controlPlacement === "inline")
     // Keep the complete field inside its native paragraph for frames or guarded placement probes.
     return `<w:p>${props}${drawingRuns}${control(value.id, runs || "<w:r/>")}</w:p>`;

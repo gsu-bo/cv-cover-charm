@@ -48,7 +48,7 @@ export function buildFullCoverFamilyQaModel(
   if (compact) {
     const order = cvSectionOrder(snapshot.cv.data);
     if (
-      (family !== "neon" && family !== "verlauf") ||
+      (family !== "neon" && family !== "verlauf" && family !== "freundlich") ||
       snapshot.cv.design.useElements ||
       snapshot.cv.data.labels.kontakt?.trim() ||
       order[0] !== "person" ||
@@ -75,7 +75,7 @@ export function buildFullCoverFamilyQaModel(
     ...(compact
       ? ({
           cvContentComposition: "reading-rows",
-          cvReadingRhythm: "graphic-gallery",
+          cvReadingRhythm: family === "freundlich" ? "warm-gallery" : "graphic-gallery",
           cvFooterComposition: "painted-compact",
           cvContactComposition: "compact-grid",
         } as const)

@@ -5,6 +5,7 @@ import { renderDossierDocx } from "../../src/lib/docx-next/renderer";
 import { readZipEntries } from "../../src/lib/docx-next/zip";
 import { paintPng } from "../../src/lib/docx-next/artwork";
 import { graphicCandidateFixture } from "../fixtures/docx-next/graphic-candidate";
+import { DEFAULT_DOSSIER_CHROME_STATE } from "../../src/lib/dossier-chrome";
 
 describe("full saved-family native DOCX QA model", () => {
   for (const family of ["verlauf", "neon", "freundlich"] as const) {
@@ -203,9 +204,9 @@ test("graphic gallery compacts only eligible CVs and keeps both other documents 
     source.cv.data.sectionLayouts = { schule: { page: 2 } };
     expect(() => buildFullCoverFamilyQaModel(source, options)).toThrow("Standardrubriken");
   }
-  expect(() => buildFullCoverFamilyQaModel(graphicCandidateFixture("freundlich"), options)).toThrow(
-    "Standardrubriken",
-  );
+  const unsupported = graphicCandidateFixture("freundlich");
+  unsupported.cv.design.useElements = true;
+  expect(() => buildFullCoverFamilyQaModel(unsupported, options)).toThrow("Standardrubriken");
 });
 
 test("graphic gallery reserves the left portrait rail only in the compact contact table", () => {
@@ -239,4 +240,66 @@ test("graphic gallery reserves the left portrait rail only in the compact contac
 
   snapshot.settings.cvPhotoPlacement.mode = "right";
   expect(contact(compact).indentMm).toBeUndefined();
+});
+
+test("Warm gallery keeps source contact groups and gold band, shortening only CV entry rhythm", async () => {
+  const snapshot = graphicCandidateFixture("freundlich");
+  snapshot.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+  snapshot.settings.chrome.shared.headerMode = "contact";
+  snapshot.settings.chrome.shared.headerTextLayout = "stacked";
+  snapshot.settings.chrome.shared.headerHeightMm = 32;
+  const before = structuredClone(snapshot);
+  const regular = buildFullCoverFamilyQaModel(snapshot);
+  const gallery = buildFullCoverFamilyQaModel(snapshot, { cvProfile: "compact-gallery" });
+  expect(gallery.cover).toEqual(regular.cover);
+  expect(gallery.letter).toEqual(regular.letter);
+  expect(gallery.cv.artwork.find((art) => art.id === "cv.artwork.band.first")?.heightMm).toBe(32);
+  expect(
+    gallery.cv.headerShapes?.filter((shape) => shape.id.startsWith("cv.artwork.circle")),
+  ).toHaveLength(2);
+  const fields = (part: typeof gallery.cv) =>
+    (part.firstHeader ?? part.header).flatMap((paragraph) =>
+      paragraph.runs.flatMap((run) => (run.fieldId ? [run.text] : [])),
+    );
+  expect(fields(gallery.cv)).toEqual(fields(regular.cv));
+  expect(gallery.cv.firstHeader ?? gallery.cv.header).toHaveLength(3);
+  const headerTags = async (model: typeof gallery) => {
+    const blob = await renderDossierDocx(model, {
+      allowUnacceptedModelIssues: true,
+      rasterizeDecoration: async () => ({
+        bytes: paintPng({ color: "AABBCC" }),
+        widthPx: 2,
+        heightPx: 2,
+        extension: "png",
+        contentType: "image/png",
+      }),
+    });
+    const paths = readZipEntries(new Uint8Array(await blob.arrayBuffer()));
+    const header = new TextDecoder().decode(
+      paths.find((entry) => entry.name === "word/cv-header-first.xml")!.bytes,
+    );
+    return [...header.matchAll(/<w:tag w:val="([^"]+)"/g)].map((found) => found[1]);
+  };
+  const expectedTags = await headerTags(regular);
+  expect(expectedTags).toHaveLength(5);
+  expect(await headerTags(gallery)).toEqual(expectedTags);
+  const visit = (part: typeof gallery.cv) =>
+    walkBlocks(part.blocks).find(
+      (block) =>
+        block.kind === "paragraph" &&
+        block.id.endsWith(".title") &&
+        block.id.startsWith("cv.entry."),
+    );
+  expect(visit(regular.cv)).toMatchObject({ lineHeight: 1.2 });
+  expect(visit(gallery.cv)).toMatchObject({ lineHeight: 1 });
+  expect(snapshot).toEqual(before);
+
+  snapshot.cv.design.chromeContent = { headerTitleEnabled: true, headerTitle: "Eigener Kopf" };
+  const authored = buildFullCoverFamilyQaModel(snapshot, { cvProfile: "compact-gallery" });
+  expect(
+    authored.cv.firstHeader?.some((paragraph) => paragraph.controlPlacement === "field-runs"),
+  ).toBe(false);
+  expect(
+    authored.cv.firstHeader?.flatMap((paragraph) => paragraph.runs).map((run) => run.text),
+  ).toContain("Eigener Kopf");
 });

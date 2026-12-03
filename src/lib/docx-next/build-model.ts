@@ -67,6 +67,7 @@ import { templateMotifs, composePageMotifs } from "./template-motifs";
 import {
   DEFAULT_DOSSIER_CHROME_STATE,
   dossierFooterVisualHeightMmForOptions,
+  dossierHeaderVisualHeightMmForOptions,
   effectiveDossierHeaderModeForOptions,
 } from "@/lib/dossier-chrome";
 import { CV_FLOW_LAYOUTS, cvWordLayout, datedEntryBlocks, nativeTextWidthMm } from "./layouts";
@@ -98,7 +99,7 @@ export type BuildModelOptions = {
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
   /** Compact native spacing in explicitly selected QA reading previews only. */
-  cvReadingRhythm?: "brief-preview" | "graphic-gallery";
+  cvReadingRhythm?: "brief-preview" | "graphic-gallery" | "warm-gallery";
   /** Use the Web reserve for an empty painted footer in the explicit CV reading trial. */
   cvFooterComposition?: "painted-compact";
   /** Explicit one-template Word trial; no default serialization change. */
@@ -309,12 +310,18 @@ export function buildDossierDocModel(
           : cover.template,
     ),
   );
+  const warmGalleryCv = options.cvReadingRhythm === "warm-gallery";
   const compactReadingFlow =
-    options.cvReadingRhythm === "brief-preview" || options.cvReadingRhythm === "graphic-gallery";
+    warmGalleryCv ||
+    options.cvReadingRhythm === "brief-preview" ||
+    options.cvReadingRhythm === "graphic-gallery";
   if (options.cvReadingRhythm !== undefined) {
     const supported =
       (options.cvReadingRhythm === "brief-preview" && template.id === "brief") ||
       (options.cvReadingRhythm === "graphic-gallery" &&
+        options.coverComposition === "graphic-family-qa") ||
+      (warmGalleryCv &&
+        template.id === "freundlich" &&
         options.coverComposition === "graphic-family-qa");
     if (!supported || !readingRows || !includeCv)
       throw Error("DOCX Next compact spacing requires the corresponding reading preview");
@@ -448,7 +455,7 @@ export function buildDossierDocModel(
     align: "left",
     beforeMm: 0,
     afterMm: 1.5,
-    lineHeight: 1.2,
+    lineHeight: warmGalleryCv && id.startsWith("cv.entry.") ? 1 : 1.2,
     keepNext: false,
     keepLines: false,
     ...layout,
@@ -1086,7 +1093,7 @@ export function buildDossierDocModel(
             // a native table in Writer. Reserve the left portrait rail in the
             // compact gallery explicitly, using its authored width and frame.
             const galleryPhoto =
-              options.cvReadingRhythm === "graphic-gallery"
+              warmGalleryCv || options.cvReadingRhythm === "graphic-gallery"
                 ? cvPart.blocks.find(
                     (block) => block.kind === "image" && block.id === "cv.person.photo",
                   )
@@ -1465,6 +1472,12 @@ export function buildDossierDocModel(
         !content.footerText?.trim();
       const bandPolicy = template.chrome.band;
       const authoredChrome = chromeState.sync ? chromeState.shared : chromeState[scope];
+      const warmContactLook =
+        warmGalleryCv &&
+        scope === "cv" &&
+        options.headerTextLayout === "stacked" &&
+        !content.headerTitle?.trim() &&
+        !content.headerText?.trim();
       const explicitHeaderSurface =
         bandPolicy?.surfaceSource === "descriptor"
           ? !!(authoredChrome.headerBackgroundColor || authoredChrome.headerGradientColor)
@@ -1602,16 +1615,42 @@ export function buildDossierDocModel(
           });
           return paragraph;
         });
+        const separators = { dot: " · ", icons: " · ", slash: " / ", pipe: " | ", space: "   " };
+        const separator = separators[options.headerInlineSeparator ?? "dot"];
         if (options.headerTextLayout === "inline") {
-          const separators = { dot: " · ", icons: " · ", slash: " / ", pipe: " | ", space: "   " };
           return [
             ...custom,
-            inlineContact(
-              `${scope}.header${suffix}.contact`,
-              contactFields,
-              typography,
-              separators[options.headerInlineSeparator ?? "dot"],
-            ),
+            inlineContact(`${scope}.header${suffix}.contact`, contactFields, typography, separator),
+          ];
+        }
+        if (warmContactLook) {
+          const byKey = new Map(rows.map(([key], index) => [key, contactFields[index]]));
+          const groups = [["name"], ["address", "place"], ["phone", "email"]];
+          return [
+            ...custom,
+            ...groups.flatMap((keys): Paragraph[] => {
+              const group = keys.flatMap((key) => byKey.get(key) ?? []);
+              if (group.length < 2) return group.map((field) => ({ ...field, lineHeight: 1.08 }));
+              // The former stacked paragraphs each had a stable control tag.
+              // Move these same identities into runs in the paired header rows.
+              const fields = group.map((field) => ({
+                ...field,
+                runs: field.runs.map((run) => ({ ...run, fieldId: field.id })),
+              }));
+              return [
+                {
+                  ...inlineContact(
+                    `${scope}.header${suffix}.${keys[0]}.row`,
+                    fields,
+                    typography,
+                    separator,
+                  ),
+                  lineHeight: 1.08,
+                  fieldControls: true,
+                  controlPlacement: "field-runs",
+                },
+              ];
+            }),
           ];
         }
         return [...custom, ...contactFields];
@@ -1809,6 +1848,12 @@ export function buildDossierDocModel(
           headerHeight,
           explicitHeaderSurface,
           scope === "cv" ? cv.design.bgOpacity : 1,
+          warmContactLook && firstMode === "contact" && !explicitHeaderSurface
+            ? {
+                first: dossierHeaderVisualHeightMmForOptions(options),
+                continuation: dossierHeaderVisualHeightMmForOptions(options, 1),
+              }
+            : undefined,
         );
       if (scope === "cv" && firstMode === "compact" && bandPolicy) {
         const firstBand = target.artwork.find((paint) => paint.repeat === "first");

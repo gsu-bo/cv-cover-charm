@@ -71,7 +71,13 @@ export function ensureFirstHeader(part: DocumentPart): void {
   part.firstHeader = part.header.map((p) => ({
     ...p,
     id: `${p.id}.first`,
-    runs: p.runs.map((run) => ({ ...run, id: `${run.id}.first` })),
+    runs: p.runs.map((run) => ({
+      ...run,
+      id: `${run.id}.first`,
+      ...(p.controlPlacement === "field-runs" && run.fieldId
+        ? { fieldId: `${run.fieldId}.first` }
+        : {}),
+    })),
   }));
 }
 
