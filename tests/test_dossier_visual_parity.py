@@ -144,13 +144,28 @@ class PaginationDiagnosticTests(unittest.TestCase):
 
 class SaveReopenEvidenceTests(unittest.TestCase):
     @staticmethod
-    def package(path, *tags):
-        contents = "".join(
-            f'<w:sdt><w:sdtPr><w:tag w:val="{tag}"/></w:sdtPr></w:sdt>' for tag in tags
-        )
+    def package(path, *tags, headers=(), footers=()):
+        def controls(values):
+            return "".join(
+                f'<w:sdt><w:sdtPr><w:tag w:val="{tag}"/></w:sdtPr></w:sdt>' for tag in values
+            )
         ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+        rel_types = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
         with ZipFile(path, "w") as archive:
-            archive.writestr("word/document.xml", f'<w:document xmlns:w="{ns}">{contents}</w:document>')
+            archive.writestr("word/document.xml", f'<w:document xmlns:w="{ns}">{controls(tags)}</w:document>')
+            relations = []
+            for root, kind, stories in (("hdr", "header", headers), ("ftr", "footer", footers)):
+                for name, values in stories:
+                    archive.writestr(f"word/{name}", f'<w:{root} xmlns:w="{ns}">{controls(values)}</w:{root}>')
+                    relations.append(
+                        f'<Relationship Id="Story{len(relations) + 1}" Type="{rel_types}{kind}" Target="{name}"/>'
+                    )
+            if relations:
+                archive.writestr(
+                    "word/_rels/document.xml.rels",
+                    f'<Relationships xmlns="{rel_ns}">{"".join(relations)}</Relationships>',
+                )
         return path
 
     @staticmethod
@@ -184,6 +199,52 @@ class SaveReopenEvidenceTests(unittest.TestCase):
         ):
             with self.subTest(changed=changed):
                 self.assertNotEqual(normalized, parity.normalize_pdf_text(changed))
+
+    def test_header_and_footer_identity_survive_renaming_and_inherited_copy(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            source = self.package(
+                root / "before.docx", "body",
+                headers=[("cv-header.xml", ["address", "email"])],
+                footers=[("letter-footer.xml", ["footer"])],
+            )
+            reopened = self.package(
+                root / "after.docx", "body",
+                headers=[("header8.xml", ["email", "address"])],
+                footers=[("footer1.xml", ["footer"]), ("footer2.xml", ["footer"])],
+            )
+            pdf = self.pdf(root / "both.pdf", "Same text")
+            result = parity.preview_roundtrip_result(source, reopened, pdf, pdf)
+            self.assertTrue(result["pass"])
+            self.assertEqual((result["header_tags_before"], result["header_tags_after"]), (2, 2))
+            self.assertEqual((result["footer_tags_before"], result["footer_tags_after"]), (1, 2))
+
+    def test_header_or_footer_tag_loss_fails_despite_equal_body_and_visible_text(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            source = self.package(
+                root / "before.docx", "body",
+                headers=[("cv-header.xml", ["address", "email"])],
+                footers=[("letter-footer.xml", ["footer", "footer"])],
+            )
+            pdf = self.pdf(root / "both.pdf", "Same text")
+            for header_tags, footer_tags, header_result in (
+                (["address", "other"], ["footer", "footer"], False),
+                (["address", "email"], ["footer"], True),
+                (["address", "email"], ["footer", "footer", "extra"], True),
+            ):
+                with self.subTest(header_tags=header_tags, footer_tags=footer_tags):
+                    reopened = self.package(
+                        root / "after.docx", "body",
+                        headers=[("header8.xml", header_tags)],
+                        footers=[("footer1.xml", footer_tags)],
+                    )
+                    result = parity.preview_roundtrip_result(source, reopened, pdf, pdf)
+                    self.assertFalse(result["pass"])
+                    self.assertTrue(result["same_tags"])
+                    self.assertTrue(result["same_visible_text"])
+                    self.assertEqual(result["same_header_tags"], header_result)
+                    self.assertNotEqual(result["retained_footer_tags"], header_result)
 
     def test_counter_and_same_page_text_reject_independent_changes(self):
         with TemporaryDirectory() as work:

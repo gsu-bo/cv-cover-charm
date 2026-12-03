@@ -246,3 +246,14 @@ Hauptdokument und alle 20 Header-Tags. Nur die doppelte Standardrubrik
 entfallen im Vergleich zum Ausgangsexport. Titelblatt, Brief und
 regulärer Downloadpfad bleiben unverändert. «Referenzen» liegt weiterhin
 rund 32 mm tiefer als in Web/PDF; die visuelle Abnahme bleibt offen.
+
+
+## Getrennte Feldprüfung für Hauptdokument, Kopf und Fuss
+
+Mit `--verify-diagnostic-roundtrips` protokolliert die Galerie nun auch
+die Feldkennungen in verknüpften Kopf- und Fusszeilen. Hauptdokument und
+Kopfzeilen müssen dieselben Kennungen und dieselbe Anzahl je Kennung
+behalten. LibreOffice kann einen geerbten Fuss separat für die erste
+Seite speichern. Der Bericht zeigt die zusätzlichen Kopien an, erlaubt
+aber weder verlorene noch neue Fuss-Kennungen. Die sichtbaren Texte
+werden weiterhin pro Seite verglichen.

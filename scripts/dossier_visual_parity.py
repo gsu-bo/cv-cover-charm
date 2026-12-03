@@ -17,6 +17,7 @@ from collections import Counter
 import csv
 import hashlib
 import json
+import posixpath
 import re
 import shutil
 import subprocess
@@ -285,14 +286,42 @@ def convert_all_docx_to_pdf(
     return result
 
 
-def docx_document_tags(path: Path) -> Counter[str]:
-    namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+def docx_story_tags(path: Path) -> dict[str, Counter[str]]:
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    rel_ns = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+    rel_types = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+    roots = {"header": f"{w}hdr", "footer": f"{w}ftr"}
+
+    def tags(root: ElementTree.Element) -> Counter[str]:
+        return Counter(element.attrib[f"{w}val"] for element in root.findall(f".//{w}sdtPr/{w}tag"))
+
+    result: dict[str, Counter[str]] = {key: Counter() for key in ("body", "header", "footer")}
     with ZipFile(path) as archive:
-        document = ElementTree.fromstring(archive.read("word/document.xml"))
-    return Counter(
-        element.attrib[f"{{{namespace}}}val"]
-        for element in document.findall(".//w:sdtPr/w:tag", {"w": namespace})
-    )
+        result["body"] = tags(ElementTree.fromstring(archive.read("word/document.xml")))
+        rel_path = "word/_rels/document.xml.rels"
+        if rel_path not in archive.namelist():
+            return result
+        relations = ElementTree.fromstring(archive.read(rel_path))
+        seen: set[tuple[str, str]] = set()
+        for rel in relations.findall(f"{rel_ns}Relationship"):
+            rel_type = rel.attrib.get("Type", "")
+            kind = rel_type.removeprefix(rel_types)
+            if not rel_type.startswith(rel_types) or kind not in roots:
+                continue
+            target = rel.attrib["Target"]
+            package_path = posixpath.normpath(
+                target.lstrip("/") if target.startswith("/") else posixpath.join("word", target)
+            )
+            if rel.attrib.get("TargetMode", "Internal") != "Internal" or not package_path.startswith("word/"):
+                raise ValueError(f"Unusable {kind} relationship in {path.name}")
+            if (kind, package_path) in seen:
+                continue
+            seen.add((kind, package_path))
+            root = ElementTree.fromstring(archive.read(package_path))
+            if root.tag != roots[kind]:
+                raise ValueError(f"Unexpected {kind} story root in {path.name}")
+            result[kind].update(tags(root))
+    return result
 
 
 def normalize_pdf_text(text: str) -> str:
@@ -305,7 +334,10 @@ def normalize_pdf_text(text: str) -> str:
 def preview_roundtrip_result(
     source: Path, saved: Path, initial_pdf: Path, reopened_pdf: Path,
 ) -> dict[str, object]:
-    initial, after_save = docx_document_tags(source), docx_document_tags(saved)
+    initial, after_save = docx_story_tags(source), docx_story_tags(saved)
+    initial_body, saved_body = initial["body"], after_save["body"]
+    initial_header, saved_header = initial["header"], after_save["header"]
+    initial_footer, saved_footer = initial["footer"], after_save["footer"]
 
     def visible_pages(path: Path) -> list[str]:
         with fitz.open(path) as document:
@@ -313,15 +345,25 @@ def preview_roundtrip_result(
 
     before, reopened = visible_pages(initial_pdf), visible_pages(reopened_pdf)
     same_pages = bool(before) and len(before) == len(reopened) and all(before)
-    same_tags = bool(initial) and initial == after_save
+    same_tags = bool(initial_body) and initial_body == saved_body
+    same_header = initial_header == saved_header
+    # Writer can materialize an inherited first-page footer into its own story.
+    # Keep existing identities and multiplicity; allow extra copies, not new IDs.
+    retained_footer = initial_footer.keys() == saved_footer.keys() and not (initial_footer - saved_footer)
     same_text = same_pages and before == reopened
     return {
-        "pass": same_pages and same_tags and same_text,
+        "pass": same_pages and same_tags and same_header and retained_footer and same_text,
         "pages_before": len(before),
         "pages_after": len(reopened),
-        "tags_before": sum(initial.values()),
-        "tags_after": sum(after_save.values()),
+        "tags_before": sum(initial_body.values()),
+        "tags_after": sum(saved_body.values()),
         "same_tags": same_tags,
+        "header_tags_before": sum(initial_header.values()),
+        "header_tags_after": sum(saved_header.values()),
+        "same_header_tags": same_header,
+        "footer_tags_before": sum(initial_footer.values()),
+        "footer_tags_after": sum(saved_footer.values()),
+        "retained_footer_tags": retained_footer,
         "same_visible_text": same_text,
     }
 
@@ -726,14 +768,16 @@ def main() -> int:
     if args.verify_diagnostic_roundtrips:
         summary_lines += [
             "", "## Diagnostic Writer save/reopen (not Word acceptance)", "",
-            "| Template | Pages before / after | Field tags before / after | Retained |",
-            "| --- | ---: | ---: | --- |",
+            "| Template | Pages before / after | Body tags | Header tags | Footer tags | Retained |",
+            "| --- | ---: | ---: | ---: | ---: | --- |",
         ]
         for key, result in roundtrips.items():
             verdict = "pass" if result["pass"] else "mismatch"
             summary_lines.append(
                 f"| {key} | {result['pages_before']} / {result['pages_after']} | "
-                f"{result['tags_before']} / {result['tags_after']} | {verdict} |"
+                f"{result['tags_before']} / {result['tags_after']} | "
+                f"{result['header_tags_before']} / {result['header_tags_after']} | "
+                f"{result['footer_tags_before']} / {result['footer_tags_after']} | {verdict} |"
             )
 
     for pair in PAIR_KEYS:
