@@ -27,3 +27,11 @@ A template is migrated only after automated structural and real-render checks pa
 0 inventory complete. 1 contract defined; automated cases must be implemented with their owning phase. 2 deterministic semantic model. 3 configuration-only template. 4 independent valid package. 5 Brief stress and Word editing acceptance. 6 real render QA and recorded Word smoke test. 7 diverse templates without hacks. 8 native sidebar reflow. 12 full gallery. 13 production comparison/switchover. 14 import-audited deletion.
 
 Do not certify Gates 5/6 from XML or LibreOffice alone. No production switch or obsolete-code deletion before migration gates pass. A pending acceptance row is a blocker for its phase, not an accepted limitation.
+
+## Pagination evidence on dev
+
+[#200 pagination matrix](../qa/native-pagination-2026-12-03.md): short reference coverage
+for all 39 templates plus representative one-, two- and multi-page flows
+in both stable Writer builds. The evidence reports the existing regular
+Modern/Masonry case separately and does not change the migration gates
+or extend product download eligibility.
