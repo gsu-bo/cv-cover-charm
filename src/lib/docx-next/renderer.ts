@@ -697,7 +697,9 @@ export async function renderDossierDocx(
                           value.bodyBoundaryLeadByCellMm?.[index] ?? value.bodyBoundaryLeadMm ?? 0,
                         ),
                     )
-                  : "";
+                  : value.firstCellStartParagraph === "one-twip" && rowIndex === 0 && index === 0
+                    ? emptyParagraphWithRuns("", undefined, 1)
+                    : "";
               const ending =
                 value.identityCarrier === "cell-ending" && rowIndex === 0 && index === 0
                   ? control(value.id, emptyEnding)

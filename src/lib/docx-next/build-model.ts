@@ -97,7 +97,7 @@ export type BuildModelOptions = {
   /** Compatibility alias for the reviewed CV-only composition. */
   cvOnly?: true;
   /** Unaccepted bounded Modern/Sans plain-letter CSS-flow candidate. */
-  letterFlowComposition?: "source-lines";
+  letterFlowComposition?: "source-lines" | "source-lines-with-recipient-guard";
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
   /** Compact native spacing in explicitly selected QA reading previews only. */
@@ -2230,9 +2230,12 @@ export function buildDossierDocModel(
     continueCvSidebarAtExperience(cvPart, options.cvSidebarContinuationEntryId);
   if (twoPageMembership) composeTwoPageCvSidebar(cvPart, twoPageMembership);
   if (options.letterFlowComposition && includeLetter) {
-    if (options.letterFlowComposition !== "source-lines")
+    const guardRecipient = options.letterFlowComposition === "source-lines-with-recipient-guard";
+    if (
+      guardRecipient ? exportPart !== undefined : options.letterFlowComposition !== "source-lines"
+    )
       throw Error("DOCX Next invalid Letter flow composition");
-    composeSourceLetterFlow(letterPart, input);
+    composeSourceLetterFlow(letterPart, input, "modern", guardRecipient);
     issues.push({
       code: "letter-source-flow-unaccepted",
       message: "Source Letter spacing is an internal candidate pending native Word acceptance.",

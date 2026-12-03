@@ -41,22 +41,26 @@ Seite blieben über alle 16 Zyklen gleich, ebenso die Originalpixel aller
 enthaltenen Fotos. Die einzelnen CVs behalten alle 43 und das Anschreiben alle
 27 Body-Tags.
 
-**Reproduzierbare Feldgrenze im regulären Dossier:** Beim ersten Save/Reopen
-sind alle 70 Body-Tags vorhanden. Beim zweiten fehlt in beiden Builds genau
-`letter.recipient.company` (69 von 70). Der Firmenname «Beispiel AG» bleibt
-im Empfängerblock als normaler Text sichtbar. Das ist ein Verlust der
-strukturellen Feldkennung, kein verlorener Inhalt und kein Word-Befund.
-Der zweiseitige Einzelbrief verliert diese Kennung in derselben Prüfung nicht.
-Eine breitere Exportfreigabe darf diesen Unterschied nicht als bestandenen
-Nachweis für den Erhalt aller Felder werten; siehe
-[#192](https://github.com/modebrecht/cv-cover-charm/issues/192).
+**Empfängerfeld im Modern-Dossier korrigiert:** Am oben verlinkten
+Baseline-Commit fehlte ab dem zweiten Writer-Speichern genau
+`letter.recipient.company` (69 von 70 Body-Tags). Der Firmenname blieb sichtbar.
+Die erste Tabellenzelle des Empfängerblocks beginnt jetzt mit einem ungetaggten
+Absatz von einem Twip (0,018 mm). Der eigentliche Text behält seine ursprüngliche
+Feldkennung; an Anordnung, Feldinhalt, Fotos und Download-Freigabe ändert sich nichts.
+Der Einzelbrief verwendet unverändert die bisherige Ausgabe.
 
-Reproduktion: [Produkttest](../../tests/qa/playwright.lo-product-roundtrip.config.ts)
-ausführen und `artifacts/lo-product-roundtrip/dossier.docx` im selben Writer-Build
-zweimal nacheinander als DOCX speichern, jeweils die neu gespeicherte Datei
-wieder öffnen. In jedem Paket die `w:tag`-Werte in `word/document.xml` vergleichen
-und den Empfängerblock auf Seite 2 separat im PDF kontrollieren. Zum Gegencheck
-mit denselben Schritten `letter-two-pages.docx` aus dem Produkttest prüfen.
+Der [Produkttest](../../tests/qa/playwright.lo-product-roundtrip.config.ts)
+speichert mit gesetztem `CV_QA_LO_KIT` die echten Browser-Downloads dreimal
+nacheinander und rendert nach jedem Wiederöffnen. Auf TDF und Ubuntu bleiben
+die Body-Tags, sichtbaren Wörter pro Seite und die Seitenzahl im Dossier mit
+Firma, im Dossier ohne Firma (Ansprechpartner ist das erste Feld), im
+vierseitigen Dossier mit kompaktem Kopf und zweiseitigem Anschreiben sowie im
+zweiseitigen Einzelbrief erhalten. Der Vergleich der ersten Writer-Ausgabe
+mit der Baseline ergibt im dreiseitigen Kontaktdossier bei 144 dpi keine
+abweichenden Pixel. Im Paketvergleich ändert sich nur der neue Absatz im
+Hauptdokument, nicht die Bilder oder die Einzel-Downloads. Kein neuer
+Word-Desktop-Nachweis und keine breitere Freigabe aus
+[#192](https://github.com/modebrecht/cv-cover-charm/issues/192).
 
 ### Nicht freigegebene Foto- und Tabellenkontrollen
 

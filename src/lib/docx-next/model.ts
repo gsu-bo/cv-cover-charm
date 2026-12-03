@@ -173,6 +173,8 @@ export type TableBlock = {
   indentMm?: number;
   /** Spacing after the existing native table-ending paragraph; no new paragraph. */
   afterMm?: number;
+  /** A one-twip untagged paragraph before content in the first cell. */
+  firstCellStartParagraph?: "one-twip";
   /** Guarded body start: legacy preceding paragraph or a table directly at section start. */
   bodyBoundary?: "paragraph" | "section-start";
   /** Guarded preceding-paragraph attachment; false detaches section-start cell anchors. */

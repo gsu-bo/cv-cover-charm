@@ -81,7 +81,9 @@ export function buildAppDocxNextModel(
     ...(includeLetter || includeCv ? { interiorTextMetrics: measured.interior } : {}),
     ...(compactChrome ? { compactChromeComposition: "source-bands" } : {}),
     chromeFirstPageIdentity: "distinct-stories",
-    ...(includeLetter ? { letterFlowComposition: "source-lines" } : {}),
+    ...(includeLetter
+      ? { letterFlowComposition: part ? "source-lines" : "source-lines-with-recipient-guard" }
+      : {}),
   });
   if (chrome && sidebarCv && measured.sidebar?.longFlow && !twoPageCv) {
     const composed = composeLongCvSidebar(model.cv, measured.sidebar.longFlow);

@@ -149,3 +149,18 @@ test("invalid or collapsed row minima fail validation even with diagnostic opt-i
     );
   }
 });
+
+test("the opt-in first cell anchor is untagged and precedes the editable block", async () => {
+  const candidate = model(24);
+  const table = candidate.letter.blocks[0];
+  if (table.kind !== "table") throw Error("Missing recipient fixture");
+  table.firstCellStartParagraph = "one-twip";
+  const rendered = await xml(candidate, true);
+  const leading =
+    '<w:p><w:pPr><w:spacing w:after="0" w:line="1" w:lineRule="exact"/></w:pPr></w:p>';
+  const first = rendered.indexOf(`${leading}<w:sdt><w:sdtPr><w:alias w:val="letter.minimum.value"`);
+  assert.ok(first >= 0);
+  assert.equal(rendered.split(leading).length, 2);
+  delete table.firstCellStartParagraph;
+  assert.equal(rendered.replace(leading, ""), await xml(candidate, true));
+});

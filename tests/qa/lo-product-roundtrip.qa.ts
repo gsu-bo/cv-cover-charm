@@ -5,13 +5,30 @@ import { join } from "node:path";
 import { importNativeDossier, waitForNativeEditorSaved } from "../e2e/support/native-docx-fixture";
 import { readZipEntries } from "../../src/lib/docx-next/zip";
 import { runtimeProvenance } from "./pagination-browser";
+import { readDocxDocument, readPages, writer } from "./docx-writer";
 
 const out = "artifacts/lo-product-roundtrip";
+const testWriter = Boolean(process.env.CV_QA_LO_KIT ?? process.env.CLASSIC_CV_QA_LO_KIT);
 const cases = ["cv-left", "cv-right", "letter-two-pages", "dossier"] as const;
+const runCases = testWriter
+  ? ([...cases, "dossier-no-company", "dossier-compact-long"] as const)
+  : cases;
 
-for (const name of cases) {
-  test(`LibreOffice input through actual DOCX download: ${name}`, async ({ page }) => {
+function fieldTags(xml: string) {
+  return Array.from(xml.matchAll(/<w:tag\b[^>]*\bw:val="([^"]+)"/g), ([, id]) => id).sort();
+}
+
+async function visibleWords(file: string) {
+  return (await readPages(file)).map((page) =>
+    page.replaceAll("\uF0B7", "•").trim().split(/\s+/).sort(),
+  );
+}
+
+for (const name of runCases) {
+  test(`LibreOffice input through actual DOCX download: ${name}`, async ({ page }, info) => {
     await mkdir(out, { recursive: true });
+    const dossier = name.startsWith("dossier");
+    const compactLong = name === "dossier-compact-long";
     const photo = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
       canvas.width = 160;
@@ -41,7 +58,12 @@ for (const name of cases) {
       };
       project.cv.portableState.mirrored = name === "cv-right";
       project.cv.portableState.infoPosition = name === "cv-right" ? "mirrored" : "standard";
-      if (name === "letter-two-pages") {
+      if (name === "dossier-no-company") project.letter.data.empfaengerFirma = "";
+      if (compactLong) {
+        for (const value of [project.chrome.shared, project.chrome.letter, project.chrome.cv])
+          value.headerMode = "compact";
+      }
+      if (name === "letter-two-pages" || compactLong) {
         project.letter.data.text = Array.from(
           { length: 8 },
           (_, i) =>
@@ -75,7 +97,7 @@ for (const name of cases) {
       ),
     );
     const pending = page.waitForEvent("download", { timeout: 60_000 });
-    if (name === "dossier") {
+    if (dossier) {
       await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
       const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
       await dialog
@@ -106,7 +128,7 @@ for (const name of cases) {
       ),
     ).toEqual(before);
     const bytes = await readFile(join(out, `${name}.docx`));
-    if (name === "dossier") {
+    if (dossier) {
       const document = readZipEntries(bytes).find((entry) => entry.name === "word/document.xml");
       const xml = new TextDecoder().decode(document?.bytes);
       const photo = xml
@@ -114,6 +136,38 @@ for (const name of cases) {
         ?.find((anchor) => anchor.includes('name="cover.photo"'));
       expect(photo).toContain("<a:tile ");
       expect(photo).toContain('<mc:Choice Requires="a14">');
+    }
+    if (testWriter && (dossier || name === "letter-two-pages")) {
+      await test.step("Keep native address fields through repeated Writer save/reopen", async () => {
+        const directory = info.outputPath("writer");
+        await mkdir(directory, { recursive: true });
+        const source = join(out, `${name}.docx`);
+        const originalFields = fieldTags(await readDocxDocument(source));
+        const firstField =
+          name === "dossier-no-company" ? "letter.recipient.name" : "letter.recipient.company";
+        expect(originalFields.filter((id) => id === firstField)).toHaveLength(1);
+        if (name === "dossier-no-company")
+          expect(originalFields).not.toContain("letter.recipient.company");
+        const firstPdf = join(directory, "first.pdf");
+        await writer(source, firstPdf, "pdf");
+        const originalWords = await visibleWords(firstPdf);
+        expect(originalWords).toHaveLength(compactLong ? 4 : dossier ? 3 : 2);
+        let previous = source;
+        for (let cycle = 1; cycle <= 3; cycle++) {
+          const saved = join(directory, `save-${cycle}.docx`);
+          const pdf = join(directory, `reopened-${cycle}.pdf`);
+          await writer(previous, saved, "docx");
+          await writer(saved, pdf, "pdf");
+          expect(
+            fieldTags(await readDocxDocument(saved)),
+            `native fields after save ${cycle}`,
+          ).toEqual(originalFields);
+          expect(await visibleWords(pdf), `visible content after save ${cycle}`).toEqual(
+            originalWords,
+          );
+          previous = saved;
+        }
+      });
     }
     await writeFile(
       join(out, `${name}.json`),

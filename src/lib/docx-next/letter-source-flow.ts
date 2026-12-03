@@ -68,6 +68,7 @@ export function composeSourceLetterFlow(
   part: DocumentPart,
   source: DossierAppSnapshot,
   template: "brief" | "modern" = "modern",
+  preserveFirstRecipientField = false,
 ): void {
   const { data, design } = source.letter;
   const { options: chrome } = resolveDossierChromeSnapshot(
@@ -206,6 +207,9 @@ export function composeSourceLetterFlow(
   const recipientBlock: TableBlock = {
     kind: "table",
     id: "letter.recipient.minimum-block",
+    // Writer can drop a text control that starts the cell when the saved
+    // dossier is opened again. An untagged native opening keeps its identity.
+    ...(preserveFirstRecipientField ? { firstCellStartParagraph: "one-twip" } : {}),
     widths: [1],
     widthMm: width,
     // The existing renderer emits one cell-ending and one table-ending

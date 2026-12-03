@@ -42,7 +42,7 @@ test("application composition retains the reviewed ordinary photo, recipient flo
     cvSidebarTextMetrics: measured.sidebar,
     interiorTextMetrics: measured.interior,
     chromeFirstPageIdentity: "distinct-stories",
-    letterFlowComposition: "source-lines",
+    letterFlowComposition: "source-lines-with-recipient-guard",
     cvPhotoComposition: "ordinary-picture",
   });
   expect(model).toEqual(reviewed);
@@ -50,9 +50,17 @@ test("application composition retains the reviewed ordinary photo, recipient flo
   const photo = model.cv.blocks.find((b) => b.kind === "image" && b.id === "cv.person.photo");
   expect(photo?.kind === "image" && photo.nativeOwner).toBe("page-picture");
   expect(model.cv.headerFrames?.length).toBeGreaterThan(0);
+  const recipient = walkBlocks(model.letter.blocks).find(
+    (b) => b.id === "letter.recipient.minimum-block",
+  );
+  expect(recipient?.kind === "table" && recipient.firstCellStartParagraph).toBe("one-twip");
+  const standalone = buildAppDocxNextModel(source, measured, "letter");
+  const standaloneRecipient = walkBlocks(standalone.letter.blocks).find(
+    (b) => b.id === "letter.recipient.minimum-block",
+  );
   expect(
-    walkBlocks(model.letter.blocks).some((b) => b.id === "letter.recipient.minimum-block"),
-  ).toBe(true);
+    standaloneRecipient?.kind === "table" && standaloneRecipient.firstCellStartParagraph,
+  ).toBeUndefined();
 });
 
 test("app export rejects unrelated model issues instead of applying the broad renderer override", () => {
@@ -467,7 +475,13 @@ for (const part of ["cover", "letter"] as const) {
       part === "cover" ? { cover: measured.cover } : { interior: measured.interior },
       part,
     );
-    expect(result[part].blocks).toEqual(baseline[part].blocks);
+    const baselineBlocks = structuredClone(baseline[part].blocks);
+    if (part === "letter") {
+      const table = baselineBlocks.find((b) => b.id === "letter.recipient.minimum-block");
+      if (table?.kind !== "table") throw Error("Missing dossier recipient table");
+      delete table.firstCellStartParagraph;
+    }
+    expect(result[part].blocks).toEqual(baselineBlocks);
     expect(result[part].headerFrames).toEqual(baseline[part].headerFrames);
     expect(result[part].artwork).toEqual(baseline[part].artwork);
     for (const other of ["cover", "letter", "cv"] as const)

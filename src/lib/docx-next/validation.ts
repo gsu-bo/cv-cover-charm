@@ -512,6 +512,14 @@ export function validateDossierDocModel(model: DossierDocModel): void {
         throw new Error(`DOCX Next invalid table geometry ${block.id}`);
       if (block.kind === "table") {
         if (
+          block.firstCellStartParagraph !== undefined &&
+          (block.firstCellStartParagraph !== "one-twip" ||
+            block.bodyBoundary !== undefined ||
+            block.position !== undefined ||
+            !block.rows[0]?.cells[0]?.length)
+        )
+          throw Error(`DOCX Next invalid first cell start paragraph ${block.id}`);
+        if (
           block.rows.some(
             (row) =>
               row.minimumHeightMm !== undefined &&
