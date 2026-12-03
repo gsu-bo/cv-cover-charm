@@ -60,6 +60,9 @@ export type LetterFlowImage = {
 };
 
 export type LetterData = {
+  bodyMode?: import("./complete-body").LetterBodyMode;
+  /** Merged editor content migrated on import; old roles remain as layout reference until editing. */
+  importedBody?: { text: string; richTextHtml?: string };
   /** Stable identities travel with the existing attachment strings through JSON saves. */
   attachmentIds?: string[];
   absenderName: string;

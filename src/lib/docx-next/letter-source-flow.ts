@@ -1,3 +1,4 @@
+import { usesCompleteLetterFlow } from "@/components/letter/complete-body";
 import type { DocBlock, DocumentPart, Paragraph, TableBlock } from "./model";
 import type { DossierAppSnapshot } from "./source";
 import { nativeTextHeightMm } from "./layouts";
@@ -39,9 +40,8 @@ export function sourceLetterFlowInputIssue(
     customised ||
     !data.text.trim() ||
     !data.betreff.trim() ||
-    !data.anrede.trim() ||
-    !data.gruss.trim() ||
-    !data.unterschrift.trim() ||
+    (!usesCompleteLetterFlow(data) &&
+      (!data.anrede.trim() || !data.gruss.trim() || !data.unterschrift.trim())) ||
     !(data.ort.trim() || data.datum.trim()) ||
     data.images?.length ||
     (data.grussAbstandMm !== undefined && data.grussAbstandMm !== 4) ||

@@ -114,6 +114,10 @@ jobs:
             ownsServer: true
             files: >-
               --config=tests/qa/playwright.word-default-chrome.config.ts
+          - group: letter-complete-body
+            ownsServer: true
+            files: >-
+              --config=tests/qa/playwright.letter-complete-body.config.ts
           - group: letter-m1-m5
             files: >-
               tests/e2e/letter-header-modes.spec.ts

@@ -1,3 +1,4 @@
+import { usesCompleteLetterFlow } from "@/components/letter/complete-body";
 import {
   cvLineFieldId,
   semanticListItemIds,
@@ -763,7 +764,7 @@ export function buildDossierDocModel(
           },
         ),
       );
-    if (ld.anrede)
+    if (!usesCompleteLetterFlow(ld) && ld.anrede)
       letterPart.blocks.push(
         p(
           "letter.salutation",
@@ -805,7 +806,7 @@ export function buildDossierDocModel(
       template.letter.lineHeight,
     );
     letterPart.blocks.push(...letterBody);
-    if (ld.gruss)
+    if (!usesCompleteLetterFlow(ld) && ld.gruss)
       letterPart.blocks.push(
         p(
           "letter.closing",
@@ -818,7 +819,7 @@ export function buildDossierDocModel(
           { beforeMm: ld.grussAbstandMm ?? 4, keepNext: true },
         ),
       );
-    if (ld.unterschrift)
+    if (!usesCompleteLetterFlow(ld) && ld.unterschrift)
       letterPart.blocks.push(
         p(
           "letter.signature",

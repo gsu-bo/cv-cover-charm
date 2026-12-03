@@ -211,7 +211,7 @@ function textFromNode(node: Node): string {
   return children;
 }
 
-export function richHtmlToPlainText(html: string): string {
+export function richHtmlToPlainText(html: string, preserveBlankLines = false): string {
   if (!html.trim()) return "";
   if (typeof document === "undefined") {
     return html
@@ -226,6 +226,15 @@ export function richHtmlToPlainText(html: string): string {
 
   const template = document.createElement("template");
   template.innerHTML = sanitizeLetterRichHtml(html);
+  if (preserveBlankLines)
+    return Array.from(template.content.children)
+      .map((node) =>
+        node.matches("div, p") && node.innerHTML === "<br>"
+          ? ""
+          : textFromNode(node).replace(/\n$/, ""),
+      )
+      .join("\n")
+      .replace(/\u00a0/g, " ");
   return Array.from(template.content.childNodes)
     .map(textFromNode)
     .join("")

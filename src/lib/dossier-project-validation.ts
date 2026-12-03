@@ -509,6 +509,16 @@ export function validDossierProjectPart(kind: "cover" | "letter" | "cv", value: 
         "gruss",
         "unterschrift",
       ]) &&
+      optional(
+        data.bodyMode,
+        (mode) =>
+          mode === "unified-v1" || mode === "imported-unified-v1" || mode === "legacy-import-v1",
+      ) &&
+      optional(
+        data.importedBody,
+        (body) =>
+          record(body) && typeof body.text === "string" && optional(body.richTextHtml, text),
+      ) &&
       optional(data.beilagen, strings) &&
       optional(data.attachmentIds, strings) &&
       optional(

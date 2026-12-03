@@ -1,3 +1,4 @@
+import { usesCompleteLetterFlow } from "./complete-body";
 import { LETTER_FIELD_IDS, semanticListItemIds } from "@/lib/dossier-semantic-fields";
 import { useEffect, useMemo, useRef } from "react";
 import { FONT_STACKS } from "@/components/cover/types";
@@ -614,20 +615,24 @@ export function LetterCanvas({
           )}
 
           <div data-letter-flow-zone>
-            <p
-              data-dossier-field-id={LETTER_FIELD_IDS.anrede}
-              data-letter-pdf-text="salutation"
-              className="mb-[5mm]"
-              style={{
-                fontFamily: design.salutationFont ? FONT_STACKS[design.salutationFont] : undefined,
-                fontSize:
-                  design.salutationFontSizePt !== undefined
-                    ? `${design.salutationFontSizePt}pt`
+            {!usesCompleteLetterFlow(data) && (
+              <p
+                data-dossier-field-id={LETTER_FIELD_IDS.anrede}
+                data-letter-pdf-text="salutation"
+                className="mb-[5mm]"
+                style={{
+                  fontFamily: design.salutationFont
+                    ? FONT_STACKS[design.salutationFont]
                     : undefined,
-              }}
-            >
-              {data.anrede || (exportMode ? "" : "Guten Tag")}
-            </p>
+                  fontSize:
+                    design.salutationFontSizePt !== undefined
+                      ? `${design.salutationFontSizePt}pt`
+                      : undefined,
+                }}
+              >
+                {data.anrede || (exportMode ? "" : "Guten Tag")}
+              </p>
+            )}
 
             <LetterFlowImages
               images={data.images ?? []}
@@ -643,40 +648,44 @@ export function LetterCanvas({
               dangerouslySetInnerHTML={{ __html: bodyHtml }}
             />
 
-            <div
-              data-letter-closing-gap-mm={closingGapMm}
-              style={{ marginTop: `${closingGapMm}mm` }}
-            >
+            {!usesCompleteLetterFlow(data) && (
               <div
-                data-dossier-field-id={LETTER_FIELD_IDS.gruss}
-                data-letter-pdf-text="closing"
-                style={{
-                  fontFamily: design.closingFont ? FONT_STACKS[design.closingFont] : undefined,
-                  fontSize:
-                    design.closingFontSizePt !== undefined
-                      ? `${design.closingFontSizePt}pt`
-                      : undefined,
-                }}
+                data-letter-closing-gap-mm={closingGapMm}
+                style={{ marginTop: `${closingGapMm}mm` }}
               >
-                {data.gruss || (exportMode ? "" : "Freundliche Grüsse")}
-              </div>
-              <div
-                data-dossier-field-id={LETTER_FIELD_IDS.unterschrift}
-                data-letter-pdf-text="signature"
-                data-letter-signature-gap-mm={signatureGapMm}
-                className="font-medium"
-                style={{
-                  marginTop: `${signatureGapMm}mm`,
-                  fontFamily: design.signatureFont ? FONT_STACKS[design.signatureFont] : undefined,
-                  fontSize:
-                    design.signatureFontSizePt !== undefined
-                      ? `${design.signatureFontSizePt}pt`
+                <div
+                  data-dossier-field-id={LETTER_FIELD_IDS.gruss}
+                  data-letter-pdf-text="closing"
+                  style={{
+                    fontFamily: design.closingFont ? FONT_STACKS[design.closingFont] : undefined,
+                    fontSize:
+                      design.closingFontSizePt !== undefined
+                        ? `${design.closingFontSizePt}pt`
+                        : undefined,
+                  }}
+                >
+                  {data.gruss || (exportMode ? "" : "Freundliche Grüsse")}
+                </div>
+                <div
+                  data-dossier-field-id={LETTER_FIELD_IDS.unterschrift}
+                  data-letter-pdf-text="signature"
+                  data-letter-signature-gap-mm={signatureGapMm}
+                  className="font-medium"
+                  style={{
+                    marginTop: `${signatureGapMm}mm`,
+                    fontFamily: design.signatureFont
+                      ? FONT_STACKS[design.signatureFont]
                       : undefined,
-                }}
-              >
-                {data.unterschrift || data.absenderName}
+                    fontSize:
+                      design.signatureFontSizePt !== undefined
+                        ? `${design.signatureFontSizePt}pt`
+                        : undefined,
+                  }}
+                >
+                  {data.unterschrift || data.absenderName}
+                </div>
               </div>
-            </div>
+            )}
 
             {showBeilagenInBody ? (
               <div

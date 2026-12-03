@@ -1,3 +1,4 @@
+import { migrateImportedLetterBody } from "@/components/letter/complete-body";
 import {
   parseDossierProject,
   replaceDossierProject,
@@ -229,8 +230,14 @@ export async function importDossierProjectSafely(
       // If writing this marker fails (e.g. quota), primary data is untouched.
       window.localStorage.setItem(DOSSIER_IMPORT_MARKER, backup.id);
       try {
+        const migrated = project.letter
+          ? {
+              ...project,
+              letter: migrateImportedLetterBody(project.letter, project.fieldTypography?.letter),
+            }
+          : project;
         const loaded = requireDossierStorageWrites(() =>
-          replace ? replaceDossierProject(project) : storeDossierProject(project),
+          replace ? replaceDossierProject(migrated) : storeDossierProject(migrated),
         );
         await backupOperation("readwrite", (store) =>
           store.put({ ...backup, phase: "committed" }, "current"),
