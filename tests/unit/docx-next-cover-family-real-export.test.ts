@@ -263,6 +263,12 @@ test("Warm gallery keeps source contact groups and gold band, shortening only CV
     );
   expect(fields(gallery.cv)).toEqual(fields(regular.cv));
   expect(gallery.cv.firstHeader ?? gallery.cv.header).toHaveLength(3);
+  expect(gallery.cv.page.headerDistanceMm).toBeLessThan(regular.cv.page.headerDistanceMm);
+  snapshot.settings.chrome.shared.headerContentOffsetYMm = 2;
+  const shifted = buildFullCoverFamilyQaModel(snapshot, { cvProfile: "compact-gallery" });
+  expect(shifted.cv.page.headerDistanceMm).toBeCloseTo(gallery.cv.page.headerDistanceMm + 2);
+  snapshot.settings.chrome.shared.headerContentOffsetYMm =
+    before.settings.chrome!.shared.headerContentOffsetYMm;
   const headerTags = async (model: typeof gallery) => {
     const blob = await renderDossierDocx(model, {
       allowUnacceptedModelIssues: true,

@@ -1783,6 +1783,24 @@ export function buildDossierDocModel(
                 template.chrome.lineMetricFactor,
               ),
             );
+      const groupedContactBand =
+        groupedContactLook && firstMode === "contact" && !explicitHeaderSurface
+          ? {
+              first: dossierHeaderVisualHeightMmForOptions(options),
+              continuation: dossierHeaderVisualHeightMmForOptions(options, 1),
+            }
+          : undefined;
+      if (groupedContactBand) {
+        // The compact band is drawn from the Web height, but the editable
+        // text originally kept the deeper native header inset. Center the
+        // reserved text height before applying the author's vertical offset.
+        const firstStory = target.firstHeader ?? target.header;
+        const textHeight = chromeTextHeight(firstStory, width, template.chrome.lineMetricFactor);
+        target.page.headerDistanceMm = Math.min(
+          target.page.headerDistanceMm,
+          Math.max(0, (groupedContactBand.first - textHeight) / 2),
+        );
+      }
       const footerHeight = paintedReadingFooter
         ? dossierFooterVisualHeightMmForOptions(options)
         : options.footerMode === "none"
@@ -1850,12 +1868,7 @@ export function buildDossierDocModel(
           headerHeight,
           explicitHeaderSurface,
           scope === "cv" ? cv.design.bgOpacity : 1,
-          groupedContactLook && firstMode === "contact" && !explicitHeaderSurface
-            ? {
-                first: dossierHeaderVisualHeightMmForOptions(options),
-                continuation: dossierHeaderVisualHeightMmForOptions(options, 1),
-              }
-            : undefined,
+          groupedContactBand,
         );
       if (scope === "cv" && firstMode === "compact" && bandPolicy) {
         const firstBand = target.artwork.find((paint) => paint.repeat === "first");

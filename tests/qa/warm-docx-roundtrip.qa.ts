@@ -108,6 +108,15 @@ for (const length of ["short", "long"] as const) {
 
     if (length === "short") {
       expect(first).toHaveLength(3);
+      // The last white contact row must stay above the bottom of the
+      // 32 mm dark header band, not merely survive in extracted PDF text.
+      for (const cvPage of [first[2], after[2]]) {
+        const email = cvPage.find((item) => item.str.includes(stored.cv.data.person.email));
+        expect(email, "visible contact email in the header").toBeDefined();
+        const mmFromTop = 297 - (email!.transform[5] * 25.4) / 72;
+        const inkBottom = mmFromTop + (email!.height * 0.28 * 25.4) / 72;
+        expect(inkBottom).toBeLessThan(32);
+      }
       const app = await readTextPages(appPdf);
       expect(app).toHaveLength(3);
       // The older native single-line spacing drifted by over 30 mm by the

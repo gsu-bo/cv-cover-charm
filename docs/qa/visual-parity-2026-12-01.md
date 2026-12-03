@@ -315,3 +315,19 @@ alle fünf Seiten, denselben sichtbaren Text, alle 83 Kennungen im
 Hauptdokument und alle vier Kopfzeilenkennungen. Die Galerie zeigt
 die Seiten deshalb als Umbruchdiagnose statt als 1:1-Vergleich.
 Es ist keine Freigabe der Vorlagen.
+
+## Warm: Kontaktzeile vollständig im Kopfband
+
+Beim kurzen internen Warm-CV reichte die weisse Zeile mit Telefon
+und E-Mail bis 34,7 mm von oben und damit aus dem 32-mm-Farbband
+heraus. Der DOCX-Text war vorhanden, aber am Bandende schlecht
+lesbar. Die kompakte Galerie richtet die editierbaren Kontaktzeilen
+nun nach der Höhe des Kopfbandes aus. Eine ausdrücklich gesetzte
+vertikale Verschiebung bleibt zusätzlich wirksam.
+
+Im Browserfall reicht die letzte Zeile im Writer-PDF nach der
+Korrektur bis 26,8 mm statt 34,7 mm. Die Position bleibt nach
+Speichern und Wiederöffnen gleich. Der kurze Writer-Test prüft
+die Zeile vor und nach dem Wiederöffnen gegen die Bandkante.
+Normaler Download, frei eingegebener Kopftext, Titelblatt und
+Anschreiben werden nicht umgestellt.
