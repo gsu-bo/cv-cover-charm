@@ -1,3 +1,5 @@
+import { useLetterElementTools } from "@/components/letter/LetterElementTools";
+import { EMPTY_LETTER_ELEMENTS, type LetterElements } from "@/components/letter/free-elements";
 import {
   completeLetterEditorValue,
   usesCompleteLetterEditor,
@@ -281,6 +283,15 @@ function Anschreiben() {
     pageCount: 1,
     issue: null,
   });
+  const letterElements = useLetterElementTools(
+    design,
+    (update: (state: LetterElements) => LetterElements) =>
+      setDesign((current) => {
+        const next = update(current.freeElements ?? EMPTY_LETTER_ELEMENTS);
+        return { ...current, freeElements: next.items.length ? next : undefined };
+      }),
+    Math.max(1, letterPagination.pageCount),
+  );
   const [pdfDownloading, setPdfDownloading] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [pdfPreflight, setPdfPreflight] = useState<PdfPreflightResult | null>(null);
@@ -1742,19 +1753,23 @@ function Anschreiben() {
           </div>
         </ResizableEditorPanel>
 
-        <main className="min-w-0 flex-1 overflow-auto bg-muted/40 p-3 sm:p-6">
-          <div className="mx-auto w-full max-w-[980px] py-2 sm:py-4">
-            <LetterDocument
-              data={data}
-              design={design}
-              chromeOptions={chromeOptions}
-              chromeContact={chromeContact}
-              onPaginationChange={setLetterPagination}
-              onImageChange={patchLetterImage}
-              onImageRemove={removeLetterImage}
-              scaledPreview
-            />
+        <main className="flex min-w-0 flex-1 flex-col bg-muted/40">
+          <div className="min-h-0 flex-1 overflow-auto p-3 sm:p-6">
+            <div className="mx-auto w-full max-w-[980px] py-2 sm:py-4">
+              <LetterDocument
+                data={data}
+                design={design}
+                chromeOptions={chromeOptions}
+                chromeContact={chromeContact}
+                onPaginationChange={setLetterPagination}
+                onImageChange={patchLetterImage}
+                onImageRemove={removeLetterImage}
+                elementEditor={letterElements.editor}
+                scaledPreview
+              />
+            </div>
           </div>
+          <div className="shrink-0 px-2 pb-3 pt-2 lg:px-6">{letterElements.toolbar}</div>
         </main>
 
         {nativePrint.error ? (

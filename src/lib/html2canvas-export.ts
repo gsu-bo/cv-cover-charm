@@ -4,6 +4,14 @@ const JPEG_DATA_URL = /^data:image\/jpe?g(?:;|,)/i;
 const JPEG_HEADER_SCAN_BYTES = 64 * 1024;
 const ICC_MARKER = "ICC_PROFILE";
 const normalizedJpegCache = new Map<string, string>();
+const clonedJpegSources = new WeakMap<HTMLImageElement, { input: string; output: string }>();
+
+/** The raster checks can accept only a compatibility conversion actually made to this image. */
+export function authoredRasterImageSource(image: HTMLImageElement): string | null {
+  const src = image.getAttribute("src");
+  const conversion = clonedJpegSources.get(image);
+  return conversion && conversion.output === src ? conversion.input : src;
+}
 
 export const PDF_RASTER_CANVAS_EVENT = "cv-cover-charm:pdf-raster-canvas";
 
@@ -94,6 +102,7 @@ export function normalizeDataUrlJpegsForHtml2Canvas(root: HTMLElement) {
 
     const cached = normalizedJpegCache.get(src);
     if (cached) {
+      clonedJpegSources.set(image, { input: src, output: cached });
       image.src = cached;
       continue;
     }
@@ -122,6 +131,7 @@ export function normalizeDataUrlJpegsForHtml2Canvas(root: HTMLElement) {
       if (!normalized || normalized === "data:,") continue;
 
       normalizedJpegCache.set(src, normalized);
+      clonedJpegSources.set(image, { input: src, output: normalized });
       image.src = normalized;
     } catch {
       // PDF-Export nie wegen eines optionalen Kompatibilitäts-Guards stoppen.

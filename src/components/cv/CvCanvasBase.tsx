@@ -1793,20 +1793,13 @@ export function CvCanvas({
           position: "absolute",
           inset: 0,
           zIndex: 5,
-          pointerEvents: editable ? undefined : "none",
+          pointerEvents: editable && drawing ? "auto" : "none",
         }}
-        onPointerDown={
-          editable
-            ? (e) => {
-                if (drawing) return;
-                if (!(e.target as HTMLElement).closest("[data-block-id]")) onSelect?.(null);
-              }
-            : undefined
-        }
       >
         <BlockLayer
           blocks={shown}
           semanticScope="cv"
+          passThrough
           colors={design.colors}
           selected={exportMode ? null : selected}
           onSelect={onSelect ?? (() => {})}
@@ -3212,6 +3205,8 @@ export function CvCanvas({
         exportMode
           ? undefined
           : (event) => {
+              if (!drawing && !(event.target as HTMLElement).closest("[data-block-id]"))
+                onSelect?.(null);
               if (!(event.target as HTMLElement).closest("[data-cv-free-section]"))
                 onSelectSection?.(null);
             }

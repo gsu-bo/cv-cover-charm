@@ -1,6 +1,6 @@
 import { usesCompleteLetterFlow } from "./complete-body";
 import { LETTER_FIELD_IDS, semanticListItemIds } from "@/lib/dossier-semantic-fields";
-import { useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { FONT_STACKS } from "@/components/cover/types";
 import { onColorRoles } from "@/components/cv/palette";
 import { DossierHeaderFooterChrome } from "@/components/dossier/DossierHeaderFooterChrome";
@@ -140,6 +140,7 @@ export function LetterCanvas({
   onOverflowChange,
   onImageChange,
   onImageRemove,
+  freeElementLayer,
   ariaLabel = "Vorschau Motivationsschreiben",
 }: {
   data: LetterData;
@@ -151,6 +152,7 @@ export function LetterCanvas({
   onImageChange?: (id: string, patch: Partial<LetterFlowImage>) => void;
   onImageRemove?: (id: string) => void;
   ariaLabel?: string;
+  freeElementLayer?: ReactNode;
 }) {
   const chromeDocumentContent = useMemo(
     () => resolveDossierChromeDocumentContent(design.chromeContent, "Motivationsschreiben"),
@@ -523,6 +525,7 @@ export function LetterCanvas({
         data-letter-content-box={`${geometry.content.left},${geometry.content.top},${geometry.content.right},${geometry.content.bottom}`}
         className="absolute flex flex-col"
         style={{
+          zIndex: freeElementLayer ? 3 : undefined,
           left: `${geometry.content.left}mm`,
           right: `${geometry.content.right}mm`,
           top: `${geometry.content.top}mm`,
@@ -719,6 +722,7 @@ export function LetterCanvas({
           </div>
         </div>
       </div>
+      {freeElementLayer}
     </article>
   );
 }

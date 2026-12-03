@@ -1,3 +1,4 @@
+import { authoredRasterImageSource } from "@/lib/html2canvas-export";
 import { letterPageOverflows, printableTextClips } from "@/components/letter/preflight";
 import { readPdfChromeTextContract, type PdfChromeTextField } from "@/lib/pdf-chrome-text-contract";
 import { readCvPdfTextContract } from "@/lib/cv-pdf-text-contract";
@@ -48,10 +49,14 @@ function pdfAssetFramesOutsidePage(page: HTMLElement, pageRect = page.getBoundin
           "[data-cv-free-section], [data-cv-elements] [data-block-id], [data-cv-photo]",
         ),
       )
-    : Array.from(page.querySelectorAll<HTMLImageElement>("[data-block-id] img")).map(
-        // The cover image can deliberately extend beyond its crop frame.
-        (image) => image.closest<HTMLElement>("[data-block-id]")!,
-      );
+    : page.hasAttribute("data-letter-page")
+      ? Array.from(
+          page.querySelectorAll<HTMLElement>("[data-letter-free-elements] [data-block-id]"),
+        )
+      : Array.from(page.querySelectorAll<HTMLImageElement>("[data-block-id] img")).map(
+          // The cover image can deliberately extend beyond its crop frame.
+          (image) => image.closest<HTMLElement>("[data-block-id]")!,
+        );
   return frames.some((frame) => outside(frame.getBoundingClientRect(), pageRect));
 }
 
@@ -227,7 +232,7 @@ function requiredImageMatches(
   const images = container.querySelectorAll<HTMLImageElement>(selector);
   if (images.length !== 1) return false;
   const image = images[0];
-  const url = image.getAttribute("src");
+  const url = raster ? authoredRasterImageSource(image) : image.getAttribute("src");
   return (
     !!url &&
     pdfImageSourceKey(url) === source &&
@@ -286,7 +291,13 @@ export function pdfVisualCloneGuard(page: HTMLElement) {
     );
   let blocks: PdfVisualBlock[];
   let portrait: string | null = null;
+  let freeLetterBlocks: PdfVisualBlock[] = [];
   if (letter) {
+    const raw = page.closest<HTMLElement>("[data-letter-document-root]")?.dataset.pdfVisualContract;
+    const contract = readPdfVisualContract(raw);
+    if (raw && !contract) throw error();
+    freeLetterBlocks =
+      contract?.blocks.filter((block) => block.page === Number(page.dataset.letterPageIndex)) ?? [];
     // The live preflight already verified the source IDs across physical pages.
     // Keep each page's actual image source when projecting them into the clone.
     blocks = Array.from(
@@ -306,7 +317,7 @@ export function pdfVisualCloneGuard(page: HTMLElement) {
     if (cv && page.querySelector(cvPortraitSelector)) portrait = contract.portrait;
   }
   return async (clone: HTMLElement) => {
-    if (portrait || blocks.some((block) => block.image)) {
+    if (portrait || [...blocks, ...freeLetterBlocks].some((block) => block.image)) {
       await Promise.all(
         Array.from(clone.querySelectorAll<HTMLImageElement>("img"), (image) =>
           image.complete ? undefined : image.decode().catch(() => undefined),
@@ -315,10 +326,11 @@ export function pdfVisualCloneGuard(page: HTMLElement) {
     }
     if (
       blocks.some((block) => !visualBlockMatches(clone, block, true, marker)) ||
+      freeLetterBlocks.some((block) => !visualBlockMatches(clone, block, true)) ||
       (portrait && !requiredImageMatches(clone, cvPortraitSelector, portrait, clone, true))
     )
       throw error();
-    if (!letter && pdfAssetFramesOutsidePage(clone))
+    if (pdfAssetFramesOutsidePage(clone))
       throw new Error(
         `Im PDF-Raster für ${label} liegt ein freies Element oder Foto ausserhalb der Seite. Bitte das Layout prüfen.`,
       );
@@ -809,6 +821,22 @@ export function inspectPdfPreflight(
     }
   }
   if (letter) {
+    const freeElementSource = letter.dataset.pdfVisualContract;
+    if (freeElementSource) {
+      const contract = readPdfVisualContract(freeElementSource);
+      if (!contract || missingPdfVisuals(pages, contract).length)
+        add(
+          "letter-free-elements-missing",
+          "blocked",
+          "Im Drucksatz fehlen freie Elemente. Bitte prüfe ihre Seitenzuordnung im Anschreiben.",
+        );
+      if (pages.some((page) => pdfAssetFramesOutsidePage(page)))
+        add(
+          "letter-free-elements-outside",
+          "blocked",
+          "Ein freies Element im Anschreiben liegt ausserhalb der Seite. Bitte passe seine Position an.",
+        );
+    }
     if (!letter.dataset.letterContentHash)
       add(
         "letter-content-contract",

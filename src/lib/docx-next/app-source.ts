@@ -1,3 +1,4 @@
+import { letterElementBlocks } from "@/components/letter/free-elements";
 import { customKind, lineText } from "@/components/cover/types";
 import {
   customSectionForKey,
@@ -153,6 +154,17 @@ export function assertAppDocxNextSource(
     )
   )
     throw new DocxDownloadError("Bitte auf dem Titelblatt die Schrift «Sans» wählen.");
+  if (
+    includes("letter") &&
+    letterElementBlocks(source.letter.design).some(
+      (block) =>
+        !block.style.hidden &&
+        (block.kind === "shape" || block.src || block.lines.some((line) => lineText(line).trim())),
+    )
+  )
+    throw new DocxDownloadError(
+      "Freie Elemente im Anschreiben werden im Word-Download noch nicht unterstützt. Bitte verwende den PDF-Download.",
+    );
   const letterIssue = includes("letter") ? sourceLetterFlowInputIssue(source) : null;
   if (letterIssue)
     throw new DocxDownloadError(

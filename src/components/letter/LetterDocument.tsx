@@ -1,3 +1,7 @@
+import { BlockLayer, type Point } from "@/components/cover/BlockLayer";
+import type { BlockStyle } from "@/components/cover/types";
+import { pdfVisualContract } from "@/lib/pdf-visual-contract";
+import { letterElementBlocks } from "./free-elements";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ScaledPreview } from "@/components/cover/ScaledPreview";
 import type { DossierChromeContact, DossierChromeOptions } from "@/lib/dossier-chrome";
@@ -50,6 +54,13 @@ type Props = {
   /** Visible editor mode: each physical A4 page gets the established responsive scaler. */
   scaledPreview?: boolean;
   ariaLabel?: string;
+  elementEditor?: {
+    selected: string | null;
+    drawing: boolean;
+    onSelect: (id: string | null) => void;
+    onMove: (id: string, patch: Partial<BlockStyle>) => void;
+    onDrawn: (points: Point[], page: number) => void;
+  };
 };
 
 function resolvedBodyHtml(data: LetterData, exportMode: boolean): string {
@@ -100,6 +111,7 @@ function LetterPageShell({
   onImageChange,
   onImageRemove,
   ariaLabel,
+  freeElementLayer,
 }: {
   fragment: LetterPageFragment;
   data: LetterData;
@@ -111,6 +123,7 @@ function LetterPageShell({
   onImageChange?: (id: string, patch: Partial<LetterFlowImage>) => void;
   onImageRemove?: (id: string) => void;
   ariaLabel: string;
+  freeElementLayer?: React.ReactNode;
 }) {
   const contextualDesign = useMemo(
     () => pageDesign(design, fragment.pageIndex, fragment.finalPage),
@@ -147,6 +160,7 @@ function LetterPageShell({
         onImageChange={onImageChange}
         onImageRemove={onImageRemove}
         ariaLabel={ariaLabel}
+        freeElementLayer={freeElementLayer}
       />
     </div>
   );
@@ -220,8 +234,23 @@ export function LetterDocument({
   onImageChange,
   onImageRemove,
   scaledPreview = false,
+  elementEditor,
   ariaLabel = "Vorschau Motivationsschreiben",
 }: Props) {
+  const freeBlocks = useMemo(() => {
+    const blocks = letterElementBlocks(design);
+    const pages: ReturnType<typeof letterElementBlocks>[] = [];
+    design.freeElements?.items.forEach((element, index) => {
+      (pages[element.page - 1] ??= []).push(blocks[index]);
+    });
+    return pages;
+  }, [design]);
+  const freeElementContract = useMemo(
+    () =>
+      freeBlocks.length ? pdfVisualContract({ kind: "letter", pages: freeBlocks }) : undefined,
+    [freeBlocks],
+  );
+  const editor = exportMode ? undefined : elementEditor;
   const marginsSnapshot = useSyncExternalStore(
     subscribeDossierPageMargins,
     letterMarginsSnapshot,
@@ -253,10 +282,17 @@ export function LetterDocument({
   const [pages, setPages] = useState<LetterPageFragment[]>(fallback);
   const [algorithmIssue, setAlgorithmIssue] = useState<LetterPaginationIssue | null>(null);
   const [measurementReady, setMeasurementReady] = useState(false);
-  const measurementKey = useMemo(
-    () => JSON.stringify([bodyHtml, data, design, chromeOptions, chromeContact, marginsSnapshot]),
-    [bodyHtml, data, design, chromeOptions, chromeContact, marginsSnapshot],
-  );
+  const measurementKey = useMemo(() => {
+    const { freeElements: _overlays, ...flowDesign } = design;
+    return JSON.stringify([
+      bodyHtml,
+      data,
+      flowDesign,
+      chromeOptions,
+      chromeContact,
+      marginsSnapshot,
+    ]);
+  }, [bodyHtml, data, design, chromeOptions, chromeContact, marginsSnapshot]);
   const [measuredKey, setMeasuredKey] = useState<string | null>(null);
   const [pageOverflow, setPageOverflow] = useState<Record<number, boolean>>({});
   // Measurement already waits for fonts, images and two animation frames.
@@ -323,7 +359,6 @@ export function LetterDocument({
     chromeContact,
     chromeOptions,
     data,
-    design,
     fallback,
     flowImages,
     freeImages,
@@ -424,6 +459,7 @@ export function LetterDocument({
       data-letter-pagination-ready={pagination.ready ? "true" : "false"}
       data-letter-page-count={renderedPages.length}
       data-letter-content-hash={pdfContentHash(richHtmlToPlainText(bodyHtml))}
+      data-pdf-visual-contract={freeElementContract}
       data-letter-required-images={JSON.stringify(allImages.map((image) => image.id))}
       data-letter-pagination-error={pagination.issue?.code}
       data-letter-pagination-error-message={pagination.issue?.message}
@@ -454,6 +490,31 @@ export function LetterDocument({
               onImageChange={onImageChange}
               onImageRemove={onImageRemove}
               ariaLabel={`${ariaLabel} – Seite ${fragment.pageIndex + 1}`}
+              freeElementLayer={
+                freeBlocks[fragment.pageIndex]?.length || editor?.drawing ? (
+                  <div
+                    data-letter-free-elements
+                    className="absolute inset-0"
+                    style={{ pointerEvents: editor?.drawing ? "auto" : "none" }}
+                  >
+                    <BlockLayer
+                      blocks={freeBlocks[fragment.pageIndex] ?? []}
+                      colors={design.colors}
+                      editable={!!editor}
+                      passThrough
+                      selected={editor?.selected ?? null}
+                      onSelect={editor?.onSelect ?? (() => {})}
+                      onMove={editor?.onMove ?? (() => {})}
+                      drawing={editor?.drawing}
+                      onDrawn={
+                        editor
+                          ? (points) => editor.onDrawn(points, fragment.pageIndex + 1)
+                          : undefined
+                      }
+                    />
+                  </div>
+                ) : undefined
+              }
             />
           );
           return scaledPreview ? (

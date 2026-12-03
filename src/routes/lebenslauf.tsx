@@ -55,7 +55,11 @@ import {
   newTextElement,
   type NewElement,
 } from "@/components/cover/new-element";
-import { buildCustomBlocks, type StyleOverrides } from "@/components/cover/layouts";
+import {
+  customDefaultStyle,
+  buildCustomBlocks,
+  type StyleOverrides,
+} from "@/components/cover/layouts";
 import {
   FormCvEntries,
   FormCvLines,
@@ -121,7 +125,7 @@ import {
 } from "@/components/cover/types";
 import { downloadBlob, safeFileName } from "@/lib/download";
 import { downloadCombinedDossierPdf } from "@/lib/dossier-pdf";
-import type { PdfAdvisoryConsent } from "@/lib/pdf-preflight";
+import { pdfVisualCloneGuard, type PdfAdvisoryConsent } from "@/lib/pdf-preflight";
 import { registerCabinPdfFonts } from "@/lib/pdf-fonts";
 import { renderPdfRaster } from "@/lib/pdf-raster";
 import {
@@ -428,8 +432,15 @@ function Lebenslauf() {
   /** Ein fertig gebautes Element einhängen: Inhalt speichern, Stil anlegen. */
   const place = ({ field, style }: NewElement) => {
     setElements((c) => [...c, field]);
-    if (style) patchStyle(field.id, style);
+    const { x, y, w } = customDefaultStyle(
+      design.template,
+      elements.length,
+      activeTemplate.slots,
+      field,
+    );
+    patchStyle(field.id, { x, y, w, ...style });
     setDesign((d) => (d.useElements ? d : { ...d, useElements: true }));
+    setSelectedSection(null);
     setSelected(field.id);
   };
 
@@ -924,13 +935,16 @@ function Lebenslauf() {
       });
 
       for (let i = 0; i < pages.length; i++) {
+        const checkElements =
+          design.useElements && elements.length ? pdfVisualCloneGuard(pages[i]) : null;
         const canvas = await renderPdfRaster(html2canvas, pages[i], {
           scale: PDF.SCALE,
           backgroundColor: "#ffffff",
           useCORS: true,
-          onclone: (_clonedDocument, clonedPage) => {
+          onclone: async (_clonedDocument, clonedPage) => {
             normalizeCssZoomForHtml2Canvas(clonedPage);
             checkSidebar(clonedPage, i);
+            await checkElements?.(clonedPage);
           },
         });
         emitPdfRasterCanvasDiagnostic(canvas, pages[i]);
@@ -952,7 +966,11 @@ function Lebenslauf() {
       if (!(e instanceof CvSidebarOverflowError)) console.error(e);
       setStatus({
         kind: "error",
-        text: e instanceof CvSidebarOverflowError ? e.message : "PDF konnte nicht erstellt werden.",
+        text:
+          e instanceof CvSidebarOverflowError ||
+          (e instanceof Error && e.message.startsWith("Im PDF-Raster für den Lebenslauf"))
+            ? e.message
+            : "PDF konnte nicht erstellt werden.",
       });
     } finally {
       setDownloading(false);
@@ -1169,6 +1187,15 @@ function Lebenslauf() {
   }, []);
   const closeDossierReview = useCallback(() => setDossierReviewOpen(false), []);
 
+  const addElementMenu = (
+    <AddElementMenu
+      onText={() => addCustom()}
+      onPill={() => addCustom(undefined, true)}
+      onImage={addImage}
+      onRule={addRule}
+      onShape={(sh) => addCustom(sh)}
+    />
+  );
   const canvas = (
     <CvCanvas
       data={data}
@@ -2606,6 +2633,7 @@ function Lebenslauf() {
                   onCustomChange={
                     selectedCustom ? (p) => patchCustom(selectedCustom.id, p) : undefined
                   }
+                  addMenu={addElementMenu}
                   allowPagePlacement
                   onDelete={() => removeElement(selectedBlock.id)}
                   onPickImage={
@@ -2706,13 +2734,7 @@ function Lebenslauf() {
                   <span className="text-sm text-muted-foreground">
                     Eigenes Element antippen zum Anpassen, ziehen zum Verschieben.
                   </span>
-                  <AddElementMenu
-                    onText={() => addCustom()}
-                    onPill={() => addCustom(undefined, true)}
-                    onImage={addImage}
-                    onRule={addRule}
-                    onShape={(sh) => addCustom(sh)}
-                  />
+                  {addElementMenu}
                 </div>
               )}
               {status && (

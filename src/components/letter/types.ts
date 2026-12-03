@@ -1,3 +1,4 @@
+import { normalizeLetterElements, type LetterElements } from "./free-elements";
 import { defaultHeaderModeForTemplate, defaultFooterModeForTemplate } from "@/lib/template-chrome";
 import { FONT_LABELS, TEMPLATES, type FontKey, type TemplateId } from "@/components/cover/types";
 import { FRESH_TEMPLATE_REGISTRY } from "@/components/cover/fresh-template-registry";
@@ -95,6 +96,7 @@ export type LetterData = {
 };
 
 export type LetterDesign = {
+  freeElements?: LetterElements;
   /** Page-2+ content start: number = authored; null = shared default after Reset;
    * missing = preserve legacy page margins, then use the shared default. */
   continuationTopMarginMm?: number | null;
@@ -446,7 +448,9 @@ export function normalizeLetterDesign(value: unknown): LetterDesign {
     incoming.footerMode === "compact"
       ? incoming.footerMode
       : (defaultFooterModeForTemplate(template) as LetterFooterMode);
+  const freeElements = normalizeLetterElements(incoming.freeElements);
   return {
+    ...(freeElements ? { freeElements } : {}),
     template,
     colors,
     continuationTopMarginMm:

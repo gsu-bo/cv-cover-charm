@@ -118,6 +118,10 @@ jobs:
             ownsServer: true
             files: >-
               --config=tests/qa/playwright.letter-complete-body.config.ts
+          - group: free-elements
+            ownsServer: true
+            files: >-
+              --config=tests/qa/playwright.free-elements.config.ts
           - group: letter-m1-m5
             files: >-
               tests/e2e/letter-header-modes.spec.ts

@@ -52,7 +52,7 @@ for (const name of ["optional-empty", "long-with-original-photo"] as const) {
     if (long) await writeFile(reference, Buffer.from(image.split(",")[1], "base64"));
     await importNativeDossier(page, (project) => {
       project.cv.data.person.foto = image;
-      project.cover.data.foto = "";
+      project.cover.data.foto = null;
       project.letter.data.empfaengerFirma = "";
       project.letter.data.text = long
         ? tokens

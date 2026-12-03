@@ -21,7 +21,8 @@ type VisualSource =
       blocks: readonly Block[];
       photo: string | null;
     }
-  | { kind: "cv"; pages: readonly (readonly Block[])[]; photo: string | null };
+  | { kind: "cv"; pages: readonly (readonly Block[])[]; photo: string | null }
+  | { kind: "letter"; pages: readonly (readonly Block[])[] };
 
 /** Compare the authored image URL without duplicating its data URL on the canvas. */
 export function pdfImageSourceKey(source: string): string {
@@ -51,7 +52,7 @@ export function pdfVisualContract(source: VisualSource): string {
         (block.shape !== "path" || block.path?.trim())
       )
         required.shape = block.shape === "path" ? "path" : "box";
-      if (source.kind === "cv" && block.kind === "text") {
+      if (source.kind !== "cover" && block.kind === "text") {
         const lines = pdfBlockTextLines(block);
         if (lines.some(Boolean)) required.lines = lines;
       }
@@ -83,7 +84,8 @@ export function readPdfVisualContract(value: string | undefined): PdfVisualContr
         !block ||
         typeof block.id !== "string" ||
         !block.id ||
-        (block.page !== 0 && block.page !== 1) ||
+        !Number.isSafeInteger(block.page) ||
+        block.page < 0 ||
         (block.image !== undefined && (typeof block.image !== "string" || !block.image)) ||
         (block.shape !== undefined && block.shape !== "box" && block.shape !== "path") ||
         (block.lines !== undefined &&
