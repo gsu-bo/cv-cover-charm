@@ -8,6 +8,8 @@ on:
       - "src/lib/dossier-import.ts"
       - "src/lib/dossier-storage-write.ts"
       - "src/components/cv/portable-state.ts"
+      - "src/components/letter/complete-body.ts"
+      - "src/components/letter/rich-text.ts"
       - "src/components/dossier/ProjectFileControls.tsx"
       - "tests/e2e/dossier-import-recovery.spec.ts"
       - "tests/e2e/support/native-docx-fixture.ts"

@@ -45,3 +45,16 @@ Der native Export übernimmt das neue Klartext-Format nur für die bereits
 unterstützten Modern-Profile. Vorhandene Gates für freies Rich-Text-Layout,
 Bilder und andere Vorlagen bleiben unverändert. Kein neuer Desktop-Word-Test
 und keine neue Freigabe ausserhalb des hier geprüften Pfads.
+
+## Nachprüfung: Tabellen im Textfeld
+
+Die Prüfung des gesamten Editorablaufs fand einen zusätzlichen Randfall:
+Eine leere eingefügte Tabelle und ihre technische Caret-Zeile erschienen als
+reine Tabs/Leerzeilen in der gespeicherten Klartextkopie. Der strukturierte
+Tabelleninhalt bleibt im Brief-HTML erhalten, leere Hilfsstruktur wird nur bei
+der Klartextextraktion ausgelassen. Echte Leerzeilen zwischen Absätzen bleiben
+unverändert, ebenso der Text ausgefüllter Zellen.
+
+Der neue Browserfall prüft beide Tabellenzustände und eine bewusst eingefügte
+Leerzeile. Die vorhandenen Browserfälle zum Formatieren und Einfügen einer
+Tabelle über die Toolbar prüfen das tatsächliche Verhalten des Editors erneut.

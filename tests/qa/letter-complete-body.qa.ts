@@ -70,6 +70,29 @@ test("new letters start with one blank editor; pre-existing local drafts stay sp
   expect((await stored(page)).data.bodyMode).toBeUndefined();
 });
 
+test("complete body preserves authored paragraph gaps without empty table or caret text", async ({
+  page,
+}) => {
+  await open(page);
+  const body = editor(page);
+  const setMarkup = (cellContents: string) =>
+    body.evaluate((element, value) => {
+      element.innerHTML =
+        "<div>Erste Zeile</div><div><br></div><div>Zweite Zeile</div>" +
+        `<table><tr><td>${value}</td><td><br></td></tr></table><div><br></div>`;
+      element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+    }, cellContents);
+  await setMarkup("<br>");
+  await expect
+    .poll(async () => (await stored(page))?.data?.text)
+    .toBe("Erste Zeile\n\nZweite Zeile");
+  await expect.poll(async () => (await stored(page))?.data?.richTextHtml).toContain("<table");
+  await setMarkup("Zelleninhalt");
+  await expect
+    .poll(async () => (await stored(page))?.data?.text)
+    .toBe("Erste Zeile\n\nZweite Zeile\nZelleninhalt");
+});
+
 test("import merges a legacy rich letter in the editor, preserves layout and is idempotent on JSON reimport", async ({
   page,
 }) => {
