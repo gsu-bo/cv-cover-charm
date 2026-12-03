@@ -97,8 +97,8 @@ export type BuildModelOptions = {
   letterFlowComposition?: "source-lines";
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
-  /** Compact native spacing in the internal Brief reading preview only. */
-  cvReadingRhythm?: "brief-preview";
+  /** Compact native spacing in explicitly selected QA reading previews only. */
+  cvReadingRhythm?: "brief-preview" | "graphic-gallery";
   /** Use the Web reserve for an empty painted footer in the explicit CV reading trial. */
   cvFooterComposition?: "painted-compact";
   /** Explicit one-template Word trial; no default serialization change. */
@@ -309,12 +309,16 @@ export function buildDossierDocModel(
           : cover.template,
     ),
   );
-  const briefReadingFlow = options.cvReadingRhythm === "brief-preview";
-  if (
-    options.cvReadingRhythm !== undefined &&
-    (!briefReadingFlow || !readingRows || template.id !== "brief" || !includeCv)
-  )
-    throw Error("DOCX Next compact Brief spacing requires the Brief reading preview");
+  const compactReadingFlow =
+    options.cvReadingRhythm === "brief-preview" || options.cvReadingRhythm === "graphic-gallery";
+  if (options.cvReadingRhythm !== undefined) {
+    const supported =
+      (options.cvReadingRhythm === "brief-preview" && template.id === "brief") ||
+      (options.cvReadingRhythm === "graphic-gallery" &&
+        options.coverComposition === "graphic-family-qa");
+    if (!supported || !readingRows || !includeCv)
+      throw Error("DOCX Next compact spacing requires the corresponding reading preview");
+  }
   if (
     options.coverComposition === "graphic-family-qa" &&
     template.cover.nativePhotoPlaceholder !== "editable-initials"
@@ -811,16 +815,16 @@ export function buildDossierDocModel(
         {
           role: "heading",
           beforeMm: sectionGapMm,
-          // The Brief preview uses a native bottom border where Web draws the
+          // The compact preview uses a native bottom border where Web draws the
           // rule alongside the title. Avoid charging default space twice;
           // an explicit margin (including zero) still takes precedence.
           afterMm:
             readingRows && cd.sectionTitleMarginBottomPx == null
-              ? briefReadingFlow && headingHasRule && cd.headingRule !== "short"
+              ? compactReadingFlow && headingHasRule && cd.headingRule !== "short"
                 ? 0
                 : 0.5
               : ((cd.sectionTitleMarginBottomPx ?? 7) * 25.4) / 96,
-          ...(briefReadingFlow ? { lineHeight: 1 } : {}),
+          ...(compactReadingFlow ? { lineHeight: 1 } : {}),
           keepNext: true,
           keepLines: true,
           ...(headingHasRule ? { ruleColor: cvAccent } : {}),
@@ -1133,14 +1137,14 @@ export function buildDossierDocModel(
                   {
                     keepNext: !!e.niveau,
                     ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
-                    ...(briefReadingFlow ? { lineHeight: 1 } : {}),
+                    ...(compactReadingFlow ? { lineHeight: 1 } : {}),
                   },
                 ),
                 ...(e.niveau
                   ? [
                       p(`cv.entry.sprachen:${e.id}.level`, e.niveau, body, {
                         ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
-                        ...(briefReadingFlow ? { lineHeight: 1 } : {}),
+                        ...(compactReadingFlow ? { lineHeight: 1 } : {}),
                       }),
                     ]
                   : []),

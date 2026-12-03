@@ -295,6 +295,13 @@ def docx_document_tags(path: Path) -> Counter[str]:
     )
 
 
+def normalize_pdf_text(text: str) -> str:
+    # Writer's native list glyph can be extracted as U+F0B7, with or without
+    # a following space. Normalize only leading bullet markers, not word gaps.
+    bullets = re.sub(r"(?m)^([ \t]*)[•\uf0b7][ \t]*", r"\1• ", text)
+    return " ".join(bullets.split())
+
+
 def preview_roundtrip_result(
     source: Path, saved: Path, initial_pdf: Path, reopened_pdf: Path,
 ) -> dict[str, object]:
@@ -302,7 +309,7 @@ def preview_roundtrip_result(
 
     def visible_pages(path: Path) -> list[str]:
         with fitz.open(path) as document:
-            return [" ".join(page.get_text().replace("\uf0b7", "•").split()) for page in document]
+            return [normalize_pdf_text(page.get_text()) for page in document]
 
     before, reopened = visible_pages(initial_pdf), visible_pages(reopened_pdf)
     same_pages = bool(before) and len(before) == len(reopened) and all(before)

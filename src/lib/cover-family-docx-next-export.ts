@@ -1,3 +1,4 @@
+import { cvSectionLayout, cvSectionOrder } from "@/components/cv/types";
 import { letterReadiness } from "@/components/letter/preflight";
 import {
   coverPdfDocumentFromSaved,
@@ -25,7 +26,12 @@ import {
 } from "./docx-next/cover-family-visibility";
 
 /** Only the explicit developer QA path may build a full unaccepted family dossier. */
-export function buildFullCoverFamilyQaModel(snapshot: DossierAppSnapshot) {
+type CoverFamilyQaOptions = { cvProfile?: "compact-gallery" };
+
+export function buildFullCoverFamilyQaModel(
+  snapshot: DossierAppSnapshot,
+  options: CoverFamilyQaOptions = {},
+) {
   const family = snapshot.cover.template;
   if (
     !isCoverFamilyDocxQaTemplate(family) ||
@@ -38,11 +44,42 @@ export function buildFullCoverFamilyQaModel(snapshot: DossierAppSnapshot) {
   if (cvWordLayout(snapshot.settings.cvLayout) !== "classic")
     throw Error("DOCX Next Cover QA: Das Sidebar-CV ist hier nicht freigegeben.");
 
+  const compact = options.cvProfile === "compact-gallery";
+  if (compact) {
+    const order = cvSectionOrder(snapshot.cv.data);
+    if (
+      (family !== "neon" && family !== "verlauf") ||
+      snapshot.cv.design.useElements ||
+      snapshot.cv.data.labels.kontakt?.trim() ||
+      order[0] !== "person" ||
+      !order.every((key) => {
+        const layout = cvSectionLayout(snapshot.cv.data, key);
+        return (
+          layout.page === 1 &&
+          layout.width === "full" &&
+          layout.positioning === "flow" &&
+          layout.packing === "rows"
+        );
+      })
+    )
+      throw Error(
+        "DOCX Next Cover QA: Der kompakte Galerie-CV benötigt unveränderte Standardrubriken.",
+      );
+  }
+
   // Entire graphical cover, including source-positioned text and native
   // editable initials, must follow the SAVED Web geometry. Never pass this
   // experimental composition to the default product exporter.
   const model = buildDossierDocModel(snapshot, {
     coverComposition: "graphic-family-qa",
+    ...(compact
+      ? ({
+          cvContentComposition: "reading-rows",
+          cvReadingRhythm: "graphic-gallery",
+          cvFooterComposition: "painted-compact",
+          cvContactComposition: "compact-grid",
+        } as const)
+      : {}),
   });
   if (model.issues.length || model.templateId !== family)
     throw Error("DOCX Next Cover QA: Nicht unterstützte Modell-Einstellungen.");
@@ -79,7 +116,7 @@ export function buildFullCoverFamilyQaModel(snapshot: DossierAppSnapshot) {
 }
 
 /** Fresh capture at the real app boundary; never accepts an invented fixture. */
-export async function createSavedCoverFamilyDocxNext() {
+export async function createSavedCoverFamilyDocxNext(options: CoverFamilyQaOptions = {}) {
   if (!coverFamilyDocxQaEnabled())
     throw Error("DOCX Next Cover QA: Testexport ist nicht aktiviert.");
   const cover = coverPdfDocumentFromSaved(readStoredDossierPart(COVER_STORAGE_KEY));
@@ -105,7 +142,7 @@ export async function createSavedCoverFamilyDocxNext() {
     );
   const snapshot = captureDossierDocxNextSnapshot(cover, letter, cv);
   const before = JSON.stringify(snapshot);
-  const model = buildFullCoverFamilyQaModel(snapshot);
+  const model = buildFullCoverFamilyQaModel(snapshot, options);
   const blob = await renderDossierDocx(model, {
     // Diagnostic only. This never alters the production exporter gate.
     allowUnacceptedModelIssues: true,

@@ -170,6 +170,21 @@ class SaveReopenEvidenceTests(unittest.TestCase):
             reopened = self.pdf(root / "after.pdf", "Cover", "Letter", "CV")
             self.assertTrue(parity.preview_roundtrip_result(source, saved, before, reopened)["pass"])
 
+    def test_writer_list_extraction_keeps_bullets_and_words_strict(self):
+        conventional = "Interests\n• Volleyball\n• Team sports"
+        native = "Interests\n\uf0b7Volleyball\n\uf0b7Team sports"
+        normalized = parity.normalize_pdf_text(conventional)
+        self.assertEqual(normalized, parity.normalize_pdf_text(native))
+        self.assertEqual(normalized, parity.normalize_pdf_text(native.replace("\uf0b7", "\uf0b7\n")))
+        for changed in (
+            "Interests\nVolleyball\n• Team sports",
+            "Interests\n• Volleyball\n• Teamsports",
+            "Interests\n• Team sports\n• Volleyball",
+            "Interests\n• Volleyball\n• Hockey",
+        ):
+            with self.subTest(changed=changed):
+                self.assertNotEqual(normalized, parity.normalize_pdf_text(changed))
+
     def test_counter_and_same_page_text_reject_independent_changes(self):
         with TemporaryDirectory() as work:
             root = Path(work)

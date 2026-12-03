@@ -172,8 +172,9 @@ alle drei Vorlagen gesperrt; der Browserlauf prüft diese Sperre und
 verwendet für die Diagnose dieselben gespeicherten Eingaben wie Web/PDF.
 
 Im festgelegten LibreOfficeKit 25.8.7.3, Build `580(Build:3)`, erzeugen
-die kurzen Web/PDF-Referenzen drei Seiten. Die jeweiligen vollständigen
-DOCX-Vorschauen erzeugen vier, davon zwei für den CV. Öffnen, Speichern
+die kurzen Web/PDF-Referenzen drei Seiten. Im Ausgangstest vor dem
+kompakten Galerieprofil erzeugten alle drei vollständigen DOCX-Vorschauen
+vier Seiten, davon zwei für den CV. Öffnen, Speichern
 und erneutes Öffnen behalten die vier Seiten, den sichtbaren Text sowie
 70 (Warm) beziehungsweise 81 (Neon und Verlauf) Inhaltsfeld-Tags bei.
 
@@ -186,9 +187,9 @@ strenge Seitenzahlprüfung unverändert. Diese Daten sind ein
 reproduzierbarer Befund für [#227](https://github.com/modebrecht/cv-cover-charm/issues/227),
 keine Exportfreigabe.
 
-Der vollständige Lauf bestätigt weiterhin 39 Vorlagen und 117 Web/PDF-
-Seitenpaare. Die Anzahl direkt vergleichbarer Writer-Seiten bleibt acht.
-Hinzu kommen zwölf gerenderte, separat dokumentierte Diagnose-Seiten.
+Der vollständige Ausgangslauf bestätigte 39 Vorlagen, 117 Web/PDF-
+Seitenpaare, acht direkt vergleichbare Writer-Seiten sowie zwölf
+separat dokumentierte Diagnose-Seiten.
 
 Für einen reproduzierbaren Save/Reopen-Nachweis kann demselben
 Galerie-Befehl `--verify-diagnostic-roundtrips` hinzugefügt werden.
@@ -199,3 +200,23 @@ Seitenzahl, sichtbarer Text pro Seite und sämtliche Inhaltsfeld-Tags
 Ein festgestellter Unterschied bleibt im Bericht sichtbar und setzt den
 Exit-Status auf Fehler. Die Prüfung bewertet weder Bildpixel noch
 Microsoft-Word-Kompatibilität.
+
+## Kompakter Galerie-CV für Neon und Verlauf
+
+Für Neon und Verlauf wählt allein die Galerie eine explizite kompakte
+CV-Komposition mit bestehenden editierbaren Lesezeilen, Kontaktspalten
+und der kompakten Fusszeile. Sie gilt nur bei durchgehend fliessenden,
+vollbreiten Standardrubriken auf Seite 1 und ohne freie Elemente oder
+eigene Kontaktüberschrift. Das normale Download-Gate und die bisherige
+manuell aufrufbare interne Vorschau bleiben unverändert.
+
+Im kurzen Browserfall wird der CV von Neon und Verlauf wieder auf einer
+statt auf zwei Seiten ausgegeben. Das vollständige Dossier hat damit
+drei statt vier Seiten. Titelblatt, Brief und die vom Nutzer eingegebenen
+CV-Texte bleiben unverändert. Die abgeleitete Standardrubrik «Kontakt»
+wird nicht doppelt ausgegeben. Der neue Export enthält 80 Feld-Tags, die
+nach erneutem Öffnen in beiden Writer-Builds zusammen mit dem
+sichtbaren Text erhalten. Der Textvergleich vereinheitlicht nur die
+Extraktion des Aufzählungszeichens am Zeilenanfang. Warm bleibt bei
+vier Seiten eine separat gekennzeichnete Diagnose. Die Seitenzahl-
+Übereinstimmung ist keine vollständige visuelle Abnahme oder Freigabe.

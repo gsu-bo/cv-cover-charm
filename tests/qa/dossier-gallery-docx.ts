@@ -160,7 +160,9 @@ export async function captureGalleryDocx(
         : "/src/lib/brief-docx-next-export.ts";
       const exporter = await import(path);
       const { blob, model } = await (family
-        ? exporter.createSavedCoverFamilyDocxNext()
+        ? exporter.createSavedCoverFamilyDocxNext(
+            expected === "neon" || expected === "verlauf" ? { cvProfile: "compact-gallery" } : {},
+          )
         : exporter.createSavedBriefDocxNext());
       if (model.templateId !== expected || model.issues.length)
         throw Error(`Unexpected ${expected} document model.`);

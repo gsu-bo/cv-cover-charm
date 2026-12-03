@@ -174,3 +174,36 @@ describe("full saved-family native DOCX QA model", () => {
     expect(() => buildFullCoverFamilyQaModel(snapshot)).toThrow("dieselbe geprüfte Vorlage");
   });
 });
+
+test("graphic gallery compacts only eligible CVs and keeps both other documents and authored text", () => {
+  const options = { cvProfile: "compact-gallery" } as const;
+  for (const family of ["neon", "verlauf"] as const) {
+    const source = graphicCandidateFixture(family);
+    const before = structuredClone(source);
+    const baseline = buildFullCoverFamilyQaModel(source);
+    const compact = buildFullCoverFamilyQaModel(source, options);
+    const cvText = (part: typeof compact.cv) =>
+      walkBlocks(part.blocks)
+        .flatMap((block) =>
+          block.kind === "paragraph" && block.id !== "cv.section.person.heading"
+            ? block.runs.map(({ fieldId, text }) => [fieldId, text])
+            : [],
+        )
+        .map((entry) => JSON.stringify(entry))
+        .sort();
+    expect(cvText(compact.cv)).toEqual(cvText(baseline.cv));
+    expect(compact.cover).toEqual(baseline.cover);
+    expect(compact.letter).toEqual(baseline.letter);
+    expect(compact.cv).not.toEqual(baseline.cv);
+    expect(source).toEqual(before);
+
+    source.cv.data.labels.kontakt = "Individuelle Überschrift";
+    expect(() => buildFullCoverFamilyQaModel(source, options)).toThrow("Standardrubriken");
+    delete source.cv.data.labels.kontakt;
+    source.cv.data.sectionLayouts = { schule: { page: 2 } };
+    expect(() => buildFullCoverFamilyQaModel(source, options)).toThrow("Standardrubriken");
+  }
+  expect(() => buildFullCoverFamilyQaModel(graphicCandidateFixture("freundlich"), options)).toThrow(
+    "Standardrubriken",
+  );
+});
