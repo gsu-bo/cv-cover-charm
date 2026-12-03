@@ -40,12 +40,25 @@ export const APP_BODY_CASES: { kind: SidebarFixture; side?: "left" | "right" }[]
 ];
 const directory = process.argv[2];
 const args = process.argv.slice(3);
-const directPictureOwnership = args.includes("--direct-picture-ownership");
-if (directPictureOwnership) args.splice(args.indexOf("--direct-picture-ownership"), 1);
+const variantArgs = args.filter((value) => value.startsWith("--direct-picture-variant="));
+const directPictureVariant = variantArgs[0]?.split("=")[1];
+assert(
+  variantArgs.length === 0 ||
+    (variantArgs.length === 1 &&
+      (directPictureVariant === "picture" ||
+        directPictureVariant === "rich-text" ||
+        directPictureVariant === "rich-text-tile")),
+  "Expected a single supported direct picture variant",
+);
+if (variantArgs.length) args.splice(args.indexOf(variantArgs[0]), 1);
+const directPictureOwnership =
+  args.includes("--direct-picture-ownership") || directPictureVariant !== undefined;
+if (args.includes("--direct-picture-ownership"))
+  args.splice(args.indexOf("--direct-picture-ownership"), 1);
 const cacheDirectory = args[0] === "--normalized-cache" ? args[1] : undefined;
 if (!directory || !(args.length === 0 || (cacheDirectory && args.length === 2)))
   throw Error(
-    "Usage: bun scripts/docx-next-sidebar-body-probe.ts DIRECTORY [--normalized-cache VERIFIED_BROWSER_FIXTURES] [--direct-picture-ownership]",
+    "Usage: bun scripts/docx-next-sidebar-body-probe.ts DIRECTORY [--normalized-cache VERIFIED_BROWSER_FIXTURES] [--direct-picture-ownership | --direct-picture-variant=picture|rich-text|rich-text-tile]",
   );
 await mkdir(directory, { recursive: true });
 const hash = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
@@ -126,6 +139,7 @@ try {
   const options: RenderOptions = {
     allowUnacceptedModelIssues: true,
     directPictureOwnership,
+    directPictureVariant,
     normalizeImage: async (source) => {
       const asset = normalized.get(source);
       assert(asset, "Unknown real image source");
@@ -258,6 +272,7 @@ try {
       sourceSha256: hash(bytes),
       sharedSnapshotExport: true,
       directPictureOwnership,
+      ...(directPictureVariant ? { directPictureVariant } : {}),
       sourceColumnRounding: table.columnRounding,
       bodyBoundaryKeepNext: table.bodyBoundaryKeepNext ?? true,
       bodyBoundaryLeadMm: table.bodyBoundaryLeadMm ?? 0,
