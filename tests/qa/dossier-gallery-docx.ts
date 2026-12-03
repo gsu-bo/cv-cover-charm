@@ -106,6 +106,59 @@ async function captureGalleryCvPreview(page: Page, directory: string, base: stri
   return { ...(await documentRecord(directory, file)), part: "cv" as const };
 }
 
+// These two existing native model candidates have no product or preview button.
+// Capture the ordinary editable model here from the same storage as Web/PDF,
+// rather than substituting the older standalone template stress fixtures.
+async function captureGalleryNativeDossier(
+  page: Page,
+  directory: string,
+  base: string,
+  template: string,
+) {
+  const bytes = await page.evaluate(async (expected) => {
+    const [project, documents, snapshot, builder, renderer] = await Promise.all([
+      import(String("/src/lib/dossier-project.ts")) as Promise<
+        typeof import("../../src/lib/dossier-project")
+      >,
+      import(String("/src/lib/dossier-pdf-document.ts")) as Promise<
+        typeof import("../../src/lib/dossier-pdf-document")
+      >,
+      import(String("/src/lib/docx-next/snapshot.ts")) as Promise<
+        typeof import("../../src/lib/docx-next/snapshot")
+      >,
+      import(String("/src/lib/docx-next/build-model.ts")) as Promise<
+        typeof import("../../src/lib/docx-next/build-model")
+      >,
+      import(String("/src/lib/docx-next/renderer.ts")) as Promise<
+        typeof import("../../src/lib/docx-next/renderer")
+      >,
+    ]);
+    const get = project.readStoredDossierPart;
+    const cover = documents.coverPdfDocumentFromSaved(get(project.COVER_STORAGE_KEY));
+    const letter = documents.letterPdfDocumentFromSaved(get(project.LETTER_STORAGE_KEY));
+    const cv = documents.cvPdfDocumentFromSaved(get(project.CV_STORAGE_KEY));
+    if (
+      cover?.template !== expected ||
+      letter?.design.template !== expected ||
+      cv?.design.template !== expected
+    )
+      throw Error("Missing or mismatched saved dossier for the native gallery candidate.");
+    const source = snapshot.captureDossierDocxNextSnapshot(cover, letter, cv);
+    const model = builder.buildDossierDocModel(source);
+    if (model.templateId !== expected || model.issues.length)
+      throw Error("Native gallery model reported unsupported settings.");
+    const blob = await renderer.renderDossierDocx(model, {
+      onDecorationFailure: (id) => {
+        throw Error(`Native gallery: could not paint ${id}.`);
+      },
+    });
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  }, template);
+  const file = `${base}--preview.docx`;
+  await writeFile(join(directory, file), Buffer.from(bytes));
+  return { ...(await documentRecord(directory, file)), pageCountDiagnostic: true as const };
+}
+
 async function documentRecord(directory: string, file: string) {
   const bytes = await readFile(join(directory, file));
   expect(bytes.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
@@ -148,6 +201,8 @@ export async function captureGalleryDocx(
   const regular = { status: "blocked", reason };
   if (hasGalleryCvPreview(template))
     return { regular, preview: await captureGalleryCvPreview(page, directory, base) };
+  if (template === "warm2" || template === "warm3")
+    return { regular, preview: await captureGalleryNativeDossier(page, directory, base, template) };
   const family = isCoverFamilyDocxQaTemplate(template);
   if (template !== "brief" && !family) return { regular, preview: { status: "not-configured" } };
 

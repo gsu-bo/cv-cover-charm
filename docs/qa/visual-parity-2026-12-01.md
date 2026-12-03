@@ -299,3 +299,19 @@ Speichern/Wiederöffnen. Die reguläre DOCX-Sperre wird mitgeprüft.
 CV_QA_LO_KIT=/path/to/runtime/lo-kit \
   npx playwright test --config tests/qa/playwright.warm-docx-roundtrip.config.ts
 ```
+
+## Warm 2 und Warm 3: native Vergleichsquellen erfasst
+
+Die Galerie nimmt die bereits vorhandenen nativen Modelle von Warm 2
+und Warm 3 erstmals aus denselben gespeicherten Eingaben wie Web/PDF
+auf. Sie prüft weiter, dass beide regulären DOCX-Downloads gesperrt
+sind. Exportiert wird nur in das Galerie-Artefakt, nicht über ein
+neues Bedienelement.
+
+Beide kurzen Testfälle haben im App-PDF drei Seiten, in Writer
+dagegen fünf: Das Titelblatt und der CV laufen je auf eine zweite
+Seite. Beide Writer-Builds behalten beim Speichern und Wiederöffnen
+alle fünf Seiten, denselben sichtbaren Text, alle 83 Kennungen im
+Hauptdokument und alle vier Kopfzeilenkennungen. Die Galerie zeigt
+die Seiten deshalb als Umbruchdiagnose statt als 1:1-Vergleich.
+Es ist keine Freigabe der Vorlagen.
