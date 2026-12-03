@@ -6,7 +6,10 @@ on:
     paths:
       - "src/**"
       - "tests/qa/cv-layout-fixture-matrix.qa.ts"
+      - "tests/qa/cv-layout-orthogonality.qa.ts"
+      - "tests/qa/docx-writer.ts"
       - "tests/qa/playwright.cv-layout-fixture-matrix.config.ts"
+      - "tests/qa/playwright.cv-layout-orthogonality.config.ts"
       - "tests/qa/playwright.pagination.config.ts"
       - "tests/qa/pagination-*.ts"
       - "tests/e2e/support/**"
@@ -20,6 +23,8 @@ on:
     paths:
       - "src/**"
       - "tests/qa/cv-layout-fixture-matrix.qa.ts"
+      - "tests/qa/cv-layout-orthogonality.qa.ts"
+      - "tests/qa/docx-writer.ts"
       - "tests/qa/playwright*.config.ts"
       - "tests/qa/pagination-*.ts"
       - "tests/e2e/support/**"
@@ -61,8 +66,8 @@ jobs:
       - name: Check QA types, formatting and lint
         run: |
           npx tsc --noEmit -p tests/qa/tsconfig.json
-          npx prettier --check tests/qa/cv-layout-fixture-matrix.qa.ts tests/qa/playwright.cv-layout-fixture-matrix.config.ts .github/workflows/cv-layout-fixture-matrix.yml
-          npx eslint tests/qa/cv-layout-fixture-matrix.qa.ts tests/qa/playwright.cv-layout-fixture-matrix.config.ts
+          npx prettier --check tests/qa/cv-layout-fixture-matrix.qa.ts tests/qa/playwright.cv-layout-fixture-matrix.config.ts tests/qa/cv-layout-orthogonality.qa.ts tests/qa/playwright.cv-layout-orthogonality.config.ts .github/workflows/cv-layout-fixture-matrix.yml
+          npx eslint tests/qa/cv-layout-fixture-matrix.qa.ts tests/qa/playwright.cv-layout-fixture-matrix.config.ts tests/qa/cv-layout-orthogonality.qa.ts tests/qa/playwright.cv-layout-orthogonality.config.ts
       - name: Download all 16 CVs through the normal editor
         run: npx playwright test --config tests/qa/playwright.cv-layout-fixture-matrix.config.ts
       - name: Require complete coverage and visual photo preservation
@@ -71,6 +76,8 @@ jobs:
           .cv-layout-venv/bin/pip install pillow==11.3.0 pymupdf==1.26.4
           .cv-layout-venv/bin/python scripts/cv_layout_fixture_matrix_report.py
           cat artifacts/cv-layout-fixture-matrix/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify separate template and layout choices and native export boundaries
+        run: npx playwright test --config tests/qa/playwright.cv-layout-orthogonality.config.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -78,4 +85,6 @@ jobs:
           path: |
             artifacts/cv-layout-fixture-matrix
             test-results/cv-layout-fixture-matrix
+            artifacts/cv-layout-orthogonality
+            test-results/cv-layout-orthogonality
           retention-days: 14
