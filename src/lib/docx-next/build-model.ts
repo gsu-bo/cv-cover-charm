@@ -99,7 +99,7 @@ export type BuildModelOptions = {
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
   /** Compact native spacing in explicitly selected QA reading previews only. */
-  cvReadingRhythm?: "brief-preview" | "graphic-gallery" | "warm-gallery";
+  cvReadingRhythm?: "brief-preview" | "graphic-gallery" | "grouped-gallery-contact";
   /** Use the Web reserve for an empty painted footer in the explicit CV reading trial. */
   cvFooterComposition?: "painted-compact";
   /** Explicit one-template Word trial; no default serialization change. */
@@ -310,18 +310,15 @@ export function buildDossierDocModel(
           : cover.template,
     ),
   );
-  const warmGalleryCv = options.cvReadingRhythm === "warm-gallery";
+  const groupedGalleryCv = options.cvReadingRhythm === "grouped-gallery-contact";
   const compactReadingFlow =
-    warmGalleryCv ||
+    groupedGalleryCv ||
     options.cvReadingRhythm === "brief-preview" ||
     options.cvReadingRhythm === "graphic-gallery";
   if (options.cvReadingRhythm !== undefined) {
     const supported =
       (options.cvReadingRhythm === "brief-preview" && template.id === "brief") ||
-      (options.cvReadingRhythm === "graphic-gallery" &&
-        options.coverComposition === "graphic-family-qa") ||
-      (warmGalleryCv &&
-        template.id === "freundlich" &&
+      ((options.cvReadingRhythm === "graphic-gallery" || groupedGalleryCv) &&
         options.coverComposition === "graphic-family-qa");
     if (!supported || !readingRows || !includeCv)
       throw Error("DOCX Next compact spacing requires the corresponding reading preview");
@@ -455,7 +452,7 @@ export function buildDossierDocModel(
     align: "left",
     beforeMm: 0,
     afterMm: 1.5,
-    lineHeight: warmGalleryCv && id.startsWith("cv.entry.") ? 1 : 1.2,
+    lineHeight: groupedGalleryCv && id.startsWith("cv.entry.") ? 1 : 1.2,
     keepNext: false,
     keepLines: false,
     ...layout,
@@ -1093,7 +1090,7 @@ export function buildDossierDocModel(
             // a native table in Writer. Reserve the left portrait rail in the
             // compact gallery explicitly, using its authored width and frame.
             const galleryPhoto =
-              warmGalleryCv || options.cvReadingRhythm === "graphic-gallery"
+              groupedGalleryCv || options.cvReadingRhythm === "graphic-gallery"
                 ? cvPart.blocks.find(
                     (block) => block.kind === "image" && block.id === "cv.person.photo",
                   )
@@ -1472,8 +1469,8 @@ export function buildDossierDocModel(
         !content.footerText?.trim();
       const bandPolicy = template.chrome.band;
       const authoredChrome = chromeState.sync ? chromeState.shared : chromeState[scope];
-      const warmContactLook =
-        warmGalleryCv &&
+      const groupedContactLook =
+        groupedGalleryCv &&
         scope === "cv" &&
         options.headerTextLayout === "stacked" &&
         !content.headerTitle?.trim() &&
@@ -1623,7 +1620,7 @@ export function buildDossierDocModel(
             inlineContact(`${scope}.header${suffix}.contact`, contactFields, typography, separator),
           ];
         }
-        if (warmContactLook) {
+        if (groupedContactLook) {
           const byKey = new Map(rows.map(([key], index) => [key, contactFields[index]]));
           const groups = [["name"], ["address", "place"], ["phone", "email"]];
           return [
@@ -1848,7 +1845,7 @@ export function buildDossierDocModel(
           headerHeight,
           explicitHeaderSurface,
           scope === "cv" ? cv.design.bgOpacity : 1,
-          warmContactLook && firstMode === "contact" && !explicitHeaderSurface
+          groupedContactLook && firstMode === "contact" && !explicitHeaderSurface
             ? {
                 first: dossierHeaderVisualHeightMmForOptions(options),
                 continuation: dossierHeaderVisualHeightMmForOptions(options, 1),

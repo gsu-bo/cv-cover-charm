@@ -75,7 +75,7 @@ export function buildFullCoverFamilyQaModel(
     ...(compact
       ? ({
           cvContentComposition: "reading-rows",
-          cvReadingRhythm: family === "freundlich" ? "warm-gallery" : "graphic-gallery",
+          cvReadingRhythm: family === "freundlich" ? "grouped-gallery-contact" : "graphic-gallery",
           cvFooterComposition: "painted-compact",
           cvContactComposition: "compact-grid",
         } as const)
