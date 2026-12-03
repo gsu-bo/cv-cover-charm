@@ -163,3 +163,29 @@ python scripts/dossier_visual_parity.py --batch-dir /path/to/gallery \
 Das Protokoll erfasst Schnittstelle, Version und Build. Jeder Kit-Aufruf
 lädt ein eigenes temporäres Profil. Fehlt eine neue Ausgabe, bricht das
 Skript ab, statt ein altes PDF zu übernehmen.
+
+## Drei weitere interne DOCX-Vorschauen: Seitenumbruch sichtbar machen
+
+Die Galerie erfasst jetzt auch die bestehenden Diagnoseexporte für
+**Warm**, **Neon** und **Verlauf**. Der normale DOCX-Download bleibt für
+alle drei Vorlagen gesperrt; der Browserlauf prüft diese Sperre und
+verwendet für die Diagnose dieselben gespeicherten Eingaben wie Web/PDF.
+
+Im festgelegten LibreOfficeKit 25.8.7.3, Build `580(Build:3)`, erzeugen
+die kurzen Web/PDF-Referenzen drei Seiten. Die jeweiligen vollständigen
+DOCX-Vorschauen erzeugen vier, davon zwei für den CV. Öffnen, Speichern
+und erneutes Öffnen behalten die vier Seiten, den sichtbaren Text sowie
+70 (Warm) beziehungsweise 81 (Neon und Verlauf) Inhaltsfeld-Tags bei.
+
+Der Vergleich kennzeichnet diagnostische Zusatzseiten explizit. Er
+lässt alle vier Writer-Seiten im Galerie-Artefakt unter
+`pagination-diagnostics/` und berechnet für
+diese Dossiers keine irreführenden 1:1-SSIM-Werte. Für reguläre
+Exporte, CV-Einzelvorschauen und fehlende erwartete Seiten bleibt die
+strenge Seitenzahlprüfung unverändert. Diese Daten sind ein
+reproduzierbarer Befund für [#227](https://github.com/modebrecht/cv-cover-charm/issues/227),
+keine Exportfreigabe.
+
+Der vollständige Lauf bestätigt weiterhin 39 Vorlagen und 117 Web/PDF-
+Seitenpaare. Die Anzahl direkt vergleichbarer Writer-Seiten bleibt acht.
+Hinzu kommen zwölf gerenderte, separat dokumentierte Diagnose-Seiten.

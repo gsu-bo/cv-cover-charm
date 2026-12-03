@@ -24,7 +24,7 @@ from tempfile import TemporaryDirectory
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean
-from typing import Iterable
+from typing import Iterable, TypedDict
 from zipfile import ZipFile
 
 import fitz
@@ -117,7 +117,7 @@ def read_gallery_cases(directories: list[Path], sha: str) -> list[TemplateCase]:
             for kind, empty_status in (("regular", "blocked"), ("preview", "not-configured")):
                 row = docx[kind]
                 if row["status"] == empty_status:
-                    if "file" in row or "part" in row or (kind == "regular" and not row.get("reason", "").strip()):
+                    if "file" in row or "part" in row or "pageCountDiagnostic" in row or (kind == "regular" and not row.get("reason", "").strip()):
                         raise RuntimeError(f"Invalid {kind} status for {base}")
                     continue
                 file = f"{base}--{kind}.docx"
@@ -125,6 +125,10 @@ def read_gallery_cases(directories: list[Path], sha: str) -> list[TemplateCase]:
                     raise RuntimeError(f"Unexpected {kind} record for {base}")
                 if "part" in row and (kind != "preview" or row["part"] != "cv"):
                     raise RuntimeError(f"Unexpected {kind} DOCX scope for {base}")
+                if "pageCountDiagnostic" in row and (
+                    kind != "preview" or row["pageCountDiagnostic"] is not True or "part" in row
+                ):
+                    raise RuntimeError(f"Unexpected {kind} pagination diagnostic for {base}")
                 document = directory / file
                 if hashlib.sha256(document.read_bytes()).hexdigest() != row["sha256"]:
                     raise RuntimeError(f"DOCX digest mismatch for {file}")
@@ -194,6 +198,37 @@ def rasterize_pdf(
         return result
     finally:
         document.close()
+
+class DocxPaginationDiagnostic(TypedDict):
+    expected_pages: int
+    actual_pages: int
+    raster_names: list[str]
+
+
+def rasterize_case_docx(
+    case: TemplateCase, pdf: Path, out_dir: Path, diagnostic_dir: Path,
+) -> tuple[dict[str, Path], DocxPaginationDiagnostic | None]:
+    with fitz.open(pdf) as document:
+        actual = document.page_count
+    expected = len(case.docx_pages)
+    diagnostic = (
+        case.docx_kind == "preview"
+        and case.docx_pages == PAGE_KINDS
+        and case.docx["preview"].get("pageCountDiagnostic") is True
+    )
+    if diagnostic and actual > expected:
+        # An additional Writer page invalidates index-based alignment. Keep all
+        # visible native output as evidence without calling any page a match.
+        labels = tuple(f"page-{number:02d}" for number in range(1, actual + 1))
+        raw = rasterize_pdf(pdf, diagnostic_dir, case.base, labels)
+        return {}, {
+            "expected_pages": expected,
+            "actual_pages": actual,
+            "raster_names": [path.name for path in raw.values()],
+        }
+    # Regular, CV-only, non-diagnostic, and missing-page cases remain strict.
+    return rasterize_pdf(pdf, out_dir, case.base, case.docx_pages), None
+
 
 def convert_all_docx_to_pdf(
     cases: list[TemplateCase], out_dir: Path, libreofficekit: Path | None = None,
@@ -453,6 +488,7 @@ def main() -> int:
     docx_pdf_dir = args.out_dir / "docx-pdf"
 
     rows: list[dict[str, object]] = []
+    pagination_diagnostics: dict[str, DocxPaginationDiagnostic] = {}
     image_lookup: dict[tuple[str, str, str], Path] = {}
 
     docx_pdfs = convert_all_docx_to_pdf(cases, docx_pdf_dir, args.libreofficekit)
@@ -461,11 +497,13 @@ def main() -> int:
     for index, case in enumerate(cases, start=1):
         print(f"[{index:02d}/39] {case.base} {case.label}", flush=True)
         pdf_pages = rasterize_pdf(case.directory / f"{case.base}.pdf", pdf_png_dir, case.base)
-        docx_pages = (
-            rasterize_pdf(docx_pdfs[case.base], docx_png_dir, case.base, case.docx_pages)
-            if case.base in docx_pdfs
-            else {}
-        )
+        docx_pages: dict[str, Path] = {}
+        if case.base in docx_pdfs:
+            docx_pages, diagnostic = rasterize_case_docx(
+                case, docx_pdfs[case.base], docx_png_dir, args.out_dir / "pagination-diagnostics",
+            )
+            if diagnostic:
+                pagination_diagnostics[case.base] = diagnostic
 
         template_images: dict[str, dict[str, Path]] = {"web": {}, "pdf": pdf_pages}
         if docx_pages:
@@ -528,12 +566,15 @@ def main() -> int:
         "cv_only_previews": sum(case.docx_pages == ("cv",) for case in cases),
         "web_pdf_pairs": len(rows),
         "pages_with_docx": sum(row["docx_source"] != "unavailable" for row in rows),
+        "docx_pagination_diagnostics": len(pagination_diagnostics),
+        "docx_diagnostic_pages": sum(record["actual_pages"] for record in pagination_diagnostics.values()),
     }
     report = {
         "source_sha": args.sha,
         "docx_coverage": "complete" if counts["pages_with_docx"] == len(rows) else "partial",
         "counts": counts,
         "renderer_versions": versions,
+        "docx_pagination_diagnostics": pagination_diagnostics,
         "templates": [
             {
                 "base": case.base, "template": case.template, "label": case.label,
@@ -557,6 +598,8 @@ def main() -> int:
         f"- Internal DOCX previews: **{counts['preview_docx_exports']} exported**, "
         f"{counts['cv_only_previews']} CV-only.",
         f"- DOCX comparisons in LibreOffice: **{counts['pages_with_docx']} pages**.",
+        f"- Extra-page diagnostics: **{counts['docx_pagination_diagnostics']} previews**, "
+        f"{counts['docx_diagnostic_pages']} rendered pages without one-to-one scores in `pagination-diagnostics/`.",
         "",
         "Each comparison uses the same saved input within a template. Modern and Brief use Sans.",
         "Blank scores indicate unavailable outputs. SSIM describes raster similarity.",
@@ -587,6 +630,9 @@ def main() -> int:
         preview = case.docx["preview"]["status"]
         if case.docx_pages == ("cv",):
             preview += " (CV only)"
+        if case.base in pagination_diagnostics:
+            change = pagination_diagnostics[case.base]
+            preview += f" (pagination: {change['expected_pages']} → {change['actual_pages']} pages)"
         summary_lines.append(
             f"| {case.base} — {case.label} | {case.docx['regular']['status']} | "
             f"{preview} | {scores} |"

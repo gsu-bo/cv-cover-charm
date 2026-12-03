@@ -1,4 +1,5 @@
 """Regression checks for explicit Writer runtime selection."""
+import fitz
 import json
 from pathlib import Path
 import subprocess
@@ -69,6 +70,75 @@ class WriterRuntimeTests(unittest.TestCase):
         with patch.object(parity, "run", return_value=subprocess.CompletedProcess([], 0, "version", "")):
             with self.assertRaisesRegex(RuntimeError, "Unrecognised LibreOfficeKit"):
                 parity.renderer_versions(Path("/fixture/lo-kit"))
+
+
+class PaginationDiagnosticTests(unittest.TestCase):
+    def make_pdf(self, root, num_pages):
+        path = root / "input.pdf"
+        with fitz.open() as document:
+            for index in range(num_pages):
+                page = document.new_page()
+                page.insert_text((30, 50), f"Page {index + 1}")
+            document.save(path)
+        return path
+
+    def case(self, root, kind="preview", opt_in=False, cv_only=False):
+        return parity.TemplateCase(
+            "15-Neon", "neon", "Neon", root, "",
+            {kind: {"status": "exported", "file": "output.docx",
+                    **({"pageCountDiagnostic": True} if opt_in else {}),
+                    **({"part": "cv"} if cv_only else {})}},
+        )
+
+    def test_additional_preview_page_retains_all_rasters_without_scoring(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            pdf = self.make_pdf(root, 4)
+            aligned, observation = parity.rasterize_case_docx(
+                self.case(root, opt_in=True), pdf, root / "out", root / "pagination-diagnostics",
+            )
+            self.assertEqual(aligned, {})
+            self.assertEqual(observation["expected_pages"], 3)
+            self.assertEqual(observation["actual_pages"], 4)
+            self.assertEqual(len(observation["raster_names"]), 4)
+            self.assertTrue(all(
+                (root / "pagination-diagnostics" / name).is_file()
+                for name in observation["raster_names"]
+            ))
+            self.assertFalse((root / "out").exists())
+
+    def test_matching_preview_is_scored_and_no_observation_is_added(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            aligned, observation = parity.rasterize_case_docx(
+                self.case(root, opt_in=True), self.make_pdf(root, 3), root / "out", root / "pagination-diagnostics",
+            )
+            self.assertEqual(tuple(aligned), parity.PAGE_KINDS)
+            self.assertIsNone(observation)
+
+    def test_missing_pages_and_normal_exports_keep_the_strict_gate(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            incomplete = self.make_pdf(root, 2)
+            for kind, opt_in in (("preview", False), ("preview", True), ("regular", True)):
+                with self.subTest(kind=kind, opt_in=opt_in), self.assertRaisesRegex(
+                    RuntimeError, "expected 3 PDF pages, found 2",
+                ):
+                    parity.rasterize_case_docx(
+                        self.case(root, kind=kind, opt_in=opt_in), incomplete, root / "out", root / "pagination-diagnostics",
+                    )
+            extra = self.make_pdf(root, 4)
+            for kind, opt_in in (("preview", False), ("regular", True)):
+                with self.subTest(kind=kind, opt_in=opt_in), self.assertRaisesRegex(
+                    RuntimeError, "expected 3 PDF pages, found 4",
+                ):
+                    parity.rasterize_case_docx(
+                        self.case(root, kind=kind, opt_in=opt_in), extra, root / "out", root / "pagination-diagnostics",
+                    )
+            with self.assertRaisesRegex(RuntimeError, "expected 1 PDF pages, found 4"):
+                parity.rasterize_case_docx(
+                    self.case(root, opt_in=True, cv_only=True), extra, root / "out", root / "pagination-diagnostics",
+                )
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CV_INFO_POSITION_STORAGE_KEY } from "../../src/components/cv/layout";
+import { isCoverFamilyDocxQaTemplate } from "../../src/lib/docx-next/cover-family-visibility";
 import { BASE_URL, type CanonicalDossier } from "../e2e/support/dossier-gallery-shared";
 import { expectUnreviewedDocxBlocked } from "../e2e/support/native-docx-fixture";
 
@@ -147,18 +148,33 @@ export async function captureGalleryDocx(
   const regular = { status: "blocked", reason };
   if (hasGalleryCvPreview(template))
     return { regular, preview: await captureGalleryCvPreview(page, directory, base) };
-  if (template !== "brief") return { regular, preview: { status: "not-configured" } };
+  const family = isCoverFamilyDocxQaTemplate(template);
+  if (template !== "brief" && !family) return { regular, preview: { status: "not-configured" } };
 
-  await page.goto(`${BASE_URL}/?docx-next-brief-qa=1`, { waitUntil: "networkidle" });
-  const bytes = await page.evaluate(async () => {
-    const path = "/src/lib/brief-docx-next-export.ts";
-    const { createSavedBriefDocxNext } = await import(path);
-    const { blob, model } = await createSavedBriefDocxNext();
-    if (model.templateId !== "brief" || model.issues.length)
-      throw Error("Unexpected Brief document model.");
-    return Array.from(new Uint8Array(await blob.arrayBuffer()));
-  });
+  const flag = family ? "docx-next-cover-family-qa" : "docx-next-brief-qa";
+  await page.goto(`${BASE_URL}/?${flag}=1`, { waitUntil: "networkidle" });
+  const bytes = await page.evaluate(
+    async ({ expected, family }) => {
+      const path = family
+        ? "/src/lib/cover-family-docx-next-export.ts"
+        : "/src/lib/brief-docx-next-export.ts";
+      const exporter = await import(path);
+      const { blob, model } = await (family
+        ? exporter.createSavedCoverFamilyDocxNext()
+        : exporter.createSavedBriefDocxNext());
+      if (model.templateId !== expected || model.issues.length)
+        throw Error(`Unexpected ${expected} document model.`);
+      return Array.from(new Uint8Array(await blob.arrayBuffer()));
+    },
+    { expected: template, family },
+  );
   const file = `${base}--preview.docx`;
   await writeFile(join(directory, file), Buffer.from(bytes));
-  return { regular, preview: await documentRecord(directory, file) };
+  return {
+    regular,
+    preview: {
+      ...(await documentRecord(directory, file)),
+      ...(family ? { pageCountDiagnostic: true as const } : {}),
+    },
+  };
 }
