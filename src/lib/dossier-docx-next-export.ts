@@ -62,7 +62,12 @@ export function buildAppDocxNextModel(
   const model = buildDossierDocModel(source, {
     ...(part ? { exportPart: part } : {}),
     coverComposition: "authored-frames",
-    ...(includeCover ? { coverTextMetrics: measured.cover, coverBadgePlacement: "body" } : {}),
+    ...(includeCover
+      ? {
+          coverTextMetrics: measured.cover,
+          ...(source.cover.template === "modern" ? { coverBadgePlacement: "body" as const } : {}),
+        }
+      : {}),
     ...(sidebarCv
       ? {
           cvSidebarComposition: "shared-body-stories",
@@ -188,7 +193,7 @@ export async function createSavedDossierDocxNext(
     const cover = includeCover
       ? captureCoverTextMetrics(blocks, source.cover.fontScale, fonts.profile)
       : undefined;
-    if (cover) captureCoverBadgeAdvances(blocks, "modern", source.cover.colors, cover);
+    if (cover) captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
     for (const block of (cover ? visible : []).filter(
       (b) => b.kind === "text" && b.lines.some((l) => lineText(l).trim()),
     )) {
@@ -241,7 +246,7 @@ export async function createSavedDossierDocxNext(
         : sidebarCv
           ? { cvPhotoCropFallback: true }
           : {}),
-      ...(includeCover ? { modernCoverPhotoCropFallback: true } : {}),
+      ...(includeCover ? { appCoverPhotoCropFallback: true } : {}),
       ...(sidebarCv ? { sidebarFreePhotoMarginAnchor: true } : {}),
       onDecorationFailure: () => {
         throw new DocxDownloadError(

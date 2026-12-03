@@ -112,7 +112,9 @@ export function assertAppDocxNextSource(
 ): void {
   const includes = (id: DocumentPart["id"]) => !part || part === id;
   if (
-    (includes("cover") && source.cover.template !== "modern") ||
+    (includes("cover") &&
+      source.cover.template !== "modern" &&
+      !(part === "cover" && source.cover.template === "brief")) ||
     (includes("letter") && source.letter.design.template !== "modern") ||
     (includes("cv") &&
       (source.cv.design.template !== "modern" ||
@@ -120,7 +122,7 @@ export function assertAppDocxNextSource(
   )
     throw new DocxDownloadError(
       part === "cover"
-        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlage «Modern»."
+        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern» und «Brief»."
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlage «Modern»."
           : part === "cv"

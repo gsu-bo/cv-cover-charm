@@ -83,8 +83,8 @@ export type RenderOptions = {
   directPictureVariant?: "picture" | "rich-text" | "rich-text-tile";
   /** Keep rounded CV crops available in editors that rewrite cropped photos as shape fills. */
   cvPhotoCropFallback?: true | "brief-preview" | "modern-classic";
-  /** Same compatibility fallback for the regular Modern cover's page-anchored portrait. */
-  modernCoverPhotoCropFallback?: true;
+  /** Same compatibility fallback for the supported cover's page-anchored portrait. */
+  appCoverPhotoCropFallback?: true;
   /** Anchor authored free Sidebar pictures relative to the opening section's margins. */
   sidebarFreePhotoMarginAnchor?: true;
   rasterizeDecoration?: DecorationRasterizer;
@@ -105,8 +105,12 @@ export async function renderDossierDocx(
     (model.templateId !== "modern" || model.cv.layout.mode !== "classic")
   )
     throw Error("DOCX Next: Classic crop fallback requires the Modern classic CV.");
-  if (options.modernCoverPhotoCropFallback && model.templateId !== "modern")
-    throw Error("DOCX Next: Cover crop fallback requires the Modern cover.");
+  if (
+    options.appCoverPhotoCropFallback &&
+    model.templateId !== "modern" &&
+    !(model.templateId === "brief" && model.exportPart === "cover")
+  )
+    throw Error("DOCX Next: Cover crop fallback requires a supported cover profile.");
   if (options.sidebarFreePhotoMarginAnchor && model.cv.layout.mode !== "sidebar")
     throw Error("DOCX Next: Free Sidebar photo anchor requires a Sidebar CV.");
   if (options.directPictureOwnership && !options.allowUnacceptedModelIssues)
@@ -450,7 +454,7 @@ export async function renderDossierDocx(
         ((options.cvPhotoCropFallback === true && value.nativeOwner === "page-picture") ||
           (options.cvPhotoCropFallback === "modern-classic" && value.nativeOwner === undefined) ||
           (options.cvPhotoCropFallback === "brief-preview" && ordinaryPagePhoto))) ||
-      (value.id === "cover.photo" && options.modernCoverPhotoCropFallback && ordinaryPagePhoto);
+      (value.id === "cover.photo" && options.appCoverPhotoCropFallback && ordinaryPagePhoto);
     return pictureRun(
       value,
       media.rid,
