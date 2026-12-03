@@ -188,13 +188,23 @@ export function assertAppDocxNextSource(
           options.headerGradientColor ||
           options.footerGradientColor ||
           options.headerContentOffsetYMm ||
-          options.letterRecipientOffsetYMm ||
-          (options.headerContinuationMode !== undefined &&
-            options.headerContinuationMode !== "compact")),
+          options.letterRecipientOffsetYMm),
     )
   )
     throw new DocxDownloadError(
       "Der Word-Download unterstützt kompakte Kopf- und Fussstreifen mit Vollfarben, ohne zusätzliche Kopf-/Fusszeilentexte und ohne verschobene Absender-/Empfängerblöcke.",
+    );
+  if (
+    (part ? [chrome[part]] : [chrome.letter, chrome.cv]).some(
+      ({ options }) =>
+        options.headerMode === "compact" &&
+        options.headerDifferentFirstPage !== false &&
+        options.headerContinuationMode !== undefined &&
+        options.headerContinuationMode !== "compact",
+    )
+  )
+    throw new DocxDownloadError(
+      "Bei kompaktem Header bitte «Header ab Seite 2» auf «Header kompakt» stellen oder «Erste Seite anders» ausschalten. Alternativ kannst du das PDF herunterladen.",
     );
   if (includes("cv") && source.cv.design.useElements && hasExplicitSecondCvPage(source.cv))
     throw new DocxDownloadError(CV_EXPLICIT_SECOND_PAGE_ERROR);

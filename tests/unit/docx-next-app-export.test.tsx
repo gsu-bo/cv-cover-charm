@@ -222,7 +222,7 @@ for (const part of [undefined, "letter", "cv"] as const)
     expect(source).toEqual(before);
   });
 
-test("compact chrome keeps custom text, gradients and changing continuation headers blocked", () => {
+test("compact chrome keeps custom text, gradients and offsets blocked", () => {
   for (const change of [
     (source: DossierAppSnapshot) => {
       source.letter.design.chromeContent = { headerTextEnabled: true, headerText: "Extra header" };
@@ -232,9 +232,6 @@ test("compact chrome keeps custom text, gradients and changing continuation head
     },
     (source: DossierAppSnapshot) => {
       source.settings.chrome!.shared.footerGradientColor = "#223344";
-    },
-    (source: DossierAppSnapshot) => {
-      source.settings.chrome!.shared.headerContinuationMode = "contact";
     },
     (source: DossierAppSnapshot) => {
       source.settings.chrome!.shared.headerContentOffsetYMm = 2;
@@ -247,6 +244,22 @@ test("compact chrome keeps custom text, gradients and changing continuation head
     source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
     change(source);
     expect(() => assertAppDocxNextSource(source)).toThrow(/kompakte Kopf- und Fussstreifen/);
+  }
+});
+
+test("compact chrome respects whether the remembered continuation mode is active", () => {
+  for (const mode of ["none", "contact"] as const) {
+    const { source } = setup();
+    const chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+    source.settings.chrome = chrome;
+    chrome.shared.headerContinuationMode = mode;
+    const before = structuredClone(source);
+    for (const part of [undefined, "letter", "cv"] as const)
+      expect(() => assertAppDocxNextSource(source, part)).not.toThrow();
+    expect(source).toEqual(before);
+    chrome.shared.headerDifferentFirstPage = true;
+    for (const part of [undefined, "letter", "cv"] as const)
+      expect(() => assertAppDocxNextSource(source, part)).toThrow(/Header ab Seite 2/);
   }
 });
 
