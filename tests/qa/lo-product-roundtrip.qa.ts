@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { importNativeDossier, waitForNativeEditorSaved } from "../e2e/support/native-docx-fixture";
+import { readZipEntries } from "../../src/lib/docx-next/zip";
 import { runtimeProvenance } from "./pagination-browser";
 
 const out = "artifacts/lo-product-roundtrip";
@@ -105,6 +106,15 @@ for (const name of cases) {
       ),
     ).toEqual(before);
     const bytes = await readFile(join(out, `${name}.docx`));
+    if (name === "dossier") {
+      const document = readZipEntries(bytes).find((entry) => entry.name === "word/document.xml");
+      const xml = new TextDecoder().decode(document?.bytes);
+      const photo = xml
+        .match(/<wp:anchor\b[^>]*>[\s\S]*?<\/wp:anchor>/g)
+        ?.find((anchor) => anchor.includes('name="cover.photo"'));
+      expect(photo).toContain("<a:tile ");
+      expect(photo).toContain('<mc:Choice Requires="a14">');
+    }
     await writeFile(
       join(out, `${name}.json`),
       JSON.stringify(

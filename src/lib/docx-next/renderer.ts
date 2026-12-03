@@ -83,6 +83,8 @@ export type RenderOptions = {
   directPictureVariant?: "picture" | "rich-text" | "rich-text-tile";
   /** Keep rounded CV crops available in editors that rewrite cropped photos as shape fills. */
   cvPhotoCropFallback?: true | "brief-preview" | "modern-classic";
+  /** Same compatibility fallback for the regular Modern cover's page-anchored portrait. */
+  modernCoverPhotoCropFallback?: true;
   rasterizeDecoration?: DecorationRasterizer;
   onDecorationFailure?: (id: string, error: unknown) => void;
 };
@@ -101,6 +103,8 @@ export async function renderDossierDocx(
     (model.templateId !== "modern" || model.cv.layout.mode !== "classic")
   )
     throw Error("DOCX Next: Classic crop fallback requires the Modern classic CV.");
+  if (options.modernCoverPhotoCropFallback && model.templateId !== "modern")
+    throw Error("DOCX Next: Cover crop fallback requires the Modern cover.");
   if (options.directPictureOwnership && !options.allowUnacceptedModelIssues)
     throw new Error("DOCX Next direct picture ownership is unaccepted; diagnostic opt-in required");
   if (options.directPictureVariant !== undefined && !options.directPictureOwnership)
@@ -416,6 +420,16 @@ export async function renderDossierDocx(
   }
   function imageRun(value: ImageBlock, widthMm: number, page: DocumentPart["page"]): string {
     const media = sources.get(value.source)!;
+    const ordinaryPagePhoto =
+      value.nativeOwner === undefined &&
+      value.placement === "free" &&
+      value.coordinateOrigin === "page";
+    const useCropFallback =
+      (value.id === "cv.person.photo" &&
+        ((options.cvPhotoCropFallback === true && value.nativeOwner === "page-picture") ||
+          (options.cvPhotoCropFallback === "modern-classic" && value.nativeOwner === undefined) ||
+          (options.cvPhotoCropFallback === "brief-preview" && ordinaryPagePhoto))) ||
+      (value.id === "cover.photo" && options.modernCoverPhotoCropFallback && ordinaryPagePhoto);
     return pictureRun(
       value,
       media.rid,
@@ -427,15 +441,7 @@ export async function renderDossierDocx(
       false,
       value.wrapMode === "none",
       false,
-      value.id === "cv.person.photo" &&
-        ((options.cvPhotoCropFallback === true && value.nativeOwner === "page-picture") ||
-          (options.cvPhotoCropFallback === "modern-classic" && value.nativeOwner === undefined) ||
-          (options.cvPhotoCropFallback === "brief-preview" &&
-            value.nativeOwner === undefined &&
-            value.placement === "free" &&
-            value.coordinateOrigin === "page"))
-        ? { mode: "crop-fallback", source: media.asset }
-        : undefined,
+      useCropFallback ? { mode: "crop-fallback", source: media.asset } : undefined,
     );
   }
   function ownedImageRun(value: ImageBlock, widthMm: number, page: DocumentPart["page"]): string {

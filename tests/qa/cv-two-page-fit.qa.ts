@@ -448,6 +448,11 @@ for (const { label, mirrored, width, long } of [
     expect(pages).toHaveLength(2);
     expect(pages[0]).toContain('w:val="cv.sidebar"');
     expect(pages[0]).toContain('name="cv.person.photo"');
+    const portrait = pages[0]
+      .match(/<wp:anchor\b[^>]*>[\s\S]*?<\/wp:anchor>/g)
+      ?.find((anchor) => anchor.includes('name="cv.person.photo"'));
+    expect(portrait).toContain("<a:tile ");
+    expect(portrait).toContain('<mc:Choice Requires="a14">');
     expect(pages[1]).toContain('w:val="cv.sidebar.continuation"');
     expect(pages[1]).toContain("Herr Thomas Weber");
     expect(pages[1]).not.toContain('name="cv.person.photo"');

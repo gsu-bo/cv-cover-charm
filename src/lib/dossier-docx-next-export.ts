@@ -236,9 +236,10 @@ export async function createSavedDossierDocxNext(
       // Writer uses the bounded original-pixel tile fallback.
       ...(classicCv
         ? { cvPhotoCropFallback: "modern-classic" as const }
-        : sidebarCv && !twoPageCv
+        : sidebarCv
           ? { cvPhotoCropFallback: true }
           : {}),
+      ...(includeCover ? { modernCoverPhotoCropFallback: true } : {}),
       onDecorationFailure: () => {
         throw new DocxDownloadError(
           `Ein Gestaltungselement konnte nicht erstellt werden. Bitte versuche den Download erneut.`,
