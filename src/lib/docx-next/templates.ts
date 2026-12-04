@@ -5531,6 +5531,7 @@ const GALLERY_COVER_MOTIFS: readonly TemplateMotif[] = [
 export const GALLERY: TemplateDefinition = {
   ...EDGE,
   id: "gallery",
+  regularSameTemplateDossier: { owner: "gallery" },
   appCoverFont: {
     owner: "gallery", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
