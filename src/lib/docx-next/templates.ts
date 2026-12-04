@@ -2108,7 +2108,15 @@ export const RIBBON: TemplateDefinition = {
       ],
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "ribbon", label: "Ribbon",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
+      singleReferenceFlow: true, compositeMotifs: true, motifs: [],
+    },
+  },
   artwork: [],
 };
 export const SUNRISE: TemplateDefinition = {
