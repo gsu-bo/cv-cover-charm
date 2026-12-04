@@ -622,6 +622,7 @@ export const PRISM: TemplateDefinition = {
     sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "prism", label: "Prism", measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
         prismMasthead: true,
@@ -953,6 +954,7 @@ export const ORBIT: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "orbit", label: "Orbit", measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
         orbitMasthead: true,
@@ -2143,6 +2145,7 @@ export const RIBBON: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "ribbon", label: "Ribbon", measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true, motifs: [],
@@ -3309,6 +3312,7 @@ export const WARM_2: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "warm2", label: "Warm 2", measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
@@ -3432,6 +3436,7 @@ export const WARM_3: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "warm3", label: "Warm 3", measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
