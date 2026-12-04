@@ -415,6 +415,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "human",
+    authoredCoverPresentation: "template-values",
     name: "Human",
     description: "Weich, persönlich, erdige Töne",
     slots: [

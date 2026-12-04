@@ -26,7 +26,8 @@ import {
 import { prepareBriefFontProfile } from "./docx-next/brief-fonts.browser";
 import {
   captureCoverBadgeAdvances,
-  captureSerioesCoverHeaderRailAdvances,
+  captureCoverHeaderRailAdvances,
+  captureUnwrappedCoverInkWidths,
 } from "./docx-next/cover-badges.browser";
 import {
   captureClassicCvAutoPhotoWidth,
@@ -249,9 +250,10 @@ export async function createSavedDossierDocxNext(
             },
           ];
         }),
-    source.cover.template === "serioes" && includeCover
+    includeCover && ["serioes", "human"].includes(source.cover.template)
       ? [400, 500, 600, 650, 700, 800]
       : [400, 600, 650, 700, 800],
+    { allowItalic: includeCover && source.cover.template === "human" },
   );
   try {
     unchanged();
@@ -261,7 +263,8 @@ export async function createSavedDossierDocxNext(
       : undefined;
     if (cover) {
       captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
-      captureSerioesCoverHeaderRailAdvances(blocks, source.cover.template, cover);
+      captureCoverHeaderRailAdvances(blocks, source.cover.template, cover);
+      if (source.cover.template === "human") captureUnwrappedCoverInkWidths(blocks, cover);
     }
     for (const block of (cover ? visible : []).filter(
       (b) => b.kind === "text" && b.lines.some((l) => lineText(l).trim()),

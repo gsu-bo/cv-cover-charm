@@ -328,6 +328,22 @@ for (const font of ["maschine", "freundlich"] as const) {
         path: `${out}/single-${font}-${part}-web.png`,
         animations: "disabled",
       });
+      if (part === "cv") {
+        // The seed predates these fields. Wait for editor migration to persist
+        // before taking the raw-byte baseline; the export must still be read-only.
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const data = JSON.parse(localStorage.getItem("lebenslauf:v1") ?? "{}").data;
+              return (
+                data?.person?.geburtsort === "" &&
+                data?.person?.heimatort === "" &&
+                data.referencesSideBySide === true
+              );
+            }),
+          )
+          .toBe(true);
+      }
       const before = await page.evaluate(() => ({
         cv: localStorage.getItem("lebenslauf:v1"),
         cover: localStorage.getItem("titelblatt:v3"),

@@ -10,7 +10,7 @@ import { graphicCandidateFixture } from "../fixtures/docx-next/graphic-candidate
 import captured from "../fixtures/docx-next/cover-text-metrics.json";
 import type { CoverTextMetrics } from "../../src/components/cover/text-metrics";
 import { validateDossierDocModel } from "../../src/lib/docx-next/validation";
-import { serioesCoverHeaderRails } from "../../src/lib/docx-next/cover-header-rails";
+import { coverHeaderRails } from "../../src/lib/docx-next/cover-header-rails";
 import { coverTextMetricsKey } from "../../src/components/cover/text-metrics";
 import { normalizedCoverLabels } from "../../src/components/cover/presentation";
 import { paragraph } from "../../src/lib/docx-next/native-text";
@@ -345,7 +345,7 @@ test("Seriös legacy header gutters preserve the two text edges and require veri
   right.lines = ["Hubersdorf, 01.12.2026"];
   input.cover.blocks = [left, right];
   const before = structuredClone(input.cover.blocks);
-  const rails = serioesCoverHeaderRails("serioes", input.cover.blocks);
+  const rails = coverHeaderRails("serioes", input.cover.blocks);
   expect(rails).toHaveLength(2);
   expect(rails[0].x).toBe(left.style.x);
   expect(rails[1].x + rails[1].width).toBe(right.style.x + right.style.w);
@@ -377,4 +377,45 @@ test("Seriös legacy header gutters preserve the two text edges and require veri
   expect(input.cover.blocks).toEqual(before);
   metrics.blocks.ortDatum.headerRailAdvanceMm = rails[1].width;
   expect(() => build(metrics)).toThrow(/Kopfzeilentext passt nicht.*ortDatum/);
+});
+
+test("Human cover only flattens editable text opacity against a proven uniform circle fill", () => {
+  const input = graphicCandidateFixture("human", "normal");
+  const text = input.cover.blocks.find((block) => block.id === "kontakt")!;
+  const circle = input.cover.blocks.find((block) => block.id === "decor-organic-bottom")!;
+  text.lines = ["Beilagen"];
+  Object.assign(text.style, {
+    font: "sans",
+    x: 130,
+    y: 260,
+    w: 60,
+    anchorBottom: false,
+    align: "right",
+    opacity: 0.5,
+  });
+  Object.assign(circle.style, {
+    x: 132,
+    y: 222,
+    w: 120,
+    ratio: 1,
+    fill: "secondary",
+    opacity: 0.6,
+    strokeWidth: 0,
+  });
+  input.cover.blocks = [circle, text];
+  const metrics: CoverTextMetrics = {
+    version: 1,
+    profile: "unit-sans",
+    sourceKey: coverTextMetricsKey(input.cover.blocks, input.cover.fontScale),
+    blocks: {
+      kontakt: { sizePt: text.style.size, lines: 1, unwrappedInkWidthMm: 20 },
+    },
+  };
+  const build = (coverTextMetrics?: CoverTextMetrics) =>
+    buildDossierDocModel(input, { ...option, exportPart: "cover", coverTextMetrics });
+  expect(() => build()).toThrow(/translucent cover text over artwork/);
+  // Half opacity of dark ink over the already-composited warm circle.
+  expect(find(build(metrics), "cover.kontakt").runs[0].style.color).toBe("96867C");
+  metrics.blocks.kontakt.unwrappedInkWidthMm = 55;
+  expect(() => build(metrics)).toThrow(/translucent cover text over artwork/);
 });

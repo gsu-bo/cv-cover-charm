@@ -9,7 +9,13 @@ export type CoverTextMetrics = {
   profile: string;
   blocks: Record<
     string,
-    { sizePt: number; lines: number; badgeAdvanceMm?: number; headerRailAdvanceMm?: number }
+    {
+      sizePt: number;
+      lines: number;
+      badgeAdvanceMm?: number;
+      headerRailAdvanceMm?: number;
+      unwrappedInkWidthMm?: number;
+    }
   >;
 };
 

@@ -1,7 +1,7 @@
 import { coverTextPresentationForDocx } from "@/components/cover/presentation";
 import { FONT_STACKS, lineText, type Block, type TemplateId } from "@/components/cover/types";
 import type { CoverTextMetrics } from "@/components/cover/text-metrics";
-import { serioesCoverHeaderRails } from "./cover-header-rails";
+import { coverHeaderRails } from "./cover-header-rails";
 
 /** Add font advances, never DOM geometry. Fresh packet is owned by the export boundary. */
 export function captureCoverBadgeAdvances(
@@ -36,13 +36,13 @@ export function captureCoverBadgeAdvances(
   }
 }
 
-/** Prove each legacy Seriös header line fits outside the shared center gutter. */
-export function captureSerioesCoverHeaderRailAdvances(
+/** Prove each legacy opposing header line fits outside the shared center gutter. */
+export function captureCoverHeaderRailAdvances(
   blocks: Block[],
   template: TemplateId,
   metrics: CoverTextMetrics,
 ) {
-  const rails = serioesCoverHeaderRails(template, blocks);
+  const rails = coverHeaderRails(template, blocks);
   if (!rails.length) return;
   const canvas = document.createElement("canvas").getContext("2d");
   if (!canvas) throw Error("DOCX Next: Schriftmessung ist nicht verfügbar.");
@@ -55,8 +55,51 @@ export function captureSerioesCoverHeaderRailAdvances(
     const trackingPt = Math.round(style.tracking * measured.sizePt * 20) / 20;
     const plain = lineText(block.lines[0]);
     const text = style.uppercase ? plain.toUpperCase() : plain;
-    canvas.font = `${style.weight} ${(sizePt * 96) / 72}px ${FONT_STACKS[style.font]}`;
+    canvas.font = `${style.italic ? "italic " : ""}${style.weight} ${(sizePt * 96) / 72}px ${FONT_STACKS[style.font]}`;
     measured.headerRailAdvanceMm =
       (canvas.measureText(text).width * 25.4) / 96 + (text.length * trackingPt * 25.4) / 72;
+  }
+}
+
+/** Native editable text can approximate opacity only on a proven uniform backdrop. */
+export function captureUnwrappedCoverInkWidths(blocks: Block[], metrics: CoverTextMetrics) {
+  const canvas = document.createElement("canvas").getContext("2d");
+  if (!canvas) throw Error("DOCX Next: Schriftmessung ist nicht verfügbar.");
+  canvas.fontKerning = "normal";
+  for (const block of blocks) {
+    const measured = metrics.blocks[block.id];
+    const s = block.style;
+    if (
+      block.kind !== "text" ||
+      s.hidden ||
+      s.bg ||
+      s.opacity >= 1 ||
+      !measured?.lines ||
+      measured.lines !== block.lines.length ||
+      block.lines.some((line) => typeof line !== "string" || /[\r\n]/.test(line))
+    )
+      continue;
+    const pt = Math.round(measured.sizePt * 2) / 2;
+    const trackingPt = Math.round(s.tracking * measured.sizePt * 20) / 20;
+    canvas.font =
+      (s.italic ? "italic " : "") +
+      (s.weight >= 600 ? 700 : 400) +
+      " " +
+      (pt * 96) / 72 +
+      "px " +
+      FONT_STACKS[s.font];
+    const width = Math.max(
+      ...block.lines.map((line) => {
+        const plain = lineText(line);
+        const text = s.uppercase ? plain.toUpperCase() : plain;
+        const m = canvas.measureText(text);
+        return (
+          (Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight) * 25.4) / 96 +
+          (text.length * Math.max(0, trackingPt) * 25.4) / 72
+        );
+      }),
+    );
+    if (Number.isFinite(width) && width > 0 && width < s.w - 2)
+      measured.unwrappedInkWidthMm = width;
   }
 }

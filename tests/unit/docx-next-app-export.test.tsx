@@ -50,7 +50,7 @@ test("native title-page descriptors and diagnostic capabilities do not imply Wor
     // must block the dossier, independently of Letter or CV selection.
     for (const part of ["cover", undefined] as const) {
       const approve = () => assertAppDocxNextSource(source, part);
-      if (id === "modern" || (["brief", "serioes"].includes(id) && part === "cover"))
+      if (id === "modern" || (["brief", "serioes", "human"].includes(id) && part === "cover"))
         expect(approve).not.toThrow();
       else
         expect(approve, `${id} must not inherit Modern's release`).toThrow(/unterstützt.*Modern/);
@@ -652,7 +652,10 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
         expect(solo).not.toThrow();
         expect(dossier).not.toThrow();
       } else {
-        if ((id === "brief" && part !== "cv") || (id === "serioes" && part !== "cv"))
+        if (
+          (["brief", "serioes"].includes(id) && part !== "cv") ||
+          (id === "human" && part === "cover")
+        )
           expect(solo).not.toThrow();
         else expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);
         expect(dossier, `${id}/${part} in a mixed dossier`).toThrow(/unterstützt.*Modern/);

@@ -10,11 +10,18 @@ import type { DossierCoverSource } from "./source";
 import type { DocBlock, DocumentPart } from "./model";
 import { textElement, shapeElement } from "./elements";
 import { nativeTextHeightMm } from "./layouts";
-import { serioesCoverHeaderRails } from "./cover-header-rails";
+import { coverHeaderRails } from "./cover-header-rails";
 import { compositeTextColor } from "./colors";
 import { coverTextMetricsKey, type CoverTextMetrics } from "@/components/cover/text-metrics";
 
 type Context = Parameters<typeof textElement>[2];
+/** Cover-level capability; product eligibility is checked independently. */
+export function usesAuthoredTemplateValues(template: string): boolean {
+  return TEMPLATES.some(
+    (item) => item.id === template && item.authoredCoverPresentation === "template-values",
+  );
+}
+
 /** Guarded fixed-page composition using existing native paragraphs, images and paint.
  * Conservative native reservations are NOT browser or Word font-metric acceptance.
  */
@@ -126,7 +133,7 @@ export function composeAuthoredCover(
     });
   }
   const positions = resolveCoverAnchors(blocks, metrics);
-  const rails = serioesCoverHeaderRails(cover.template, blocks);
+  const rails = coverHeaderRails(cover.template, blocks);
   const result: DocBlock[] = [],
     occupied: { id: string; x: number; y: number; w: number; h: number }[] = [];
   const check = (id: string, x: number, y: number, w: number, h: number) => {
@@ -317,33 +324,81 @@ export function composeAuthoredCover(
     assertMeasuredTypography(id);
     const visual = coverTextPresentationForDocx(b, cover.template, cover.colors);
     const measured = fontMetrics?.blocks[b.id];
+    const rail = rails.find((item) => item.id === b.id);
+    if (rail) {
+      const advance = measured?.headerRailAdvanceMm;
+      if (
+        measured?.lines !== 1 ||
+        advance === undefined ||
+        !Number.isFinite(advance) ||
+        advance <= 0 ||
+        advance > rail.width - 2
+      )
+        throw Error("DOCX Next: Kopfzeilentext passt nicht in die Kopfspalte: " + id);
+    }
     const alpha = visual.style.opacity * visual.paintOpacity;
+    let textPaper = context.paper;
     if (alpha < 1 && !graphicFamilyQa) {
+      // Use a conservative ink envelope only for measured nonwrapping text.
+      // Leave extra room for native Word font rounding and glyph overhang.
+      const ink =
+        measured?.unwrappedInkWidthMm ?? (rail ? measured!.headerRailAdvanceMm : undefined);
+      const advance =
+        ink !== undefined && Number.isFinite(ink) && ink > 0 ? Math.min(s.w, ink + 3) : s.w;
+      const textLeft =
+        s.x +
+        (s.align === "right" ? s.w - advance : s.align === "center" ? (s.w - advance) / 2 : 0);
+      const textRight = textLeft + advance;
       const height =
         ((measured?.lines ?? 1) * pos.size * visual.style.lineHeight * 25.4) / 72 +
         (s.bg ? s.padY * 2 : 0);
-      if (
-        blocks.some((other) => {
-          if (
-            other.kind !== "shape" ||
-            other.style.hidden ||
-            (hiddenDecorationIds.includes(other.id) && !hasUserStyle(other, "hidden"))
-          )
-            return false;
-          const o = other.style;
-          const h =
-            other.shape === "line" ? Math.max(o.strokeWidth ?? 0.8, 0.2) : o.w * (o.ratio ?? 1);
-          return (
-            o.opacity > 0 &&
-            Math.min(s.x + s.w, o.x + o.w) > Math.max(s.x, o.x) &&
-            Math.min(pos.y + height, positions[other.id].y + h) >
-              Math.max(pos.y, positions[other.id].y)
-          );
-        })
-      )
-        throw Error(
-          "DOCX Next translucent cover text over artwork needs separate acceptance: " + id,
+      const overlaps = blocks.filter((other) => {
+        if (
+          other.kind !== "shape" ||
+          other.style.hidden ||
+          (hiddenDecorationIds.includes(other.id) && !hasUserStyle(other, "hidden"))
+        )
+          return false;
+        const o = other.style;
+        const h =
+          other.shape === "line" ? Math.max(o.strokeWidth ?? 0.8, 0.2) : o.w * (o.ratio ?? 1);
+        return (
+          o.opacity > 0 &&
+          Math.min(textRight, o.x + o.w) > Math.max(textLeft, o.x) &&
+          Math.min(pos.y + height, positions[other.id].y + h) >
+            Math.max(pos.y, positions[other.id].y)
         );
+      });
+      if (overlaps.length) {
+        const [backdrop] = overlaps;
+        const o = backdrop.style;
+        const centerX = o.x + o.w / 2;
+        const radiusY = (o.w * (o.ratio ?? 1)) / 2;
+        const centerY = positions[backdrop.id].y + radiusY;
+        // An inset ellipse also fits within CSS's rounded capsule. If it
+        // cannot contain the text plus clearance, the backdrop is not proven.
+        if (
+          overlaps.length !== 1 ||
+          measured?.unwrappedInkWidthMm === undefined ||
+          backdrop.shape !== "circle" ||
+          !o.fill ||
+          o.gradFrom ||
+          (o.strokeWidth ?? 0) > 0 ||
+          ![textLeft - 1, textRight + 1].every((x) =>
+            [pos.y - 1, pos.y + height + 1].every(
+              (y) => ((x - centerX) / (o.w / 2)) ** 2 + ((y - centerY) / radiusY) ** 2 <= 1,
+            ),
+          )
+        )
+          throw Error(
+            "DOCX Next translucent cover text over artwork needs separate acceptance: " + id,
+          );
+        textPaper = compositeTextColor(
+          context.color(cover.colors[o.fill] ?? o.fill, context.ink),
+          context.paper ?? "FFFFFF",
+          o.opacity,
+        );
+      }
     }
     let badge: { x: number; width: number; height: number } | undefined;
     let badgeSurface: Extract<DocBlock, { kind: "paragraph-frame" }>["surface"];
@@ -441,7 +496,7 @@ export function composeAuthoredCover(
         },
       },
       id,
-      { ...context, fontScale: 1 },
+      { ...context, fontScale: 1, paper: textPaper },
       { beforeMm: 0, afterMm: 0, keepNext: false, keepLines: true },
     );
     if (badge)
@@ -461,18 +516,6 @@ export function composeAuthoredCover(
     const height = measured
       ? (measured.lines * pos.size * visual.style.lineHeight * 25.4) / 72
       : nativeTextHeightMm(paragraphs, s.w);
-    const rail = rails.find((item) => item.id === b.id);
-    if (rail) {
-      const advance = measured?.headerRailAdvanceMm;
-      if (
-        measured?.lines !== 1 ||
-        advance === undefined ||
-        !Number.isFinite(advance) ||
-        advance <= 0 ||
-        advance > rail.width - 2
-      )
-        throw Error("DOCX Next: Kopfzeilentext passt nicht in die Seriös-Spalte: " + id);
-    }
     check(
       id,
       badge?.x ?? rail?.x ?? s.x,

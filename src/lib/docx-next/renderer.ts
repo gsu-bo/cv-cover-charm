@@ -1,3 +1,4 @@
+import { usesAuthoredTemplateValues } from "./cover-authored";
 import type {
   DossierDocModel,
   DocumentPart,
@@ -128,11 +129,7 @@ export async function renderDossierDocx(
     options.appCoverPhotoCropFallback &&
     model.templateId !== "modern" &&
     !(
-      model.templateId === "brief" &&
-      (model.exportPart === undefined || model.exportPart === "cover")
-    ) &&
-    !(
-      model.templateId === "serioes" &&
+      (model.templateId === "brief" || usesAuthoredTemplateValues(model.templateId)) &&
       (model.exportPart === undefined || model.exportPart === "cover")
     )
   )

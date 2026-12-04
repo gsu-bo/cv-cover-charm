@@ -2,12 +2,12 @@ import type { Block, TemplateId } from "@/components/cover/types";
 
 export type CoverHeaderRail = { id: string; x: number; width: number };
 
-/** Seriös has aligned text at opposite ends of partly overlapping Web boxes.
+/** These templates have aligned text at opposite ends of partly overlapping Web boxes.
  * Native text frames need a real gutter. Keep both text edges and only remove
  * unused space; the caller must separately prove each whole line still fits.
  */
-export function serioesCoverHeaderRails(template: TemplateId, blocks: Block[]): CoverHeaderRail[] {
-  if (template !== "serioes") return [];
+export function coverHeaderRails(template: TemplateId, blocks: Block[]): CoverHeaderRail[] {
+  if (!["serioes", "human"].includes(template)) return [];
   const [left, right] = ["eyebrow", "ortDatum"].map((id) =>
     blocks.find(
       (block) =>
