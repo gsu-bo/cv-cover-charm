@@ -10,6 +10,8 @@
 /* ========================================================================== */
 /* VERLAUF 2 — deep blue -> cyan, cool light depth                            */
 /* ========================================================================== */
+/* Preserve the old colours at the sheet edge, but keep stops within
+ * 0–100%: otherwise the downloadable PDF clamps the final palette colour. */
 div[data-dossier-document="cover"][data-dossier-template="verlauf2"]
   [data-fresh-cover-field="primary"] {
   inset: 0 !important;
@@ -21,7 +23,7 @@ div[data-dossier-document="cover"][data-dossier-template="verlauf2"]
     148deg,
     var(--cover-primary) 2%,
     var(--cover-secondary) 68%,
-    var(--cover-accent) 118%
+    color-mix(in srgb, var(--cover-secondary) 36%, var(--cover-accent)) 100%
   ) !important;
 }
 
@@ -124,7 +126,7 @@ div[data-dossier-document="cover"][data-dossier-template="verlauf3"]
     162deg,
     var(--cover-primary) 0%,
     var(--cover-secondary) 72%,
-    var(--cover-accent) 125%
+    color-mix(in srgb, var(--cover-secondary) 47.17%, var(--cover-accent)) 100%
   ) !important;
 }
 

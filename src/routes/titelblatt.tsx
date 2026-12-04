@@ -1,3 +1,4 @@
+import { resolveCoverPalette } from "@/components/cover/template-slots";
 import { importDossierProjectSafely } from "@/lib/dossier-import";
 import { confirmDossierProjectImport, parseLegacyDossierPart } from "@/lib/dossier-project-file";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -173,10 +174,7 @@ const prefill = (d: CoverData): CoverData => ({
   beilagen: Array.isArray(d.beilagen) ? [...d.beilagen] : [...DEFAULT_COVER_BEILAGEN],
 });
 
-function defaultColors(templateId: TemplateId): Record<string, string> {
-  const t = TEMPLATES.find((x) => x.id === templateId)!;
-  return Object.fromEntries(t.slots.map((s) => [s.key, s.default]));
-}
+const defaultColors = (template: TemplateId) => resolveCoverPalette(template);
 
 function migrateStoredColors(
   raw: unknown,
@@ -195,6 +193,8 @@ function migrateStoredColors(
       ...(diagonal.accent?.toLowerCase() === "#0891b2" ? { accent: "#2b7a9b" } : {}),
     };
   }
+  for (const { id } of TEMPLATES)
+    if (Object.hasOwn(colors, id)) colors[id] = resolveCoverPalette(id, colors[id]);
   return colors;
 }
 

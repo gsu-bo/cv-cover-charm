@@ -1,5 +1,6 @@
 import type html2canvas from "html2canvas-pro";
 import type { Options } from "html2canvas-pro";
+import { normalizeBlurredPdfMotifs } from "@/lib/pdf-blurred-motifs";
 import { snapCvCirclePhotoForPdf } from "@/lib/pdf-cv-circle-photo";
 
 /** html2canvas-pro 2.3 paints alphabetic text at Range.top + fontSize.
@@ -47,6 +48,7 @@ export async function renderPdfRaster(
       canvas,
       onclone: async (document, clonedElement) => {
         await options.onclone?.(document, clonedElement);
+        await normalizeBlurredPdfMotifs(clonedElement);
         await snapCvCirclePhotoForPdf(clonedElement, scale);
       },
     });

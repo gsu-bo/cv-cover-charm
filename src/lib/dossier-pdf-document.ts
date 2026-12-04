@@ -1,3 +1,4 @@
+import { resolveCoverPalette } from "@/components/cover/template-slots";
 import { migrateCvDesign, type SavedCvDesign } from "@/components/cv/design";
 import { buildBlocks, type StyleOverrides } from "@/components/cover/layouts";
 import {
@@ -168,9 +169,7 @@ export function coverPdfDocumentFromSaved(raw: unknown): CoverPdfDocument | null
     },
   };
   const colorsByTemplate = isRecord(raw.colors) ? raw.colors : {};
-  const colors = isRecord(colorsByTemplate[template])
-    ? (colorsByTemplate[template] as Record<string, string>)
-    : defaultColors(template);
+  const colors = resolveCoverPalette(template, colorsByTemplate[template]);
   const layoutByTemplate = isRecord(raw.layout) ? raw.layout : {};
   const overrides = isRecord(layoutByTemplate[template])
     ? (layoutByTemplate[template] as StyleOverrides)

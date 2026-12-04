@@ -54,3 +54,17 @@ export function coverTemplateSlots(template: string): ColorSlot[] {
   if (!definition) throw new Error(`Unknown cover template palette: ${template}`);
   return definition.slots.map((slot) => ({ ...slot }));
 }
+
+/** Saved palettes only override their own fields. Empty or partial imported
+ * maps must not replace the active template's paper, ink or motif defaults. */
+export function resolveCoverPalette(template: TemplateId, saved?: unknown): Record<string, string> {
+  const slots =
+    TEMPLATES.find((item) => item.id === template)?.slots ?? coverTemplateSlots(template);
+  const overrides =
+    saved && typeof saved === "object" && !Array.isArray(saved)
+      ? Object.entries(saved).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string" && !!entry[1].trim(),
+        )
+      : [];
+  return Object.fromEntries([...slots.map((slot) => [slot.key, slot.default]), ...overrides]);
+}
