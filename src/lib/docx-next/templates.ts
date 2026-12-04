@@ -958,6 +958,7 @@ export const COVE: TemplateDefinition = {
 /** Rounded luminous stationery: all paint is generic and all fields are native. */
 export const GLOW: TemplateDefinition = {
   id: "glow",
+  regularSameTemplateDossier: { owner: "glow" },
   appCoverFont: {
     owner: "glow",
     font: "sans",
