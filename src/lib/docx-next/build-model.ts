@@ -101,7 +101,8 @@ export type BuildModelOptions = {
   letterFlowComposition?:
     | "source-lines"
     | "source-lines-with-recipient-guard"
-    | "brief-source-lines";
+    | "brief-source-lines"
+    | "brief-dossier-source-lines";
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
   /** Compact native spacing in explicitly selected QA reading previews only. */
@@ -2234,11 +2235,18 @@ export function buildDossierDocModel(
     continueCvSidebarAtExperience(cvPart, options.cvSidebarContinuationEntryId);
   if (twoPageMembership) composeTwoPageCvSidebar(cvPart, twoPageMembership);
   if (options.letterFlowComposition && includeLetter) {
-    const brief = options.letterFlowComposition === "brief-source-lines";
+    const briefDossier = options.letterFlowComposition === "brief-dossier-source-lines";
+    const brief = briefDossier || options.letterFlowComposition === "brief-source-lines";
     const guardRecipient = options.letterFlowComposition === "source-lines-with-recipient-guard";
     if (
       brief
-        ? exportPart !== "letter" || template.id !== "brief"
+        ? template.id !== "brief" ||
+          (briefDossier
+            ? exportPart !== undefined ||
+              [cover.template, letter.design.template, cv.design.template].some(
+                (id) => id !== "brief",
+              )
+            : exportPart !== "letter")
         : guardRecipient
           ? exportPart !== undefined
           : options.letterFlowComposition !== "source-lines"

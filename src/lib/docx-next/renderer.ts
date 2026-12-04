@@ -104,9 +104,9 @@ export async function renderDossierDocx(
     options.cvPhotoCropFallback === "brief-classic" &&
     (model.templateId !== "brief" ||
       model.cv.layout.mode !== "classic" ||
-      model.exportPart !== "cv")
+      (model.exportPart !== undefined && model.exportPart !== "cv"))
   )
-    throw Error("DOCX Next: Brief classic crop fallback requires the standalone Brief CV.");
+    throw Error("DOCX Next: Brief classic crop fallback requires the Brief CV.");
   if (
     options.cvPhotoCropFallback === "modern-classic" &&
     (model.templateId !== "modern" || model.cv.layout.mode !== "classic")
@@ -115,7 +115,10 @@ export async function renderDossierDocx(
   if (
     options.appCoverPhotoCropFallback &&
     model.templateId !== "modern" &&
-    !(model.templateId === "brief" && model.exportPart === "cover")
+    !(
+      model.templateId === "brief" &&
+      (model.exportPart === undefined || model.exportPart === "cover")
+    )
   )
     throw Error("DOCX Next: Cover crop fallback requires a supported cover profile.");
   if (options.sidebarFreePhotoMarginAnchor && model.cv.layout.mode !== "sidebar")

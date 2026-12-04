@@ -133,7 +133,6 @@ for (const size of ["short", "long"] as const) {
     }
     await applyGalleryCase(page, galleryFixtureForDocx(stored, brief.id), brief);
     const docx = await captureGalleryDocx(page, artifactDir, size, brief.id);
-    expect(docx.regular.status).toBe("blocked");
     expect(docx.preview.status).toBe("exported");
 
     const original = join(artifactDir, `${size}--preview.docx`);

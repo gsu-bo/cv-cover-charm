@@ -267,7 +267,10 @@ export async function captureGalleryDocx(
   const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
   const docx = dialog.getByRole("radio", { name: "Bearbeitbares Dossier (DOCX)" });
   const designIssue = dialog.locator("[data-dossier-docx-design-issue]");
-  if (template === "modern") {
+  let regular:
+    | Awaited<ReturnType<typeof documentRecord>>
+    | { status: "blocked"; reason: string | undefined };
+  if (template === "modern" || (template === "brief" && (await docx.isEnabled()))) {
     await expect(docx, (await designIssue.allTextContents()).join(" ")).toBeEnabled();
     await docx.click();
     const button = dialog.getByRole("button", { name: "DOCX herunterladen", exact: true });
@@ -276,16 +279,15 @@ export async function captureGalleryDocx(
     await button.click();
     const file = `${base}--regular.docx`;
     await (await download).saveAs(join(directory, file));
-    return {
-      regular: await documentRecord(directory, file),
-      preview: { status: "not-configured" },
-    };
+    regular = await documentRecord(directory, file);
+    if (template === "modern") return { regular, preview: { status: "not-configured" } };
+  } else {
+    await expectUnreviewedDocxBlocked(page, template === "brief" ? /Word|PDF|Sans/ : undefined);
+    const reason = (await designIssue.textContent())?.trim();
+    expect(reason).toBeTruthy();
+    regular = { status: "blocked", reason };
   }
 
-  await expectUnreviewedDocxBlocked(page);
-  const reason = (await designIssue.textContent())?.trim();
-  expect(reason).toBeTruthy();
-  const regular = { status: "blocked", reason };
   if (hasGalleryCvPreview(template))
     return { regular, preview: await captureGalleryCvPreview(page, directory, base) };
   if (template === "warm2" || template === "warm3")

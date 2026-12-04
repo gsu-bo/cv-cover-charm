@@ -15,6 +15,7 @@ import {
   DocxDownloadError,
   hasExplicitSecondCvPage,
   isBriefStandaloneCv,
+  isBriefDossier,
   type AppDocxNextOptions,
 } from "./docx-next/app-source";
 import { prepareBriefFontProfile } from "./docx-next/brief-fonts.browser";
@@ -50,8 +51,10 @@ export function buildAppDocxNextModel(
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
   assertAppDocxNextSource(source, part);
-  const briefLetter = part === "letter" && source.letter.design.template === "brief";
-  const briefCv = isBriefStandaloneCv(source, part);
+  const briefDossier = isBriefDossier(source, part);
+  const briefLetter =
+    briefDossier || (part === "letter" && source.letter.design.template === "brief");
+  const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
@@ -97,11 +100,13 @@ export function buildAppDocxNextModel(
     chromeFirstPageIdentity: "distinct-stories",
     ...(includeLetter
       ? {
-          letterFlowComposition: briefLetter
-            ? "brief-source-lines"
-            : part
-              ? "source-lines"
-              : "source-lines-with-recipient-guard",
+          letterFlowComposition: briefDossier
+            ? "brief-dossier-source-lines"
+            : briefLetter
+              ? "brief-source-lines"
+              : part
+                ? "source-lines"
+                : "source-lines-with-recipient-guard",
         }
       : {}),
   });
@@ -169,8 +174,10 @@ export async function createSavedDossierDocxNext(
   const includeCover = !part || part === "cover",
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
-  const briefLetter = part === "letter" && source.letter.design.template === "brief";
-  const briefCv = isBriefStandaloneCv(source, part);
+  const briefDossier = isBriefDossier(source, part);
+  const briefLetter =
+    briefDossier || (part === "letter" && source.letter.design.template === "brief");
+  const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);

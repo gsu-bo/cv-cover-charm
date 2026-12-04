@@ -106,6 +106,15 @@ function supportsClassicMasonry(source: DossierAppSnapshot): boolean {
   );
 }
 
+export function isBriefDossier(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+  return (
+    !part &&
+    source.cover.template === "brief" &&
+    source.letter.design.template === "brief" &&
+    source.cv.design.template === "brief"
+  );
+}
+
 export function isBriefStandaloneCv(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
   return part === "cv" && source.cv.design.template === "brief";
 }
@@ -141,11 +150,14 @@ export function assertAppDocxNextSource(
   part?: DocumentPart["id"],
 ): void {
   const includes = (id: DocumentPart["id"]) => !part || part === id;
-  const briefLetter = part === "letter" && source.letter.design.template === "brief";
-  const briefCv = isBriefStandaloneCv(source, part);
+  const briefDossier = isBriefDossier(source, part);
+  const briefLetter =
+    briefDossier || (part === "letter" && source.letter.design.template === "brief");
+  const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   if (
     (includes("cover") &&
       source.cover.template !== "modern" &&
+      !briefDossier &&
       !(part === "cover" && source.cover.template === "brief")) ||
     (includes("letter") && source.letter.design.template !== "modern" && !briefLetter) ||
     (includes("cv") &&
@@ -161,7 +173,7 @@ export function assertAppDocxNextSource(
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern» und «Brief»."
           : part === "cv"
             ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
-            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken im klassischen Lebenslauf. Bitte verwende sonst den PDF-Download.",
+            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
     );
   if (briefCv && source.cv.data.person.foto && briefCvPhotoPosition(source) === "left")
     throw new DocxDownloadError(
@@ -180,7 +192,7 @@ export function assertAppDocxNextSource(
           : "Bitte in Brief und Lebenslauf die Schrift «Sans» wählen.",
     );
   if (
-    part === "cover" &&
+    (part === "cover" || briefDossier) &&
     source.cover.blocks.some(
       (block) =>
         !block.style.hidden &&

@@ -118,11 +118,11 @@ async function openDocxOption(page: import("@playwright/test").Page) {
 }
 
 test.describe("DOCX reference download", () => {
-  test("complete Brief dossier keeps the unreviewed Word composition blocked", async ({ page }) => {
+  test("legacy Brief dossier without the reviewed Sans profile stays blocked", async ({ page }) => {
     await seedBriefDossier(page);
 
     await openDocxOption(page);
-    await expectUnreviewedDocxBlocked(page);
+    await expectUnreviewedDocxBlocked(page, /Sans|klassischen Layout/);
   });
 
   test("reviewed Modern Sidebar downloads a native DOCX package", async ({ page }) => {

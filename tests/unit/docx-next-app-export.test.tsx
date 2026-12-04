@@ -725,3 +725,41 @@ test("Brief CV's standalone classic rows do not unlock other layouts or the doss
   source.cv.data.sectionLayouts.person = { positioning: "free" };
   expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
 });
+
+test("the Brief Dossier requires all three eligible parts and never enables a mixed composition", () => {
+  const { source, measured } = setup();
+  source.cover.template = source.letter.design.template = source.cv.design.template = "brief";
+  source.settings.cvLayout = "classic";
+  source.cv.data.sectionLayouts = {};
+  source.cv.data.person.foto = null;
+  source.cv.design.sectionTitlePill = false;
+  source.cv.design.useElements = false;
+  source.settings.chrome!.sync = false;
+  for (const id of ["letter", "cv"] as const) {
+    const options = source.settings.chrome![id];
+    options.headerMode = "compact";
+    options.headerDifferentFirstPage = false;
+    options.footerMode = "compact";
+  }
+  expect(() => assertAppDocxNextSource(source)).not.toThrow();
+  const model = buildAppDocxNextModel(source, { cover: measured.cover });
+  expect(model.templateId).toBe("brief");
+  expect(model.exportPart).toBeUndefined();
+  for (const id of ["cover", "letter", "cv"] as const)
+    expect(model[id].blocks.length).toBeGreaterThan(0);
+  expect(model.letter.blocks.some((block) => block.id === "letter.recipient.minimum-block")).toBe(
+    true,
+  );
+  source.cv.design.template = "modern";
+  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+  source.cv.design.template = "brief";
+  source.settings.chrome!.cv.headerDifferentFirstPage = true;
+  expect(() => assertAppDocxNextSource(source)).toThrow(/kompakten Kopfstreifen/);
+  source.settings.chrome!.cv.headerDifferentFirstPage = false;
+  const visible = source.cover.blocks.find(
+    (block) => !block.style.hidden && block.kind === "text" && block.id === "beruf",
+  );
+  if (!visible) throw Error("Missing a visible cover title");
+  visible.style.font = "serif";
+  expect(() => assertAppDocxNextSource(source)).toThrow(/Titelblatt die Schrift «Sans»/);
+});

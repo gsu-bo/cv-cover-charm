@@ -471,19 +471,41 @@ for (const length of ["short", "long"] as const) {
   });
 }
 
-async function expectBriefCvVisibleCrop(path: string, automatic: boolean) {
+async function expectBriefVisibleCrop(path: string, mode: boolean | "cover", pageNumber = 1) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
   try {
     const document = await task.promise;
-    const page = await document.getPage(1);
+    const page = await document.getPage(pageNumber);
     const viewport = page.getViewport({ scale: 96 / 72 });
     expect((viewport.width * 25.4) / 96).toBeCloseTo(210, 0);
     expect((viewport.height * 25.4) / 96).toBeCloseTo(297, 0);
     const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
     await page.render({ canvas: canvas as never, viewport }).promise;
     const ctx = canvas.getContext("2d");
-    if (automatic) {
+    if (mode === "cover") {
+      for (const [xMm, yMm, color] of [
+        [142, 55, [201, 72, 56]],
+        [169, 55, [36, 107, 175]],
+        [154, 91, [229, 197, 81]],
+        [146, 61, [128, 50, 131]],
+      ] as const) {
+        const pixel = ctx.getImageData(
+          Math.round((xMm * 96) / 25.4),
+          Math.round((yMm * 96) / 25.4),
+          1,
+          1,
+        ).data;
+        color.forEach((channel, index) =>
+          expect(
+            Math.abs(pixel[index] - channel),
+            `cover portrait at ${xMm},${yMm} in ${path}`,
+          ).toBeLessThanOrEqual(12),
+        );
+      }
+      return;
+    }
+    if (mode) {
       const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const bounds = [
         [201, 72, 56],
@@ -634,7 +656,7 @@ for (const variant of ["short", "long", "without-photo", "automatic-photo"] as c
       const first = info.outputPath("source.pdf");
       await writer(source, first, "pdf");
       const words = await visibleWords(first);
-      const originalCrop = hasPhoto ? await expectBriefCvVisibleCrop(first, automatic) : undefined;
+      const originalCrop = hasPhoto ? await expectBriefVisibleCrop(first, automatic) : undefined;
       if (webPhoto && originalCrop) {
         const [x0, y0, , , , , x1, , , , , y1] = originalCrop;
         const mmPerPixel = 25.4 / 96;
@@ -652,7 +674,7 @@ for (const variant of ["short", "long", "without-photo", "automatic-photo"] as c
         expect(await visibleWords(pdf)).toEqual(words);
         if (hasPhoto) {
           expect(await originalPhotoPresent(saved, fingerprint)).toBe(true);
-          const savedCrop = await expectBriefCvVisibleCrop(pdf, automatic);
+          const savedCrop = await expectBriefVisibleCrop(pdf, automatic);
           if (originalCrop && savedCrop)
             savedCrop.forEach((value, index) =>
               expect(Math.abs(value - originalCrop[index])).toBeLessThanOrEqual(2),
@@ -709,3 +731,146 @@ test("Brief CV regular DOCX coexists with PDF and JSON save/reimport", async ({ 
   await expect(item("DOCX")).toBeEnabled();
   await expect(item("Dossier DOCX")).toBeDisabled();
 });
+
+for (const long of [false, true]) {
+  test(`Brief dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
+    page,
+  }, info) => {
+    const makePhoto = (different: boolean) =>
+      page.evaluate((mark) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 160;
+        canvas.height = 200;
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = "#c94838";
+        ctx.fillRect(0, 0, 80, 200);
+        ctx.fillStyle = "#246baf";
+        ctx.fillRect(80, 0, 80, 200);
+        ctx.fillStyle = "#e5c551";
+        ctx.fillRect(0, 140, 160, 60);
+        if (mark) {
+          ctx.fillStyle = "#803283";
+          ctx.fillRect(35, 54, 32, 22);
+        }
+        return canvas.toDataURL("image/png");
+      }, different);
+    const coverPhoto = await makePhoto(true);
+    const cvPhoto = await makePhoto(false);
+    const input = await importNativeDossier(page, (project) => {
+      project.cover.template =
+        project.cv.design.template =
+        project.letter.design.template =
+          "brief";
+      project.cover.font = project.cv.design.font = project.letter.design.font = "sans";
+      project.letter.design.fontOverride = "sans";
+      Object.assign(project.cv.portableState, { layout: "classic", mirrored: false });
+      Object.assign(
+        project.cv.portableState.photoPlacement,
+        long ? { mode: "frei", xMm: 150, yMm: 20 } : { mode: "auto" },
+      );
+      if (long) Object.assign(project.cv.portableState.photoStyle, { shape: "square", zoom: 1.15 });
+      Object.assign(project.cover.data, { foto: coverPhoto });
+      project.cv.data.person.foto = cvPhoto;
+      project.chrome.sync = false;
+      for (const id of ["letter", "cv"] as const) {
+        project.chrome[id].headerMode = "compact";
+        project.chrome[id].headerDifferentFirstPage = false;
+        project.chrome[id].footerMode = "compact";
+      }
+      if (long) {
+        project.letter.data.empfaengerFirma = "";
+        Object.assign(project.letter.data, {
+          bodyMode: "unified-v1",
+          anrede: "",
+          gruss: "",
+          unterschrift: "",
+        });
+        project.letter.data.text = Array.from(
+          { length: 8 },
+          (_, i) =>
+            `Abschnitt ${i + 1}: ${"Bei diesem synthetischen Prüftext geht es um Planung, Dokumentation und Zusammenarbeit. ".repeat(5)}`,
+        ).join("\n\n");
+        project.cv.data.erfahrung = Array.from({ length: 17 }, (_, i) => ({
+          id: `qa-brief-dossier-${i + 1}`,
+          titel: `Praxisstation ${(i + 1).toString().padStart(2, "0")}`,
+          zeit: "2023 – heute",
+          ort: "Beispiel AG",
+          beschreibung: "Support und kleine Automatisierungen für das Team.",
+        }));
+      }
+    });
+    const savedParts = () =>
+      page.evaluate(() =>
+        ["titelblatt:v3", "anschreiben:v1", "lebenslauf:v1"].map((key) =>
+          localStorage.getItem(key),
+        ),
+      );
+    const before = await savedParts();
+    await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
+    const docx = dialog.getByRole("radio", { name: "Bearbeitbares Dossier (DOCX)", exact: true });
+    await expect(docx).toBeEnabled();
+    await docx.click();
+    const button = dialog.getByRole("button", { name: "DOCX herunterladen", exact: true });
+    const pending = page.waitForEvent("download", { timeout: 35000 });
+    await button.click();
+    const download = await pending.catch(async (error: unknown) => {
+      throw Error(`Brief dossier export: ${await dialog.textContent()} (${String(error)})`);
+    });
+    expect(download.suggestedFilename()).toMatch(/^Bewerbungsdossier-.*\.docx$/);
+    const source = info.outputPath("Brief-Dossier.docx");
+    await download.saveAs(source);
+    const xml = await readDocxDocument(source);
+    const tags = fieldTags(xml);
+    expect(tags).toContain("cover.fullName");
+    expect(tags).toContain("cover.lehrbeginn");
+    expect(tags).toContain("letter.subject");
+    expect(tags).toContain("cv.person.name");
+    const firstRecipient = long ? "letter.recipient.name" : "letter.recipient.company";
+    expect(tags.filter((id) => id === firstRecipient)).toHaveLength(1);
+    expect(xml).toContain('name="cover.photo"');
+    expect(xml).toContain('name="cv.person.photo"');
+    expect(await savedParts()).toEqual(before);
+    const fingerprints = await Promise.all(
+      [coverPhoto, cvPhoto].map((photo) => photoPixels(Buffer.from(photo.split(",")[1], "base64"))),
+    );
+    async function requirePhotos(path: string) {
+      for (const fingerprint of fingerprints) {
+        if (!fingerprint) throw Error("Missing synthetic photo");
+        expect(await originalPhotoPresent(path, fingerprint)).toBe(true);
+      }
+    }
+    await requirePhotos(source);
+    if (testWriter) {
+      const sourcePdf = info.outputPath("source.pdf");
+      await writer(source, sourcePdf, "pdf");
+      const pages = await readPages(sourcePdf);
+      expect(pages).toHaveLength(long ? 6 : 3);
+      expect(pages[0]).toContain(input.cover.data.beruf);
+      expect(pages[1]).toContain(input.letter.data.betreff);
+      if (long) {
+        expect(pages[2].replace(/\s+/g, " ")).toContain("Abschnitt 8");
+        expect(pages.slice(3).join(" ").replace(/\s+/g, " ")).toContain("Praxisstation 17");
+      }
+      const cvPage = long ? 4 : 3;
+      await expectBriefVisibleCrop(sourcePdf, "cover");
+      const crop = await expectBriefVisibleCrop(sourcePdf, !long, cvPage);
+      const words = await visibleWords(sourcePdf);
+      let prior = source;
+      for (let i = 1; i <= 2; i++) {
+        const saved = info.outputPath(`save-${i}.docx`);
+        const pdf = info.outputPath(`save-${i}.pdf`);
+        await writer(prior, saved, "docx");
+        await writer(saved, pdf, "pdf");
+        expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
+        expect(await visibleWords(pdf)).toEqual(words);
+        await requirePhotos(saved);
+        await expectBriefVisibleCrop(pdf, "cover");
+        const after = await expectBriefVisibleCrop(pdf, !long, cvPage);
+        if (crop && after)
+          after.forEach((v, index) => expect(Math.abs(v - crop[index])).toBeLessThanOrEqual(2));
+        prior = saved;
+      }
+    }
+  });
+}
