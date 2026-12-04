@@ -1332,3 +1332,20 @@ test("Measured Modern Classic reduces vertical portrait clearance without shrink
   });
   expect(blocks.find((b) => b.id === "cv.person.contact")).toMatchObject({ indentMm: 34 });
 });
+
+test("Sonne letter band ends before flowing text on the first and continuation pages", () => {
+  const { source } = setup();
+  source.letter.design.template = "sonne";
+  source.letter.design.font = source.letter.design.fontOverride = "sans";
+  source.letter.design.colors = { primary: "#fbbf24", accent: "#765711" };
+  source.settings.chrome!.sync = false;
+  Object.assign(source.settings.chrome!.letter, {
+    headerMode: "compact", headerDifferentFirstPage: false, headerHeightMm: 4,
+    footerMode: "compact", footerHeightMm: 4,
+  });
+  source.settings.flowPageTops = { letter: { firstMm: 16, continuationMm: 12 } };
+  const { letter } = buildAppDocxNextModel(source, {}, "letter");
+  for (const [repeat, heightMm] of [["first", 16], ["continuation", 12]] as const)
+    expect(letter.headerShapes?.find((shape) => shape.id === `letter.artwork.motif.${repeat}:0.base`))
+      .toMatchObject({ repeat, heightMm, fill: { color: "FBBF24" } });
+});

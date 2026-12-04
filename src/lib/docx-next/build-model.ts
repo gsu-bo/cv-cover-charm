@@ -2397,7 +2397,20 @@ export function buildDossierDocModel(
             : normalizeLetterMotifOpacity(letter.design.bgOpacity),
         );
       }
-      composePageMotifs(target, profile.baseMotifs, baseColors, theme.accent, 1, true);
+      const baseMotifs = letterProfile?.clampBaseBandToContentTop
+        ? profile.baseMotifs.flatMap((motif) =>
+            (["first", "continuation"] as const).flatMap((repeat) => {
+              if (motif.repeat && motif.repeat !== repeat) return [];
+              const tops = settings.flowPageTops?.letter;
+              const topMm =
+                (repeat === "first" ? tops?.firstMm : tops?.continuationMm) ??
+                target.page.margins.top;
+              const heightMm = Math.min(motif.heightMm ?? topMm, topMm);
+              return heightMm > 0 ? [{ ...motif, repeat, heightMm }] : [];
+            }),
+          )
+        : profile.baseMotifs;
+      composePageMotifs(target, baseMotifs, baseColors, theme.accent, 1, true);
     }
     if (policies)
       composePageMotifs(

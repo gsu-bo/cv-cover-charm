@@ -195,6 +195,7 @@ export type TemplateDefinition = {
       font?: "times";
       defaultPaper?: string;
       paperCardColorSlot?: string;
+      clampBaseBandToContentTop?: true;
       chrome?: SourceCompactBandPolicy;
       baseMotifs?: readonly TemplateMotif[];
       useResolvedMotifAccent?: true;
@@ -1370,9 +1371,9 @@ export const HORIZON: TemplateDefinition = {
           { offsetPct: 0, opacity: 0.02 }, { offsetPct: 50, opacity: 0.16 }, { offsetPct: 100, opacity: 0 },
         ] } },
       { shape: "circle", xFraction: 100 / 210, widthFraction: 132 / 210, topMm: -24, heightMm: 132,
-        fillSlot: "secondary", opacity: 0.82, paintLayer: 2, clipFrame: HORIZON_COVER_CAP },
+        fillSlot: "secondary", opacity: 0.82, blurMm: 9, paintLayer: 2, clipFrame: HORIZON_COVER_CAP },
       { shape: "circle", xFraction: 74 / 210, widthFraction: 86 / 210, topMm: 56, heightMm: 86,
-        fillSlot: "accent", opacity: 0.38, paintLayer: 3, clipFrame: HORIZON_COVER_CAP },
+        fillSlot: "accent", opacity: 0.38, blurMm: 8, paintLayer: 3, clipFrame: HORIZON_COVER_CAP },
     ],
   },
   archetype: "editorial",
@@ -5045,11 +5046,14 @@ export const SONNE: TemplateDefinition = {
       owner: "sonne",
       label: "Sonne",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      clampBaseBandToContentTop: true,
+      useResolvedMotifAccent: true,
       baseMotifs: [
-        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 24, fillSlot: "primary" },
+        // Same maximum and per-page content-top cap as edel-stationery.css.
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 38, fillSlot: "primary" },
       ],
       motifs: [
-        { shape: "circle", xFraction: 174 / 210, widthFraction: 24 / 210, topMm: 5, heightMm: 24, fillSlot: "primary", opacity: 0.26 },
+        { shape: "circle", xFraction: 174 / 210, widthFraction: 24 / 210, topMm: 5, heightMm: 24, fillSlot: "accent", opacity: 0.26 },
       ],
     },
   },
