@@ -2289,8 +2289,8 @@ export function buildDossierDocModel(
               theme.paper,
             ),
           };
-    if (letterProfile?.baseMotifs)
-      composePageMotifs(target, letterProfile.baseMotifs, motifColors, theme.accent, 1, true);
+    if (profile?.baseMotifs)
+      composePageMotifs(target, profile.baseMotifs, motifColors, theme.accent, 1, true);
     if (policies)
       composePageMotifs(
         target,

@@ -178,6 +178,7 @@ export type TemplateDefinition = {
       };
       documentEyebrow?: true;
       documentNameScale?: number;
+      baseMotifs?: readonly TemplateMotif[];
       motifs: readonly TemplateMotif[];
     };
     sectionSpaceMm: number;
@@ -4199,6 +4200,21 @@ export const EDEL_DARK: TemplateDefinition = {
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
       // The outside line is fixed gold in the Web sheet; only the inner one
       // follows the editable accent and motif visibility.
+      baseMotifs: EDEL_DARK_INTERIOR_FRAME.slice(0, 1),
+      motifs: EDEL_DARK_INTERIOR_FRAME.slice(1),
+    },
+  },
+  cv: {
+    ...EDEL.cv,
+    appClassicFlow: {
+      owner: "edelDark",
+      label: "Edel Dark",
+      font: "times",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
+      quietPaperOverlay: true,
+      quietRubricRuleOpacity: 0.72,
+      documentEyebrow: true,
+      documentNameScale: 1.06,
       baseMotifs: EDEL_DARK_INTERIOR_FRAME.slice(0, 1),
       motifs: EDEL_DARK_INTERIOR_FRAME.slice(1),
     },
