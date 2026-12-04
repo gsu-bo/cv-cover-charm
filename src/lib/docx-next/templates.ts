@@ -2049,7 +2049,24 @@ export const SUNRISE: TemplateDefinition = {
       ],
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "sunrise", label: "Sunrise",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
+      useResolvedMotifAccent: true, singleReferenceFlow: true,
+      compositeMotifs: true, quietPaperOverlay: true, quietPaperCornersMm: [8, 8, 8, 8],
+      motifs: [
+        { shape: "circle", xFraction: 85.31 / 210, widthFraction: 144.95 / 210,
+          topMm: -18.26, heightMm: 111.95, fillSlot: "primary", endSlot: "secondary", angleDeg: 90, opacity: 0.7 },
+        { shape: "circle", xFraction: -16.26 / 210, widthFraction: 97.96 / 210,
+          topMm: 239.29, heightMm: 97.96, fillSlot: "accent", opacity: 0.42 },
+        { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
+          topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.46 },
+      ],
+    },
+  },
   artwork: [],
 };
 /** Native cover rail columns and quiet paper chrome, configured without sidebar reconstruction. */
