@@ -112,6 +112,7 @@ export type TemplateDefinition = {
       owner?: string;
       label: string;
       font?: "times";
+      defaultPaper?: string;
       chrome?: SourceCompactBandPolicy;
       baseMotifs?: readonly TemplateMotif[];
       senderMasthead?: { heightMm: number; widthMm: number };
@@ -3013,6 +3014,36 @@ export const EDEL: TemplateDefinition = {
         beforeMm: 40,
       },
     ],
+  },
+  letter: {
+    ...KLASSISCH.letter,
+    appSourceFlow: {
+      owner: "edel",
+      label: "Edel",
+      font: "times",
+      defaultPaper: "#fffdfa",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, stationerySeal: true },
+      motifs: [
+        {
+          shape: "rect",
+          xFraction: 21 / 210,
+          widthFraction: 168 / 210,
+          topMm: 21,
+          heightMm: 255,
+          stroke: { slot: "accent", widthMm: 0.265 },
+          opacity: 0.5,
+        },
+        {
+          shape: "rect",
+          xFraction: 24 / 210,
+          widthFraction: 162 / 210,
+          topMm: 24,
+          heightMm: 249,
+          stroke: { slot: "accent", widthMm: 0.265 },
+          opacity: 0.3,
+        },
+      ],
+    },
   },
   pageMotifs: {
     cover: [

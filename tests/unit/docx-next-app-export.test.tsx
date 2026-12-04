@@ -666,7 +666,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
         else if (
           (id === "klassisch" && (part === "cover" || part === "letter")) ||
           (id === "monoLuxe" && (part === "cover" || part === "letter")) ||
-          (id === "edel" && part === "cover")
+          (id === "edel" && (part === "cover" || part === "letter"))
         )
           expect(solo).toThrow(/Schrift «Times»/);
         else expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);
@@ -1024,7 +1024,7 @@ test("Editorial cover requires the independently reviewed Times profile", () => 
   expect(() => assertAppDocxNextSource(source)).toThrow();
 });
 
-test("Editorial letter accepts only explicit Times and does not inherit into Edel", () => {
+test("Editorial letter accepts only explicit Times and does not inherit into Edel Dark", () => {
   const { source } = setup();
   source.letter.design.template = "klassisch";
   source.letter.design.colors = { bg: "#f5efe4", accent: "#8a6a3b", ink: "#111111" };
@@ -1059,7 +1059,7 @@ test("Editorial letter accepts only explicit Times and does not inherit into Ede
   ).toBe(true);
   source.letter.design.fontOverride = undefined;
   expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Schrift «Times»/);
-  source.letter.design.template = "edel";
+  source.letter.design.template = "edelDark";
   expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Brief-Word-Download/);
 });
 
@@ -1113,4 +1113,32 @@ test("Mono Luxe cover accepts explicit Times without unlocking its inherited Edg
   expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
   source.cover.template = "edge" as typeof source.cover.template;
   expect(() => assertAppDocxNextSource(source, "cover")).toThrow(/unterstützt.*Modern/);
+});
+
+test("Light Edel owns its native paper and each compact diamond independently", () => {
+  const { source } = setup();
+  source.letter.design.template = "edel";
+  source.letter.design.font = source.letter.design.fontOverride = "times";
+  source.letter.design.colors = { bg: "#fcfbf8", accent: "#8d6b2d", ink: "#181817" };
+  source.letter.design.paperColor = null;
+  source.settings.chrome!.sync = false;
+  Object.assign(source.settings.chrome!.letter, {
+    headerMode: "compact",
+    headerDifferentFirstPage: false,
+    headerHeightMm: 4,
+    headerBackgroundColor: null,
+    footerMode: "compact",
+    footerHeightMm: 4,
+    footerBackgroundColor: null,
+  });
+  const model = buildAppDocxNextModel(source, {}, "letter");
+  expect(
+    model.letter.artwork.find((shape) => shape.id === "letter.artwork.paper")?.fill.color,
+  ).toBe("FFFDFA");
+  expect(
+    model.letter.headerShapes
+      ?.filter((shape) => shape.id.endsWith("-seal"))
+      .map((shape) => shape.id),
+  ).toEqual(["letter.compact.header-seal", "letter.compact.footer-seal"]);
+  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
 });

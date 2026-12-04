@@ -20,6 +20,8 @@ export type SourceCompactBandPolicy = {
   motifsBelowBands?: true;
   /** The browser reserves compact chrome but deliberately suppresses its decoration. */
   geometryOnly?: true;
+  /** Warm-white stationery with a fine accent edge and an outlined central seal. */
+  stationerySeal?: true;
   defaultMasthead?: CompactMastheadPolicy;
   /** A distinct first-page template surface replaces the shared compact head. */
   headerContinuationOnly?: true;
@@ -41,8 +43,9 @@ export function composeSourceCompactBands(
     policy.useResolvedPaletteDefaults && source
       ? dossierChromePaletteDefaults(source.template, source.colors)
       : policy.defaultColors;
-  const headerColor = options.headerBackgroundColor ?? defaults?.header;
-  const footerColor = options.footerBackgroundColor ?? defaults?.footer;
+  const stationery = policy.stationerySeal && source ? cvPalette(source.colors) : undefined;
+  const headerColor = options.headerBackgroundColor ?? stationery?.paper ?? defaults?.header;
+  const footerColor = options.footerBackgroundColor ?? stationery?.paper ?? defaults?.footer;
   const incompatible = (reason: string) => {
     if (!policy.preserveUnsupportedChrome) throw Error(`DOCX Next compact chrome: ${reason}`);
   };
@@ -120,6 +123,48 @@ export function composeSourceCompactBands(
       },
     ];
   };
+  if (stationery) {
+    if (headerHeight < 2 || footerHeight < 2 || border)
+      return incompatible(
+        "Das kompakte Rahmendekor braucht mindestens 2 mm und keine zusätzliche Trennlinie.",
+      );
+    const accent = color(stationery.accent, "8D6B2D");
+    const paper = color(stationery.paper, "FCFBF8");
+    for (const [zone, height, picked] of [
+      ["header", headerHeight, options.headerBackgroundColor],
+      ["footer", footerHeight, options.footerBackgroundColor],
+    ] as const) {
+      const isHeader = zone === "header";
+      const top = isHeader ? 0 : part.page.heightMm - height;
+      const edge = picked ? border : 0.28;
+      paint(
+        zone,
+        top + (isHeader ? 0 : edge),
+        height - edge,
+        color(isHeader ? headerColor : footerColor, paper),
+        1,
+      );
+      if (edge) paint(zone + "-edge", isHeader ? height - edge : top, edge, accent, 1);
+      const center = isHeader ? height - edge - 0.17 : top + edge + 0.17;
+      const diameter = 2.2 * Math.SQRT2 - 0.28;
+      part.headerShapes!.push({
+        kind: "decorative-shape",
+        id: `${part.id}.compact.${zone}-seal`,
+        semanticText: false,
+        shape: "path",
+        path: "M 50 0 L 100 50 L 50 100 L 0 50 L 50 0",
+        xMm: (part.page.widthMm - diameter) / 2,
+        yMm: center - diameter / 2,
+        widthMm: diameter,
+        heightMm: diameter,
+        radiusMm: 0,
+        opacity: 1,
+        fill: { color: paper },
+        stroke: { color: accent, widthMm: 0.28 },
+      });
+    }
+    return;
+  }
   // CSS border-box edges replace the surface in their strip; avoid double alpha.
   if (headerHeight > border) {
     paint("header", 0, headerHeight - border, color(headerColor, "FFFFFF"), 1);

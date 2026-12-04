@@ -158,6 +158,7 @@ export function firstPageChromePaint(part: DocumentPart): {
         if (
           id === base ||
           id === `${base}-edge` ||
+          (owner === "compact" && id === `${base}-seal`) ||
           (zone === "header" && owner === "compact" && id.startsWith(`${base}.wash:`))
         )
           return zone;

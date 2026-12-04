@@ -1594,6 +1594,24 @@ async function expectEditorialInteriorPaint(
   }
 }
 
+async function expectEdelLetterMarks(path: string, custom: boolean) {
+  const samples = [
+    ...[-0.5, -0.25, 0, 0.25, 0.5].map((d) => [48, 21 + d]),
+    ...[-0.5, -0.25, 0, 0.25, 0.5].map((d) => [48, 24 + d]),
+    ...[2.05, 2.3, 2.55, 2.8, 3.05, 3.3].map((y) => [105, y]),
+    ...[291.75, 292, 292.25, 292.5, 292.75, 293].map((y) => [105, y]),
+  ];
+  const rows = await sampleHumanInteriorPaint(path, custom ? 2 : 1, samples);
+  for (const line of rows) {
+    const min = (start: number, end: number) =>
+      Math.min(...line.slice(start, end).map((rgb) => rgb[2]));
+    expect(min(0, 5), `Edel outer frame in ${path}`).toBeLessThan(220);
+    expect(min(5, 10), `Edel inner frame in ${path}`).toBeLessThan(231);
+    expect(min(10, 16), `Edel head seal in ${path}`).toBeLessThan(120);
+    expect(min(16, 22), `Edel foot seal in ${path}`).toBeLessThan(120);
+  }
+}
+
 for (const template of [
   "brief",
   "serioes",
@@ -1601,6 +1619,7 @@ for (const template of [
   "klassisch",
   "freundlich",
   "monoLuxe",
+  "edel",
 ] as const)
   for (const length of ["short", "long"] as const) {
     const label =
@@ -1614,7 +1633,9 @@ for (const template of [
               ? "Editorial"
               : template === "monoLuxe"
                 ? "Mono Luxe"
-                : "Warm";
+                : template === "edel"
+                  ? "Edel"
+                  : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -1625,8 +1646,14 @@ for (const template of [
       const input = await importNativeDossier(page, (project) => {
         project.letter.design.template = template;
         Object.assign(project.letter.design, {
-          font: template === "klassisch" || template === "monoLuxe" ? "times" : "sans",
-          fontOverride: template === "klassisch" || template === "monoLuxe" ? "times" : "sans",
+          font:
+            template === "klassisch" || template === "monoLuxe" || template === "edel"
+              ? "times"
+              : "sans",
+          fontOverride:
+            template === "klassisch" || template === "monoLuxe" || template === "edel"
+              ? "times"
+              : "sans",
         });
         project.chrome.sync = false;
         project.chrome.letter.headerMode = "compact";
@@ -1665,6 +1692,19 @@ for (const template of [
           Object.assign(project.letter.design, {
             colors: { bg: "#f5efe4", accent: "#8a6a3b", ink: "#111111" },
             bgOpacity: length === "short" ? 1 : 0.8,
+            paperColor: length === "short" ? null : "#fff7ec",
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: length === "short" ? null : "#31596b",
+            footerBackgroundColor: length === "short" ? null : "#764338",
+          });
+        }
+        if (template === "edel") {
+          Object.assign(project.letter.design, {
+            colors: { bg: "#fcfbf8", accent: "#8d6b2d", ink: "#181817" },
+            bgOpacity: length === "short" ? 1 : 0.75,
             paperColor: length === "short" ? null : "#fff7ec",
           });
           Object.assign(project.chrome.letter, {
@@ -1733,6 +1773,14 @@ for (const template of [
       let humanPalette: Awaited<ReturnType<typeof sampleHumanInteriorPaint>> | undefined;
       let warmPalette: typeof humanPalette;
       let monoPalette: typeof humanPalette;
+      let edelPalette: typeof humanPalette;
+      const edelProbes = [
+        [50, 1.5],
+        [50, 7],
+        [50, 160],
+        [50, 290],
+        [50, 295],
+      ];
       const monoProbes = [
         [90, 1.5],
         [12, 7],
@@ -1767,7 +1815,14 @@ for (const template of [
         const webPdf = info.outputPath("letter-web.pdf");
         await (await pdfRequest).saveAs(webPdf);
         if (template === "serioes") await expectSerioesInteriorPaint(webPdf, length === "long");
-        else if (template === "monoLuxe") {
+        else if (template === "edel") {
+          edelPalette = await sampleHumanInteriorPaint(
+            webPdf,
+            length === "long" ? 2 : 1,
+            edelProbes,
+          );
+          await expectEdelLetterMarks(webPdf, length === "long");
+        } else if (template === "monoLuxe") {
           monoPalette = await sampleHumanInteriorPaint(
             webPdf,
             length === "long" ? 2 : 1,
@@ -1821,7 +1876,7 @@ for (const template of [
       const source = info.outputPath(`${template}-letter.docx`);
       await result.saveAs(source);
       const xml = await readDocxDocument(source);
-      if (template === "klassisch" || template === "monoLuxe")
+      if (template === "klassisch" || template === "monoLuxe" || template === "edel")
         expect(xml).toContain('w:ascii="Times New Roman"');
       const tags = fieldTags(xml);
       const readWarmSenderFields = (path: string) => {
@@ -1907,6 +1962,10 @@ for (const template of [
           await expectHumanInteriorPaint(initial, warmPalette, warmProbes);
           senderGeometry = await expectWarmSenderGeometry(initial);
         }
+        if (edelPalette) {
+          await expectHumanInteriorPaint(initial, edelPalette, edelProbes);
+          await expectEdelLetterMarks(initial, length === "long");
+        }
         if (monoPalette) await expectHumanInteriorPaint(initial, monoPalette, monoProbes);
         if (humanPalette) await expectHumanInteriorPaint(initial, humanPalette);
         if (template === "klassisch")
@@ -1925,6 +1984,10 @@ for (const template of [
             expect(readWarmSenderFields(saved)).toEqual(warmSender!);
             await expectWarmSenderGeometry(pdf, senderGeometry);
           }
+          if (edelPalette) {
+            await expectHumanInteriorPaint(pdf, edelPalette, edelProbes);
+            await expectEdelLetterMarks(pdf, length === "long");
+          }
           if (monoPalette) await expectHumanInteriorPaint(pdf, monoPalette, monoProbes);
           if (humanPalette) await expectHumanInteriorPaint(pdf, humanPalette);
           if (template === "klassisch") await expectEditorialInteriorPaint(pdf, length === "long");
@@ -1935,7 +1998,8 @@ for (const template of [
         (template === "human" ||
           template === "klassisch" ||
           template === "freundlich" ||
-          template === "monoLuxe") &&
+          template === "monoLuxe" ||
+          template === "edel") &&
         length === "long"
       ) {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });

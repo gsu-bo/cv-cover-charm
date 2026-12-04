@@ -470,6 +470,10 @@ export function buildDossierDocModel(
     template.interiorPaletteSource === "dossier" || appLetterProfile
       ? resolveLetterPalette(letter.design)
       : undefined;
+  const authoredLetterPaper =
+    !letter.design.paperColor && appLetterProfile?.defaultPaper
+      ? appLetterProfile.defaultPaper
+      : resolveLetterPaperColor(letter.design);
   const cvPalette =
     template.interiorPaletteSource === "dossier" || appCvProfile
       ? resolveCvPalette(cv.design)
@@ -1664,7 +1668,7 @@ export function buildDossierDocModel(
                 ),
                 scope === "cv"
                   ? color(cvPalette?.paper, theme.paper)
-                  : color(resolveLetterPaperColor(letter.design), theme.paper),
+                  : color(authoredLetterPaper, theme.paper),
                 scope === "cv" && !options.footerBackgroundColor && !options.footerGradientColor
                   ? (cv.design.bgOpacity ?? 1)
                   : 1,
@@ -2249,7 +2253,7 @@ export function buildDossierDocModel(
             sheet: color(
               template.interiorPaletteSource === "dossier"
                 ? target.id === "letter"
-                  ? resolveLetterPaperColor(letter.design)
+                  ? authoredLetterPaper
                   : cvPalette!.paper
                 : input[target.id].design.paperColor,
               theme.paper,
@@ -2312,7 +2316,7 @@ export function buildDossierDocModel(
         ? theme.paper
         : color(
             target.id === "letter" && letterPalette
-              ? resolveLetterPaperColor(letter.design)
+              ? authoredLetterPaper
               : target.id === "cv" && cvPalette
                 ? cvPalette.paper
                 : input[target.id].design.paperColor,
