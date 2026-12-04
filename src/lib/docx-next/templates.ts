@@ -3191,6 +3191,20 @@ function verlaufLetterProfile(
       fillSlot: "accent", opacity: capsuleOpacity }],
   };
 }
+function verlaufCvProfile(
+  owner: "verlauf2" | "verlauf3", label: string,
+): NonNullable<TemplateDefinition["cv"]["appClassicFlow"]> {
+  return {
+    owner, label, useResolvedMotifAccent: true,
+    chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+    measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
+    softSolidRubric: true, singleReferenceFlow: true, compositeMotifs: true,
+    // The classic CV omits letter gradients, but keeps its browser-measured
+    // inset accent frame, compact chrome and independent editable rubric pills.
+    motifs: [{ shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
+      topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.46 }],
+  };
+}
 export const VERLAUF_2: TemplateDefinition = {
   id: "verlauf2",
   appCoverFont: {
@@ -3267,7 +3281,10 @@ export const VERLAUF_2: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
-  cv: { sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: verlaufCvProfile("verlauf2", "Verlauf 2"),
+  },
   pageMotifs: {
     cover: [
       {
