@@ -2827,6 +2827,14 @@ export const SERIOES: TemplateDefinition = {
       },
     ],
   },
+  chrome: {
+    ...KLASSISCH.chrome,
+    sourceCompactBands: {
+      footerOpacity: 1,
+      useResolvedPaletteDefaults: true,
+      motifsBelowBands: true,
+    },
+  },
   pageMotifs: {
     letter: [
       { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 6, fillSlot: "primary" },

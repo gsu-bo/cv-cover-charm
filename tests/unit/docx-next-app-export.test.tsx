@@ -639,7 +639,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
       if (part === "cover") source.cover.template = template;
       if (part === "letter") {
         source.letter.design.template = template;
-        if (id === "brief") {
+        if (id === "brief" || id === "serioes") {
           source.settings.chrome!.sync = false;
           source.settings.chrome!.letter.headerMode = "compact";
           source.settings.chrome!.letter.headerDifferentFirstPage = false;
@@ -652,7 +652,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
         expect(solo).not.toThrow();
         expect(dossier).not.toThrow();
       } else {
-        if ((id === "brief" && part !== "cv") || (id === "serioes" && part === "cover"))
+        if ((id === "brief" && part !== "cv") || (id === "serioes" && part !== "cv"))
           expect(solo).not.toThrow();
         else expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);
         expect(dossier, `${id}/${part} in a mixed dossier`).toThrow(/unterstützt.*Modern/);
@@ -764,4 +764,44 @@ test("the Brief Dossier requires all three eligible parts and never enables a mi
   if (!visible) throw Error("Missing a visible cover title");
   visible.style.font = "serif";
   expect(() => assertAppDocxNextSource(source)).toThrow(/Titelblatt die Schrift «Sans»/);
+});
+
+test("Seriös letter paints its own compact palette above repeated stationery", () => {
+  const { source } = setup();
+  source.letter.design.template = "serioes";
+  source.letter.design.colors = {
+    bg: "#ffffff",
+    ink: "#1f2937",
+    primary: "#1e3a5f",
+    accent: "#94a3b8",
+  };
+  source.letter.design.font = "sans";
+  source.letter.design.fontOverride = "sans";
+  source.settings.chrome!.sync = false;
+  const chrome = source.settings.chrome!.letter;
+  chrome.headerMode = "compact";
+  chrome.headerHeightMm = null;
+  chrome.headerDifferentFirstPage = false;
+  chrome.footerMode = "compact";
+  chrome.headerBackgroundColor = "#31596b";
+  chrome.footerBackgroundColor = null;
+  const model = buildAppDocxNextModel(source, {}, "letter");
+  expect(model.templateId).toBe("serioes");
+  expect(model.exportPart).toBe("letter");
+  expect(model.cover.blocks).toEqual([]);
+  expect(model.cv.blocks).toEqual([]);
+  const shapes = model.letter.headerShapes ?? [];
+  expect(shapes.find((shape) => shape.id === "letter.compact.header")?.fill?.color).toBe("31596B");
+  expect(shapes.find((shape) => shape.id === "letter.compact.footer")?.fill?.color).toBe("94A3B8");
+  expect(shapes.slice(0, 3).map((shape) => shape.yMm)).toEqual([0, 22, 294]);
+  expect(shapes.slice(-2).map((shape) => shape.id)).toEqual([
+    "letter.compact.header",
+    "letter.compact.footer",
+  ]);
+  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+  chrome.headerDifferentFirstPage = true;
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Seriös.*kompakten Kopfstreifen/);
+  chrome.headerDifferentFirstPage = false;
+  source.letter.data.richTextHtml = "<strong>Fett</strong>";
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/formatierten Brieftext/);
 });

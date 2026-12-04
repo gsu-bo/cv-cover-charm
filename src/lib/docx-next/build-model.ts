@@ -102,7 +102,8 @@ export type BuildModelOptions = {
     | "source-lines"
     | "source-lines-with-recipient-guard"
     | "brief-source-lines"
-    | "brief-dossier-source-lines";
+    | "brief-dossier-source-lines"
+    | "serioes-source-lines";
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
   /** Compact native spacing in explicitly selected QA reading previews only. */
@@ -2010,7 +2011,10 @@ export function buildDossierDocModel(
       // Fresh Sidebar metrics own the CV bands. The adjacent letter still
       // uses the current shared compact composition, never the legacy footer.
       if (sourceCompactBands && !(scope === "cv" && capturedSidebarMetrics))
-        composeSourceCompactBands(target, options, content, template.chrome.sourceCompactBands!);
+        composeSourceCompactBands(target, options, content, template.chrome.sourceCompactBands!, {
+          template: design.template,
+          colors: design.colors,
+        });
       if (capturedInteriorMetrics?.headers[scope]) {
         composeMeasuredHeaders(target, input, capturedInteriorMetrics, contact, options);
         if (scope === "cv") cvHeaderReserveMm = target.page.margins.top;
@@ -2110,6 +2114,13 @@ export function buildDossierDocModel(
   }
   for (const target of activeParts) {
     const policies = template.pageMotifs?.[target.id];
+    const compactForeground =
+      sourceCompactBands &&
+      template.chrome.sourceCompactBands?.motifsBelowBands &&
+      target.pagePaintComposition === "single-asset"
+        ? (target.headerShapes ?? [])
+        : undefined;
+    if (compactForeground) target.headerShapes = [];
     if (policies)
       composePageMotifs(
         target,
@@ -2130,6 +2141,8 @@ export function buildDossierDocModel(
         theme.accent,
         target.id === "cv" ? cv.design.bgOpacity : 1,
       );
+    if (compactForeground)
+      target.headerShapes = [...(target.headerShapes ?? []), ...compactForeground];
   }
   for (const target of activeParts) {
     const paper =
@@ -2237,6 +2250,7 @@ export function buildDossierDocModel(
   if (options.letterFlowComposition && includeLetter) {
     const briefDossier = options.letterFlowComposition === "brief-dossier-source-lines";
     const brief = briefDossier || options.letterFlowComposition === "brief-source-lines";
+    const serioes = options.letterFlowComposition === "serioes-source-lines";
     const guardRecipient = options.letterFlowComposition === "source-lines-with-recipient-guard";
     if (
       brief
@@ -2247,16 +2261,18 @@ export function buildDossierDocModel(
                 (id) => id !== "brief",
               )
             : exportPart !== "letter")
-        : guardRecipient
-          ? exportPart !== undefined
-          : options.letterFlowComposition !== "source-lines"
+        : serioes
+          ? exportPart !== "letter" || template.id !== "serioes"
+          : guardRecipient
+            ? exportPart !== undefined
+            : options.letterFlowComposition !== "source-lines"
     )
       throw Error("DOCX Next invalid Letter flow composition");
     composeSourceLetterFlow(
       letterPart,
       input,
-      brief ? "brief" : "modern",
-      guardRecipient || brief,
+      brief ? "brief" : serioes ? "serioes" : "modern",
+      guardRecipient || brief || serioes,
       true,
     );
     issues.push({

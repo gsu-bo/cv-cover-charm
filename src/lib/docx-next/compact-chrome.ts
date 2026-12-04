@@ -5,7 +5,7 @@ import {
   type DossierChromeOptions,
 } from "@/lib/dossier-chrome";
 import type { DossierChromeDocumentContent } from "@/lib/dossier-chrome-content";
-import { automaticBorderColor } from "@/lib/dossier-chrome-colors";
+import { automaticBorderColor, dossierChromePaletteDefaults } from "@/lib/dossier-chrome-colors";
 import { cvPalette } from "@/components/cv/palette";
 import type { DocumentPart } from "./model";
 import { color } from "./colors";
@@ -15,6 +15,8 @@ export type SourceCompactBandPolicy = {
   footerOpacity: number;
   defaultColors?: { header: string; footer: string };
   preserveUnsupportedChrome?: true;
+  useResolvedPaletteDefaults?: true;
+  motifsBelowBands?: true;
 };
 
 /** Source-owned decorative bands. Word story distances never enlarge their paint.
@@ -26,9 +28,15 @@ export function composeSourceCompactBands(
   options: DossierChromeOptions,
   content: DossierChromeDocumentContent,
   policy: SourceCompactBandPolicy,
+  palette?: { template: string; colors: Record<string, string> },
 ) {
-  const headerColor = options.headerBackgroundColor ?? policy.defaultColors?.header;
-  const footerColor = options.footerBackgroundColor ?? policy.defaultColors?.footer;
+  const source = options.resolvedPalette ?? palette;
+  const defaults =
+    policy.useResolvedPaletteDefaults && source
+      ? dossierChromePaletteDefaults(source.template, source.colors)
+      : policy.defaultColors;
+  const headerColor = options.headerBackgroundColor ?? defaults?.header;
+  const footerColor = options.footerBackgroundColor ?? defaults?.footer;
   const incompatible = (reason: string) => {
     if (!policy.preserveUnsupportedChrome) throw Error(`DOCX Next compact chrome: ${reason}`);
   };

@@ -9,11 +9,12 @@ import { resolveDossierChromeSnapshot } from "@/lib/dossier-resolved-chrome";
 import { DEFAULT_DOSSIER_CHROME_STATE } from "@/lib/dossier-chrome";
 
 const MAX_KEPT_LETTER_FLOW_MM = 80;
+type SourceLetterTemplate = "brief" | "modern" | "serioes";
 
 /** The source-only part of the existing renderer gate also drives download availability. */
 export function sourceLetterFlowInputIssue(
   source: DossierAppSnapshot,
-  template: "brief" | "modern" = "modern",
+  template: SourceLetterTemplate = "modern",
 ): "rich-text" | "layout" | null {
   const { data, design } = source.letter;
   if (data.richTextHtml?.trim()) return "rich-text";
@@ -56,7 +57,7 @@ export function sourceLetterFlowInputIssue(
   return null;
 }
 
-/** Source spacing for plain Modern/Sans letters and the opt-in Brief preview.
+/** Source spacing for bounded plain Sans letters, including the opt-in Brief preview.
  * All line heights remain growable.
  * CSS div lines have no paragraph margin; explicit blank lines own their space.
  * Compact chrome keeps the plain sender in the body; contact chrome owns it
@@ -67,7 +68,7 @@ export function sourceLetterFlowInputIssue(
 export function composeSourceLetterFlow(
   part: DocumentPart,
   source: DossierAppSnapshot,
-  template: "brief" | "modern" = "modern",
+  template: SourceLetterTemplate = "modern",
   preserveFirstRecipientField = false,
   requireSupportedFlow = template === "modern",
 ): void {
@@ -79,18 +80,18 @@ export function composeSourceLetterFlow(
   const compact = chrome.headerMode === "compact";
   const incompatible = () => {
     // Rougher spacing is preferable to dropping a Brief preview the old
-    // composition could export. Both regular paths stay strict.
-    if (requireSupportedFlow)
+    // composition could export. Regular downloads stay strict.
+    if (requireSupportedFlow) {
+      const name = template === "brief" ? "Brief" : template === "serioes" ? "Seriös" : "Modern";
       throw Error(
-        template === "brief"
-          ? "DOCX Next: Source-Letter-Fluss unterstützt nur einfache Brief/Sans-Anschreiben."
-          : "DOCX Next: Source-Letter-Fluss unterstützt nur einfache Modern/Sans-Briefe.",
+        `DOCX Next: Source-Letter-Fluss unterstützt nur einfache ${name}/Sans-Anschreiben.`,
       );
+    }
   };
   if (
     part.id !== "letter" ||
     sourceLetterFlowInputIssue(source, template) ||
-    (template === "brief" &&
+    (template !== "modern" &&
       (part.pagePaintComposition !== "single-asset" ||
         !compact ||
         chrome.headerContentOffsetYMm ||

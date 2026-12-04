@@ -5,6 +5,15 @@ export const BRIEF_CHROME_COLORS = {
   footer: "#4b5563",
 } as const;
 
+export function dossierChromePaletteDefaults(template: string, colors: Record<string, string>) {
+  if (template === "brief") return BRIEF_CHROME_COLORS;
+  const palette = cvPalette(colors);
+  return {
+    header: colors.primary ?? colors.accent ?? colors.secondary ?? palette.accent,
+    footer: colors.accent ?? colors.secondary ?? palette.accent,
+  };
+}
+
 function normalizedHex(value: string | null | undefined): string | null {
   if (!value) return null;
   const color = value.trim().toLowerCase();

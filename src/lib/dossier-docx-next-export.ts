@@ -60,6 +60,7 @@ export function buildAppDocxNextModel(
   const briefDossier = isBriefDossier(source, part);
   const briefLetter =
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
+  const serioesLetter = part === "letter" && source.letter.design.template === "serioes";
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
@@ -69,7 +70,13 @@ export function buildAppDocxNextModel(
   if (sidebarCv && !measured.sidebar) throw new Error("DOCX Next: CV-Schriftmesswerte fehlen.");
   if (classicCv && !briefCv && !measured.interior?.cvMasonryColumns)
     throw new Error("DOCX Next: Gemessene Masonry-Spalten fehlen.");
-  if ((includeLetter || includeCv) && !briefLetter && !briefCv && !measured.interior)
+  if (
+    (includeLetter || includeCv) &&
+    !briefLetter &&
+    !serioesLetter &&
+    !briefCv &&
+    !measured.interior
+  )
     throw new Error("DOCX Next: Header-Schriftmesswerte fehlen.");
   const chrome =
     includeLetter || includeCv
@@ -110,9 +117,11 @@ export function buildAppDocxNextModel(
             ? "brief-dossier-source-lines"
             : briefLetter
               ? "brief-source-lines"
-              : part
-                ? "source-lines"
-                : "source-lines-with-recipient-guard",
+              : serioesLetter
+                ? "serioes-source-lines"
+                : part
+                  ? "source-lines"
+                  : "source-lines-with-recipient-guard",
         }
       : {}),
   });
@@ -183,6 +192,7 @@ export async function createSavedDossierDocxNext(
   const briefDossier = isBriefDossier(source, part);
   const briefLetter =
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
+  const serioesLetter = part === "letter" && source.letter.design.template === "serioes";
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
@@ -257,7 +267,7 @@ export async function createSavedDossierDocxNext(
         );
     }
     const interior =
-      (includeLetter || includeCv) && !briefLetter && !briefCv
+      (includeLetter || includeCv) && !briefLetter && !serioesLetter && !briefCv
         ? await captureInteriorTextMetrics(source, fonts.profile, {
             ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
             ...(part === "cv" || part === "letter" ? { scope: part } : {}),

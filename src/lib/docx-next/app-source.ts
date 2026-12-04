@@ -153,13 +153,17 @@ export function assertAppDocxNextSource(
   const briefDossier = isBriefDossier(source, part);
   const briefLetter =
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
+  const serioesLetter = part === "letter" && source.letter.design.template === "serioes";
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   if (
     (includes("cover") &&
       source.cover.template !== "modern" &&
       !briefDossier &&
       !(part === "cover" && ["brief", "serioes"].includes(source.cover.template))) ||
-    (includes("letter") && source.letter.design.template !== "modern" && !briefLetter) ||
+    (includes("letter") &&
+      source.letter.design.template !== "modern" &&
+      !briefLetter &&
+      !serioesLetter) ||
     (includes("cv") &&
       (briefCv
         ? !supportsBriefClassicRows(source)
@@ -170,7 +174,7 @@ export function assertAppDocxNextSource(
       part === "cover"
         ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief» und «Seriös»."
         : part === "letter"
-          ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern» und «Brief»."
+          ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief» und «Seriös»."
           : part === "cv"
             ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
             : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
@@ -218,7 +222,10 @@ export function assertAppDocxNextSource(
       "Freie Elemente im Anschreiben werden im Word-Download noch nicht unterstützt. Bitte verwende den PDF-Download.",
     );
   const letterIssue = includes("letter")
-    ? sourceLetterFlowInputIssue(source, briefLetter ? "brief" : "modern")
+    ? sourceLetterFlowInputIssue(
+        source,
+        briefLetter ? "brief" : serioesLetter ? "serioes" : "modern",
+      )
     : null;
   if (letterIssue)
     throw new DocxDownloadError(
@@ -238,6 +245,14 @@ export function assertAppDocxNextSource(
   )
     throw new DocxDownloadError(
       "Der Word-Download für «Brief» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",
+    );
+  if (
+    serioesLetter &&
+    (chrome.letter.options.headerMode !== "compact" ||
+      chrome.letter.options.headerDifferentFirstPage)
+  )
+    throw new DocxDownloadError(
+      "Der Word-Download für «Seriös» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",
     );
   if (
     briefCv &&
