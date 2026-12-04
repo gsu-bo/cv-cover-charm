@@ -4642,6 +4642,13 @@ export const GALLERY: TemplateDefinition = {
 /** Authored column becomes an editable, growing native contact cell; shared CV flow is unchanged. */
 export const KOLUMNE: TemplateDefinition = {
   id: "terracotta",
+  appCoverFont: {
+    owner: "terracotta",
+    font: "sans",
+    measureCssRoles: true,
+    stackedBackdrop: true,
+    filledBackdropIds: ["decor-side-column"],
+  },
   archetype: "editorial",
   typography: {
     font: "Arial",

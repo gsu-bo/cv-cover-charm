@@ -458,6 +458,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "terracotta",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Kolumne",
     description: "Farbspalte links, klare Typo rechts",
     slots: [
