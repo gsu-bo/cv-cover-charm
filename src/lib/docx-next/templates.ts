@@ -5686,6 +5686,7 @@ export const GALLERY: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "gallery", label: "Gallery",
+      measureClassicEntriesOnly: true,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, transparentDefaultChrome: true },
       measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true,
