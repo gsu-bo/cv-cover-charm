@@ -542,6 +542,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "citrus",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Citrus",
     description: "Warmer Verlauf mit weisser Textkarte",
     slots: [

@@ -466,34 +466,60 @@ export function composeAuthoredCover(
       });
       if (gradient && art) {
         const motif = art.structuralMotifs?.[0];
-        if (
-          !motif?.fillSlot || !motif.endSlot || motif.angleDeg === undefined ||
-          motif.heightMm !== page.heightMm || motif.topMm !== 0 ||
-          motif.xFraction !== 0 || motif.widthFraction !== 1 ||
-          (art.structuralMotifs?.length ?? 0) !== 1 ||
-          !measured || measured.lines !== 1 || (s.bg && !badgeInk)
-        ) throw Error("DOCX Next: Der transparente Titelblatttext ist nicht vollständig gemessen: " + id);
-        const circles = overlaps.map((block) => {
-          const shape = block.style;
+        const paperCard = gradient.paperCardMotif === undefined
+          ? undefined : art.structuralMotifs?.[gradient.paperCardMotif];
+        const card = paperCard && (() => {
+          if (paperCard.shape !== "rect" || !paperCard.fillSlot || !paperCard.heightMm ||
+            paperCard.endSlot || paperCard.gradientStops || paperCard.radialFade || paperCard.stroke ||
+            (paperCard.opacity ?? 1) !== 1)
+            throw Error("DOCX Next: Titelblattkarte hat keine geprüfte Vollfarbe.");
+          const left = paperCard.xFraction * page.widthMm;
+          const right = left + paperCard.widthFraction * page.widthMm;
+          const top = paperCard.topMm;
+          const bottom = top + paperCard.heightMm;
+          const inset = Math.max(0, ...(paperCard.cornerRadiiMm ?? []));
+          return { left, right, top, bottom, inset, color: paperCard.fillSlot };
+        })();
+        const onCard = card && textLeft < card.right && textRight > card.left &&
+          pos.y < card.bottom && pos.y + height > card.top;
+        if (onCard && card) {
+          if (textLeft < card.left || textRight > card.right ||
+            pos.y < card.top || pos.y + height > card.bottom ||
+            ((pos.y < card.top + card.inset || pos.y + height > card.bottom - card.inset) &&
+              (textLeft < card.left + card.inset || textRight > card.right - card.inset)) || overlaps.length)
+            throw Error("DOCX Next: Transparenter Titelblatttext schneidet den Kartenrand: " + id);
+          textPaper = context.color(cover.colors[card.color], textPaper ?? "FFFFFF");
+        } else {
           if (
-            block.shape !== "circle" || !gradient.decorationIds.includes(block.id) ||
-            !shape.fill || shape.gradFrom || (shape.strokeWidth ?? 0) > 0 || shape.w <= 0 ||
-            (shape.ratio ?? 1) !== 1
-          ) throw Error("DOCX Next: Dieser Titelblatttext liegt auf einem nicht geprüften Motiv: " + id);
-          return {
-            x: shape.x, y: positions[block.id].y, width: shape.w, height: shape.w,
-            opacity: shape.opacity,
-            fill: context.color(cover.colors[shape.fill] ?? shape.fill, textPaper ?? "FFFFFF"),
-          };
-        });
-        const background = boundedCoverGradientInkPaper({
-          width: page.widthMm, height: page.heightMm, angle: motif.angleDeg,
-          start: context.color(cover.colors[motif.fillSlot], textPaper ?? "FFFFFF"),
-          end: context.color(cover.colors[motif.endSlot], textPaper ?? "FFFFFF"),
-        }, { left: textLeft, right: textRight, top: pos.y, bottom: pos.y + height }, circles, alpha);
-        if (!background)
-          throw Error("DOCX Next: Die Farbe hinter diesem Titelblatttext wechselt zu stark: " + id);
-        textPaper = background;
+            !motif?.fillSlot || !motif.endSlot || motif.angleDeg === undefined ||
+            motif.heightMm !== page.heightMm || motif.topMm !== 0 ||
+            motif.xFraction !== 0 || motif.widthFraction !== 1 ||
+            (art.structuralMotifs?.length ?? 0) !== (card ? 2 : 1) ||
+            (gradient.paperCardMotif !== undefined && !card) ||
+            !measured || measured.lines !== 1 || (s.bg && !badgeInk)
+          ) throw Error("DOCX Next: Der transparente Titelblatttext ist nicht vollständig gemessen: " + id);
+          const circles = overlaps.map((block) => {
+            const shape = block.style;
+            if (
+              block.shape !== "circle" || !gradient.decorationIds.includes(block.id) ||
+              !shape.fill || shape.gradFrom || (shape.strokeWidth ?? 0) > 0 || shape.w <= 0 ||
+              (shape.ratio ?? 1) !== 1
+            ) throw Error("DOCX Next: Dieser Titelblatttext liegt auf einem nicht geprüften Motiv: " + id);
+            return {
+              x: shape.x, y: positions[block.id].y, width: shape.w, height: shape.w,
+              opacity: shape.opacity,
+              fill: context.color(cover.colors[shape.fill] ?? shape.fill, textPaper ?? "FFFFFF"),
+            };
+          });
+          const background = boundedCoverGradientInkPaper({
+            width: page.widthMm, height: page.heightMm, angle: motif.angleDeg,
+            start: context.color(cover.colors[motif.fillSlot], textPaper ?? "FFFFFF"),
+            end: context.color(cover.colors[motif.endSlot], textPaper ?? "FFFFFF"),
+          }, { left: textLeft, right: textRight, top: pos.y, bottom: pos.y + height }, circles, alpha);
+          if (!background)
+            throw Error("DOCX Next: Die Farbe hinter diesem Titelblatttext wechselt zu stark: " + id);
+          textPaper = background;
+        }
       } else if (overlaps.length) {
         const profile = registeredAppCoverProfile(cover.template);
         const allowsStack = profile?.stackedBackdrop === true;

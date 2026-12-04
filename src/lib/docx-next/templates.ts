@@ -63,7 +63,7 @@ export type TemplateDefinition = {
       whiteTint: number;
     };
     /** An opaque full-page gradient and explicitly reviewed translucent circles. */
-    gradientTextBackdrop?: { decorationIds: readonly string[] };
+    gradientTextBackdrop?: { decorationIds: readonly string[]; paperCardMotif?: number };
     measureCssRoles?: true;
     /** A fixed application backdrop is distinct from historical flowing preview art. */
     structuralMotifs?: readonly TemplateMotif[];
@@ -4937,6 +4937,24 @@ export const KOLUMNE: TemplateDefinition = {
 // Citrus: one connected gradient contour exposes native paper; editable solid rows grow independently.
 export const CITRUS: TemplateDefinition = {
   id: "citrus",
+  appCoverFont: {
+    owner: "citrus",
+    font: "sans",
+    measureCssRoles: true,
+    bodyBadge: true,
+    gradientTextBackdrop: { decorationIds: [], paperCardMotif: 1 },
+    containedText: {
+      eyebrow: { leftMm: 0, topMm: 0, rightMm: 210, bottomMm: 49 },
+      ortDatum: { leftMm: 0, topMm: 0, rightMm: 210, bottomMm: 49 },
+    },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297,
+        fillSlot: "primary", endSlot: "secondary", angleDeg: 155, repeat: "first", paintLayer: 1 },
+      { shape: "rect", xFraction: 14 / 210, widthFraction: 182 / 210, topMm: 50, heightMm: 233,
+        fillSlot: "bg", cornerRadiiMm: [10, 10, 10, 10], repeat: "first", paintLayer: 2 },
+    ],
+  },
+
   archetype: "graphic",
   typography: {
     font: "Arial",
