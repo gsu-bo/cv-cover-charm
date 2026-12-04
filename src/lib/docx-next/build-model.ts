@@ -97,7 +97,7 @@ import { letterPageGeometry } from "@/components/letter/layout-system";
 import { resolveCvPalette } from "@/components/cv/cv-paper";
 
 import type { DossierAppSnapshot } from "./source";
-import { DOSSIER_LETTER_BODY_PT } from "@/lib/dossier-reading-settings";
+import { DOSSIER_CV_RUBRIC_PX, DOSSIER_LETTER_BODY_PT } from "@/lib/dossier-reading-settings";
 export type { DossierAppSnapshot } from "./source";
 const name = (first: string, last: string) => [first, last].filter(Boolean).join(" ");
 
@@ -1056,6 +1056,26 @@ export function buildDossierDocModel(
       layout: cvPart.layout.mode === "sidebar" ? "modern" : "classic",
       legacyMirrored: settings.sidebarSide === "right",
     });
+
+    const cvChromeForReviewedLead = settings.chrome && appCvProfile?.reviewedRubricLeadMm
+      ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
+      : undefined;
+    const reviewedRubricLead =
+      readingRows && cvVariant === "classic" && options.cvReadingRhythm !== "native-pagination-qa" &&
+      cvChromeForReviewedLead?.headerMode === "compact" && !cvChromeForReviewedLead.headerDifferentFirstPage &&
+      settings.cvSectionGapMm == null && cd.sectionTitleMarginBottomPx == null &&
+      (cd.sectionTitleFontSizePx ?? DOSSIER_CV_RUBRIC_PX) === DOSSIER_CV_RUBRIC_PX &&
+      (cd.headingScale ?? 1) === 1 && (cd.bodyScale ?? 1) === 1 &&
+      !Object.keys(settings.margins?.cv ?? {}).length &&
+      !Object.keys(settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(cv.elementStyles ?? {}).length &&
+      photoPosition !== "free" &&
+      cvSectionOrder(data).every((key) => {
+        const layout = cvSectionLayout(data, key);
+        return layout.positioning === "flow" && layout.width === "full" && layout.packing === "rows";
+      })
+        ? appCvProfile?.reviewedRubricLeadMm
+        : undefined;
     const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
     // A left square anchor already pushes the glyphs out of the portrait rail.
     // A separate paragraph inset would then add the card's left padding twice.
@@ -1173,6 +1193,8 @@ export function buildDossierDocModel(
         gapMm: portraitGapMm,
         ...(position === "free" ? {} : measuredModernClassic
           ? { verticalWrapGapMm: 1 }
+          : reviewedRubricLead?.portraitGapCap !== undefined
+            ? { verticalWrapGapMm: Math.min(portraitGapMm, measuredPortraitClearance ?? portraitGapMm, reviewedRubricLead.portraitGapCap) }
           : measuredPortraitClearance === undefined
             ? {}
             : { verticalWrapGapMm: Math.min(portraitGapMm, measuredPortraitClearance, appCvProfile?.maxVerticalPortraitGapMm ?? portraitGapMm) }),
@@ -1633,6 +1655,11 @@ export function buildDossierDocModel(
             measured.sectionLeadMm !== undefined && Number.isFinite(measured.sectionLeadMm) &&
             measured.sectionLeadMm >= 0 && measured.sectionLeadMm <= 12
           ) sectionHeading.beforeMm = measured.sectionLeadMm;
+          if (key !== "person" && reviewedRubricLead) {
+            const adjustment = initialBodyRubric ? reviewedRubricLead.first : reviewedRubricLead.following;
+            if (adjustment !== undefined)
+              sectionHeading.beforeMm = Math.max(0, (sectionHeading.beforeMm ?? 0) + adjustment);
+          }
           sectionHeading.minimumLineHeightPt = measured.lineHeightPt;
           sectionHeading.lineHeight = measured.lineHeightPt / measured.style.sizePt;
           sectionHeading.flowSurface = {

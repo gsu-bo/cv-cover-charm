@@ -261,6 +261,8 @@ export type TemplateDefinition = {
       measureRubricPaint?: true;
       /** Reuse the authored section-to-section spacing in native Classic flow. */
       measureRubricLead?: true;
+      /** Native line boxes need a small lead correction for reviewed Classic rubrics. */
+      reviewedRubricLeadMm?: Readonly<{ first?: number; following?: number; portraitGapCap?: number }>;
       /** Native title typography stays inside the authored light paper. */
       measuredTitleOnPaper?: true;
       softGradientRubric?: true;
@@ -1527,7 +1529,7 @@ export const HORIZON: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "horizon", label: "Horizon", measureClassicHeaderGap: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      owner: "horizon", label: "Horizon", measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.25 }, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true,
@@ -2826,7 +2828,7 @@ export const VIOLET_PULSE: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "violetPulse", label: "Violet Pulse", measureClassicHeaderGap: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      owner: "violetPulse", label: "Violet Pulse", measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.25 }, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
@@ -6689,6 +6691,7 @@ const AURORA: TemplateDefinition = {
     appClassicFlow: {
       owner: "aurora",
       label: "Aurora",
+      reviewedRubricLeadMm: { first: -1.05, portraitGapCap: 2 },
       chrome: {
         footerOpacity: 1,
         useResolvedPaletteDefaults: true,
