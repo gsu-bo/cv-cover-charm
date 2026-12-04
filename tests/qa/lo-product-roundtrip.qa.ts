@@ -6720,6 +6720,37 @@ async function expectWarm2CvPaintParity(
     ));
 }
 
+const WARM3_CV_PAINT_PROBES = [
+  [5, 2], [175, 2], [142, 7], [175, 7], [175, 9], [175, 10.6],
+  [204, 145], [12, 24], [30, 20.9], [135, 290], [110, 295],
+  [100, 9.5], [100, 9.65], [100, 9.8], [100, 9.95], [100, 10.1],
+];
+function warm3CvColors() {
+  return { bg: "#fbf7ef", primary: "#1e6f68", secondary: "#e5a84f", accent: "#c86648", ink: "#24312e" };
+}
+async function readWarm3CvPaint(path: string, long: boolean, range?: { first: number; total: number }) {
+  const colors = await sampleHumanInteriorPaint(path, long ? 2 : 1, WARM3_CV_PAINT_PROBES, range);
+  for (const c of colors) {
+    expect(Math.abs(c[0][1] - c[1][1])).toBeLessThan(7);
+    expect(c[2][2] - c[3][2]).toBeGreaterThan(70);
+    expect(c[2][2] - c[4][2]).toBeGreaterThan(65);
+    expect(Math.min(...c.slice(5, 10).map(rgb => rgb[2])), `paper occludes the side frame and coral dash in ${path}`)
+      .toBeGreaterThan(225);
+    expect(c[10][2]).toBeLessThan(long ? 75 : 84);
+    expect(Math.min(...c.slice(11).map(rgb => rgb[1])), `the exposed top frame remains visible in ${path}`)
+      .toBeLessThan(c[9][1] - 15);
+  }
+  return colors;
+}
+async function expectWarm3CvPaintParity(
+  path: string, expected: number[][][], range?: { first: number; total: number },
+) {
+  const colors = await readWarm3CvPaint(path, expected.length === 2, range);
+  colors.forEach((p, i) => p.slice(0, 11).forEach((rgb, j) => rgb.forEach((v, k) =>
+    expect(Math.abs(v - expected[i][j][k]), `Warm 3 CV paint ${j} in ${path}`).toBeLessThanOrEqual(6),
+  )));
+}
+
 for (const template of [
   "brief",
   "serioes",
@@ -6749,6 +6780,7 @@ for (const template of [
   "violetPulse",
   "studio2",
   "warm2",
+  "warm3",
 ] as const) {
   const label =
     template === "serioes"
@@ -6785,7 +6817,7 @@ for (const template of [
                                     ? "Studio"
                                     : template === "neon"
                                       ? "Neon"
-                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : "Brief";
+                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : "Brief";
   for (const variant of [
     "short",
     "long",
@@ -6910,6 +6942,13 @@ for (const template of [
         if (template === "studio2") {
           Object.assign(project.cv.design, {
             font: "sans", useElements: false, colors: studio2CvColors(),
+            bgOpacity: long ? 0.75 : 1, paperColor: long ? "#fff7ec" : null,
+          });
+          Object.assign(project.chrome.cv, rahmenCvChrome(long));
+        }
+        if (template === "warm3") {
+          Object.assign(project.cv.design, {
+            font: "sans", useElements: false, colors: warm3CvColors(),
             bgOpacity: long ? 0.75 : 1, paperColor: long ? "#fff7ec" : null,
           });
           Object.assign(project.chrome.cv, rahmenCvChrome(long));
@@ -7128,6 +7167,7 @@ for (const template of [
       let violetPulsePaint: number[][][] | undefined;
       let studio2Paint: number[][][] | undefined;
       let warm2Paint: number[][][] | undefined;
+      let warm3Paint: number[][][] | undefined;
       if (
         (automatic && template === "serioes") ||
         template === "human" ||
@@ -7150,7 +7190,7 @@ for (const template of [
         template === "verlauf" ||
         template === "citrus" ||
         template === "edge" ||
-        template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2"
+        template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2" || template === "warm3"
       ) {
         await page.getByRole("button", { name: "Download", exact: true }).click();
         const requestedPdf = page.waitForEvent("download");
@@ -7181,6 +7221,7 @@ for (const template of [
         if (template === "violetPulse") violetPulsePaint = await readVioletPulseCvPaint(web, long);
         if (template === "studio2") studio2Paint = await readStudio2CvPaint(web, long);
         if (template === "warm2") warm2Paint = await readWarm2CvPaint(web, long);
+        if (template === "warm3") warm3Paint = await readWarm3CvPaint(web, long);
         if (template === "edge") edgePaint = await readEdgeCvPaint(web, long);
         if (template === "citrus") {
           citrusPaint = await readCitrusCvPaint(web, long);
@@ -7298,6 +7339,7 @@ for (const template of [
         if (violetPulsePaint) await expectVioletPulseCvPaintParity(first, violetPulsePaint);
         if (studio2Paint) await expectStudio2CvPaintParity(first, studio2Paint);
         if (warm2Paint) await expectWarm2CvPaintParity(first, warm2Paint);
+        if (warm3Paint) await expectWarm3CvPaintParity(first, warm3Paint);
         if (citrusPaint) {
           await expectCitrusCvPaintParity(first, citrusPaint);
           if (variant === "without-photo") await expectCitrusCvRubricTint(first, webPages);
@@ -7343,7 +7385,7 @@ for (const template of [
                   template === "pastell"
                 ? 14
                 : 8,
-            template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "citrus" || template === "edge" || template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2" ? webPhoto : undefined,
+            template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "citrus" || template === "edge" || template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2" || template === "warm3" ? webPhoto : undefined,
           );
           if (!webCrop) throw Error("Missing browser PDF portrait bounds");
           originalCrop.forEach((value, index) =>
@@ -7386,6 +7428,7 @@ for (const template of [
           if (violetPulsePaint) await expectVioletPulseCvPaintParity(pdf, violetPulsePaint);
           if (studio2Paint) await expectStudio2CvPaintParity(pdf, studio2Paint);
           if (warm2Paint) await expectWarm2CvPaintParity(pdf, warm2Paint);
+          if (warm3Paint) await expectWarm3CvPaintParity(pdf, warm3Paint);
           if (citrusPaint) {
             await expectCitrusCvPaintParity(pdf, citrusPaint);
             if (variant === "without-photo") await expectCitrusCvRubricTint(pdf, webPages);
@@ -7442,6 +7485,7 @@ for (const template of [
   "violetPulse",
   "studio2",
   "warm2",
+  "warm3",
 ] as const) {
   const label =
     template === "serioes"
@@ -7478,7 +7522,7 @@ for (const template of [
                                     ? "Studio"
                                     : template === "neon"
                                       ? "Neon"
-                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : "Brief";
+                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : "Brief";
   test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {

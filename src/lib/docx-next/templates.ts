@@ -3122,7 +3122,22 @@ export const WARM_3: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "warm3", label: "Warm 3",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
+      useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
+      // The opaque CV surface covers the side and foot of the inset frame.
+      motifs: [
+        { shape: "rect", xFraction: 144.29 / 210, widthFraction: 65.71 / 210,
+          topMm: 0, heightMm: 9.73, fillSlot: "primary", opacity: 0.91 },
+        { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
+          topMm: 9.60, heightMm: 0.265, fillSlot: "accent", opacity: 0.46 },
+      ],
+    },
+  },
   pageMotifs: {
     letter: [
       { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 7, fillSlot: "primary" },
