@@ -7,6 +7,11 @@ export type CoverTextMetrics = {
   sourceKey: string;
   /** Measured browser profile identifier, not proof of installed target-application fonts. */
   profile: string;
+  /** Unrounded preview heights used by relative anchors before presentation styling. */
+  anchorFlow?: {
+    sourceKey: string;
+    heightsMm: Record<string, number>;
+  };
   blocks: Record<
     string,
     {

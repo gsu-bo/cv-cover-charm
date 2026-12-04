@@ -109,6 +109,8 @@ export type TemplateDefinition = {
     /** Solid CSS surface behind the full editable text frame, not its text ink width. */
     authoredTextPlanes?: Readonly<Record<string, string>>;
     measureCssRoles?: true;
+    /** Use raw preview flow heights for anchor relationships, not styled native frames. */
+    previewAnchorFlow?: true;
     /** A fixed application backdrop is distinct from historical flowing preview art. */
     structuralMotifs?: readonly TemplateMotif[];
     /** Inscribed rectangles that guarantee light editable text stays on dark paint. */
@@ -480,7 +482,7 @@ export const PRISM: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "prism" },
   appCoverFont: {
     owner: "prism", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 49, yMm: -34, scale: 0.82 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -820,7 +822,7 @@ export const ORBIT: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "orbit" },
   appCoverFont: {
     owner: "orbit", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 57, yMm: -42, scale: 0.82 },
     textTransforms: {
       eyebrow: { xMm: 102, yMm: -2, widthMm: 68 },
@@ -993,7 +995,7 @@ export const COVE: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "cove" },
   appCoverFont: {
     owner: "cove", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 57, yMm: -59, scale: 0.82 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -1162,7 +1164,7 @@ export const GLOW: TemplateDefinition = {
     font: "sans",
     inlineTitle: true,
     inlineTitleMaxLines: 2,
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     gradientTextBackdrop: { decorationIds: [], boundedMasthead: true },
     // The browser's wide invisible label box overlaps the date frame by 2 mm.
@@ -1364,7 +1366,7 @@ export const HORIZON: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "horizon" },
   appCoverFont: {
     owner: "horizon", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true,
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true,
     gradientTextBackdrop: { decorationIds: [], boundedMasthead: true },
     photoTransform: { xMm: 48, yMm: -18, scale: 0.82 },
     photoPlaceholderFillSlot: "bg",
@@ -2145,7 +2147,7 @@ export const SUNRISE: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "sunrise" },
   appCoverFont: {
     owner: "sunrise", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true,
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true,
     photoTransform: { xMm: 52, yMm: -20, scale: 0.8 },
     photoPlaceholderFillSlot: "bg",
     textTransforms: {
@@ -2679,7 +2681,7 @@ export const VIOLET_PULSE: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "violetPulse" },
   appCoverFont: {
     owner: "violetPulse", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true,
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true,
     photoTransform: { xMm: 50, yMm: -20, scale: 0.8 },
     photoPlaceholderFillSlot: "bg",
     textTransforms: {
@@ -2844,7 +2846,7 @@ export const STUDIO_3: TemplateDefinition = {
   appCoverFont: {
     owner: "studio3",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     inlineTitle: true,
     inlineTitleMaxLines: 2,
     photoTransform: { xMm: 55, yMm: -22, scale: 0.8 },
@@ -3049,7 +3051,7 @@ export const STUDIO_2: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "studio2" },
   appCoverFont: {
     owner: "studio2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true,
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true,
     photoTransform: { xMm: 54, yMm: -28, scale: 0.82 },
     photoPlaceholderFillSlot: "bg",
     textTransforms: {
@@ -3200,7 +3202,7 @@ export const WARM_2: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "warm2" },
   appCoverFont: {
     owner: "warm2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
     },
@@ -3316,7 +3318,7 @@ export const WARM_3: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "warm3" },
   appCoverFont: {
     owner: "warm3", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 50, yMm: -17, scale: 0.8 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -5561,7 +5563,7 @@ export const GALLERY: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "gallery" },
   appCoverFont: {
     owner: "gallery", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 62, yMm: -39, scale: 0.78 },
     textTransforms: {
       eyebrow: { xMm: 124, yMm: 8, widthMm: 54 },

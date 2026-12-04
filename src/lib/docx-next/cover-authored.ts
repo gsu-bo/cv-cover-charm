@@ -51,6 +51,30 @@ export function authoredCoverMeasurementBlocks(blocks: Block[], cover: DossierCo
   });
 }
 
+/** Resolve the same relationships as preview while retaining native frame dimensions. */
+export function resolveNativeCoverPositions(
+  blocks: Block[],
+  fontScale: number,
+  metrics: Map<string, { size: number; height: number }>,
+  anchorFlow?: CoverTextMetrics["anchorFlow"],
+) {
+  if (!anchorFlow) return resolveCoverAnchors(blocks, metrics);
+  if (anchorFlow.sourceKey !== coverTextMetricsKey(blocks, fontScale) ||
+      Object.keys(anchorFlow.heightsMm).length !== blocks.length)
+    throw Error("DOCX Next stale cover anchor flow");
+  const flow = new Map(metrics);
+  for (const { id } of blocks) {
+    const height = anchorFlow.heightsMm[id];
+    if (!Object.hasOwn(anchorFlow.heightsMm, id) || !Number.isFinite(height) || height < 0 || height > 297)
+      throw Error("DOCX Next invalid cover anchor height: " + id);
+    flow.set(id, { ...metrics.get(id)!, height });
+  }
+  const positions = resolveCoverAnchors(blocks, flow);
+  return Object.fromEntries(blocks.map(({ id }) => [
+    id, { ...metrics.get(id)!, y: positions[id].y },
+  ]));
+}
+
 /** Guarded fixed-page composition using existing native paragraphs, images and paint.
  * Conservative native reservations are NOT browser or Word font-metric acceptance.
  */
@@ -196,7 +220,10 @@ export function composeAuthoredCover(
             : 0,
     });
   }
-  const positions = resolveCoverAnchors(blocks, metrics);
+  const positions = resolveNativeCoverPositions(
+    blocks, cover.fontScale, metrics,
+    !graphicFamilyQa && authoredProfile?.previewAnchorFlow ? fontMetrics?.anchorFlow : undefined,
+  );
   const rails = graphicFamilyQa ? [] : coverHeaderRails(cover.template, blocks);
   const result: DocBlock[] = [],
     occupied: { id: string; x: number; y: number; w: number; h: number }[] = [];

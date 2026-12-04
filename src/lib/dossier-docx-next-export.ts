@@ -8,7 +8,7 @@ import {
   normalizedCoverLabels,
   coverTextPresentationForDocx,
 } from "@/components/cover/presentation";
-import { captureCoverTextMetrics } from "@/components/cover/resolve";
+import { captureCoverAnchorFlow, captureCoverTextMetrics } from "@/components/cover/resolve";
 import { cvSectionLayout, cvSectionOrder } from "@/components/cv/types";
 import { FONT_STACKS, lineText } from "@/components/cover/types";
 import { measureLines } from "./text-fit";
@@ -355,6 +355,8 @@ export async function createSavedDossierDocxNext(
         )
       : undefined;
     if (cover) {
+      if (coverProfile?.previewAnchorFlow)
+        cover.anchorFlow = captureCoverAnchorFlow(blocks, source.cover.fontScale);
       captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
       captureCoverHeaderRailAdvances(blocks, source.cover.template, cover);
       const measureEffectiveInk = coverProfile?.stackedBackdrop ||
