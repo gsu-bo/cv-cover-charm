@@ -7,7 +7,7 @@ const simple: TextRun = {
   id: "cover.ortDatum.run",
   fieldId: "cover.ortDatum",
   text: "ABC",
-  style: { font: "Arial", sizePt: 11, color: "F5F7FC" },
+  style: { font: "Arial", sizePt: 11, color: "F5F7FC", bold: false, italic: false, underline: false },
 };
 const glyphs = {
   advanceMm: 6,

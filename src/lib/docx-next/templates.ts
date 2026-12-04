@@ -455,6 +455,7 @@ export const WARM: TemplateDefinition = {
 /** Geometric stress candidate: native cover columns and declarative diagonal paint. */
 export const PRISM: TemplateDefinition = {
   id: "prism",
+  regularSameTemplateDossier: { owner: "prism" },
   appCoverFont: {
     owner: "prism", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
