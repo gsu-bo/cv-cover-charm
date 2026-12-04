@@ -267,7 +267,7 @@ test("the independent gate excludes the other audited templates and does not cha
       buildDossierDocModel(graphicCandidateFixture(template), {
         coverComposition: "authored-frames",
       }),
-    ).toThrow("not declared");
+    ).toThrow(template === "freundlich" ? "requires fresh font metrics" : "not declared");
   }
   const before = Object.getOwnPropertyDescriptor(globalThis, "window");
   try {

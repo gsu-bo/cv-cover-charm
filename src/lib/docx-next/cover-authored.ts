@@ -11,6 +11,7 @@ import type { DocBlock, DocumentPart } from "./model";
 import { textElement, shapeElement } from "./elements";
 import { nativeTextHeightMm } from "./layouts";
 import { coverHeaderRails } from "./cover-header-rails";
+import { registeredAppCoverProfile } from "./templates";
 import { compositeTextColor } from "./colors";
 import { coverTextMetricsKey, type CoverTextMetrics } from "@/components/cover/text-metrics";
 
@@ -18,7 +19,10 @@ type Context = Parameters<typeof textElement>[2];
 /** Cover-level capability; product eligibility is checked independently. */
 export function usesAuthoredTemplateValues(template: string): boolean {
   return TEMPLATES.some(
-    (item) => item.id === template && item.authoredCoverPresentation === "template-values",
+    (item) =>
+      item.id === template &&
+      (item.authoredCoverPresentation === "template-values" ||
+        item.authoredCoverPresentation === "template-values-with-css-roles"),
   );
 }
 
@@ -39,6 +43,8 @@ export function composeAuthoredCover(
     !graphicFamilyQa
   )
     throw Error("DOCX Next authored cover presentation is not declared for this template");
+  if (registeredAppCoverProfile(cover.template)?.inlineTitle && !graphicFamilyQa && !fontMetrics)
+    throw Error("DOCX Next authored inline cover requires fresh font metrics");
   if (cover.template === "modern" && cover.customFieldIds?.length)
     throw Error("DOCX Next Modern prototype does not yet accept custom cover elements");
   const blocks = normalizedCoverLabels(cover.blocks, cover.data.labelKontakt);
@@ -133,7 +139,7 @@ export function composeAuthoredCover(
     });
   }
   const positions = resolveCoverAnchors(blocks, metrics);
-  const rails = coverHeaderRails(cover.template, blocks);
+  const rails = graphicFamilyQa ? [] : coverHeaderRails(cover.template, blocks);
   const result: DocBlock[] = [],
     occupied: { id: string; x: number; y: number; w: number; h: number }[] = [];
   const check = (id: string, x: number, y: number, w: number, h: number) => {
@@ -370,34 +376,48 @@ export function composeAuthoredCover(
         );
       });
       if (overlaps.length) {
-        const [backdrop] = overlaps;
-        const o = backdrop.style;
-        const centerX = o.x + o.w / 2;
-        const radiusY = (o.w * (o.ratio ?? 1)) / 2;
-        const centerY = positions[backdrop.id].y + radiusY;
-        // An inset ellipse also fits within CSS's rounded capsule. If it
-        // cannot contain the text plus clearance, the backdrop is not proven.
-        if (
-          overlaps.length !== 1 ||
-          measured?.unwrappedInkWidthMm === undefined ||
-          backdrop.shape !== "circle" ||
-          !o.fill ||
-          o.gradFrom ||
-          (o.strokeWidth ?? 0) > 0 ||
-          ![textLeft - 1, textRight + 1].every((x) =>
-            [pos.y - 1, pos.y + height + 1].every(
-              (y) => ((x - centerX) / (o.w / 2)) ** 2 + ((y - centerY) / radiusY) ** 2 <= 1,
-            ),
-          )
-        )
+        const allowsStack = registeredAppCoverProfile(cover.template)?.stackedBackdrop === true;
+        if (measured?.unwrappedInkWidthMm === undefined || (!allowsStack && overlaps.length !== 1))
           throw Error(
             "DOCX Next translucent cover text over artwork needs separate acceptance: " + id,
           );
-        textPaper = compositeTextColor(
-          context.color(cover.colors[o.fill] ?? o.fill, context.ink),
-          context.paper ?? "FFFFFF",
-          o.opacity,
-        );
+        for (const backdrop of overlaps) {
+          const o = backdrop.style;
+          const y0 = positions[backdrop.id].y;
+          const h = o.w * (o.ratio ?? 1);
+          const corners = [textLeft - 1, textRight + 1].flatMap((x) =>
+            [pos.y - 1, pos.y + height + 1].map((y) => ({ x, y })),
+          );
+          const wholeInkOnSamePaint =
+            backdrop.shape === "circle"
+              ? // An inset ellipse also fits within the real CSS rounded capsule.
+                corners.every(
+                  ({ x, y }) =>
+                    ((x - o.x - o.w / 2) / (o.w / 2)) ** 2 + ((y - y0 - h / 2) / (h / 2)) ** 2 <= 1,
+                )
+              : allowsStack &&
+                backdrop.shape === "rect" &&
+                !o.radius &&
+                corners.every(({ x, y }) => x >= o.x && x <= o.x + o.w && y >= y0 && y <= y0 + h);
+          if (
+            !wholeInkOnSamePaint ||
+            !o.fill ||
+            o.gradFrom ||
+            (o.strokeWidth ?? 0) > 0 ||
+            (allowsStack &&
+              !["decor-top-field", "decor-large-circle", "decor-small-circle"].includes(
+                backdrop.id,
+              ))
+          )
+            throw Error(
+              "DOCX Next translucent cover text over artwork needs separate acceptance: " + id,
+            );
+          textPaper = compositeTextColor(
+            context.color(cover.colors[o.fill] ?? o.fill, textPaper ?? "FFFFFF"),
+            textPaper ?? "FFFFFF",
+            o.opacity,
+          );
+        }
       }
     }
     let badge: { x: number; width: number; height: number } | undefined;
@@ -435,6 +455,9 @@ export function composeAuthoredCover(
         width,
         height: (pos.size * visual.style.lineHeight * 25.4) / 72 + 2 * s.padY,
       };
+      const flattenPaperBadge =
+        cover.template === "modern" ||
+        (!graphicFamilyQa && registeredAppCoverProfile(cover.template)?.bodyBadge);
       const paint: Extract<DocBlock, { kind: "decorative-shape" }> = {
         kind: "decorative-shape",
         id: id + ".badge-paint",
@@ -449,16 +472,15 @@ export function composeAuthoredCover(
         // Alpha over artwork is rejected above and semantic/photo overlaps are
         // rejected by check(). Flatten the solid-paper composite once so Word
         // cannot blend this badge differently from editable accent text.
-        opacity: cover.template === "modern" ? 1 : visual.style.opacity * visual.paintOpacity,
+        opacity: flattenPaperBadge ? 1 : visual.style.opacity * visual.paintOpacity,
         fill: {
-          color:
-            cover.template === "modern"
-              ? compositeTextColor(
-                  context.color(cover.colors[s.bg] ?? s.bg, context.paper ?? "FFFFFF"),
-                  context.paper ?? "FFFFFF",
-                  visual.style.opacity * visual.paintOpacity,
-                )
-              : context.color(cover.colors[s.bg] ?? s.bg, context.paper ?? "FFFFFF"),
+          color: flattenPaperBadge
+            ? compositeTextColor(
+                context.color(cover.colors[s.bg] ?? s.bg, context.paper ?? "FFFFFF"),
+                context.paper ?? "FFFFFF",
+                visual.style.opacity * visual.paintOpacity,
+              )
+            : context.color(cover.colors[s.bg] ?? s.bg, context.paper ?? "FFFFFF"),
         },
         stroke: { color: "000000", widthMm: 0 },
       };

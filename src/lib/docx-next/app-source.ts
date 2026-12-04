@@ -36,6 +36,7 @@ import {
   registeredAppLetterProfile,
   registeredAppCvProfile,
   registeredAppDossierProfile,
+  registeredAppCoverProfile,
 } from "./templates";
 
 export { DocxDownloadError } from "./download-error";
@@ -170,13 +171,6 @@ function registeredDocxProfile(id: string) {
   return Object.hasOwn(NEXT_TEMPLATES, id) ? NEXT_TEMPLATES[id] : undefined;
 }
 
-export function reviewedAppCoverFont(template: string) {
-  const profile = registeredDocxProfile(template)?.appCoverFont;
-  // Several legacy definitions spread an Editorial descriptor. A cover gate
-  // is approval for the owning template, never an inherited design default.
-  return profile?.owner === template ? profile.font : undefined;
-}
-
 export function isReviewedSameTemplateDossier(
   source: DossierAppSnapshot,
   part?: DocumentPart["id"],
@@ -211,7 +205,7 @@ export function assertAppDocxNextSource(
   const briefDossier = isBriefDossier(source, part);
   const serioesDossier = isSerioesDossier(source, part);
   const reviewedDossier = isReviewedSameTemplateDossier(source, part);
-  const coverProfile = reviewedAppCoverFont(source.cover.template);
+  const coverProfile = registeredAppCoverProfile(source.cover.template)?.font;
   const briefLetter =
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
   const serioesLetter =
@@ -243,7 +237,7 @@ export function assertAppDocxNextSource(
   )
     throw new DocxDownloadError(
       part === "cover"
-        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human» und «Editorial»."
+        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial» und «Warm»."
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human» und «Editorial»."
           : part === "cv"
@@ -284,7 +278,7 @@ export function assertAppDocxNextSource(
     )
   )
     throw new DocxDownloadError(
-      `Bitte auf dem Titelblatt die Schrift «${coverProfile ? "Times" : "Sans"}» wählen.`,
+      `Bitte auf dem Titelblatt die Schrift «${coverProfile === "times" ? "Times" : "Sans"}» wählen.`,
     );
   if (
     includes("letter") &&

@@ -67,7 +67,8 @@ export async function prepareBriefFontProfile(
   {
     allowItalic = false,
     fontKey = "sans",
-  }: { allowItalic?: boolean; fontKey?: "sans" | "times" } = {},
+    allowInlineTitle = false,
+  }: { allowItalic?: boolean; fontKey?: "sans" | "times"; allowInlineTitle?: boolean } = {},
 ) {
   const profiles = fontKey === "times" ? TIMES_PROFILES : SANS_PROFILES;
   const wordFace = profiles[0].name;
@@ -90,7 +91,12 @@ export async function prepareBriefFontProfile(
       b.lines.some(
         (line) =>
           typeof line !== "string" &&
-          line.some((run) => run.weight !== undefined && run.weight !== b.style.weight),
+          line.some(
+            (run) =>
+              run.weight !== undefined &&
+              run.weight !== b.style.weight &&
+              !(allowInlineTitle && b.id === "beruf" && allowedWeights.includes(run.weight)),
+          ),
       )
     )
       throw new Error(

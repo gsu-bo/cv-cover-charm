@@ -34,7 +34,13 @@ export type TemplateDefinition = {
   /** Both app interior profiles and a verified authored cover may share one native dossier. */
   regularSameTemplateDossier?: { owner: string };
   /** Optional reviewed regular standalone cover font, distinct from the default Web font. */
-  appCoverFont?: { owner: string; font: "times" };
+  appCoverFont?: {
+    owner: string;
+    font: "times" | "sans";
+    inlineTitle?: true;
+    stackedBackdrop?: true;
+    bodyBadge?: true;
+  };
   archetype: "minimal" | "organic" | "editorial" | "sidebar" | "graphic" | "dark";
   typography: { font: string; bodyPt: number; namePt: number; headingPt: number; heroPt: number };
   colors: { ink: string; accent: string; paper: string };
@@ -203,6 +209,13 @@ export const BRIEF: TemplateDefinition = {
 /** Isolated stress candidate; registration does not imply Word acceptance. */
 export const WARM: TemplateDefinition = {
   id: "freundlich",
+  appCoverFont: {
+    owner: "freundlich",
+    font: "sans",
+    inlineTitle: true,
+    stackedBackdrop: true,
+    bodyBadge: true,
+  },
   archetype: "organic",
   typography: { font: "Georgia", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 24 },
   colors: { ink: "0B1F24", accent: "0F766E", paper: "FFF9EF" },
@@ -4747,6 +4760,11 @@ export const NEXT_TEMPLATES: Readonly<Record<string, TemplateDefinition>> = {
   verlauf: VERLAUF,
   aurora: AURORA,
 };
+export function registeredAppCoverProfile(id: string) {
+  const profile = Object.hasOwn(NEXT_TEMPLATES, id) ? NEXT_TEMPLATES[id].appCoverFont : undefined;
+  return profile?.owner === id ? profile : undefined;
+}
+
 export function registeredAppLetterProfile(id: string) {
   const profile = Object.hasOwn(NEXT_TEMPLATES, id)
     ? NEXT_TEMPLATES[id].letter.appSourceFlow

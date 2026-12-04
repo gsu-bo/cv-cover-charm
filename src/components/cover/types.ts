@@ -91,7 +91,10 @@ export type TemplateDefinition = {
   description: string;
   slots: ColorSlot[];
   /** Shared semantic-role contract; not native Word acceptance. */
-  authoredCoverPresentation?: "semantic-roles" | "template-values";
+  authoredCoverPresentation?:
+    | "semantic-roles"
+    | "template-values"
+    | "template-values-with-css-roles";
 };
 
 /** Aufzählungszeichen für mehrzeilige Textblöcke. */
@@ -349,6 +352,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "freundlich",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Warm",
     description: "Weiche Formen, warme Farben",
     slots: [

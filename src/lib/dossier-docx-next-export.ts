@@ -23,7 +23,6 @@ import {
   isBriefDossier,
   reviewedAppSourceLetter,
   reviewedAppClassicCv,
-  reviewedAppCoverFont,
   type AppDocxNextOptions,
 } from "./docx-next/app-source";
 import { prepareBriefFontProfile } from "./docx-next/brief-fonts.browser";
@@ -38,6 +37,7 @@ import {
 } from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
 import { captureInteriorTextMetrics } from "./docx-next-interior-metrics.browser";
+import { registeredAppCoverProfile } from "./docx-next/templates";
 import { buildDossierDocModel } from "./docx-next/build-model";
 import { renderDossierDocx } from "./docx-next/renderer";
 import { walkBlocks, type DossierDocModel, type DocumentPart } from "./docx-next/model";
@@ -103,7 +103,10 @@ export function buildAppDocxNextModel(
     ...(includeCover
       ? {
           coverTextMetrics: measured.cover,
-          ...(source.cover.template === "modern" ? { coverBadgePlacement: "body" as const } : {}),
+          ...(source.cover.template === "modern" ||
+          registeredAppCoverProfile(source.cover.template)?.bodyBadge
+            ? { coverBadgePlacement: "body" as const }
+            : {}),
         }
       : {}),
     ...(sidebarCv
@@ -244,7 +247,8 @@ export async function createSavedDossierDocxNext(
       ...b,
       style: coverTextPresentationForDocx(b, source.cover.template, source.cover.colors).style,
     }));
-  const coverFontKey = includeCover ? reviewedAppCoverFont(source.cover.template) : undefined;
+  const coverProfile = includeCover ? registeredAppCoverProfile(source.cover.template) : undefined;
+  const coverFontKey = coverProfile?.font;
   const fonts = await prepareBriefFontProfile(
     !includeCover
       ? []
@@ -264,12 +268,14 @@ export async function createSavedDossierDocxNext(
             },
           ];
         }),
-    includeCover && ["serioes", "human"].includes(source.cover.template)
+    includeCover &&
+      (["serioes", "human"].includes(source.cover.template) || coverProfile?.inlineTitle)
       ? [400, 500, 600, 650, 700, 800]
       : [400, 600, 650, 700, 800],
     {
       allowItalic: includeCover && (source.cover.template === "human" || coverFontKey === "times"),
       fontKey: coverFontKey ?? profileLetter?.font ?? profileCv?.font,
+      allowInlineTitle: coverProfile?.inlineTitle,
     },
   );
   try {
@@ -281,13 +287,67 @@ export async function createSavedDossierDocxNext(
     if (cover) {
       captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
       captureCoverHeaderRailAdvances(blocks, source.cover.template, cover);
-      if (source.cover.template === "human") captureUnwrappedCoverInkWidths(blocks, cover);
+      if (source.cover.template === "human" || coverProfile?.stackedBackdrop) {
+        const inkBlocks = coverProfile?.stackedBackdrop
+          ? blocks.map((block) => {
+              const presentation = coverTextPresentationForDocx(
+                block,
+                source.cover.template,
+                source.cover.colors,
+              );
+              return {
+                ...block,
+                style: {
+                  ...presentation.style,
+                  opacity: presentation.style.opacity * presentation.paintOpacity,
+                },
+              };
+            })
+          : blocks;
+        captureUnwrappedCoverInkWidths(inkBlocks, cover);
+      }
     }
     for (const block of (cover ? visible : []).filter(
       (b) => b.kind === "text" && b.lines.some((l) => lineText(l).trim()),
     )) {
       const measured = cover!.blocks[block.id];
       const sizePt = Math.round(measured.sizePt * 2) / 2;
+      if (
+        coverProfile?.inlineTitle &&
+        block.id === "beruf" &&
+        block.lines.some((line) => typeof line !== "string")
+      ) {
+        const canvas = document.createElement("canvas").getContext("2d");
+        const line = block.lines[0];
+        if (
+          !canvas ||
+          block.lines.length !== 1 ||
+          measured.lines !== 1 ||
+          typeof line === "string" ||
+          !line
+        )
+          throw new DocxDownloadError(
+            "Der Berufstitel darf für dieses Word-Profil nur eine Zeile beanspruchen.",
+          );
+        const style = coverTextPresentationForDocx(
+          block,
+          source.cover.template,
+          source.cover.colors,
+        ).style;
+        const inkWidth = line.reduce((sum, run) => {
+          canvas.font = `${style.italic ? "italic " : ""}${run.weight ?? style.weight} ${(sizePt * 96) / 72}px ${FONT_STACKS[style.font]}`;
+          const value = style.uppercase ? run.t.toUpperCase() : run.t;
+          return (
+            sum +
+            (canvas.measureText(value).width * 25.4) / 96 +
+            (Math.max(0, style.tracking) * value.length * sizePt * 25.4) / 72
+          );
+        }, 0);
+        if (!Number.isFinite(inkWidth) || inkWidth > block.style.w - 3)
+          throw new DocxDownloadError(
+            "Der Berufstitel ist für eine sicher passende Word-Zeile zu breit.",
+          );
+      }
       const input = {
         text: block.lines.map(lineText).join("\n"),
         widthPx: (block.style.w * 96) / 25.4,

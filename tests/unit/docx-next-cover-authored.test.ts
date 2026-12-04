@@ -419,3 +419,25 @@ test("Human cover only flattens editable text opacity against a proven uniform c
   metrics.blocks.kontakt.unwrappedInkWidthMm = 55;
   expect(() => build(metrics)).toThrow(/translucent cover text over artwork/);
 });
+
+test("Warm keeps editable pale text over two proven uniform paint layers, never a partial circle", () => {
+  const input = graphicCandidateFixture("freundlich", "normal");
+  const top = input.cover.blocks.find((block) => block.id === "decor-top-field")!;
+  const circle = input.cover.blocks.find((block) => block.id === "decor-large-circle")!;
+  const date = input.cover.blocks.find((block) => block.id === "ortDatum")!;
+  date.lines = ["Solothurn, 04.12.2026"];
+  Object.assign(date.style, { font: "sans", x: 104, y: 14, w: 90, opacity: 0.9 });
+  input.cover.blocks = [top, circle, date];
+  const metrics: CoverTextMetrics = {
+    version: 1,
+    profile: "unit-sans",
+    sourceKey: coverTextMetricsKey(input.cover.blocks, input.cover.fontScale),
+    blocks: { ortDatum: { sizePt: date.style.size, lines: 1, unwrappedInkWidthMm: 46 } },
+  };
+  const build = () =>
+    buildDossierDocModel(input, { ...option, exportPart: "cover", coverTextMetrics: metrics });
+  expect(find(build(), "cover.ortDatum").runs[0].style.color).toBe("F5DDAE");
+  Object.assign(circle.style, { x: 165, w: 40, y: 10 });
+  metrics.sourceKey = coverTextMetricsKey(input.cover.blocks, input.cover.fontScale);
+  expect(() => build()).toThrow(/translucent cover text over artwork/);
+});

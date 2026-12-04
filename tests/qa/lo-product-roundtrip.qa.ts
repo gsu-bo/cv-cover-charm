@@ -869,6 +869,196 @@ for (const withPhoto of [true, false]) {
   });
 }
 
+async function expectWarmCoverPaint(path: string, withPhoto: boolean) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
+  try {
+    const doc = await task.promise;
+    expect(doc.numPages).toBe(1);
+    const page = await doc.getPage(1);
+    const viewport = page.getViewport({ scale: 96 / 72 });
+    expect((viewport.width * 25.4) / 96).toBeCloseTo(210, 0);
+    expect((viewport.height * 25.4) / 96).toBeCloseTo(297, 0);
+    const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    await page.render({ canvas: canvas as never, viewport }).promise;
+    const ctx = canvas.getContext("2d");
+    const at = (x: number, y: number) =>
+      Array.from(
+        ctx.getImageData(Math.round((x * 96) / 25.4), Math.round((y * 96) / 25.4), 1, 1).data,
+      ).slice(0, 3);
+    const paper = [255, 249, 239];
+    for (const [x, y, rgb] of [
+      [20, 28, [15, 118, 110]],
+      [180, 25, [222, 154, 21]],
+      [115, 215, paper],
+      ...(withPhoto
+        ? [
+            [95, 105, [201, 72, 56]],
+            [116, 106, [36, 107, 175]],
+            [104, 130, [229, 197, 81]],
+          ]
+        : []),
+    ] as [number, number, number[]][]) {
+      const actual = at(x, y);
+      rgb.forEach((v, k) =>
+        expect(
+          Math.abs(v - actual[k]),
+          `Warm paint ${x}/${y} in ${path}: ${actual}`,
+        ).toBeLessThanOrEqual(14),
+      );
+    }
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const px = (mm: number) => Math.round((mm * 96) / 25.4);
+    let left = canvas.width,
+      top = canvas.height,
+      right = 0,
+      bottom = 0,
+      count = 0;
+    const fillCounts = new Map<string, number>();
+    for (let y = px(155); y < px(209); y++)
+      for (let x = px(50); x < px(160); x++) {
+        const idx = 4 * (y * canvas.width + x);
+        const rgb = [data[idx], data[idx + 1], data[idx + 2]];
+        if (rgb[0] < 230 || rgb[1] < 140 || rgb[1] > 215 || rgb[2] > 111) continue;
+        const hex = rgb.join(",");
+        fillCounts.set(hex, (fillCounts.get(hex) ?? 0) + 1);
+        count++;
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+      }
+    expect(count, `orange starting-date badge in ${path}`).toBeGreaterThan(1000);
+    const fill = [...fillCounts]
+      .sort((a, b) => b[1] - a[1])[0][0]
+      .split(",")
+      .map(Number);
+    return [left, top, right, bottom, ...fill];
+  } finally {
+    await task.destroy();
+  }
+}
+
+for (const withPhoto of [true, false]) {
+  test(`Warm cover regular DOCX remains independent: ${withPhoto ? "photo" : "no photo"}`, async ({
+    page,
+  }, info) => {
+    const sourceImage = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 160;
+      canvas.height = 200;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#c94838";
+      ctx.fillRect(0, 0, 80, 200);
+      ctx.fillStyle = "#246baf";
+      ctx.fillRect(80, 0, 80, 200);
+      ctx.fillStyle = "#e5c551";
+      ctx.fillRect(0, 140, 160, 60);
+      return canvas.toDataURL("image/png");
+    });
+    await importNativeDossier(page, (project) => {
+      project.cover.template = "freundlich";
+      project.cover.font = "sans";
+      Object.assign(project.cover, { layout: {} });
+      Object.assign(project.cover.data, {
+        ort: withPhoto ? "" : "Biel",
+        datum: withPhoto ? "" : "04.12.2026",
+        showBetriebOnCover: false,
+      });
+      Object.assign(project.cover.data, { foto: withPhoto ? sourceImage : null });
+      project.cv.design.template = "brief";
+      project.letter.design.template = "warm";
+    });
+    await page.goto("http://127.0.0.1:4173/titelblatt", { waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
+    const currentParts = () =>
+      page.evaluate(() =>
+        ["titelblatt:v3", "lebenslauf:v1", "anschreiben:v1"].map((key) =>
+          localStorage.getItem(key),
+        ),
+      );
+    const before = await currentParts();
+    const button = page.getByRole("button", { name: "Download", exact: true });
+    await button.click();
+    const webPdfRequest = page.waitForEvent("download", { timeout: 35_000 });
+    await page
+      .locator("[data-editor-download-menu]")
+      .getByRole("menuitem", { name: "PDF", exact: true })
+      .click();
+    const webPdf = info.outputPath("web.pdf");
+    await (await webPdfRequest).saveAs(webPdf);
+    const browserBadge = await expectWarmCoverPaint(webPdf, withPhoto);
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    const menu = page.locator("[data-editor-download-menu]");
+    const docx = menu.getByRole("menuitem", { name: "DOCX", exact: true });
+    await expect(docx).toBeEnabled();
+    await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeDisabled();
+    const requested = page.waitForEvent("download", { timeout: 20_000 });
+    await docx.click();
+    const result = await requested.catch(async (error: unknown) => {
+      const cause = await page.evaluate(async () => {
+        const path = "/src/lib/dossier-docx-next-export.ts";
+        const { createSavedDossierDocxNext } = await import(path);
+        return createSavedDossierDocxNext("cover").then(
+          () => "no direct error",
+          (e: unknown) => String(e),
+        );
+      });
+      throw new Error(
+        `Warm cover export: ${await menu.textContent()} (${String(error)}; ${cause})`,
+      );
+    });
+    expect(result.suggestedFilename()).toMatch(/^Titelblatt-.*\.docx$/);
+    const source = info.outputPath("Warm-cover.docx");
+    await result.saveAs(source);
+    const xml = await readDocxDocument(source);
+    const tags = fieldTags(xml);
+    expect(tags).toContain("cover.fullName");
+    expect(tags).toContain("cover.lehrbeginn");
+    expect(tags).toContain("cover.beilagen");
+    expect(xml).toMatch(/<w:i\b/);
+    if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
+    else expect(tags).toContain("cover.ortDatum");
+    if (!withPhoto) expect(tags).toContain("cover.photo.initials");
+    expect(tags.every((tag) => tag.startsWith("cover."))).toBe(true);
+    if (withPhoto) expect(xml).toContain('name="cover.photo"');
+    expect(await currentParts()).toEqual(before);
+    const fingerprint = await photoPixels(Buffer.from(sourceImage.split(",")[1], "base64"));
+    if (!fingerprint) throw Error("Missing test photo");
+    if (withPhoto) expect(await originalPhotoPresent(source, fingerprint)).toBe(true);
+    if (testWriter) {
+      const originalPdf = info.outputPath("source.pdf");
+      await writer(source, originalPdf, "pdf");
+      const words = await visibleWords(originalPdf);
+      const firstBadge = await expectWarmCoverPaint(originalPdf, withPhoto);
+      firstBadge.forEach((v, i) =>
+        expect(
+          Math.abs(v - browserBadge[i]),
+          `badge edge ${i}: ${firstBadge} / ${browserBadge}`,
+        ).toBeLessThanOrEqual(i >= 4 ? 16 : 6),
+      );
+      if (!withPhoto)
+        expect((await readPages(originalPdf))[0].replace(/\s+/g, "")).toContain("04.12.2026");
+
+      expect(words).toHaveLength(1);
+      let prior = source;
+      for (let index = 1; index <= 2; index++) {
+        const saved = info.outputPath(`save-${index}.docx`);
+        const rendered = info.outputPath(`save-${index}.pdf`);
+        await writer(prior, saved, "docx");
+        await writer(saved, rendered, "pdf");
+        expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
+        expect(await visibleWords(rendered)).toEqual(words);
+        const badge = await expectWarmCoverPaint(rendered, withPhoto);
+        badge.forEach((v, i) => expect(Math.abs(v - firstBadge[i])).toBeLessThanOrEqual(2));
+
+        if (withPhoto) expect(await originalPhotoPresent(saved, fingerprint)).toBe(true);
+        prior = saved;
+      }
+    }
+  });
+}
+
 async function expectSerioesInteriorPaint(
   path: string,
   custom: boolean,
