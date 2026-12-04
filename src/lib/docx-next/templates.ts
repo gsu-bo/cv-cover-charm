@@ -5407,6 +5407,7 @@ export const VERLAUF: TemplateDefinition = {
 /** Approved Aurora adaptation: fixed gradient banner, growing native solid hero cells. */
 const AURORA: TemplateDefinition = {
   id: "aurora",
+  regularSameTemplateDossier: { owner: "aurora" },
   appCoverFont: {
     owner: "aurora",
     font: "sans",

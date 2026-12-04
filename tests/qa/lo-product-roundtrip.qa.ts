@@ -5950,6 +5950,8 @@ for (const [template, long] of [
   ["studio", true],
   ["neon", false],
   ["neon", true],
+  ["aurora", false],
+  ["aurora", true],
 ] as const) {
   const serioes = template === "serioes";
   const human = template === "human";
@@ -5968,8 +5970,9 @@ for (const [template, long] of [
   const sonne = template === "sonne";
   const studio = template === "studio";
   const neon = template === "neon";
+  const aurora = template === "aurora";
   const measuredLeftPhoto =
-    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon;
+    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora;
   const label = serioes
     ? "Seriös"
     : human
@@ -6004,11 +6007,11 @@ for (const [template, long] of [
                                   ? "Studio"
                                   : neon
                                     ? "Neon"
-                                    : "Brief";
+                                    : aurora ? "Aurora" : "Brief";
   test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
-    if ((forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon) && long) test.setTimeout(150_000);
+    if ((forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora) && long) test.setTimeout(150_000);
     const makePhoto = (different: boolean) =>
       page.evaluate((mark) => {
         const canvas = document.createElement("canvas");
@@ -6433,6 +6436,28 @@ for (const [template, long] of [
             headerBackgroundColor: "#31596b", footerBackgroundColor: "#764338",
           });
       }
+      if (aurora) {
+        Object.assign(project.cover, { layout: {} });
+        Object.assign(project.cover.data, {
+          ort: long ? "Biel" : "",
+          datum: long ? "04.12.2026" : "",
+          showBetriebOnCover: false,
+        });
+        Object.assign(project.cv.design, {
+          colors: auroraColors(), useElements: false,
+          bgOpacity: long ? 0.75 : 1, paperColor: long ? "#f6f9ff" : null,
+        });
+        Object.assign(project.letter.design, {
+          colors: auroraColors(), bgOpacity: long ? 0.75 : 1,
+          paperColor: long ? "#fff7ec" : null,
+        });
+        for (const id of ["letter", "cv"] as const)
+          Object.assign(project.chrome[id], { headerHeightMm: null, footerHeightMm: null });
+        if (long)
+          Object.assign(project.chrome.letter, {
+            headerBackgroundColor: "#31596b", footerBackgroundColor: "#764338",
+          });
+      }
       const font = editorial || mono || edel || welle || rahmen || edelDark ? "times" : "sans";
       project.cover.font = project.cv.design.font = project.letter.design.font = font;
       project.letter.design.fontOverride = font;
@@ -6539,7 +6564,7 @@ for (const [template, long] of [
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     if (editorial || mono || edel || welle || rahmen || edelDark) expect(xml).toContain('w:ascii="Times New Roman"');
-    if (colorful || blockig || kolumne || sonne || studio || neon) expect(xml).toContain('w:ascii="Arial"');
+    if (colorful || blockig || kolumne || sonne || studio || neon || aurora) expect(xml).toContain('w:ascii="Arial"');
     if (studio3) {
       expect(xml).toContain('w:ascii="Arial"');
       expect(xml).toMatch(/<w:left w:val="single" w:sz="25" w:space="7" w:color="5EC6B6"/);
@@ -6573,18 +6598,18 @@ for (const [template, long] of [
       await writer(source, sourcePdf, "pdf");
       const pages = await readPages(sourcePdf);
       expect(pages).toHaveLength(long ? (measuredLeftPhoto ? 5 : 6) : 3);
-      if (blockig || kolumne || sonne || studio || neon) {
+      if (blockig || kolumne || sonne || studio || neon || aurora) {
         const normalize = (v: string) => v.normalize("NFKC").replace(/\s+/g, "").toUpperCase();
         expect(normalize(pages[0])).toContain(normalize(input.cover.data.beruf));
       } else expect(pages[0]).toContain(input.cover.data.beruf);
       expect(pages[1]).toContain(input.letter.data.betreff);
       if (measuredLeftPhoto && long) {
         const placeAndDate =
-          warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon
+          warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora
             ? pages[0].replace(/\s+/g, "").toUpperCase()
             : pages[0].replace(/\s+/g, " ");
         expect(placeAndDate).toContain(
-          forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon
+          forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora
             ? "BIEL,04.12.2026"
             : warm || mono || edel || welle || rahmen
               ? "SOLOTHURN,04.12.2026"
@@ -6768,7 +6793,31 @@ for (const [template, long] of [
         ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, neonDossierLetterProbes, letterRange)
         : undefined;
       const neonDossierCv = neon ? await readNeonCvPaint(browserPdf, long, cvRange) : undefined;
+      const auroraLetter = aurora
+        ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, AURORA_LETTER_PAINT_PROBES, letterRange)
+        : undefined;
+      const auroraCv = aurora ? await readAuroraCvPaint(browserPdf, long, false, cvRange) : undefined;
+      const auroraCoverMarkerProbes = [146, 149, 152, 155].flatMap((x) =>
+        [59, 62, 65, 68].map((y) => [x, y]),
+      );
+      const expectAuroraCoverMarker = async (pdf: string) => {
+        const [pixels] = await sampleHumanInteriorPaint(pdf, 1, auroraCoverMarkerProbes, { first: 1, total: pages.length });
+        expect(pixels.some(([r, g, b]) => Math.abs(r - 128) <= 10 &&
+          Math.abs(g - 50) <= 10 && Math.abs(b - 131) <= 10
+        ), `Aurora original title-page photo mark in ${pdf}`).toBe(true);
+      };
+      if (aurora) {
+        await expectAuroraCoverPaint(browserPdf, false, pages.length);
+        await expectAuroraCoverMarker(browserPdf);
+      }
       const checkPaint = async (pdf: string) => {
+        if (auroraLetter && auroraCv) {
+          await expectAuroraCoverPaint(pdf, false, pages.length);
+          await expectAuroraCoverMarker(pdf);
+          await expectHumanInteriorPaint(pdf, auroraLetter, AURORA_LETTER_PAINT_PROBES, letterRange);
+          await expectHumanInteriorPaint(pdf, auroraCv, AURORA_CV_PAINT_PROBES, cvRange);
+          return;
+        }
         if (neonDossierLetter && neonDossierCv) {
           await expectNeonCoverPaint(pdf, true, pages.length, true);
           await expectNeonInteriorPaint(pdf, neonDossierLetter, neonDossierLetterProbes, !long, letterRange);
