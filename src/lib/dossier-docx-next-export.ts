@@ -175,7 +175,8 @@ export function buildAppDocxNextModel(
   // The accepted compact bands are ordinary body-owned drawings. Keep the
   // header-owned bands in the two-page CV composition and the development fallback.
   if (compactChrome && !options?.devCompactChromeInHeader) {
-    if (includeLetter) model.letter.firstPageChromePaintOwner = "body";
+    if (includeLetter && !profileLetter?.senderMasthead)
+      model.letter.firstPageChromePaintOwner = "body";
     if (sidebarCv && !twoPageCv) model.cv.firstPageChromePaintOwner = "body";
   }
   // The renderer's diagnostic switch also covers unrelated experiments. This
@@ -281,6 +282,35 @@ export async function createSavedDossierDocxNext(
   try {
     unchanged();
     fonts.verify();
+    if (includeLetter && profileLetter?.senderMasthead) {
+      const { absenderName, absenderAdresse, absenderPlzOrt, absenderTelefon, absenderEmail } =
+        source.letter.data;
+      const widths = [
+        absenderName,
+        absenderAdresse,
+        absenderPlzOrt,
+        absenderTelefon,
+        absenderEmail,
+      ];
+      for (const [index, text] of widths.entries()) {
+        if (!text.trim()) continue;
+        if (
+          measureLines({
+            text,
+            widthPx: ((profileLetter.senderMasthead.widthMm - 2) * 96) / 25.4,
+            fontFamily: FONT_STACKS.sans,
+            sizePt: index === 0 ? 11 : 9.3,
+            weight: index === 0 ? 700 : 400,
+            tracking: 0,
+            uppercase: false,
+            italic: false,
+          }) !== 1
+        )
+          throw new DocxDownloadError(
+            "Der Absender braucht im Kopfstreifen pro Angabe höchstens eine Zeile.",
+          );
+      }
+    }
     const cover = includeCover
       ? captureCoverTextMetrics(blocks, source.cover.fontScale, fonts.profile)
       : undefined;

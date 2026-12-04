@@ -7,6 +7,9 @@ import { letterPageGeometry } from "@/components/letter/layout-system";
 import { datedFlowAfterMm as tableFlowAfterMm, NATIVE_BOUNDARY_HEIGHT_MM } from "./flow-boundaries";
 import { resolveDossierChromeSnapshot } from "@/lib/dossier-resolved-chrome";
 import { DEFAULT_DOSSIER_CHROME_STATE } from "@/lib/dossier-chrome";
+import { onColorRoles } from "@/components/cv/palette";
+import { ensureFirstHeader } from "./page-artwork";
+import { color } from "./colors";
 import { registeredAppLetterProfile } from "./templates";
 
 const MAX_KEPT_LETTER_FLOW_MM = 80;
@@ -47,6 +50,7 @@ export function sourceLetterFlowInputIssue(
     customised ||
     !data.text.trim() ||
     !data.betreff.trim() ||
+    (profile?.senderMasthead && !!design.senderAlign && design.senderAlign !== "left") ||
     (!usesCompleteLetterFlow(data) &&
       (!data.anrede.trim() || !data.gruss.trim() || !data.unterschrift.trim())) ||
     !(data.ort.trim() || data.datum.trim()) ||
@@ -162,7 +166,7 @@ export function composeSourceLetterFlow(
     return incompatible();
   // In the opted-in template profile the actual Web reserve owns the top.
   // A custom band height is paint plus a minimum, not a second body inset.
-  if (profile) part.page.margins.top = top;
+  if (profile && !part.layout.pagination) part.page.margins.top = top;
   part.page.margins.left = left;
   part.page.margins.right = right;
   // A painted compact footer already occupies its source band. Empty Word
@@ -199,7 +203,44 @@ export function composeSourceLetterFlow(
     else if (p.id === "letter.attachments-heading") set(p, 10, 1.45, 0, 1.5);
     else if (p.id.startsWith("letter.attachment:")) set(p, 10, 1.45);
   }
-  if (compact) {
+  if (profile?.senderMasthead && senders.length) {
+    const policy = profile.senderMasthead;
+    const palette = resolveLetterPalette(design);
+    const primary =
+      design.colors.primary ?? design.colors.accent ?? design.colors.secondary ?? palette.accent;
+    const accent = design.colors.secondary ?? design.colors.accent ?? palette.accent;
+    const ink = color(onColorRoles(primary, accent).ink, "FFFFFF");
+    for (const p of senders) {
+      const name = p.id.endsWith(".name");
+      set(p, name ? 11 : 9.3, name ? 1.25 : 1.42, 0, name ? 1 : 0);
+      p.runs.forEach((run) => {
+        run.style.color = ink;
+        run.style.bold = name;
+      });
+    }
+    const mm = senders.reduce(
+      (height, p) => height + (p.minimumLineHeightPt! * 25.4) / 72 + (p.afterMm ?? 0),
+      0,
+    );
+    if (mm >= policy.heightMm - 4)
+      throw Error("DOCX Next: Absenderblock passt nicht in den sichtbaren Kopf.");
+    ensureFirstHeader(part);
+    part.headerFrames = [
+      ...(part.headerFrames ?? []),
+      {
+        kind: "paragraph-frame",
+        id: "letter.sender.source-masthead",
+        repeat: "first",
+        xMm: left,
+        yMm: (policy.heightMm - mm) / 2,
+        widthMm: policy.widthMm,
+        wrapMode: "none",
+        paragraphs: senders,
+      },
+    ];
+    const moved = new Set(senders.map((p) => p.id));
+    part.blocks = part.blocks.filter((b) => !moved.has(b.id) && b.id !== "letter.recipient.gap");
+  } else if (compact) {
     // LetterCanvas's body sender has no paragraph margins and is followed by
     // a six-mm gap. Keep every field native and let long sender lines grow.
     const gap = part.blocks.find((b) => b.kind === "spacer" && b.id === "letter.recipient.gap");

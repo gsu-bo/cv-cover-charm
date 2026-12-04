@@ -111,6 +111,8 @@ export type TemplateDefinition = {
       label: string;
       font?: "times";
       chrome?: SourceCompactBandPolicy;
+      baseMotifs?: readonly TemplateMotif[];
+      senderMasthead?: { heightMm: number; widthMm: number };
       motifs: readonly TemplateMotif[];
     };
   };
@@ -253,8 +255,62 @@ export const WARM: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     compactMasthead: { heightMm: 52, widthMm: 82, fillSlot: "primary" },
+    appSourceFlow: {
+      owner: "freundlich",
+      label: "Warm",
+      senderMasthead: { heightMm: 52, widthMm: 82 },
+      chrome: {
+        footerOpacity: 1,
+        useResolvedPaletteDefaults: true,
+        motifsBelowBands: true,
+        headerContinuationOnly: true,
+      },
+      baseMotifs: [
+        {
+          shape: "rect",
+          xFraction: 0,
+          widthFraction: 1,
+          topMm: 0,
+          heightMm: 52,
+          fillSlot: "primary",
+          repeat: "first",
+        },
+        {
+          shape: "rect",
+          xFraction: 0,
+          widthFraction: 1,
+          topMm: 0,
+          heightMm: 14,
+          fillSlot: "primary",
+          repeat: "continuation",
+        },
+      ],
+      motifs: [
+        {
+          shape: "circle",
+          xFraction: 142 / 210,
+          widthFraction: 92 / 210,
+          topMm: -41,
+          heightMm: 92,
+          stroke: { slot: "secondary", widthMm: 0.8 },
+          opacity: 0.78,
+          repeat: "first",
+        },
+        {
+          shape: "circle",
+          xFraction: 151 / 210,
+          widthFraction: 72 / 210,
+          topMm: -31,
+          heightMm: 72,
+          fillSlot: "secondary",
+          opacity: 0.72,
+          repeat: "first",
+        },
+      ],
+    },
   },
   chrome: {
+    sourceCompactBands: { footerOpacity: 1, useResolvedPaletteDefaults: true },
     headerDistanceMm: 12,
     footerDistanceMm: 12,
     ignoreEmptyHeader: true,

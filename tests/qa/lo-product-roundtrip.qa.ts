@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { importNativeDossier, waitForNativeEditorSaved } from "../e2e/support/native-docx-fixture";
 import { readZipEntries } from "../../src/lib/docx-next/zip";
 import { runtimeProvenance } from "./pagination-browser";
-import { readDocxDocument, readPages, writer } from "./docx-writer";
+import { readDocxDocument, readPages, readTextPages, writer } from "./docx-writer";
 
 const out = "artifacts/lo-product-roundtrip";
 const testWriter = Boolean(process.env.CV_QA_LO_KIT ?? process.env.CLASSIC_CV_QA_LO_KIT);
@@ -1247,7 +1247,7 @@ async function expectEditorialInteriorPaint(
   }
 }
 
-for (const template of ["brief", "serioes", "human", "klassisch"] as const)
+for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] as const)
   for (const length of ["short", "long"] as const) {
     const label =
       template === "brief"
@@ -1256,7 +1256,9 @@ for (const template of ["brief", "serioes", "human", "klassisch"] as const)
           ? "Seriös"
           : template === "human"
             ? "Human"
-            : "Editorial";
+            : template === "klassisch"
+              ? "Editorial"
+              : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -1316,6 +1318,18 @@ for (const template of ["brief", "serioes", "human", "klassisch"] as const)
             footerBackgroundColor: length === "short" ? null : "#764338",
           });
         }
+        if (template === "freundlich") {
+          Object.assign(project.letter.design, {
+            colors: { bg: "#fff9ef", primary: "#0f766e", secondary: "#f59e0b", ink: "#0b1f24" },
+            bgOpacity: length === "short" ? 1 : 0.75,
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: length === "short" ? null : "#31596b",
+            footerBackgroundColor: length === "short" ? null : "#764338",
+          });
+        }
         if (length === "long") {
           project.letter.data.empfaengerFirma = "";
           Object.assign(project.letter.data, {
@@ -1342,6 +1356,17 @@ for (const template of ["brief", "serioes", "human", "klassisch"] as const)
         );
       const before = await currentParts();
       let humanPalette: Awaited<ReturnType<typeof sampleHumanInteriorPaint>> | undefined;
+      let warmPalette: typeof humanPalette;
+      const warmProbes = [
+        [112, 2],
+        [112, 10],
+        [112, 24],
+        [112, 51],
+        [112, 54],
+        [195, 24],
+        [50, 295],
+        [50, 291],
+      ];
       if (template !== "brief") {
         const button = page.getByRole("button", { name: "Download", exact: true });
         await button.click();
@@ -1353,7 +1378,17 @@ for (const template of ["brief", "serioes", "human", "klassisch"] as const)
         const webPdf = info.outputPath("letter-web.pdf");
         await (await pdfRequest).saveAs(webPdf);
         if (template === "serioes") await expectSerioesInteriorPaint(webPdf, length === "long");
-        else if (template === "klassisch")
+        else if (template === "freundlich") {
+          warmPalette = await sampleHumanInteriorPaint(
+            webPdf,
+            length === "long" ? 2 : 1,
+            warmProbes,
+          );
+          expect(warmPalette[0][3][0]).toBeLessThan(40);
+          expect(warmPalette[0][4][0]).toBeGreaterThan(230);
+          expect(warmPalette[0][5][0]).toBeGreaterThan(100);
+          if (length === "long") expect(warmPalette[1][2][0]).toBeGreaterThan(230);
+        } else if (template === "klassisch")
           await expectEditorialInteriorPaint(webPdf, length === "long");
         else if (template === "human") {
           humanPalette = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1);
@@ -1393,6 +1428,66 @@ for (const template of ["brief", "serioes", "human", "klassisch"] as const)
       const xml = await readDocxDocument(source);
       if (template === "klassisch") expect(xml).toContain('w:ascii="Times New Roman"');
       const tags = fieldTags(xml);
+      const readWarmSenderFields = (path: string) => {
+        const files = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" })
+          .split("\n")
+          .filter((name) => /^word\/[^/]*header[^/]*\.xml$/.test(name));
+        return files
+          .flatMap((name) => {
+            const content = execFileSync("unzip", ["-p", path, name], {
+              encoding: "utf8",
+              maxBuffer: 2 * 1024 * 1024,
+            });
+            // Writer saves both the native drawing and a fallback for the
+            // same text frame. Test only the active OOXML choice.
+            const active = content.replace(
+              /<mc:AlternateContent\b[^>]*>([\s\S]*?)<\/mc:AlternateContent>/g,
+              (all, body: string) =>
+                body.match(/<mc:Choice\b[^>]*>([\s\S]*?)<\/mc:Choice>/)?.[1] ?? all,
+            );
+            return fieldTags(active);
+          })
+          .filter((id) => id.startsWith("letter.sender."))
+          .sort();
+      };
+      const warmSender = template === "freundlich" ? readWarmSenderFields(source) : undefined;
+      const expectWarmSenderGeometry = async (path: string, previous?: number[]) => {
+        const visible = await readTextPages(path);
+        const distance = (y: number) => 297 - (y * 25.4) / 72;
+        const list = [
+          input.letter.data.absenderName,
+          input.letter.data.absenderAdresse,
+          input.letter.data.absenderPlzOrt,
+          input.letter.data.absenderTelefon,
+          input.letter.data.absenderEmail,
+        ];
+        const inCap = visible[0].filter((item) => distance(item.transform[5]) < 52);
+        const positions = list.map((text) => {
+          const item = inCap.find((item) => item.str.includes(text));
+          expect(item, `sender line in first cap: ${text}`).toBeDefined();
+          return distance(item!.transform[5]);
+        });
+        expect(positions[0]).toBeGreaterThan(12);
+        expect(positions[0]).toBeLessThan(27);
+        for (let i = 1; i < positions.length; i++)
+          expect(positions[i] - positions[i - 1]).toBeGreaterThan(1);
+        if (previous)
+          positions.forEach((value, index) =>
+            expect(Math.abs(value - previous[index])).toBeLessThanOrEqual(0.6),
+          );
+        expect(
+          visible
+            .slice(1)
+            .flat()
+            .some((item) => item.str.includes(list[4])),
+        ).toBe(false);
+        return positions;
+      };
+      if (warmSender) {
+        expect(warmSender).toContain("letter.sender.name");
+        expect(warmSender).toHaveLength(5);
+        expect(tags.some((id) => id.startsWith("letter.sender."))).toBe(false);
+      }
       expect(tags).toContain("letter.subject");
       expect(xml).toContain(input.letter.data.betreff);
       for (const marker of markers) expect(xml).toContain(marker);
@@ -1411,6 +1506,11 @@ for (const template of ["brief", "serioes", "human", "klassisch"] as const)
         const words = await visibleWords(initial);
         if (template === "serioes") await expectSerioesInteriorPaint(initial, length === "long");
         expect(words).toHaveLength(length === "short" ? 1 : 2);
+        let senderGeometry: number[] | undefined;
+        if (warmPalette) {
+          await expectHumanInteriorPaint(initial, warmPalette, warmProbes);
+          senderGeometry = await expectWarmSenderGeometry(initial);
+        }
         if (humanPalette) await expectHumanInteriorPaint(initial, humanPalette);
         if (template === "klassisch")
           await expectEditorialInteriorPaint(initial, length === "long");
@@ -1423,12 +1523,20 @@ for (const template of ["brief", "serioes", "human", "klassisch"] as const)
           expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
           expect(await visibleWords(pdf)).toEqual(words);
           if (template === "serioes") await expectSerioesInteriorPaint(pdf, length === "long");
+          if (warmPalette) {
+            await expectHumanInteriorPaint(pdf, warmPalette, warmProbes);
+            expect(readWarmSenderFields(saved)).toEqual(warmSender!);
+            await expectWarmSenderGeometry(pdf, senderGeometry);
+          }
           if (humanPalette) await expectHumanInteriorPaint(pdf, humanPalette);
           if (template === "klassisch") await expectEditorialInteriorPaint(pdf, length === "long");
           prior = saved;
         }
       }
-      if ((template === "human" || template === "klassisch") && length === "long") {
+      if (
+        (template === "human" || template === "klassisch" || template === "freundlich") &&
+        length === "long"
+      ) {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
         const open = page.getByRole("button", { name: /Gesamtdossier herunterladen/ });
         await open.click();
@@ -1441,7 +1549,7 @@ for (const template of ["brief", "serioes", "human", "klassisch"] as const)
         await (await pendingBackup).saveAs(json);
         const backup = JSON.parse(await readFile(json, "utf-8"));
         expect(backup.letter.data.text).toEqual(input.letter.data.text);
-        expect(backup.letter.design.paperColor).toBe("#fff7ec");
+        if (template !== "freundlich") expect(backup.letter.design.paperColor).toBe("#fff7ec");
         expect(
           backup.chrome[template === "human" ? "shared" : "letter"].headerBackgroundColor,
         ).toBe("#31596b");
@@ -1458,6 +1566,7 @@ for (const template of ["brief", "serioes", "human", "klassisch"] as const)
         const restored = info.outputPath(`${template}-letter-restored.docx`);
         await (await pendingRestored).saveAs(restored);
         expect(await readDocxDocument(restored)).toEqual(xml);
+        if (warmSender) expect(readWarmSenderFields(restored)).toEqual(warmSender);
       }
     });
   }

@@ -643,7 +643,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
       if (part === "cover") source.cover.template = template;
       if (part === "letter") {
         source.letter.design.template = template;
-        if (id === "brief" || id === "serioes" || id === "human") {
+        if (id === "brief" || id === "serioes" || id === "human" || id === "freundlich") {
           source.settings.chrome!.sync = false;
           source.settings.chrome!.letter.headerMode = "compact";
           source.settings.chrome!.letter.headerDifferentFirstPage = false;
@@ -659,7 +659,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
         if (
           (["brief", "serioes"].includes(id) && part !== "cv") ||
           (id === "human" && part !== "cv") ||
-          (id === "freundlich" && part === "cover")
+          (id === "freundlich" && part !== "cv")
         )
           expect(solo).not.toThrow();
         else if (id === "klassisch" && (part === "cover" || part === "letter"))
@@ -1037,4 +1037,46 @@ test("Editorial letter accepts only explicit Times and does not inherit into Ede
   expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Schrift «Times»/);
   source.letter.design.template = "edel";
   expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Brief-Word-Download/);
+});
+
+test("Warm letter keeps the native sender in the first header only and preserves the continuation top", () => {
+  const { source } = setup();
+  source.letter.design.template = "freundlich";
+  source.letter.design.font = source.letter.design.fontOverride = "sans";
+  source.letter.design.colors = {
+    bg: "#fff9ef",
+    primary: "#0f766e",
+    secondary: "#f59e0b",
+    ink: "#0b1f24",
+  };
+  source.settings.flowPageTops = { letter: { firstMm: 58, continuationMm: 24 } };
+  source.settings.chrome!.sync = false;
+  const chrome = source.settings.chrome!.letter;
+  Object.assign(chrome, {
+    headerMode: "compact",
+    headerDifferentFirstPage: false,
+    headerHeightMm: null,
+    footerMode: "compact",
+    footerHeightMm: null,
+  });
+  const model = buildAppDocxNextModel(source, {}, "letter");
+  expect(model.exportPart).toBe("letter");
+  expect(model.letter.page.margins.top).toBe(24);
+  expect(model.letter.layout.pagination?.firstPageLeadMm).toBe(34);
+  expect(model.letter.firstPageChromePaintOwner).toBeUndefined();
+  expect(model.letter.headerFrames?.map((frame) => [frame.repeat, frame.widthMm])).toEqual([
+    ["first", 82],
+  ]);
+  expect(model.letter.headerFrames?.[0].paragraphs.some((p) => p.id === "letter.sender.name")).toBe(
+    true,
+  );
+  expect(model.letter.blocks.some((b) => b.id.startsWith("letter.sender."))).toBe(false);
+  expect(
+    model.letter.headerShapes?.some(
+      (shape) => shape.id === "letter.compact.header" && shape.repeat === "continuation",
+    ),
+  ).toBe(true);
+  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+  source.letter.design.senderAlign = "right";
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Brief-Einstellungen/);
 });

@@ -19,6 +19,8 @@ export type SourceCompactBandPolicy = {
   useResolvedPaletteDefaults?: true;
   motifsBelowBands?: true;
   defaultMasthead?: CompactMastheadPolicy;
+  /** A distinct first-page template surface replaces the shared compact head. */
+  headerContinuationOnly?: true;
 };
 
 /** Source-owned decorative bands. Word story distances never enlarge their paint.
@@ -107,6 +109,9 @@ export function composeSourceCompactBands(
         heightMm,
         radiusMm: 0,
         opacity,
+        ...(policy.headerContinuationOnly && suffix.startsWith("header")
+          ? { repeat: "continuation" as const }
+          : {}),
         fill: { color: fill },
         stroke: { color: "000000", widthMm: 0 },
       },

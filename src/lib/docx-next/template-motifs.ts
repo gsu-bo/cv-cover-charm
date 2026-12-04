@@ -79,6 +79,7 @@ export function composePageMotifs(
   colors: Record<string, string>,
   fallback: string,
   opacity = 1,
+  baseLayer = false,
 ): void {
   if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1)
     throw new Error("DOCX Next page motif opacity must be between zero and one.");
@@ -100,6 +101,7 @@ export function composePageMotifs(
       ...(part.headerShapes ?? []),
       ...templateMotifs(part, policies, colors, fallback, undefined, repeat).map((shape) => ({
         ...shape,
+        ...(baseLayer ? { id: `${shape.id}.base` } : {}),
         opacity: shape.opacity * opacity,
       })),
     ];

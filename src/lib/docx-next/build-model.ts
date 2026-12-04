@@ -2022,7 +2022,12 @@ export function buildDossierDocModel(
         const firstBand = target.artwork.find((paint) => paint.repeat === "first");
         if (firstBand) cvMinimumFirstTopMm = firstBand.heightMm + (options.headerGapMm ?? 4);
       }
-      if (scope === "letter" && firstMode === "compact" && template.letter.compactMasthead) {
+      if (
+        scope === "letter" &&
+        firstMode === "compact" &&
+        template.letter.compactMasthead &&
+        !appLetterProfile?.senderMasthead
+      ) {
         const masthead = template.letter.compactMasthead;
         const fill = color(
           options.headerBackgroundColor ?? partColors[masthead.fillSlot],
@@ -2199,39 +2204,43 @@ export function buildDossierDocModel(
         ? (target.headerShapes ?? [])
         : undefined;
     if (compactForeground) target.headerShapes = [];
+    const motifColors =
+      target.id === "cover"
+        ? cover.colors
+        : {
+            ...input[target.id].design.colors,
+            ...(profile
+              ? {
+                  primary:
+                    designColors.primary ??
+                    designColors.accent ??
+                    designColors.secondary ??
+                    designColors.ink ??
+                    "#111111",
+                  secondary:
+                    designColors.secondary ??
+                    designColors.accent ??
+                    designColors.primary ??
+                    designColors.ink ??
+                    "#111111",
+                }
+              : {}),
+            sheet: color(
+              template.interiorPaletteSource === "dossier"
+                ? target.id === "letter"
+                  ? resolveLetterPaperColor(letter.design)
+                  : cvPalette!.paper
+                : input[target.id].design.paperColor,
+              theme.paper,
+            ),
+          };
+    if (letterProfile?.baseMotifs)
+      composePageMotifs(target, letterProfile.baseMotifs, motifColors, theme.accent, 1, true);
     if (policies)
       composePageMotifs(
         target,
         policies,
-        target.id === "cover"
-          ? cover.colors
-          : {
-              ...input[target.id].design.colors,
-              ...(profile
-                ? {
-                    primary:
-                      designColors.primary ??
-                      designColors.accent ??
-                      designColors.secondary ??
-                      designColors.ink ??
-                      "#111111",
-                    secondary:
-                      designColors.secondary ??
-                      designColors.accent ??
-                      designColors.primary ??
-                      designColors.ink ??
-                      "#111111",
-                  }
-                : {}),
-              sheet: color(
-                template.interiorPaletteSource === "dossier"
-                  ? target.id === "letter"
-                    ? resolveLetterPaperColor(letter.design)
-                    : cvPalette!.paper
-                  : input[target.id].design.paperColor,
-                theme.paper,
-              ),
-            },
+        motifColors,
         theme.accent,
         target.id === "cv"
           ? cv.design.bgOpacity

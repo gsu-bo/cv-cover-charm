@@ -320,7 +320,9 @@ export async function captureGalleryDocx(
       return savedAppDocxNextAvailability("cover");
     });
     expect(standalone.available).toBe(false);
-    expect(standalone.reason).toMatch(/Titelblatt.*Modern/);
+    expect(standalone.reason).toMatch(
+      template === "freundlich" ? /Schrift «Sans»/ : /Titelblatt.*Modern/,
+    );
   }
   const bytes = await page.evaluate(
     async ({ expected, family }) => {
