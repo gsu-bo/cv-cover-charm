@@ -393,12 +393,16 @@ for (const withPhoto of [true, false]) {
   });
 }
 
-async function expectSerioesCoverPaint(path: string, withPhoto: boolean) {
+async function expectSerioesCoverPaint(
+  path: string,
+  withPhoto: boolean,
+  dossier?: { custom: boolean; photoMarker: boolean },
+) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
   try {
     const pdf = await task.promise;
-    expect(pdf.numPages).toBe(1);
+    if (!dossier) expect(pdf.numPages).toBe(1);
     const page = await pdf.getPage(1);
     const viewport = page.getViewport({ scale: 96 / 72 });
     expect((viewport.width * 25.4) / 96).toBeCloseTo(210, 0);
@@ -406,14 +410,15 @@ async function expectSerioesCoverPaint(path: string, withPhoto: boolean) {
     const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
     await page.render({ canvas: canvas as never, viewport }).promise;
     const ctx = canvas.getContext("2d");
-    const primary = withPhoto ? [30, 58, 95] : [49, 89, 107];
+    const primary = (dossier ? !dossier.custom : withPhoto) ? [30, 58, 95] : [49, 89, 107];
     const samples: [number, number, number[]][] = [
       [105, 3, primary],
       [105, 295, primary],
       [105, 10, [255, 255, 255]],
     ];
     if (withPhoto)
-      samples.push([94, 76, [201, 72, 56]], [116, 76, [36, 107, 175]], [105, 103, [229, 197, 81]]);
+      samples.push([89, 76, [201, 72, 56]], [116, 76, [36, 107, 175]], [105, 103, [229, 197, 81]]);
+    if (dossier?.photoMarker) samples.push([96, 75, [128, 50, 131]]);
     for (const [x, y, rgb] of samples) {
       const sample = ctx.getImageData(
         Math.round((x * 96) / 25.4),
@@ -540,13 +545,18 @@ for (const withPhoto of [true, false]) {
   });
 }
 
-async function expectSerioesInteriorPaint(path: string, custom: boolean, isCv = false) {
+async function expectSerioesInteriorPaint(
+  path: string,
+  custom: boolean,
+  isCv = false,
+  range?: { start: number; end: number },
+) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
   try {
     const doc = await task.promise;
-    if (!isCv) expect(doc.numPages).toBe(custom ? 2 : 1);
-    for (let number = 1; number <= doc.numPages; number++) {
+    if (!isCv && !range) expect(doc.numPages).toBe(custom ? 2 : 1);
+    for (let number = range?.start ?? 1; number <= (range?.end ?? doc.numPages); number++) {
       const page = await doc.getPage(number);
       const viewport = page.getViewport({ scale: 96 / 72 });
       expect((viewport.width * 25.4) / 96).toBeCloseTo(210, 0);
@@ -804,11 +814,11 @@ async function expectBriefVisibleCrop(
   }
 }
 
-async function expectLeftPortraitContact(path: string, photo: number[]) {
+async function expectLeftPortraitContact(path: string, photo: number[], pageIndex = 1) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
   try {
-    const page = await (await task.promise).getPage(1);
+    const page = await (await task.promise).getPage(pageIndex);
     const text = await page.getTextContent();
     const right = photo[0] + photo[2];
     const words = text.items.flatMap((item) => ("str" in item && item.str.trim() ? [item] : []));
@@ -1082,8 +1092,15 @@ for (const template of ["brief", "serioes"] as const) {
   });
 }
 
-for (const long of [false, true]) {
-  test(`Brief dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
+for (const [template, long] of [
+  ["brief", false],
+  ["brief", true],
+  ["serioes", false],
+  ["serioes", true],
+] as const) {
+  const serioes = template === "serioes";
+  const label = serioes ? "Seriös" : "Brief";
+  test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
     const makePhoto = (different: boolean) =>
@@ -1110,18 +1127,52 @@ for (const long of [false, true]) {
       project.cover.template =
         project.cv.design.template =
         project.letter.design.template =
-          "brief";
+          template;
+      if (serioes) {
+        Object.assign(project.cover, { layout: {} });
+        Object.assign(
+          project.cover.data,
+          long ? { ort: "Solothurn", datum: "04.12.2026" } : { ort: "", datum: "" },
+        );
+        if (long)
+          Object.assign(project.cover.colors, {
+            serioes: { bg: "#ffffff", primary: "#31596b", accent: "#94a3b8", ink: "#1f2937" },
+          });
+        const palette = { bg: "#ffffff", primary: "#1e3a5f", accent: "#94a3b8", ink: "#1f2937" };
+        Object.assign(project.cv.design, { colors: palette, useElements: false });
+        Object.assign(project.letter.design, { colors: palette });
+      }
       project.cover.font = project.cv.design.font = project.letter.design.font = "sans";
       project.letter.design.fontOverride = "sans";
       Object.assign(project.cv.portableState, { layout: "classic", mirrored: false });
       Object.assign(
         project.cv.portableState.photoPlacement,
-        long ? { mode: "frei", xMm: 150, yMm: 20 } : { mode: "auto" },
+        long && !serioes ? { mode: "frei", xMm: 150, yMm: 20 } : { mode: "auto" },
       );
-      if (long) Object.assign(project.cv.portableState.photoStyle, { shape: "square", zoom: 1.15 });
+      if (long && !serioes)
+        Object.assign(project.cv.portableState.photoStyle, { shape: "square", zoom: 1.15 });
       Object.assign(project.cover.data, { foto: coverPhoto });
       project.cv.data.person.foto = cvPhoto;
-      project.chrome.sync = false;
+      project.chrome.sync = serioes && !long;
+      if (project.chrome.sync) {
+        Object.assign(project.chrome.shared, {
+          headerMode: "compact",
+          headerDifferentFirstPage: false,
+          headerHeightMm: 4,
+          footerMode: "compact",
+          footerHeightMm: 4,
+        });
+      }
+      if (serioes) {
+        for (const id of ["letter", "cv"] as const) {
+          Object.assign(project.chrome[id], { headerHeightMm: 4, footerHeightMm: 4 });
+        }
+        if (long)
+          Object.assign(project.chrome.letter, {
+            headerBackgroundColor: "#31596b",
+            footerBackgroundColor: "#764338",
+          });
+      }
       for (const id of ["letter", "cv"] as const) {
         project.chrome[id].headerMode = "compact";
         project.chrome[id].headerDifferentFirstPage = false;
@@ -1141,7 +1192,7 @@ for (const long of [false, true]) {
             `Abschnitt ${i + 1}: ${"Bei diesem synthetischen Prüftext geht es um Planung, Dokumentation und Zusammenarbeit. ".repeat(5)}`,
         ).join("\n\n");
         project.cv.data.erfahrung = Array.from({ length: 17 }, (_, i) => ({
-          id: `qa-brief-dossier-${i + 1}`,
+          id: `qa-classic-dossier-${i + 1}`,
           titel: `Praxisstation ${(i + 1).toString().padStart(2, "0")}`,
           zeit: "2023 – heute",
           ort: "Beispiel AG",
@@ -1159,21 +1210,35 @@ for (const long of [false, true]) {
     await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
     const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
     const docx = dialog.getByRole("radio", { name: "Bearbeitbares Dossier (DOCX)", exact: true });
-    await expect(docx).toBeEnabled();
+    await expect(
+      docx,
+      (await dialog.locator("[data-dossier-export-check]").textContent()) ?? "",
+    ).toBeEnabled();
+    if (serioes) {
+      const pdf = dialog.getByRole("radio", { name: "Fertiges Dossier (PDF)", exact: true });
+      await pdf.click();
+      const pendingPdf = page.waitForEvent("download", { timeout: 35_000 });
+      await dialog.getByRole("button", { name: "PDF herunterladen", exact: true }).click();
+      await (await pendingPdf).saveAs(info.outputPath("browser.pdf"));
+      await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+    }
     await docx.click();
     const button = dialog.getByRole("button", { name: "DOCX herunterladen", exact: true });
     const pending = page.waitForEvent("download", { timeout: 35000 });
     await button.click();
     const download = await pending.catch(async (error: unknown) => {
-      throw Error(`Brief dossier export: ${await dialog.textContent()} (${String(error)})`);
+      throw Error(`${label} dossier export: ${await dialog.textContent()} (${String(error)})`);
     });
     expect(download.suggestedFilename()).toMatch(/^Bewerbungsdossier-.*\.docx$/);
-    const source = info.outputPath("Brief-Dossier.docx");
+    const source = info.outputPath("Classic-Dossier.docx");
     await download.saveAs(source);
     const xml = await readDocxDocument(source);
     const tags = fieldTags(xml);
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
+    if (serioes && long) expect(tags).toContain("cover.ortDatum");
+    if (serioes && !long) expect(tags).not.toContain("cover.ortDatum");
+    expect(xml.match(/<w:sectPr(?:\s|>)/g) ?? []).toHaveLength(3);
     expect(tags).toContain("letter.subject");
     expect(tags).toContain("cv.person.name");
     const firstRecipient = long ? "letter.recipient.name" : "letter.recipient.company";
@@ -1195,16 +1260,48 @@ for (const long of [false, true]) {
       const sourcePdf = info.outputPath("source.pdf");
       await writer(source, sourcePdf, "pdf");
       const pages = await readPages(sourcePdf);
-      expect(pages).toHaveLength(long ? 6 : 3);
+      expect(pages).toHaveLength(long ? (serioes ? 5 : 6) : 3);
       expect(pages[0]).toContain(input.cover.data.beruf);
       expect(pages[1]).toContain(input.letter.data.betreff);
+      if (serioes && long) {
+        expect(pages[0].replace(/\s+/g, " ")).toContain("Solothurn");
+        expect(pages[0].replace(/\s+/g, " ")).toContain("04.12.2026");
+      }
       if (long) {
         expect(pages[2].replace(/\s+/g, " ")).toContain("Abschnitt 8");
         expect(pages.slice(3).join(" ").replace(/\s+/g, " ")).toContain("Praxisstation 17");
       }
       const cvPage = long ? 4 : 3;
-      await expectBriefVisibleCrop(sourcePdf, "cover");
-      const crop = await expectBriefVisibleCrop(sourcePdf, !long, cvPage);
+      const cvMode = serioes ? "left" : !long;
+      const checkPaint = async (pdf: string) => {
+        if (!serioes) return expectBriefVisibleCrop(pdf, "cover");
+        await expectSerioesCoverPaint(pdf, true, { custom: long, photoMarker: true });
+        await expectSerioesInteriorPaint(pdf, long, false, { start: 2, end: cvPage - 1 });
+        await expectSerioesInteriorPaint(pdf, false, true, { start: cvPage, end: pages.length });
+      };
+      await checkPaint(sourcePdf);
+      const checkContact = async (pdf: string, photo: number[] | undefined) => {
+        if (!serioes || !photo) return;
+        const [x0, y0, , , , , x1, , , , , y1] = photo;
+        const rail = [x0, y0, x1 - x0 + 1, y1 - y0 + 1].map((v) => (v * 25.4) / 96);
+        await expectLeftPortraitContact(pdf, rail, cvPage);
+      };
+      const crop = await expectBriefVisibleCrop(sourcePdf, cvMode, cvPage);
+      await checkContact(sourcePdf, crop);
+      if (serioes && crop) {
+        const browserPdf = info.outputPath("browser.pdf");
+        const browserPages = await readPages(browserPdf);
+        expect(browserPages).toHaveLength(pages.length);
+        await checkPaint(browserPdf);
+        const browserCrop = await expectBriefVisibleCrop(browserPdf, cvMode, cvPage);
+        if (!browserCrop) throw Error("Missing browser portrait");
+        crop.forEach((v, i) =>
+          expect(
+            Math.abs(v - browserCrop[i]),
+            "CV photo matches the browser PDF",
+          ).toBeLessThanOrEqual(3),
+        );
+      }
       const words = await visibleWords(sourcePdf);
       let prior = source;
       for (let i = 1; i <= 2; i++) {
@@ -1215,12 +1312,45 @@ for (const long of [false, true]) {
         expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
         expect(await visibleWords(pdf)).toEqual(words);
         await requirePhotos(saved);
-        await expectBriefVisibleCrop(pdf, "cover");
-        const after = await expectBriefVisibleCrop(pdf, !long, cvPage);
+        await checkPaint(pdf);
+        const after = await expectBriefVisibleCrop(pdf, cvMode, cvPage);
+        await checkContact(pdf, after);
         if (crop && after)
           after.forEach((v, index) => expect(Math.abs(v - crop[index])).toBeLessThanOrEqual(2));
         prior = saved;
       }
+    }
+    if (serioes && long) {
+      const open = () => page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+      await open();
+      await dialog.getByRole("radio", { name: /Projektdatei \(JSON\)/ }).click();
+      const pendingJson = page.waitForEvent("download");
+      await dialog.getByRole("button", { name: /Projekt speichern/ }).click();
+      const json = info.outputPath("serioes-backup.json");
+      await (await pendingJson).saveAs(json);
+      const data = JSON.parse(await readFile(json, "utf8"));
+      expect([data.cover.template, data.letter.design.template, data.cv.design.template]).toEqual([
+        "serioes",
+        "serioes",
+        "serioes",
+      ]);
+      expect(data.cover.data.foto).toBe(coverPhoto);
+      expect(data.cover.data.ort).toBe("Solothurn");
+      expect(data.cv.data.person.foto).toBe(cvPhoto);
+      expect(data.letter.data.bodyMode).toBe("unified-v1");
+      page.once("dialog", (event) => void event.accept());
+      const reloaded = page.waitForEvent("domcontentloaded", { timeout: 20_000 });
+      await page.locator('input[type="file"][accept*="json"]').setInputFiles(json);
+      await reloaded;
+      await open();
+      await expect(docx).toBeEnabled();
+      await docx.click();
+      const pendingRestored = page.waitForEvent("download", { timeout: 20_000 });
+      await dialog.getByRole("button", { name: "DOCX herunterladen", exact: true }).click();
+      const restored = info.outputPath("restored.docx");
+      await (await pendingRestored).saveAs(restored);
+      expect(await readDocxDocument(restored)).toEqual(xml);
+      await requirePhotos(restored);
     }
   });
 }

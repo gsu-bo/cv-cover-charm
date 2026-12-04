@@ -103,7 +103,8 @@ export type BuildModelOptions = {
     | "source-lines-with-recipient-guard"
     | "brief-source-lines"
     | "brief-dossier-source-lines"
-    | "serioes-source-lines";
+    | "serioes-source-lines"
+    | "serioes-dossier-source-lines";
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
   /** Compact native spacing in explicitly selected QA reading previews only. */
@@ -341,6 +342,9 @@ export function buildDossierDocModel(
   const groupedGalleryCv = options.cvReadingRhythm === "grouped-gallery-contact";
   const warmVariantsGalleryCv = options.cvReadingRhythm === "warm-variants-gallery";
   const serioesCv = options.cvReadingRhythm === "serioes-regular";
+  const sameTemplateDossier = (id: string) =>
+    exportPart === undefined &&
+    [cover.template, letter.design.template, cv.design.template].every((partId) => partId === id);
   const nativePaginationCv = options.cvReadingRhythm === "native-pagination-qa";
   // Relative Word spacing uses the target font’s full line box. These
   // galleries use denser body rows to match the authored Web baseline spacing,
@@ -356,7 +360,10 @@ export function buildDossierDocModel(
   if (options.cvReadingRhythm !== undefined) {
     const supported =
       (options.cvReadingRhythm === "brief-preview" && template.id === "brief") ||
-      (serioesCv && exportPart === "cv" && template.id === "serioes" && cvVariant === "classic") ||
+      (serioesCv &&
+        template.id === "serioes" &&
+        cvVariant === "classic" &&
+        (exportPart === "cv" || sameTemplateDossier("serioes"))) ||
       (nativePaginationCv && exportPart === "cv" && cv.design.template === template.id) ||
       (warmVariantsGalleryCv &&
         ["warm2", "warm3"].includes(template.id) &&
@@ -2265,19 +2272,16 @@ export function buildDossierDocModel(
   if (options.letterFlowComposition && includeLetter) {
     const briefDossier = options.letterFlowComposition === "brief-dossier-source-lines";
     const brief = briefDossier || options.letterFlowComposition === "brief-source-lines";
-    const serioes = options.letterFlowComposition === "serioes-source-lines";
+    const serioesDossier = options.letterFlowComposition === "serioes-dossier-source-lines";
+    const serioes = serioesDossier || options.letterFlowComposition === "serioes-source-lines";
     const guardRecipient = options.letterFlowComposition === "source-lines-with-recipient-guard";
     if (
       brief
         ? template.id !== "brief" ||
-          (briefDossier
-            ? exportPart !== undefined ||
-              [cover.template, letter.design.template, cv.design.template].some(
-                (id) => id !== "brief",
-              )
-            : exportPart !== "letter")
+          (briefDossier ? !sameTemplateDossier("brief") : exportPart !== "letter")
         : serioes
-          ? exportPart !== "letter" || template.id !== "serioes"
+          ? template.id !== "serioes" ||
+            (serioesDossier ? !sameTemplateDossier("serioes") : exportPart !== "letter")
           : guardRecipient
             ? exportPart !== undefined
             : options.letterFlowComposition !== "source-lines"

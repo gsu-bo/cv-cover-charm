@@ -759,43 +759,53 @@ test("Seriös CV measures its automatic left portrait before composing the conta
   expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
 });
 
-test("the Brief Dossier requires all three eligible parts and never enables a mixed composition", () => {
-  const { source, measured } = setup();
-  source.cover.template = source.letter.design.template = source.cv.design.template = "brief";
-  source.settings.cvLayout = "classic";
-  source.cv.data.sectionLayouts = {};
-  source.cv.data.person.foto = null;
-  source.cv.design.sectionTitlePill = false;
-  source.cv.design.useElements = false;
-  source.settings.chrome!.sync = false;
-  for (const id of ["letter", "cv"] as const) {
-    const options = source.settings.chrome![id];
-    options.headerMode = "compact";
-    options.headerDifferentFirstPage = false;
-    options.footerMode = "compact";
-  }
-  expect(() => assertAppDocxNextSource(source)).not.toThrow();
-  const model = buildAppDocxNextModel(source, { cover: measured.cover });
-  expect(model.templateId).toBe("brief");
-  expect(model.exportPart).toBeUndefined();
-  for (const id of ["cover", "letter", "cv"] as const)
-    expect(model[id].blocks.length).toBeGreaterThan(0);
-  expect(model.letter.blocks.some((block) => block.id === "letter.recipient.minimum-block")).toBe(
-    true,
-  );
-  source.cv.design.template = "modern";
-  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
-  source.cv.design.template = "brief";
-  source.settings.chrome!.cv.headerDifferentFirstPage = true;
-  expect(() => assertAppDocxNextSource(source)).toThrow(/kompakten Kopfstreifen/);
-  source.settings.chrome!.cv.headerDifferentFirstPage = false;
-  const visible = source.cover.blocks.find(
-    (block) => !block.style.hidden && block.kind === "text" && block.id === "beruf",
-  );
-  if (!visible) throw Error("Missing a visible cover title");
-  visible.style.font = "serif";
-  expect(() => assertAppDocxNextSource(source)).toThrow(/Titelblatt die Schrift «Sans»/);
-});
+for (const template of ["brief", "serioes"] as const) {
+  test(`the ${template} Dossier requires all three eligible parts and never enables a mixed composition`, () => {
+    const { source, measured } = setup();
+    source.cover.template = source.letter.design.template = source.cv.design.template = template;
+    source.settings.cvLayout = "classic";
+    source.cv.data.sectionLayouts = {};
+    source.cv.data.person.foto = null;
+    source.cv.design.sectionTitlePill = false;
+    source.cv.design.useElements = false;
+    source.settings.chrome!.sync = false;
+    for (const id of ["letter", "cv"] as const) {
+      const options = source.settings.chrome![id];
+      options.headerMode = "compact";
+      options.headerDifferentFirstPage = false;
+      options.footerMode = "compact";
+    }
+    expect(() => assertAppDocxNextSource(source)).not.toThrow();
+    const model = buildAppDocxNextModel(source, { cover: measured.cover });
+    expect(model.templateId).toBe(template);
+    expect(model.exportPart).toBeUndefined();
+    for (const id of ["cover", "letter", "cv"] as const)
+      expect(model[id].blocks.length).toBeGreaterThan(0);
+    expect(model.letter.blocks.some((block) => block.id === "letter.recipient.minimum-block")).toBe(
+      true,
+    );
+    for (const part of ["cover", "letter", "cv"] as const) {
+      const setTemplate = (next: "brief" | "serioes" | "modern") => {
+        if (part === "cover") source.cover.template = next;
+        else source[part].design.template = next;
+      };
+      for (const wrong of ["modern", template === "brief" ? "serioes" : "brief"] as const) {
+        setTemplate(wrong);
+        expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+      }
+      setTemplate(template);
+    }
+    source.settings.chrome!.cv.headerDifferentFirstPage = true;
+    expect(() => assertAppDocxNextSource(source)).toThrow(/kompakten Kopfstreifen/);
+    source.settings.chrome!.cv.headerDifferentFirstPage = false;
+    const visible = source.cover.blocks.find(
+      (block) => !block.style.hidden && block.kind === "text" && block.id === "beruf",
+    );
+    if (!visible) throw Error("Missing a visible cover title");
+    visible.style.font = "serif";
+    expect(() => assertAppDocxNextSource(source)).toThrow(/Titelblatt die Schrift «Sans»/);
+  });
+}
 
 test("Seriös letter paints its own compact palette above repeated stationery", () => {
   const { source } = setup();

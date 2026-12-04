@@ -19,6 +19,7 @@ import {
   hasExplicitSecondCvPage,
   isBriefStandaloneCv,
   isSerioesStandaloneCv,
+  isSerioesDossier,
   isBriefDossier,
   type AppDocxNextOptions,
 } from "./docx-next/app-source";
@@ -59,11 +60,13 @@ export function buildAppDocxNextModel(
     includeCv = !part || part === "cv";
   assertAppDocxNextSource(source, part);
   const briefDossier = isBriefDossier(source, part);
+  const serioesDossier = isSerioesDossier(source, part);
   const briefLetter =
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
-  const serioesLetter = part === "letter" && source.letter.design.template === "serioes";
+  const serioesLetter =
+    serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
-  const serioesCv = isSerioesStandaloneCv(source, part);
+  const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
@@ -126,11 +129,13 @@ export function buildAppDocxNextModel(
             ? "brief-dossier-source-lines"
             : briefLetter
               ? "brief-source-lines"
-              : serioesLetter
-                ? "serioes-source-lines"
-                : part
-                  ? "source-lines"
-                  : "source-lines-with-recipient-guard",
+              : serioesDossier
+                ? "serioes-dossier-source-lines"
+                : serioesLetter
+                  ? "serioes-source-lines"
+                  : part
+                    ? "source-lines"
+                    : "source-lines-with-recipient-guard",
         }
       : {}),
   });
@@ -199,11 +204,13 @@ export async function createSavedDossierDocxNext(
     includeLetter = !part || part === "letter",
     includeCv = !part || part === "cv";
   const briefDossier = isBriefDossier(source, part);
+  const serioesDossier = isSerioesDossier(source, part);
   const briefLetter =
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
-  const serioesLetter = part === "letter" && source.letter.design.template === "serioes";
+  const serioesLetter =
+    serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
-  const serioesCv = isSerioesStandaloneCv(source, part);
+  const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);

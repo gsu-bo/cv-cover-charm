@@ -116,7 +116,7 @@ export async function renderDossierDocx(
     options.cvPhotoCropFallback === "serioes-classic" &&
     (model.templateId !== "serioes" ||
       model.cv.layout.mode !== "classic" ||
-      model.exportPart !== "cv")
+      (model.exportPart !== undefined && model.exportPart !== "cv"))
   )
     throw Error("DOCX Next: Seriös crop fallback requires the Seriös CV.");
   if (
@@ -131,7 +131,10 @@ export async function renderDossierDocx(
       model.templateId === "brief" &&
       (model.exportPart === undefined || model.exportPart === "cover")
     ) &&
-    !(model.templateId === "serioes" && model.exportPart === "cover")
+    !(
+      model.templateId === "serioes" &&
+      (model.exportPart === undefined || model.exportPart === "cover")
+    )
   )
     throw Error("DOCX Next: Cover crop fallback requires a supported cover profile.");
   if (options.sidebarFreePhotoMarginAnchor && model.cv.layout.mode !== "sidebar")

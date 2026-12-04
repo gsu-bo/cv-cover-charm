@@ -106,13 +106,25 @@ function supportsClassicMasonry(source: DossierAppSnapshot): boolean {
   );
 }
 
-export function isBriefDossier(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+function isSingleTemplateDossier(
+  source: DossierAppSnapshot,
+  part: DocumentPart["id"] | undefined,
+  template: "brief" | "serioes",
+) {
   return (
     !part &&
-    source.cover.template === "brief" &&
-    source.letter.design.template === "brief" &&
-    source.cv.design.template === "brief"
+    source.cover.template === template &&
+    source.letter.design.template === template &&
+    source.cv.design.template === template
   );
+}
+
+export function isBriefDossier(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+  return isSingleTemplateDossier(source, part, "brief");
+}
+
+export function isSerioesDossier(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+  return isSingleTemplateDossier(source, part, "serioes");
 }
 
 export function isBriefStandaloneCv(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
@@ -155,15 +167,18 @@ export function assertAppDocxNextSource(
 ): void {
   const includes = (id: DocumentPart["id"]) => !part || part === id;
   const briefDossier = isBriefDossier(source, part);
+  const serioesDossier = isSerioesDossier(source, part);
   const briefLetter =
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
-  const serioesLetter = part === "letter" && source.letter.design.template === "serioes";
+  const serioesLetter =
+    serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
-  const serioesCv = isSerioesStandaloneCv(source, part);
+  const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
   if (
     (includes("cover") &&
       source.cover.template !== "modern" &&
       !briefDossier &&
+      !serioesDossier &&
       !(part === "cover" && ["brief", "serioes"].includes(source.cover.template))) ||
     (includes("letter") &&
       source.letter.design.template !== "modern" &&
@@ -182,7 +197,7 @@ export function assertAppDocxNextSource(
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief» und «Seriös»."
           : part === "cv"
             ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief» und «Seriös» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
-            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
+            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»- und «Seriös»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
     );
   if (briefCv && source.cv.data.person.foto && classicCvPhotoPosition(source) === "left")
     throw new DocxDownloadError(
@@ -201,7 +216,7 @@ export function assertAppDocxNextSource(
           : "Bitte in Brief und Lebenslauf die Schrift «Sans» wählen.",
     );
   if (
-    (part === "cover" || briefDossier) &&
+    (part === "cover" || briefDossier || serioesDossier) &&
     source.cover.blocks.some(
       (block) =>
         !block.style.hidden &&
