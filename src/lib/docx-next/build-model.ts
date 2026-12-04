@@ -39,6 +39,7 @@ import { walkBlocks } from "./model";
 import {
   nextTemplate,
   registeredAppLetterProfile,
+  registeredAppCoverProfile,
   registeredAppCvProfile,
   registeredAppDossierProfile,
 } from "./templates";
@@ -692,7 +693,11 @@ export function buildDossierDocModel(
             coverPart.page,
             elementContext(cover.colors, theme.font, cover.fontScale),
             options.coverTextMetrics,
-            template.cover.hiddenDecorationIds,
+            template.cover.hiddenDecorationIds?.filter(
+              (id) =>
+                options.coverComposition === "graphic-family-qa" ||
+                !registeredAppCoverProfile(cover.template)?.authoredVisibleDecorationIds?.includes(id),
+            ),
             options.coverBadgeComposition,
             options.coverComposition === "graphic-family-qa",
           )

@@ -46,6 +46,8 @@ export type TemplateDefinition = {
     inlineTitleMaxLines?: 2;
     stackedBackdrop?: true;
     filledBackdropIds?: readonly string[];
+    authoredVisibleDecorationIds?: readonly string[];
+    boundedBackdropFields?: readonly string[];
     /** A declared opaque rectangular cover motif can back wholly contained translucent text. */
     solidTextBackdropMotif?: number;
     /** For editable faded text wholly inside a measured, almost uniform two-layer region. */
@@ -4110,6 +4112,17 @@ export const PASTELL: TemplateDefinition = {
 export const SONNE: TemplateDefinition = {
   ...BRIEF,
   id: "sonne",
+  appCoverFont: {
+    owner: "sonne",
+    font: "sans",
+    measureCssRoles: true,
+    stackedBackdrop: true,
+    filledBackdropIds: ["decor-top-field"],
+    authoredVisibleDecorationIds: ["decor-photo-circle"],
+    boundedBackdropFields: ["kicker"],
+    textTransforms: { kicker: { xMm: 0, yMm: 0, widthMm: 83 } },
+    bodyBadge: true,
+  },
   archetype: "graphic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 30, headingPt: 12, heroPt: 17 },
   colors: { ink: "141414", accent: "FBBF24", paper: "333333" },

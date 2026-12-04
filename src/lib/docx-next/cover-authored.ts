@@ -458,7 +458,15 @@ export function composeAuthoredCover(
           "decor-large-circle",
           "decor-small-circle",
         ];
-        if (measured?.unwrappedInkWidthMm === undefined || (!allowsStack && overlaps.length !== 1))
+        const containedBox =
+          profile?.boundedBackdropFields?.includes(b.id) &&
+          !!measured?.lines &&
+          overlaps.every((item) => item.shape === "rect" && coveredIds.includes(item.id));
+        // For explicitly reviewed rectangular paint it is sufficient to prove
+        // the entire measured frame fits. Circles and other fields still need
+        // measured unwrapped ink; all normal boundary checks remain below.
+        if ((!containedBox && measured?.unwrappedInkWidthMm === undefined) ||
+            (!allowsStack && overlaps.length !== 1))
           throw Error(
             "DOCX Next translucent cover text over artwork needs separate acceptance: " + id,
           );

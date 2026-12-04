@@ -482,6 +482,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "sonne",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Sonne",
     description: "Gelbes Band, Foto im Kreis, kräftiger Kontrast",
     slots: [

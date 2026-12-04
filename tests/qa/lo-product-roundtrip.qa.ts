@@ -2045,6 +2045,174 @@ for (const withPhoto of [true, false]) {
   });
 }
 
+async function expectSonneCoverPaint(path: string, photo: boolean, total = 1) {
+  const checks: [number, number, number[]][] = [
+    [10, 8, [251, 191, 36]],
+    [60, 110, [251, 191, 36]],
+    [155, 10, [51, 51, 51]],
+    [101, 128, [51, 51, 51]],
+    [45, 141, [187, 146, 41]],
+    [200, 290, [51, 51, 51]],
+    ...(photo
+      ? ([
+          [129, 45, [201, 72, 56]],
+          [173, 45, [36, 107, 175]],
+          [152, 81, [229, 197, 81]],
+        ] as [number, number, number[]][])
+      : []),
+  ];
+  const [actual] = await sampleHumanInteriorPaint(
+    path, 1, checks.map(([x, y]) => [x, y]), { first: 1, total },
+  );
+  for (const [index, [x, y, rgb]] of checks.entries())
+    for (const [channel, value] of rgb.entries())
+      expect(
+        Math.abs(value - actual[index][channel]),
+        `Sonne ${x}/${y} in ${path}: ${actual[index]}`,
+      ).toBeLessThanOrEqual(index >= 6 ? (/(?:web|browser)\.pdf$/.test(path) ? 15 : 12) : 8);
+}
+
+async function expectSonneNativeHero(path: string) {
+  const [page] = await readTextPages(path);
+  for (const [text, minY, maxY] of [
+    ["Informatiker", 69, 83],
+    ["Lea", 43, 59],
+  ] as const) {
+    const part = page.find((item) =>
+      item.str.trim().toUpperCase().startsWith(text.toUpperCase()) &&
+      (text !== "Lea" || /^LEA(?:\s|$)/i.test(item.str.trim())),
+    );
+    expect(part, `Sonne ${text} in ${path}`).toBeDefined();
+    expect(Math.abs((part!.transform[4] * 25.4) / 72 - 20)).toBeLessThanOrEqual(2);
+    const y = 297 - (part!.transform[5] * 25.4) / 72;
+    expect(y).toBeGreaterThan(minY);
+    expect(y).toBeLessThan(maxY);
+  }
+}
+
+for (const withPhoto of [true, false]) {
+  test(`Sonne cover regular DOCX remains independent: ${withPhoto ? "photo" : "no photo"}`, async ({
+    page,
+  }, info) => {
+    const sourceImage = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 160;
+      canvas.height = 200;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#c94838";
+      ctx.fillRect(0, 0, 80, 200);
+      ctx.fillStyle = "#246baf";
+      ctx.fillRect(80, 0, 80, 200);
+      ctx.fillStyle = "#e5c551";
+      ctx.fillRect(0, 140, 160, 60);
+      return canvas.toDataURL("image/png");
+    });
+    await importNativeDossier(page, (project) => {
+      project.cover.template = "sonne";
+      project.cover.font = "sans";
+      Object.assign(project.cover, { layout: {} });
+      Object.assign(project.cover.data, {
+        ort: withPhoto ? "" : "Biel",
+        datum: withPhoto ? "" : "04.12.2026",
+        showBetriebOnCover: false,
+      });
+      Object.assign(project.cover.data, { foto: withPhoto ? sourceImage : null });
+      project.cv.design.template = "brief";
+      project.letter.design.template = "warm";
+    });
+    await page.goto("http://127.0.0.1:4173/titelblatt", { waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
+    const currentParts = () =>
+      page.evaluate(() =>
+        ["titelblatt:v3", "lebenslauf:v1", "anschreiben:v1"].map((key) =>
+          localStorage.getItem(key),
+        ),
+      );
+    const before = await currentParts();
+    const button = page.getByRole("button", { name: "Download", exact: true });
+    await button.click();
+    const webPdfRequest = page.waitForEvent("download", { timeout: 35_000 });
+    await page
+      .locator("[data-editor-download-menu]")
+      .getByRole("menuitem", { name: "PDF", exact: true })
+      .click();
+    const webPdf = info.outputPath("web.pdf");
+    await (await webPdfRequest).saveAs(webPdf);
+    await expectSonneCoverPaint(webPdf, withPhoto);
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    const menu = page.locator("[data-editor-download-menu]");
+    const docx = menu.getByRole("menuitem", { name: "DOCX", exact: true });
+    await expect(docx).toBeEnabled();
+    await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeDisabled();
+    const requested = page.waitForEvent("download", { timeout: 20_000 });
+    await docx.click();
+    const result = await requested.catch(async (error: unknown) => {
+      const cause = await page.evaluate(async () => {
+        const path = "/src/lib/dossier-docx-next-export.ts";
+        const { createSavedDossierDocxNext } = await import(path);
+        return createSavedDossierDocxNext("cover").then(
+          () => "no direct error",
+          (e: unknown) => String(e),
+        );
+      });
+      throw new Error(
+        `Sonne cover export: ${await menu.textContent()} (${String(error)}; ${cause})`,
+      );
+    });
+    expect(result.suggestedFilename()).toMatch(/^Titelblatt-.*\.docx$/);
+    const source = info.outputPath("Sonne-cover.docx");
+    await result.saveAs(source);
+    const xml = await readDocxDocument(source);
+    const tags = fieldTags(xml);
+    expect(tags).toContain("cover.fullName");
+    expect(tags).toContain("cover.lehrbeginn");
+    expect(tags).toContain("cover.beilagen");
+    expect(xml).toContain('w:ascii="Arial"');
+    if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
+    else expect(tags).toContain("cover.ortDatum");
+    if (!withPhoto) expect(tags).toContain("cover.photo.initials");
+    expect(tags.every((tag) => tag.startsWith("cover."))).toBe(true);
+    if (withPhoto) expect(xml).toContain('name="cover.photo"');
+    expect(await currentParts()).toEqual(before);
+    const fingerprint = await photoPixels(Buffer.from(sourceImage.split(",")[1], "base64"));
+    if (!fingerprint) throw Error("Missing test photo");
+    if (withPhoto) expect(await originalPhotoPresent(source, fingerprint)).toBe(true);
+    if (testWriter) {
+      const originalPdf = info.outputPath("source.pdf");
+      await writer(source, originalPdf, "pdf");
+      const words = await visibleWords(originalPdf);
+      await expectSonneCoverPaint(originalPdf, withPhoto);
+      await expectSonneNativeHero(originalPdf);
+      if (!withPhoto) {
+        const [sheet] = await readTextPages(originalPdf);
+        const dateLine = sheet
+          .filter((text) => (text.transform[5] * 25.4) / 72 > 255)
+          .map((text) => text.str)
+          .join("")
+          .replace(/\s+/g, "")
+          .toUpperCase();
+        expect(dateLine).toContain("BIEL,04.12.2026");
+      }
+
+      expect(words).toHaveLength(1);
+      let prior = source;
+      for (let index = 1; index <= 2; index++) {
+        const saved = info.outputPath(`save-${index}.docx`);
+        const rendered = info.outputPath(`save-${index}.pdf`);
+        await writer(prior, saved, "docx");
+        await writer(saved, rendered, "pdf");
+        expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
+        expect(await visibleWords(rendered)).toEqual(words);
+        await expectSonneCoverPaint(rendered, withPhoto);
+        await expectSonneNativeHero(rendered);
+
+        if (withPhoto) expect(await originalPhotoPresent(saved, fingerprint)).toBe(true);
+        prior = saved;
+      }
+    }
+  });
+}
+
 for (const withPhoto of [true, false]) {
   test(`Studio 3 cover regular DOCX remains independent: ${withPhoto ? "photo" : "no photo"}`, async ({
     page,
