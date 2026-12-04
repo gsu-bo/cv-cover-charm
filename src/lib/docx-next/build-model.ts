@@ -418,11 +418,19 @@ export function buildDossierDocModel(
       !cover.data.foto)
   )
     throw Error("DOCX Next authored photo positioning requires an approved photo QA candidate");
+  const appLetterProfile =
+    (exportPart === "letter" || reviewedTemplateDossier) &&
+    options.letterFlowComposition === "template-app-source-lines"
+      ? registeredAppLetterProfile(template.id)
+      : undefined;
   if (
     options.compactChromeComposition !== undefined &&
     (options.compactChromeComposition !== "source-bands" ||
       options.coverComposition !== "authored-frames" ||
-      !template.chrome.sourceCompactBands)
+      (!template.chrome.sourceCompactBands &&
+        ((!includeLetter && !includeCv) ||
+          (includeLetter && !appLetterProfile?.chrome) ||
+          (includeCv && !appCvProfile?.chrome))))
   )
     throw Error("DOCX Next source compact chrome requires a declared authored candidate");
   const sourceCompactBands = options.compactChromeComposition === "source-bands";
@@ -457,11 +465,6 @@ export function buildDossierDocModel(
     accent: color(cover.colors.accent ?? cover.colors.primary, template.colors.accent),
     paper: color(cover.colors.bg, template.colors.paper),
   };
-  const appLetterProfile =
-    (exportPart === "letter" || reviewedTemplateDossier) &&
-    options.letterFlowComposition === "template-app-source-lines"
-      ? registeredAppLetterProfile(template.id)
-      : undefined;
   // These shared app functions consume authored colors only, never browser/PDF geometry.
   const letterPalette =
     template.interiorPaletteSource === "dossier" || appLetterProfile

@@ -18,6 +18,8 @@ export type SourceCompactBandPolicy = {
   preserveUnsupportedChrome?: true;
   useResolvedPaletteDefaults?: true;
   motifsBelowBands?: true;
+  /** The browser reserves compact chrome but deliberately suppresses its decoration. */
+  geometryOnly?: true;
   defaultMasthead?: CompactMastheadPolicy;
   /** A distinct first-page template surface replaces the shared compact head. */
   headerContinuationOnly?: true;
@@ -95,6 +97,7 @@ export function composeSourceCompactBands(
   part.artwork = part.artwork.filter(
     (paint) => ![`${part.id}.artwork.header`, `${part.id}.artwork.footer`].includes(paint.id),
   );
+  if (policy.geometryOnly) return;
   const paint = (suffix: string, yMm: number, heightMm: number, fill: string, opacity: number) => {
     part.headerShapes = [
       ...(part.headerShapes ?? []),

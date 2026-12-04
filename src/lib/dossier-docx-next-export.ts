@@ -175,7 +175,7 @@ export function buildAppDocxNextModel(
   // The accepted compact bands are ordinary body-owned drawings. Keep the
   // header-owned bands in the two-page CV composition and the development fallback.
   if (compactChrome && !options?.devCompactChromeInHeader) {
-    if (includeLetter && !profileLetter?.senderMasthead)
+    if (includeLetter && !profileLetter?.senderMasthead && !profileLetter?.chrome?.geometryOnly)
       model.letter.firstPageChromePaintOwner = "body";
     if (sidebarCv && !twoPageCv) model.cv.firstPageChromePaintOwner = "body";
   }

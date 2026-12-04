@@ -1235,6 +1235,41 @@ export const MONO_LUXE: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "monoLuxe",
+      label: "Mono Luxe",
+      font: "times",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
+      baseMotifs: [
+        {
+          shape: "rect",
+          xFraction: 0,
+          widthFraction: 1,
+          topMm: 0,
+          heightMm: 8,
+          fillSlot: "primary",
+        },
+      ],
+      motifs: [
+        {
+          shape: "rect",
+          xFraction: 27 / 210,
+          widthFraction: 156 / 210,
+          topMm: 13,
+          heightMm: 0.55,
+          fillSlot: "secondary",
+        },
+        {
+          shape: "rect",
+          xFraction: 54 / 210,
+          widthFraction: 156 / 210,
+          topMm: 24.73,
+          heightMm: 0.55,
+          fillSlot: "secondary",
+          opacity: 0.86,
+        },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 12,

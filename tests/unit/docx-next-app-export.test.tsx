@@ -665,7 +665,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           expect(solo).not.toThrow();
         else if (
           (id === "klassisch" && (part === "cover" || part === "letter")) ||
-          (id === "monoLuxe" && part === "cover")
+          (id === "monoLuxe" && (part === "cover" || part === "letter"))
         )
           expect(solo).toThrow(/Schrift «Times»/);
         else expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);

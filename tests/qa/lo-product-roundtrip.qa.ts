@@ -1431,7 +1431,14 @@ async function expectEditorialInteriorPaint(
   }
 }
 
-for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] as const)
+for (const template of [
+  "brief",
+  "serioes",
+  "human",
+  "klassisch",
+  "freundlich",
+  "monoLuxe",
+] as const)
   for (const length of ["short", "long"] as const) {
     const label =
       template === "brief"
@@ -1442,7 +1449,9 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
             ? "Human"
             : template === "klassisch"
               ? "Editorial"
-              : "Warm";
+              : template === "monoLuxe"
+                ? "Mono Luxe"
+                : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -1453,8 +1462,8 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
       const input = await importNativeDossier(page, (project) => {
         project.letter.design.template = template;
         Object.assign(project.letter.design, {
-          font: template === "klassisch" ? "times" : "sans",
-          fontOverride: template === "klassisch" ? "times" : "sans",
+          font: template === "klassisch" || template === "monoLuxe" ? "times" : "sans",
+          fontOverride: template === "klassisch" || template === "monoLuxe" ? "times" : "sans",
         });
         project.chrome.sync = false;
         project.chrome.letter.headerMode = "compact";
@@ -1493,6 +1502,25 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
           Object.assign(project.letter.design, {
             colors: { bg: "#f5efe4", accent: "#8a6a3b", ink: "#111111" },
             bgOpacity: length === "short" ? 1 : 0.8,
+            paperColor: length === "short" ? null : "#fff7ec",
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: length === "short" ? null : "#31596b",
+            footerBackgroundColor: length === "short" ? null : "#764338",
+          });
+        }
+        if (template === "monoLuxe") {
+          Object.assign(project.letter.design, {
+            colors: {
+              bg: "#f8f6f1",
+              primary: "#171717",
+              secondary: "#b08d57",
+              accent: "#8e6f42",
+              ink: "#171717",
+            },
+            bgOpacity: length === "short" ? 1 : 0.75,
             paperColor: length === "short" ? null : "#fff7ec",
           });
           Object.assign(project.chrome.letter, {
@@ -1541,6 +1569,20 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
       const before = await currentParts();
       let humanPalette: Awaited<ReturnType<typeof sampleHumanInteriorPaint>> | undefined;
       let warmPalette: typeof humanPalette;
+      let monoPalette: typeof humanPalette;
+      const monoProbes = [
+        [90, 1.5],
+        [12, 7],
+        [100, 13.3],
+        [100, 8.8],
+        [12, 13.3],
+        [29, 15],
+        [100, 24.8],
+        [12, 24.8],
+        [80, 205],
+        [45, 289.2],
+        [50, 295],
+      ];
       const warmProbes = [
         [112, 2],
         [112, 10],
@@ -1562,7 +1604,13 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
         const webPdf = info.outputPath("letter-web.pdf");
         await (await pdfRequest).saveAs(webPdf);
         if (template === "serioes") await expectSerioesInteriorPaint(webPdf, length === "long");
-        else if (template === "freundlich") {
+        else if (template === "monoLuxe") {
+          monoPalette = await sampleHumanInteriorPaint(
+            webPdf,
+            length === "long" ? 2 : 1,
+            monoProbes,
+          );
+        } else if (template === "freundlich") {
           warmPalette = await sampleHumanInteriorPaint(
             webPdf,
             length === "long" ? 2 : 1,
@@ -1610,7 +1658,8 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
       const source = info.outputPath(`${template}-letter.docx`);
       await result.saveAs(source);
       const xml = await readDocxDocument(source);
-      if (template === "klassisch") expect(xml).toContain('w:ascii="Times New Roman"');
+      if (template === "klassisch" || template === "monoLuxe")
+        expect(xml).toContain('w:ascii="Times New Roman"');
       const tags = fieldTags(xml);
       const readWarmSenderFields = (path: string) => {
         const files = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" })
@@ -1695,6 +1744,7 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
           await expectHumanInteriorPaint(initial, warmPalette, warmProbes);
           senderGeometry = await expectWarmSenderGeometry(initial);
         }
+        if (monoPalette) await expectHumanInteriorPaint(initial, monoPalette, monoProbes);
         if (humanPalette) await expectHumanInteriorPaint(initial, humanPalette);
         if (template === "klassisch")
           await expectEditorialInteriorPaint(initial, length === "long");
@@ -1712,13 +1762,17 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
             expect(readWarmSenderFields(saved)).toEqual(warmSender!);
             await expectWarmSenderGeometry(pdf, senderGeometry);
           }
+          if (monoPalette) await expectHumanInteriorPaint(pdf, monoPalette, monoProbes);
           if (humanPalette) await expectHumanInteriorPaint(pdf, humanPalette);
           if (template === "klassisch") await expectEditorialInteriorPaint(pdf, length === "long");
           prior = saved;
         }
       }
       if (
-        (template === "human" || template === "klassisch" || template === "freundlich") &&
+        (template === "human" ||
+          template === "klassisch" ||
+          template === "freundlich" ||
+          template === "monoLuxe") &&
         length === "long"
       ) {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
