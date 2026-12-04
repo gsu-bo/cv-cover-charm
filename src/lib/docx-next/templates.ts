@@ -2348,6 +2348,31 @@ export const STUDIO_3: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "studio3",
+      label: "Studio 3",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
+      baseMotifs: [
+        {
+          shape: "rect",
+          xFraction: 0,
+          widthFraction: 1,
+          topMm: 0,
+          heightMm: 22,
+          fillSlot: "primary",
+        },
+      ],
+      motifs: [
+        {
+          shape: "rect",
+          xFraction: 146 / 210,
+          widthFraction: 64 / 210,
+          topMm: 0,
+          heightMm: 22,
+          fillSlot: "secondary",
+        },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
