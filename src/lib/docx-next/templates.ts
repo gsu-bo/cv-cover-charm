@@ -327,7 +327,14 @@ export const WARM: TemplateDefinition = {
       ],
     },
   },
-  cv: { sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 4,
+    headingRule: true,
+    sidebarFraction: 0.3,
+    // The compact CV's opaque writing surface hides the legacy 52 mm band.
+    // Only its own compact header and footer are visible in the normal PDF.
+    appClassicFlow: { owner: "freundlich", label: "Warm", motifs: [] },
+  },
   artwork: [],
 };
 /** Geometric stress candidate: native cover columns and declarative diagonal paint. */

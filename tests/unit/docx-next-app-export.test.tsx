@@ -742,10 +742,20 @@ for (const [template, label] of [
   ["serioes", "Seriös"],
   ["human", "Human"],
   ["klassisch", "Editorial"],
+  ["freundlich", "Warm"],
 ] as const)
   test(`${label} CV measures its automatic left portrait before composing the contact rail`, () => {
     const { source } = setup();
     source.cv.design.template = template;
+    if (template === "freundlich") {
+      source.cv.design.font = "sans";
+      source.cv.design.colors = {
+        bg: "#fff9ef",
+        primary: "#0f766e",
+        secondary: "#f59e0b",
+        ink: "#0b1f24",
+      };
+    }
     if (template === "klassisch") {
       source.cv.design.font = "times";
       source.cv.design.colors = { bg: "#f5efe4", accent: "#8a6a3b", ink: "#111111" };
@@ -801,6 +811,15 @@ for (const [template, label] of [
       expect(model.letter.blocks).toEqual([]);
       expect(model.cover.blocks).toEqual([]);
       source.cover.template = source.letter.design.template = template;
+    }
+    if (template === "freundlich") {
+      expect(model.cv.artwork.find((paint) => paint.id === "cv.artwork.paper")?.fill.color).toBe(
+        "FFF9EF",
+      );
+      expect(model.cv.headerShapes?.map((paint) => paint.id)).toEqual([
+        "cv.compact.header",
+        "cv.compact.footer",
+      ]);
     }
     if (template === "klassisch") {
       expect(
