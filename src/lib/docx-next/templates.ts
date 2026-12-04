@@ -585,7 +585,19 @@ export const PRISM: TemplateDefinition = {
       ],
     },
   },
-  cv: { sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "prism", label: "Prism",
+      chrome: {
+        footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
+        prismMasthead: true,
+      },
+      measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
+      singleReferenceFlow: true, compositeMotifs: true,
+      motifs: [],
+    },
+  },
   artwork: [],
 };
 /** Organic stress candidate: photo-left cover hero and quiet page paint, native text throughout. */
