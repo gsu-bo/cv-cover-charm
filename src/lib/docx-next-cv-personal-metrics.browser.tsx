@@ -1,3 +1,4 @@
+import { NEXT_TEMPLATES } from "./docx-next/templates";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { CvCanvas } from "@/components/cv/CvCanvas";
@@ -109,7 +110,8 @@ export async function captureCvPersonalHeaderMetrics(
 export async function captureClassicCvAutoPhotoWidth(source: DossierAppSnapshot): Promise<number> {
   if (
     !source.settings.chrome ||
-    !["brief", "serioes"].includes(source.cv.design.template) ||
+    (!["brief", "serioes"].includes(source.cv.design.template) &&
+      !NEXT_TEMPLATES[source.cv.design.template]?.cv.standaloneClassic) ||
     source.settings.cvLayout !== "classic"
   )
     throw Error("DOCX Next: Keine Classic-CV-Messfläche für das automatische Foto.");

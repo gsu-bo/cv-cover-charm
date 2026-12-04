@@ -731,36 +731,71 @@ test("Brief CV's standalone classic rows do not unlock other layouts or the doss
   expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
 });
 
-test("Seriös CV measures its automatic left portrait before composing the contact rail", () => {
-  const { source } = setup();
-  source.cv.design.template = "serioes";
-  source.cv.design.personalInfoAligned = true;
-  source.cv.design.sectionTitlePill = false;
-  source.cv.design.useElements = false;
-  source.settings.cvLayout = "classic";
-  source.cv.data.sectionLayouts = {};
-  source.settings.chrome!.sync = false;
-  const chrome = source.settings.chrome!.cv;
-  chrome.headerMode = "compact";
-  chrome.headerDifferentFirstPage = false;
-  chrome.footerMode = "compact";
-  source.settings.cvPhotoPlacement = { ...source.settings.cvPhotoPlacement!, mode: "left" };
-  expect(source.cv.data.person.foto).toBeTruthy();
-  expect(() => buildAppDocxNextModel(source, {}, "cv")).toThrow(/Seriös-Fotobreite/);
-  const model = buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv");
-  expect(model.cv.blocks).toContainEqual(
-    expect.objectContaining({ id: "cv.person.photo", placement: "left", widthMm: 30, gapMm: 7 }),
-  );
-  const contact = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.contact");
-  expect(contact?.kind).toBe("table");
-  expect(contact?.kind === "table" ? contact.indentMm : 0).toBe(37);
-  expect(() => assertAppDocxNextSource(source)).toThrow();
-  chrome.headerDifferentFirstPage = true;
-  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/kompakten Kopfstreifen/);
-  chrome.headerDifferentFirstPage = false;
-  source.cv.data.sectionLayouts.person = { positioning: "free" };
-  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
-});
+for (const [template, label] of [
+  ["serioes", "Seriös"],
+  ["human", "Human"],
+] as const)
+  test(`${label} CV measures its automatic left portrait before composing the contact rail`, () => {
+    const { source } = setup();
+    source.cv.design.template = template;
+    if (template === "human") {
+      source.cv.design.colors = {
+        bg: "#fdf6f0",
+        primary: "#9c5b3c",
+        secondary: "#e7d3c4",
+        ink: "#3b2a22",
+      };
+      source.cv.design.bgOpacity = 0.5;
+    }
+    source.cv.design.personalInfoAligned = true;
+    source.cv.design.sectionTitlePill = false;
+    source.cv.design.useElements = false;
+    source.settings.cvLayout = "classic";
+    source.cv.data.sectionLayouts = {};
+    source.settings.chrome!.sync = false;
+    const chrome = source.settings.chrome!.cv;
+    chrome.headerMode = "compact";
+    chrome.headerDifferentFirstPage = false;
+    chrome.footerMode = "compact";
+    source.settings.cvPhotoPlacement = { ...source.settings.cvPhotoPlacement!, mode: "left" };
+    expect(source.cv.data.person.foto).toBeTruthy();
+    expect(() => buildAppDocxNextModel(source, {}, "cv")).toThrow(
+      new RegExp(`${label}-Fotobreite`),
+    );
+    const model = buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv");
+    expect(model.cv.blocks).toContainEqual(
+      expect.objectContaining({ id: "cv.person.photo", placement: "left", widthMm: 30, gapMm: 7 }),
+    );
+    const contact = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.contact");
+    expect(contact?.kind).toBe("table");
+    expect(contact?.kind === "table" ? contact.indentMm : 0).toBe(37);
+    if (template === "human") {
+      expect(model.cv.artwork.find((paint) => paint.id === "cv.artwork.paper")?.fill.color).toBe(
+        "FDF6F0",
+      );
+      const shapes = model.cv.headerShapes ?? [];
+      expect(
+        shapes
+          .filter((shape) => shape.id.includes("quiet-surface"))
+          .map((shape) => [shape.repeat, shape.opacity]),
+      ).toEqual([
+        ["first", 0.8],
+        ["continuation", 0.8],
+      ]);
+      expect(
+        shapes.filter((shape) => shape.id.includes(".wash:")).map((shape) => shape.opacity),
+      ).toEqual([0.22, 0.09]);
+      expect(model.letter.blocks).toEqual([]);
+      expect(model.cover.blocks).toEqual([]);
+      source.cover.template = source.letter.design.template = template;
+    }
+    expect(() => assertAppDocxNextSource(source)).toThrow();
+    chrome.headerDifferentFirstPage = true;
+    expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/kompakten Kopfstreifen/);
+    chrome.headerDifferentFirstPage = false;
+    source.cv.data.sectionLayouts.person = { positioning: "free" };
+    expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
+  });
 
 for (const template of ["brief", "serioes"] as const) {
   test(`the ${template} Dossier requires all three eligible parts and never enables a mixed composition`, () => {

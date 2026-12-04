@@ -57,7 +57,7 @@ import { composeTwoPageCvSidebar } from "./cv-sidebar-two-page";
 import { canMeasureCabinSidebar, type CvSidebarTextMetrics } from "./cv-sidebar-text-metrics";
 import { cvSidebarGeometry, cvSidebarPhotoWidthMm } from "@/components/cv/sidebar-geometry";
 import { sidebarPlan } from "@/components/cv/intelligence";
-import { cvContentBox, cvFrameFor } from "@/components/cv/archetype";
+import { cvContentBox, cvFrameFor, cvSurface } from "@/components/cv/archetype";
 import {
   chromeTextHeight,
   composeCompactMasthead,
@@ -113,6 +113,7 @@ export type BuildModelOptions = {
   cvReadingRhythm?:
     | "brief-preview"
     | "serioes-regular"
+    | "standalone-template-classic"
     | "graphic-gallery"
     | "grouped-gallery-contact"
     | "warm-variants-gallery"
@@ -344,6 +345,13 @@ export function buildDossierDocModel(
   const groupedGalleryCv = options.cvReadingRhythm === "grouped-gallery-contact";
   const warmVariantsGalleryCv = options.cvReadingRhythm === "warm-variants-gallery";
   const serioesCv = options.cvReadingRhythm === "serioes-regular";
+  const standaloneCvProfile =
+    options.cvReadingRhythm === "standalone-template-classic" &&
+    exportPart === "cv" &&
+    cvVariant === "classic"
+      ? template.cv.standaloneClassic
+      : undefined;
+  const nativeClassicCv = serioesCv || !!standaloneCvProfile;
   const sameTemplateDossier = (id: string) =>
     exportPart === undefined &&
     [cover.template, letter.design.template, cv.design.template].every((partId) => partId === id);
@@ -354,7 +362,7 @@ export function buildDossierDocModel(
   const compactGalleryEntryLineHeight = 0.88;
   const compactReadingFlow =
     nativePaginationCv ||
-    serioesCv ||
+    nativeClassicCv ||
     warmVariantsGalleryCv ||
     groupedGalleryCv ||
     options.cvReadingRhythm === "brief-preview" ||
@@ -366,6 +374,7 @@ export function buildDossierDocModel(
         template.id === "serioes" &&
         cvVariant === "classic" &&
         (exportPart === "cv" || sameTemplateDossier("serioes"))) ||
+      !!standaloneCvProfile ||
       (nativePaginationCv && exportPart === "cv" && cv.design.template === template.id) ||
       (warmVariantsGalleryCv &&
         ["warm2", "warm3"].includes(template.id) &&
@@ -449,7 +458,9 @@ export function buildDossierDocModel(
       ? resolveLetterPalette(letter.design)
       : undefined;
   const cvPalette =
-    template.interiorPaletteSource === "dossier" ? resolveCvPalette(cv.design) : undefined;
+    template.interiorPaletteSource === "dossier" || standaloneCvProfile
+      ? resolveCvPalette(cv.design)
+      : undefined;
   const letterFont = includeLetter
     ? wordFont(
         template.letter.fontSource === "standalone"
@@ -572,7 +583,7 @@ export function buildDossierDocModel(
         }).content
       : undefined;
   const nativeCvContentBox =
-    (nativePaginationCv || serioesCv) && settings.chrome
+    (nativePaginationCv || nativeClassicCv) && settings.chrome
       ? cvContentBox(
           cvFrameFor(cv.design.template),
           0,
@@ -595,7 +606,11 @@ export function buildDossierDocModel(
         ...template.margins,
         ...(id === "cover" ? template.cover.margins : settings.margins?.[id]),
         ...(id === "cv" && nativeCvContentBox
-          ? { left: nativeCvContentBox.left, right: nativeCvContentBox.right }
+          ? {
+              left: nativeCvContentBox.left,
+              right: nativeCvContentBox.right,
+              ...(standaloneCvProfile ? { top: nativeCvContentBox.top } : {}),
+            }
           : {}),
         ...(id === "letter" && nativeLetterContentBox
           ? { left: nativeLetterContentBox.left, right: nativeLetterContentBox.right }
@@ -1001,13 +1016,16 @@ export function buildDossierDocModel(
         layout: cvPart.layout.mode === "sidebar" ? "modern" : "classic",
         legacyMirrored: settings.sidebarSide === "right",
       });
-      const autoWidth = serioesCv && position !== "free" ? options.cvAutoPhotoWidthMm : undefined;
+      const autoWidth =
+        nativeClassicCv && position !== "free" ? options.cvAutoPhotoWidthMm : undefined;
       if (
-        serioesCv &&
+        nativeClassicCv &&
         position !== "free" &&
         (autoWidth === undefined || !Number.isFinite(autoWidth) || autoWidth < 15 || autoWidth > 60)
       )
-        throw Error("DOCX Next: Gemessene Seriös-Fotobreite fehlt.");
+        throw Error(
+          `DOCX Next: Gemessene ${standaloneCvProfile?.label ?? "Seriös"}-Fotobreite fehlt.`,
+        );
       cvPart.blocks.unshift({
         kind: "image",
         id: "cv.person.photo",
@@ -1914,7 +1932,7 @@ export function buildDossierDocModel(
       target.page.footerDistanceMm = paintedReadingFooter
         ? 0
         : target.page.footerDistanceMm - (options.footerContentOffsetYMm ?? 0);
-      if (headerHeight)
+      if (headerHeight && !(scope === "cv" && standaloneCvProfile))
         target.page.margins.top =
           Math.max(target.page.margins.top, target.page.headerDistanceMm) +
           headerHeight +
@@ -1976,7 +1994,12 @@ export function buildDossierDocModel(
       if (bandPolicy?.surfaceSource !== "descriptor" || explicitHeaderSurface)
         band("header", headerHeight);
       band("footer", footerHeight);
-      if (bandPolicy && !(scope === "letter" && standaloneLetterProfile && sourceCompactBands))
+      if (
+        bandPolicy &&
+        !(
+          sourceCompactBands && (scope === "letter" ? standaloneLetterProfile : standaloneCvProfile)
+        )
+      )
         composeHeaderBands(
           target,
           bandPolicy,
@@ -2044,7 +2067,9 @@ export function buildDossierDocModel(
           colors: design.colors,
           ...(scope === "letter" && standaloneLetterProfile
             ? { motifOpacity: normalizeLetterMotifOpacity(letter.design.bgOpacity) }
-            : {}),
+            : scope === "cv" && standaloneCvProfile
+              ? { motifOpacity: Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25)) }
+              : {}),
         });
       if (capturedInteriorMetrics?.headers[scope]) {
         composeMeasuredHeaders(target, input, capturedInteriorMetrics, contact, options);
@@ -2147,10 +2172,13 @@ export function buildDossierDocModel(
     // The Web CV's full-width writing surface covers the old stationery
     // outside the shared chrome. Do not restore those hidden stripes in Word.
     const letterProfile = target.id === "letter" ? standaloneLetterProfile : undefined;
+    const cvProfile = target.id === "cv" ? standaloneCvProfile : undefined;
+    const profile = letterProfile ?? cvProfile;
+    const designColors = target.id === "cover" ? cover.colors : input[target.id].design.colors;
     const policies =
       serioesCv && target.id === "cv"
         ? undefined
-        : (letterProfile?.motifs ?? template.pageMotifs?.[target.id]);
+        : (profile?.motifs ?? template.pageMotifs?.[target.id]);
     const compactForeground =
       sourceCompactBands &&
       template.chrome.sourceCompactBands?.motifsBelowBands &&
@@ -2166,19 +2194,19 @@ export function buildDossierDocModel(
           ? cover.colors
           : {
               ...input[target.id].design.colors,
-              ...(letterProfile
+              ...(profile
                 ? {
                     primary:
-                      letter.design.colors.primary ??
-                      letter.design.colors.accent ??
-                      letter.design.colors.secondary ??
-                      letter.design.colors.ink ??
+                      designColors.primary ??
+                      designColors.accent ??
+                      designColors.secondary ??
+                      designColors.ink ??
                       "#111111",
                     secondary:
-                      letter.design.colors.secondary ??
-                      letter.design.colors.accent ??
-                      letter.design.colors.primary ??
-                      letter.design.colors.ink ??
+                      designColors.secondary ??
+                      designColors.accent ??
+                      designColors.primary ??
+                      designColors.ink ??
                       "#111111",
                   }
                 : {}),
@@ -2198,6 +2226,40 @@ export function buildDossierDocModel(
             ? normalizeLetterMotifOpacity(letter.design.bgOpacity)
             : 1,
       );
+    if (cvProfile?.quietPaperOverlay && cvPalette && settings.chrome) {
+      const frame = cvFrameFor(cv.design.template);
+      const chrome = resolveDossierChromeSnapshot(input, settings.chrome).cv.options;
+      const opacity = Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25));
+      for (const [index, repeat] of ["first", "continuation"].entries()) {
+        const { left, right, top, bottom } = cvSurface(
+          frame,
+          index,
+          "classic",
+          cv.design.sidebarPct,
+          chrome,
+        );
+        if (left + right >= target.page.widthMm || top + bottom >= target.page.heightMm)
+          throw Error("DOCX Next: Classic CV paper overlay exceeds the page.");
+        target.headerShapes = [
+          ...(target.headerShapes ?? []),
+          {
+            kind: "decorative-shape",
+            id: `cv.artwork.quiet-surface.${repeat}`,
+            semanticText: false,
+            shape: "rect",
+            xMm: left,
+            yMm: top,
+            widthMm: target.page.widthMm - left - right,
+            heightMm: target.page.heightMm - top - bottom,
+            radiusMm: 0,
+            fill: { color: color(cvPalette.paper, theme.paper) },
+            opacity: Math.max(0.8, 1 - opacity * 0.5),
+            stroke: { color: "000000", widthMm: 0 },
+            repeat: repeat as "first" | "continuation",
+          },
+        ];
+      }
+    }
     if (compactForeground)
       target.headerShapes = [...(target.headerShapes ?? []), ...compactForeground];
   }

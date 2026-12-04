@@ -167,6 +167,12 @@ export function standaloneAppSourceLetter(source: DossierAppSnapshot, part?: Doc
     : undefined;
 }
 
+export function standaloneAppClassicCv(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+  return part === "cv" && Object.hasOwn(NEXT_TEMPLATES, source.cv.design.template)
+    ? NEXT_TEMPLATES[source.cv.design.template].cv.standaloneClassic
+    : undefined;
+}
+
 /** The reviewed application composition, independently of the older URL-only trials. */
 export function assertAppDocxNextSource(
   source: DossierAppSnapshot,
@@ -182,6 +188,7 @@ export function assertAppDocxNextSource(
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
   const standaloneLetter = standaloneAppSourceLetter(source, part);
+  const standaloneCv = standaloneAppClassicCv(source, part);
   if (
     (includes("cover") &&
       source.cover.template !== "modern" &&
@@ -194,7 +201,7 @@ export function assertAppDocxNextSource(
       !serioesLetter &&
       !standaloneLetter) ||
     (includes("cv") &&
-      (briefCv || serioesCv
+      (briefCv || serioesCv || standaloneCv
         ? !supportsClassicFullRows(source)
         : source.cv.design.template !== "modern" ||
           (source.settings.cvLayout !== "sidebar" && !supportsClassicMasonry(source))))
@@ -205,7 +212,7 @@ export function assertAppDocxNextSource(
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös» und «Human»."
           : part === "cv"
-            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief» und «Seriös» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
+            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief», «Seriös» und «Human» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
             : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»- und «Seriös»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
     );
   if (briefCv && source.cv.data.person.foto && classicCvPhotoPosition(source) === "left")
@@ -292,7 +299,7 @@ export function assertAppDocxNextSource(
       `Der Word-Download für «${standaloneLetter?.label ?? "Seriös"}» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.`,
     );
   if (
-    (briefCv || serioesCv) &&
+    (briefCv || serioesCv || standaloneCv) &&
     (chrome.cv.options.headerMode !== "compact" || chrome.cv.options.headerDifferentFirstPage)
   )
     throw new DocxDownloadError(

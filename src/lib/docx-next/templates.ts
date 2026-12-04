@@ -130,6 +130,12 @@ export type TemplateDefinition = {
     };
   };
   cv: {
+    /** Bounded application profile for native classic flowing rows. */
+    standaloneClassic?: {
+      label: string;
+      quietPaperOverlay?: true;
+      motifs: readonly TemplateMotif[];
+    };
     sectionSpaceMm: number;
     headingRule: boolean;
     sidebarFraction: number;
@@ -460,7 +466,37 @@ export const HUMAN: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6,
+    headingRule: true,
+    sidebarFraction: 0.3,
+    standaloneClassic: {
+      label: "Human",
+      quietPaperOverlay: true,
+      motifs: [
+        {
+          shape: "path",
+          path: ELLIPSE_PATH,
+          xFraction: 143 / 210,
+          widthFraction: 98 / 210,
+          topMm: -22,
+          heightMm: 78,
+          fillSlot: "secondary",
+          opacity: 0.35,
+        },
+        {
+          shape: "path",
+          path: ELLIPSE_PATH,
+          xFraction: -18 / 210,
+          widthFraction: 55 / 210,
+          topMm: 247,
+          heightMm: 34,
+          fillSlot: "primary",
+          opacity: 0.08,
+        },
+      ],
+    },
+  },
   pageMotifs: {
     letter: [
       {
