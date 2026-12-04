@@ -3094,6 +3094,18 @@ export const WARM_3: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "warm3", label: "Warm 3",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 7,
+          fillSlot: "primary" },
+      ],
+      motifs: [
+        { shape: "rect", xFraction: 144 / 210, widthFraction: 66 / 210,
+          topMm: 8, heightMm: 7, fillSlot: "secondary" },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 18,
