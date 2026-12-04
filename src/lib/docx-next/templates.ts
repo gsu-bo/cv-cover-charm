@@ -1169,6 +1169,7 @@ const HORIZON_COVER_CAP = {
 };
 export const HORIZON: TemplateDefinition = {
   id: "horizon",
+  regularSameTemplateDossier: { owner: "horizon" },
   appCoverFont: {
     owner: "horizon", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true,
