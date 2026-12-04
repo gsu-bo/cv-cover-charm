@@ -467,6 +467,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "pastell",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Rahmen",
     description: "Feiner Rahmen, luftig und edel",
     slots: [

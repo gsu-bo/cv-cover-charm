@@ -55,7 +55,10 @@ test("native title-page descriptors and diagnostic capabilities do not imply Wor
         (["brief", "serioes", "human", "freundlich"].includes(id) && part === "cover")
       )
         expect(approve).not.toThrow();
-      else if (["klassisch", "monoLuxe", "edel", "welle"].includes(id) && part === "cover")
+      else if (
+        ["klassisch", "monoLuxe", "edel", "welle", "pastell"].includes(id) &&
+        part === "cover"
+      )
         expect(approve).toThrow(/Schrift «Times»/);
       else
         expect(approve, `${id} must not inherit Modern's release`).toThrow(/unterstützt.*Modern/);
@@ -667,7 +670,8 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           (id === "klassisch" && (part === "cover" || part === "letter")) ||
           (id === "monoLuxe" && (part === "cover" || part === "letter")) ||
           (id === "edel" && (part === "cover" || part === "letter")) ||
-          (id === "welle" && (part === "cover" || part === "letter"))
+          (id === "welle" && (part === "cover" || part === "letter")) ||
+          (id === "pastell" && part === "cover")
         )
           expect(solo).toThrow(/Schrift «Times»/);
         else expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);

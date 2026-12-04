@@ -8,7 +8,16 @@ export type CoverHeaderRail = { id: string; x: number; width: number };
  */
 export function coverHeaderRails(template: TemplateId, blocks: Block[]): CoverHeaderRail[] {
   if (
-    !["serioes", "human", "klassisch", "freundlich", "monoLuxe", "edel", "welle"].includes(template)
+    ![
+      "serioes",
+      "human",
+      "klassisch",
+      "freundlich",
+      "monoLuxe",
+      "edel",
+      "welle",
+      "pastell",
+    ].includes(template)
   )
     return [];
   const [left, right] = ["eyebrow", "ortDatum"].map((id) =>

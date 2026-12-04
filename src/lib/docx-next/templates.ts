@@ -3657,6 +3657,7 @@ export const MODERN: TemplateDefinition = {
 export const PASTELL: TemplateDefinition = {
   ...KLASSISCH,
   id: "pastell",
+  appCoverFont: { owner: "pastell", font: "times", measureCssRoles: true },
   colors: { ink: "22212B", accent: "4A4E69", paper: "FBFAF8" },
   typography: { font: "Georgia", bodyPt: 10.5, namePt: 14, headingPt: 12, heroPt: 26 },
   margins: { top: 24, right: 24, bottom: 24, left: 24 },
