@@ -233,11 +233,30 @@ export function buildDossierDocModel(
       ))
   )
     throw Error("DOCX Next: Persönliche Header-Messwerte fehlen oder sind veraltet.");
+  // A declared serif Classic profile may carry only editable CV text roles.
+  // Existing native rubric borders stay authoritative. Serif data cannot
+  // authorize chrome, letter, Sidebar or Masonry measurements.
+  const serifClassicRolePacket =
+    capturedInteriorMetrics?.profile.startsWith("brief-times-v1;") &&
+    includeCv && settings.cvLayout === "classic" &&
+    options.cvContentComposition === "reading-rows" &&
+    cv.design.font === "times" &&
+    registeredAppCvProfile(cv.design.template)?.font === "times" &&
+    registeredAppCvProfile(cv.design.template)?.measurePlainClassicFlow &&
+    !!capturedInteriorMetrics.plainCvRules &&
+    Object.keys(capturedInteriorMetrics.plainCvRules).length === 0 &&
+    !!capturedInteriorMetrics.textRoles &&
+    Object.keys(capturedInteriorMetrics.headers).length === 0 &&
+    !capturedInteriorMetrics.cvMasonryColumns &&
+    !capturedInteriorMetrics.rubrics &&
+    Object.entries(capturedInteriorMetrics.textRoles).every(([id,role]) =>
+      /^(cv\.(entry|section)\.|cv\.documentTitle$|cv\.person\.name$)/.test(id) &&
+      role.style.font === "Times New Roman");
   if (
     capturedInteriorMetrics &&
     (capturedInteriorMetrics.version !== 1 ||
       capturedInteriorMetrics.sourceKey !== JSON.stringify(input) ||
-      !capturedInteriorMetrics.profile.startsWith("brief-sans-v1;"))
+      (!capturedInteriorMetrics.profile.startsWith("brief-sans-v1;") && !serifClassicRolePacket))
   )
     throw Error("DOCX Next: Innenlayout-Messwerte fehlen oder sind veraltet.");
   if (options.interiorTextMetrics && options.coverComposition !== "authored-frames")

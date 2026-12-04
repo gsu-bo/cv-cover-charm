@@ -4056,7 +4056,7 @@ export const KLASSISCH: TemplateDefinition = {
     classicEntryLeading: 0.95,
     appClassicFlow: {
       owner: "klassisch",
-      label: "Editorial",
+      label: "Editorial", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       motifs: [
@@ -4177,7 +4177,7 @@ export const EDEL: TemplateDefinition = {
     classicEntryLeading: 1,
     appClassicFlow: {
       owner: "edel",
-      label: "Edel",
+      label: "Edel", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       font: "times",
       chrome: {
         footerOpacity: 1,
@@ -4711,7 +4711,7 @@ export const WELLE: TemplateDefinition = {
     classicEntryLeading: 1,
     appClassicFlow: {
       owner: "welle",
-      label: "Horizont",
+      label: "Horizont", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, horizonBand: true },
       quietRubricRuleOpacity: 0.72,
@@ -4911,7 +4911,7 @@ export const PASTELL: TemplateDefinition = {
     classicEntryLeading: 1,
     appClassicFlow: {
       owner: "pastell",
-      label: "Rahmen",
+      label: "Rahmen", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
       useResolvedMotifAccent: true,

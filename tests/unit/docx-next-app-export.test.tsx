@@ -895,13 +895,14 @@ for (const [template, label] of [
     chrome.footerMode = "compact";
     source.settings.cvPhotoPlacement = { ...source.settings.cvPhotoPlacement!, mode: "left" };
     expect(source.cv.data.person.foto).toBeTruthy();
-    const geometry = template === "freundlich" ? {
+    const measuredBody = ["freundlich", "klassisch", "edel"].includes(template);
+    const geometry = measuredBody ? {
       classicCvBody: {
         firstTopMm: 20, headerHeightMm: 37, headerAfterMm: 3.2,
         headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0, leftMm: 20, rightMm: 20,
       },
     } : {};
-    if (template === "freundlich") {
+    if (measuredBody) {
       expect(() => buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv"))
         .toThrow(/Classic-CV-Messgeometrie/);
     }
@@ -923,7 +924,7 @@ for (const [template, label] of [
       const name = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.name");
       expect(name?.kind === "paragraph" ? name.runs[0]?.style.sizePt : 0).toBeGreaterThan(25);
       source.cv.design.paperColor = "#fff7ec";
-      const custom = buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv");
+      const custom = buildAppDocxNextModel(source, { ...geometry, classicAutoPhotoWidth: 30 }, "cv");
       expect(custom.cv.artwork.find((paint) => paint.id === "cv.artwork.paper")?.fill.color).toBe(
         "FFF7EC",
       );
@@ -1474,6 +1475,10 @@ test("reviewed Editorial Classic CV uses calibrated native entry leading without
   source.cv.data.person.foto = null;
   const model = buildAppDocxNextModel(source, {
     ...measured,
+    classicCvBody: {
+      firstTopMm: 20, headerHeightMm: 37, headerAfterMm: 3.2,
+      headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0, leftMm: 20, rightMm: 20,
+    },
     interior: { ...measured.interior, headers: {}, sourceKey: JSON.stringify(source) },
   }, "cv");
   const entries = walkBlocks(model.cv.blocks);
@@ -1483,4 +1488,48 @@ test("reviewed Editorial Classic CV uses calibrated native entry leading without
     .toMatchObject({ lineHeight: 1 });
   expect(entries.find((b) => b.kind === "table" && b.id.endsWith(".dateRail")))
     .toMatchObject({ compactReadingBoundaries: "one-twip" });
+});
+
+test("a serif Classic role packet cannot replace chrome, letter or unmatched typography", () => {
+  const { source, measured } = setup();
+  source.cv.design.template = "klassisch";
+  source.cv.design.font = "times";
+  source.settings.cvLayout = "classic";
+  source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+  source.cv.design.useElements = false;
+  source.cv.design.sectionTitlePill = false;
+  source.cv.data.sectionLayouts = {};
+  source.cv.data.person.foto = null;
+  source.cv.data.hidden.schule = false;
+  source.cv.data.labels.schule = "Schulbildung";
+  const field = "cv.section.schule.heading";
+  const role = {
+    text: "Schulbildung",
+    style: { font: "Times New Roman", color: "203040", bold: true, sizePt: 12.5 },
+    lineHeightPt: 15,
+    relativeLeading: 1.09,
+  };
+  const clean = {
+    version: 1 as const,
+    profile: "brief-times-v1;test",
+    sourceKey: JSON.stringify(source),
+    headers: {},
+    plainCvRules: {},
+    textRoles: { [field]: role },
+  };
+  const build = (interior: typeof clean) => buildAppDocxNextModel(source, {
+    ...measured, interior, classicCvBody: {
+      firstTopMm: 12, headerHeightMm: 36, headerAfterMm: 3.2,
+      headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0, leftMm: 20, rightMm: 20,
+    },
+  }, "cv");
+  expect(walkBlocks(build(clean).cv.blocks).find((b) => b.id === field))
+    .toMatchObject({ lineHeight: 1.09, runs: [{ style: role.style }] });
+  expect(() => build({ ...clean, headers: measured.interior.headers }))
+    .toThrow(/Innenlayout-Messwerte/);
+  expect(() => build({ ...clean, textRoles: { "letter.body": role } }))
+    .toThrow(/Innenlayout-Messwerte/);
+  expect(() => build({ ...clean, textRoles: { [field]: {
+    ...role, style: { ...role.style, font: "Arial" },
+  } } })).toThrow(/Innenlayout-Messwerte/);
 });

@@ -201,9 +201,12 @@ export async function capturePlainClassicTextMetrics(
   profile: string,
   options: { includeFlowScale?: true } = {},
 ): Promise<InteriorTextMetrics | undefined> {
+  const classicProfile = registeredAppCvProfile(source.cv.design.template);
+  const classicFont = classicProfile?.font ?? "sans";
+  const wordFace = classicFont === "times" ? "Times New Roman" : "Arial";
   if (
     (!["brief", "modern"].includes(source.cv.design.template) &&
-      !registeredAppCvProfile(source.cv.design.template)?.measurePlainClassicFlow) ||
+      !classicProfile?.measurePlainClassicFlow) ||
     source.settings.cvLayout !== "classic" ||
     source.cv.design.useElements ||
     source.cv.design.sectionTitlePill ||
@@ -211,8 +214,8 @@ export async function capturePlainClassicTextMetrics(
       const layout = cvSectionLayout(source.cv.data, key);
       return layout.width === "full" && layout.positioning === "flow" && layout.packing === "rows";
     }) ||
-    source.cv.design.font !== "sans" ||
-    !profile.startsWith("brief-sans-v1;") ||
+    source.cv.design.font !== classicFont ||
+    !profile.startsWith(`brief-${classicFont}-v1;`) ||
     !source.settings.chrome
   )
     return;
@@ -267,7 +270,7 @@ export async function capturePlainClassicTextMetrics(
           continue;
         canvas.font = `${syntax} ${weight} 48px ${css.fontFamily}`;
         const actual = canvas.measureText(text).width;
-        canvas.font = `${syntax} ${weight >= 600 ? 700 : 400} 48px ${FONT_STACKS.sans}`;
+        canvas.font = `${syntax} ${weight >= 600 ? 700 : 400} 48px ${FONT_STACKS[classicFont]}`;
         if (Math.abs(actual - canvas.measureText(text).width) > 0.01) continue;
         const channels = css.color.match(/^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\)$/);
         if (!channels) continue;
@@ -295,7 +298,7 @@ export async function capturePlainClassicTextMetrics(
             : {}),
           text,
           style: {
-            font: "Arial",
+            font: wordFace,
             sizePt,
             color: channels
               .slice(1)
@@ -311,6 +314,9 @@ export async function capturePlainClassicTextMetrics(
           lineHeightPt,
         };
         if (
+          // The flowing paint surface below is an Arial-only measured
+          // contract. Serif roles retain their existing native Word borders.
+          classicFont === "times" ||
           !node.hasAttribute("data-cv-section-title") ||
           source.cv.design.headingRule === "short" ||
           source.cv.design.headingRule === "none"
