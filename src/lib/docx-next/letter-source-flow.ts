@@ -7,9 +7,10 @@ import { letterPageGeometry } from "@/components/letter/layout-system";
 import { datedFlowAfterMm as tableFlowAfterMm, NATIVE_BOUNDARY_HEIGHT_MM } from "./flow-boundaries";
 import { resolveDossierChromeSnapshot } from "@/lib/dossier-resolved-chrome";
 import { DEFAULT_DOSSIER_CHROME_STATE } from "@/lib/dossier-chrome";
+import { NEXT_TEMPLATES } from "./templates";
 
 const MAX_KEPT_LETTER_FLOW_MM = 80;
-type SourceLetterTemplate = "brief" | "modern" | "serioes";
+type SourceLetterTemplate = DossierAppSnapshot["letter"]["design"]["template"];
 
 /** The source-only part of the existing renderer gate also drives download availability. */
 export function sourceLetterFlowInputIssue(
@@ -82,7 +83,9 @@ export function composeSourceLetterFlow(
     // Rougher spacing is preferable to dropping a Brief preview the old
     // composition could export. Regular downloads stay strict.
     if (requireSupportedFlow) {
-      const name = template === "brief" ? "Brief" : template === "serioes" ? "Seriös" : "Modern";
+      const name =
+        NEXT_TEMPLATES[template]?.letter.standaloneSourceFlow?.label ??
+        (template === "brief" ? "Brief" : template === "serioes" ? "Seriös" : "Modern");
       throw Error(
         `DOCX Next: Source-Letter-Fluss unterstützt nur einfache ${name}/Sans-Anschreiben.`,
       );
@@ -112,7 +115,7 @@ export function composeSourceLetterFlow(
   const recipientStart = part.blocks.findIndex((block) => block === recipients[0]);
   const bodies = paragraphs.filter((p) => p.id.startsWith("letter.body.paragraph:"));
   const geometry = letterPageGeometry(data, design, { chromeOptions: chrome, pageMargins: null });
-  const { left, right, width, bottom } = geometry.content;
+  const { left, right, width, bottom, top } = geometry.content;
   if (
     !recipients.length ||
     !bodies.length ||
@@ -149,6 +152,9 @@ export function composeSourceLetterFlow(
   };
   if (senders.some((p) => p.runs.map((r) => r.text).join("") !== senderValues[p.id]))
     return incompatible();
+  // In the opted-in template profile the actual Web reserve owns the top.
+  // A custom band height is paint plus a minimum, not a second body inset.
+  if (NEXT_TEMPLATES[template]?.letter.standaloneSourceFlow) part.page.margins.top = top;
   part.page.margins.left = left;
   part.page.margins.right = right;
   // A painted compact footer already occupies its source band. Empty Word

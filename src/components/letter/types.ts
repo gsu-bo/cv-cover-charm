@@ -5,6 +5,7 @@ import { FRESH_TEMPLATE_REGISTRY } from "@/components/cover/fresh-template-regis
 import { normalizeActiveTemplateId } from "@/components/cover/fresh-templates";
 import { LETTER_STORAGE_KEY } from "@/lib/dossier-project";
 import { CANONICAL_DOSSIER_PRESENTATION } from "@/lib/dossier-default-presentation";
+import { DEFAULT_LETTER_MOTIF_OPACITY, normalizeLetterMotifOpacity } from "./motif-opacity";
 import { DEFAULT_LETTER_BEILAGEN } from "./attachments";
 import {
   DOSSIER_LETTER_BODY_PT,
@@ -192,14 +193,7 @@ export { DEFAULT_LETTER_BEILAGEN, letterAttachmentValues } from "./attachments";
 export const DEFAULT_LETTER_CLOSING_GAP_MM = 4;
 export const DEFAULT_LETTER_SIGNATURE_GAP_MM = 1;
 export const MAX_LETTER_SIGNATURE_SPACING_MM = 50;
-export const DEFAULT_LETTER_MOTIF_OPACITY = 0.25;
-
-/** Ein gemeinsamer 0..1-Vertrag für Preview, Pagination, Persistenz und Export. */
-export function normalizeLetterMotifOpacity(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value)
-    ? Math.min(1, Math.max(0, value))
-    : DEFAULT_LETTER_MOTIF_OPACITY;
-}
+export { DEFAULT_LETTER_MOTIF_OPACITY, normalizeLetterMotifOpacity } from "./motif-opacity";
 
 /** Hält frei eingegebene Briefabstände in einem druckbaren Bereich. */
 export function normalizeLetterSpacingMm(

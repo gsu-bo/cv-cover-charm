@@ -639,7 +639,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
       if (part === "cover") source.cover.template = template;
       if (part === "letter") {
         source.letter.design.template = template;
-        if (id === "brief" || id === "serioes") {
+        if (id === "brief" || id === "serioes" || id === "human") {
           source.settings.chrome!.sync = false;
           source.settings.chrome!.letter.headerMode = "compact";
           source.settings.chrome!.letter.headerDifferentFirstPage = false;
@@ -654,7 +654,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
       } else {
         if (
           (["brief", "serioes"].includes(id) && part !== "cv") ||
-          (id === "human" && part === "cover")
+          (id === "human" && part !== "cv")
         )
           expect(solo).not.toThrow();
         else expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);
@@ -848,4 +848,62 @@ test("Seriös letter paints its own compact palette above repeated stationery", 
   chrome.headerDifferentFirstPage = false;
   source.letter.data.richTextHtml = "<strong>Fett</strong>";
   expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/formatierten Brieftext/);
+});
+
+test("Human letter requires explicit Sans, paints its own palette and does not unlock the CV or dossier", () => {
+  const { source } = setup();
+  source.letter.design.template = "human";
+  source.letter.design.font = "sans";
+  source.letter.design.fontOverride = "sans";
+  source.letter.design.bgOpacity = 0.5;
+  source.letter.design.colors = {
+    bg: "#fdf6f0",
+    primary: "#9c5b3c",
+    secondary: "#e7d3c4",
+    ink: "#3b2a22",
+  };
+  source.settings.chrome!.sync = false;
+  const chrome = source.settings.chrome!.letter;
+  Object.assign(chrome, {
+    headerMode: "compact",
+    headerDifferentFirstPage: false,
+    headerHeightMm: null,
+    headerBackgroundColor: null,
+    footerMode: "compact",
+    footerBackgroundColor: null,
+  });
+  const model = buildAppDocxNextModel(source, {}, "letter");
+  expect(model.templateId).toBe("human");
+  expect(model.letter.pagePaintComposition).toBe("single-asset");
+  expect(
+    model.letter.artwork.find((paint) => paint.id === "letter.artwork.paper")?.fill.color,
+  ).toBe("FDF6F0");
+  const shapes = model.letter.headerShapes ?? [];
+  expect(shapes.find((shape) => shape.id === "letter.compact.header")).toMatchObject({
+    heightMm: 4,
+    fill: { color: "9C5B3C", endColor: "AA7154", startPct: 70 },
+  });
+  expect(
+    shapes.filter((shape) => shape.id.includes(".wash:")).map((shape) => shape.opacity),
+  ).toEqual([0.22, 0.09]);
+  expect(
+    shapes.filter((shape) => shape.id.includes(".motif.")).map((shape) => shape.opacity),
+  ).toEqual([0.175, 0.04, 0.175, 0.04]);
+  expect(model.cover.blocks).toEqual([]);
+  expect(model.cv.blocks).toEqual([]);
+  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+  source.cv.design.template = "human";
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/CV-Word-Download/);
+  source.letter.design.fontOverride = undefined;
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Schrift «Sans»/);
+  source.letter.design.fontOverride = "sans";
+  chrome.headerDifferentFirstPage = true;
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Human.*kompakten Kopfstreifen/);
+  chrome.headerDifferentFirstPage = false;
+  chrome.headerBackgroundColor = "#31596b";
+  expect(
+    buildAppDocxNextModel(source, {}, "letter").letter.headerShapes?.some((shape) =>
+      shape.id.includes(".wash:"),
+    ),
+  ).toBe(false);
 });

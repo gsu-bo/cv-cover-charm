@@ -31,6 +31,7 @@ import type { DossierAppSnapshot, DossierCvSource } from "./source";
 import { CV_EXPLICIT_SECOND_PAGE_ERROR, DocxDownloadError } from "./download-error";
 import { sourceLetterFlowInputIssue } from "./letter-source-flow";
 import type { DocumentPart } from "./model";
+import { NEXT_TEMPLATES } from "./templates";
 
 export { DocxDownloadError } from "./download-error";
 
@@ -160,6 +161,12 @@ function supportsClassicFullRows(source: DossierAppSnapshot) {
   );
 }
 
+export function standaloneAppSourceLetter(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+  return part === "letter" && Object.hasOwn(NEXT_TEMPLATES, source.letter.design.template)
+    ? NEXT_TEMPLATES[source.letter.design.template].letter.standaloneSourceFlow
+    : undefined;
+}
+
 /** The reviewed application composition, independently of the older URL-only trials. */
 export function assertAppDocxNextSource(
   source: DossierAppSnapshot,
@@ -174,6 +181,7 @@ export function assertAppDocxNextSource(
     serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
+  const standaloneLetter = standaloneAppSourceLetter(source, part);
   if (
     (includes("cover") &&
       source.cover.template !== "modern" &&
@@ -183,7 +191,8 @@ export function assertAppDocxNextSource(
     (includes("letter") &&
       source.letter.design.template !== "modern" &&
       !briefLetter &&
-      !serioesLetter) ||
+      !serioesLetter &&
+      !standaloneLetter) ||
     (includes("cv") &&
       (briefCv || serioesCv
         ? !supportsClassicFullRows(source)
@@ -194,7 +203,7 @@ export function assertAppDocxNextSource(
       part === "cover"
         ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös» und «Human»."
         : part === "letter"
-          ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief» und «Seriös»."
+          ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös» und «Human»."
           : part === "cv"
             ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief» und «Seriös» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
             : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»- und «Seriös»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
@@ -206,7 +215,9 @@ export function assertAppDocxNextSource(
   if (
     (includes("cv") && source.cv.design.font !== "sans") ||
     (includes("letter") &&
-      (source.letter.design.fontOverride ?? source.letter.design.font) !== "sans")
+      (standaloneLetter
+        ? source.letter.design.fontOverride
+        : (source.letter.design.fontOverride ?? source.letter.design.font)) !== "sans")
   )
     throw new DocxDownloadError(
       part === "cv"
@@ -244,7 +255,13 @@ export function assertAppDocxNextSource(
   const letterIssue = includes("letter")
     ? sourceLetterFlowInputIssue(
         source,
-        briefLetter ? "brief" : serioesLetter ? "serioes" : "modern",
+        briefLetter
+          ? "brief"
+          : serioesLetter
+            ? "serioes"
+            : standaloneLetter
+              ? source.letter.design.template
+              : "modern",
       )
     : null;
   if (letterIssue)
@@ -267,12 +284,12 @@ export function assertAppDocxNextSource(
       "Der Word-Download für «Brief» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",
     );
   if (
-    serioesLetter &&
+    (serioesLetter || standaloneLetter) &&
     (chrome.letter.options.headerMode !== "compact" ||
       chrome.letter.options.headerDifferentFirstPage)
   )
     throw new DocxDownloadError(
-      "Der Word-Download für «Seriös» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",
+      `Der Word-Download für «${standaloneLetter?.label ?? "Seriös"}» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.`,
     );
   if (
     (briefCv || serioesCv) &&

@@ -151,26 +151,30 @@ export function firstPageChromePaint(part: DocumentPart): {
   header?: DecorationPaint;
   body: DecorationPaint[];
 } {
-  const ids = new Set(
-    ["compact", "artwork"].flatMap((owner) =>
-      ["header", "footer", "header-edge", "footer-edge"].map(
-        (zone) => `${part.id}.${owner}.${zone}`,
-      ),
-    ),
-  );
+  const zoneFor = (id: string) => {
+    for (const zone of ["header", "footer"] as const)
+      for (const owner of ["compact", "artwork"]) {
+        const base = `${part.id}.${owner}.${zone}`;
+        if (
+          id === base ||
+          id === `${base}-edge` ||
+          (zone === "header" && owner === "compact" && id.startsWith(`${base}.wash:`))
+        )
+          return zone;
+      }
+    return undefined;
+  };
   const select = (bands: boolean) => ({
     ...part,
-    artwork: part.artwork.filter((value) => ids.has(value.id) === bands),
-    headerShapes: (part.headerShapes ?? []).filter((value) => ids.has(value.id) === bands),
+    artwork: part.artwork.filter((value) => !!zoneFor(value.id) === bands),
+    headerShapes: (part.headerShapes ?? []).filter((value) => !!zoneFor(value.id) === bands),
   });
   const body = compositePagePaint(select(true), true);
   if (!body) throw Error("DOCX Next compact body paint has no source-owned bands");
   return {
     header: compositePagePaint(select(false), true),
     body: ["header", "footer"].map((zone) => {
-      const layers = body.layers!.filter(
-        (layer) => layer.id.endsWith(`.${zone}`) || layer.id.endsWith(`.${zone}-edge`),
-      );
+      const layers = body.layers!.filter((layer) => zoneFor(layer.id) === zone);
       if (!layers.length) throw Error(`DOCX Next compact body paint is missing ${zone}`);
       const top = Math.min(...layers.map((layer) => layer.yMm));
       const bottom = Math.max(...layers.map((layer) => layer.yMm + layer.heightMm));

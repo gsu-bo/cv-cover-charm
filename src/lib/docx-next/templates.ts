@@ -95,6 +95,8 @@ export type TemplateDefinition = {
     fontSource?: "standalone" | "dossier";
     compactMasthead?: { heightMm: number; widthMm: number; fillSlot: string };
     keepTailTogether?: boolean;
+    /** Opt-in for a standalone, compact source-flow letter in the ordinary download. */
+    standaloneSourceFlow?: { label: string; motifs: readonly TemplateMotif[] };
   };
   chrome: {
     /** Opt-in native paint for the source's empty compact header/footer bands. */
@@ -336,6 +338,9 @@ export const PRISM: TemplateDefinition = {
   artwork: [],
 };
 /** Organic stress candidate: photo-left cover hero and quiet page paint, native text throughout. */
+const ELLIPSE_PATH =
+  "M 50 0 C 77.61424 0 100 22.38576 100 50 C 100 77.61424 77.61424 100 50 100 C 22.38576 100 0 77.61424 0 50 C 0 22.38576 22.38576 0 50 0";
+
 export const HUMAN: TemplateDefinition = {
   id: "human",
   archetype: "organic",
@@ -381,8 +386,67 @@ export const HUMAN: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    standaloneSourceFlow: {
+      label: "Human",
+      // Actual letter browser/PDF: two stacked clipped ellipses in the lower-left.
+      // The older diagnostic keeps its separate legacy motif policy.
+      motifs: [
+        {
+          shape: "path",
+          path: ELLIPSE_PATH,
+          xFraction: -27 / 210,
+          widthFraction: 98 / 210,
+          topMm: 220,
+          heightMm: 78,
+          fillSlot: "secondary",
+          opacity: 0.35,
+        },
+        {
+          shape: "path",
+          path: ELLIPSE_PATH,
+          xFraction: -36 / 210,
+          widthFraction: 55 / 210,
+          topMm: 232,
+          heightMm: 34,
+          fillSlot: "primary",
+          opacity: 0.08,
+        },
+      ],
+    },
   },
   chrome: {
+    sourceCompactBands: {
+      footerOpacity: 1,
+      useResolvedPaletteDefaults: true,
+      motifsBelowBands: true,
+      defaultMasthead: {
+        angleDeg: 108,
+        startPct: 70,
+        endMix: 0.18,
+        washes: [
+          {
+            rightMm: -8,
+            topMm: -15,
+            widthMm: 55,
+            heightMm: 39,
+            radii: [62, 20, 54, 42],
+            angleDeg: -7,
+            slot: "secondary",
+            opacity: 0.44,
+          },
+          {
+            rightMm: 28,
+            bottomMm: -8,
+            widthMm: 27,
+            heightMm: 16,
+            radii: [46, 58, 48, 62],
+            angleDeg: 6,
+            slot: "paper",
+            opacity: 0.18,
+          },
+        ],
+      },
+    },
     headerDistanceMm: 12,
     footerDistanceMm: 12,
     ignoreEmptyHeader: true,

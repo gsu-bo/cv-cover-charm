@@ -1,3 +1,4 @@
+import { normalizeLetterMotifOpacity } from "@/components/letter/motif-opacity";
 import { usesCompleteLetterFlow } from "@/components/letter/complete-body";
 import {
   cvLineFieldId,
@@ -103,6 +104,7 @@ export type BuildModelOptions = {
     | "source-lines-with-recipient-guard"
     | "brief-source-lines"
     | "brief-dossier-source-lines"
+    | "standalone-template-source-lines"
     | "serioes-source-lines"
     | "serioes-dossier-source-lines";
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
@@ -437,9 +439,15 @@ export function buildDossierDocModel(
     accent: color(cover.colors.accent ?? cover.colors.primary, template.colors.accent),
     paper: color(cover.colors.bg, template.colors.paper),
   };
+  const standaloneLetterProfile =
+    exportPart === "letter" && options.letterFlowComposition === "standalone-template-source-lines"
+      ? template.letter.standaloneSourceFlow
+      : undefined;
   // These shared app functions consume authored colors only, never browser/PDF geometry.
   const letterPalette =
-    template.interiorPaletteSource === "dossier" ? resolveLetterPalette(letter.design) : undefined;
+    template.interiorPaletteSource === "dossier" || standaloneLetterProfile
+      ? resolveLetterPalette(letter.design)
+      : undefined;
   const cvPalette =
     template.interiorPaletteSource === "dossier" ? resolveCvPalette(cv.design) : undefined;
   const letterFont = includeLetter
@@ -1968,7 +1976,7 @@ export function buildDossierDocModel(
       if (bandPolicy?.surfaceSource !== "descriptor" || explicitHeaderSurface)
         band("header", headerHeight);
       band("footer", footerHeight);
-      if (bandPolicy)
+      if (bandPolicy && !(scope === "letter" && standaloneLetterProfile && sourceCompactBands))
         composeHeaderBands(
           target,
           bandPolicy,
@@ -2034,6 +2042,9 @@ export function buildDossierDocModel(
         composeSourceCompactBands(target, options, content, template.chrome.sourceCompactBands!, {
           template: design.template,
           colors: design.colors,
+          ...(scope === "letter" && standaloneLetterProfile
+            ? { motifOpacity: normalizeLetterMotifOpacity(letter.design.bgOpacity) }
+            : {}),
         });
       if (capturedInteriorMetrics?.headers[scope]) {
         composeMeasuredHeaders(target, input, capturedInteriorMetrics, contact, options);
@@ -2135,7 +2146,11 @@ export function buildDossierDocModel(
   for (const target of activeParts) {
     // The Web CV's full-width writing surface covers the old stationery
     // outside the shared chrome. Do not restore those hidden stripes in Word.
-    const policies = serioesCv && target.id === "cv" ? undefined : template.pageMotifs?.[target.id];
+    const letterProfile = target.id === "letter" ? standaloneLetterProfile : undefined;
+    const policies =
+      serioesCv && target.id === "cv"
+        ? undefined
+        : (letterProfile?.motifs ?? template.pageMotifs?.[target.id]);
     const compactForeground =
       sourceCompactBands &&
       template.chrome.sourceCompactBands?.motifsBelowBands &&
@@ -2151,6 +2166,22 @@ export function buildDossierDocModel(
           ? cover.colors
           : {
               ...input[target.id].design.colors,
+              ...(letterProfile
+                ? {
+                    primary:
+                      letter.design.colors.primary ??
+                      letter.design.colors.accent ??
+                      letter.design.colors.secondary ??
+                      letter.design.colors.ink ??
+                      "#111111",
+                    secondary:
+                      letter.design.colors.secondary ??
+                      letter.design.colors.accent ??
+                      letter.design.colors.primary ??
+                      letter.design.colors.ink ??
+                      "#111111",
+                  }
+                : {}),
               sheet: color(
                 template.interiorPaletteSource === "dossier"
                   ? target.id === "letter"
@@ -2161,7 +2192,11 @@ export function buildDossierDocModel(
               ),
             },
         theme.accent,
-        target.id === "cv" ? cv.design.bgOpacity : 1,
+        target.id === "cv"
+          ? cv.design.bgOpacity
+          : letterProfile
+            ? normalizeLetterMotifOpacity(letter.design.bgOpacity)
+            : 1,
       );
     if (compactForeground)
       target.headerShapes = [...(target.headerShapes ?? []), ...compactForeground];
@@ -2171,11 +2206,11 @@ export function buildDossierDocModel(
       target.id === "cover"
         ? theme.paper
         : color(
-            template.interiorPaletteSource === "dossier"
-              ? target.id === "letter"
-                ? resolveLetterPaperColor(letter.design)
-                : cvPalette!.paper
-              : input[target.id].design.paperColor,
+            target.id === "letter" && letterPalette
+              ? resolveLetterPaperColor(letter.design)
+              : target.id === "cv" && cvPalette
+                ? cvPalette.paper
+                : input[target.id].design.paperColor,
             theme.paper,
           );
     if (paper !== "FFFFFF")
@@ -2282,16 +2317,24 @@ export function buildDossierDocModel(
         : serioes
           ? template.id !== "serioes" ||
             (serioesDossier ? !sameTemplateDossier("serioes") : exportPart !== "letter")
-          : guardRecipient
-            ? exportPart !== undefined
-            : options.letterFlowComposition !== "source-lines"
+          : options.letterFlowComposition === "standalone-template-source-lines"
+            ? !standaloneLetterProfile
+            : guardRecipient
+              ? exportPart !== undefined
+              : options.letterFlowComposition !== "source-lines"
     )
       throw Error("DOCX Next invalid Letter flow composition");
     composeSourceLetterFlow(
       letterPart,
       input,
-      brief ? "brief" : serioes ? "serioes" : "modern",
-      guardRecipient || brief || serioes,
+      brief
+        ? "brief"
+        : serioes
+          ? "serioes"
+          : standaloneLetterProfile
+            ? letter.design.template
+            : "modern",
+      guardRecipient || brief || serioes || !!standaloneLetterProfile,
       true,
     );
     issues.push({

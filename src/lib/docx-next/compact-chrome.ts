@@ -9,6 +9,7 @@ import { automaticBorderColor, dossierChromePaletteDefaults } from "@/lib/dossie
 import { cvPalette } from "@/components/cv/palette";
 import type { DocumentPart } from "./model";
 import { color } from "./colors";
+import { paintDefaultCompactMasthead, type CompactMastheadPolicy } from "./compact-masthead";
 import { applyCvPaintedFooterReserve } from "./cv-painted-footer";
 
 export type SourceCompactBandPolicy = {
@@ -17,6 +18,7 @@ export type SourceCompactBandPolicy = {
   preserveUnsupportedChrome?: true;
   useResolvedPaletteDefaults?: true;
   motifsBelowBands?: true;
+  defaultMasthead?: CompactMastheadPolicy;
 };
 
 /** Source-owned decorative bands. Word story distances never enlarge their paint.
@@ -28,7 +30,7 @@ export function composeSourceCompactBands(
   options: DossierChromeOptions,
   content: DossierChromeDocumentContent,
   policy: SourceCompactBandPolicy,
-  palette?: { template: string; colors: Record<string, string> },
+  palette?: { template: string; colors: Record<string, string>; motifOpacity?: number },
 ) {
   const source = options.resolvedPalette ?? palette;
   const defaults =
@@ -111,8 +113,25 @@ export function composeSourceCompactBands(
     ];
   };
   // CSS border-box edges replace the surface in their strip; avoid double alpha.
-  if (headerHeight > border)
+  if (headerHeight > border) {
     paint("header", 0, headerHeight - border, color(headerColor, "FFFFFF"), 1);
+    if (!options.headerBackgroundColor && policy.defaultMasthead && source) {
+      const shapes = part.headerShapes!;
+      const band = shapes.pop()!;
+      const colors = source.colors;
+      shapes.push(
+        ...paintDefaultCompactMasthead(
+          band,
+          policy.defaultMasthead,
+          {
+            secondary: colors.secondary ?? defaults?.footer ?? cvPalette(colors).accent,
+            paper: colors.bg ?? cvPalette(colors).paper,
+          },
+          palette?.motifOpacity ?? 1,
+        ),
+      );
+    }
+  }
   if (footerHeight > border)
     paint(
       "footer",

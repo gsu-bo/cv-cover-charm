@@ -1,0 +1,108 @@
+import type { DecorativeShape } from "./model";
+import { color, compositeTextColor } from "./colors";
+
+type Point = [number, number];
+type Wash = {
+  rightMm: number;
+  topMm?: number;
+  bottomMm?: number;
+  widthMm: number;
+  heightMm: number;
+  /** Percentage radii in CSS clockwise order, starting at top left. */
+  radii: readonly [number, number, number, number];
+  angleDeg: number;
+  slot: "secondary" | "paper";
+  opacity: number;
+};
+export type CompactMastheadPolicy = {
+  angleDeg: number;
+  startPct: number;
+  endMix: number;
+  washes: readonly Wash[];
+};
+
+/** Resolve the CSS percentage corner radii, rotate the shape, then clip it to
+ * the band. Only the non-semantic paint is rasterized; text stays in Word. */
+function washContour(wash: Wash, width: number, height: number) {
+  const { widthMm: w, heightMm: h } = wash;
+  const left = width - wash.rightMm - w;
+  const top = wash.topMm ?? height - (wash.bottomMm ?? 0) - h;
+  const angle = (wash.angleDeg * Math.PI) / 180;
+  const scale = 1 / Math.max(100, ...wash.radii.map((r, i) => r + wash.radii[(i + 1) % 4]));
+  let points: Point[] = wash.radii.flatMap((r, i) => {
+    const rx = r * w * scale;
+    const ry = r * h * scale;
+    const cx = (i === 0 || i === 3 ? rx : w - rx) - w / 2;
+    const cy = (i < 2 ? ry : h - ry) - h / 2;
+    return Array.from({ length: 25 }, (_, j): Point => {
+      const t = (Math.PI / 2) * (i + 2 + j / 24);
+      const x = cx + rx * Math.cos(t);
+      const y = cy + ry * Math.sin(t);
+      return [
+        left + w / 2 + x * Math.cos(angle) - y * Math.sin(angle),
+        top + h / 2 + x * Math.sin(angle) + y * Math.cos(angle),
+      ];
+    });
+  });
+  const clip = (axis: 0 | 1, edge: number, direction: 1 | -1) => {
+    const next: Point[] = [];
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      const aIn = (a[axis] - edge) * direction >= 0;
+      const bIn = (b[axis] - edge) * direction >= 0;
+      if (aIn) next.push(a);
+      if (aIn === bIn) continue;
+      const t = (edge - a[axis]) / (b[axis] - a[axis]);
+      next.push(axis === 0 ? [edge, a[1] + (b[1] - a[1]) * t] : [a[0] + (b[0] - a[0]) * t, edge]);
+    }
+    points = next;
+  };
+  clip(0, 0, 1);
+  clip(0, width, -1);
+  clip(1, 0, 1);
+  clip(1, height, -1);
+  if (points.length < 3) return null;
+  const pct = (value: number, extent: number) =>
+    Math.min(100, Math.max(0, (100 * value) / extent)).toFixed(5);
+  return points.map(([x, y], i) => `${i ? "L" : "M"} ${pct(x, width)} ${pct(y, height)}`).join(" ");
+}
+
+export function paintDefaultCompactMasthead(
+  base: DecorativeShape,
+  policy: CompactMastheadPolicy,
+  palette: { secondary: string; paper: string },
+  motifOpacity: number,
+): DecorativeShape[] {
+  if (!base.fill) throw Error("DOCX Next default compact masthead needs a base colour");
+  const { color: primary } = base.fill;
+  const secondary = color(palette.secondary, primary);
+  const paper = color(palette.paper, "FFFFFF");
+  const baseGradient: DecorativeShape = {
+    ...base,
+    fill: {
+      color: primary,
+      endColor: compositeTextColor(secondary, primary, policy.endMix),
+      angleDeg: policy.angleDeg,
+      startPct: policy.startPct,
+    },
+  };
+  return [
+    baseGradient,
+    ...policy.washes.flatMap((wash, index): DecorativeShape[] => {
+      const opacity = wash.opacity * motifOpacity;
+      const path = opacity ? washContour(wash, base.widthMm, base.heightMm) : null;
+      if (!path) return [];
+      return [
+        {
+          ...base,
+          id: `${base.id}.wash:${index}`,
+          shape: "path",
+          path,
+          fill: { color: wash.slot === "paper" ? paper : secondary },
+          opacity,
+        },
+      ];
+    }),
+  ];
+}

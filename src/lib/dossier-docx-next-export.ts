@@ -21,6 +21,7 @@ import {
   isSerioesStandaloneCv,
   isSerioesDossier,
   isBriefDossier,
+  standaloneAppSourceLetter,
   type AppDocxNextOptions,
 } from "./docx-next/app-source";
 import { prepareBriefFontProfile } from "./docx-next/brief-fonts.browser";
@@ -68,6 +69,7 @@ export function buildAppDocxNextModel(
     serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
+  const standaloneLetter = standaloneAppSourceLetter(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
@@ -80,6 +82,7 @@ export function buildAppDocxNextModel(
     (includeLetter || includeCv) &&
     !briefLetter &&
     !serioesLetter &&
+    !standaloneLetter &&
     !briefCv &&
     !serioesCv &&
     !measured.interior
@@ -134,9 +137,11 @@ export function buildAppDocxNextModel(
                 ? "serioes-dossier-source-lines"
                 : serioesLetter
                   ? "serioes-source-lines"
-                  : part
-                    ? "source-lines"
-                    : "source-lines-with-recipient-guard",
+                  : standaloneLetter
+                    ? "standalone-template-source-lines"
+                    : part
+                      ? "source-lines"
+                      : "source-lines-with-recipient-guard",
         }
       : {}),
   });
@@ -212,6 +217,7 @@ export async function createSavedDossierDocxNext(
     serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
+  const standaloneLetter = standaloneAppSourceLetter(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
@@ -287,7 +293,12 @@ export async function createSavedDossierDocxNext(
         );
     }
     const interior =
-      (includeLetter || includeCv) && !briefLetter && !serioesLetter && !briefCv && !serioesCv
+      (includeLetter || includeCv) &&
+      !briefLetter &&
+      !serioesLetter &&
+      !standaloneLetter &&
+      !briefCv &&
+      !serioesCv
         ? await captureInteriorTextMetrics(source, fonts.profile, {
             ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
             ...(part === "cv" || part === "letter" ? { scope: part } : {}),
