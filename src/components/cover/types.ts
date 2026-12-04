@@ -506,6 +506,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "neon",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Neon",
     description: "Dunkel mit Farbverlauf-Blasen, sehr modern",
     slots: [

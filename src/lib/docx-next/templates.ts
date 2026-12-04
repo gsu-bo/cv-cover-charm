@@ -5138,11 +5138,25 @@ const SOFT_CARD: TemplateMotif = {
 export const NEON: TemplateDefinition = {
   ...CITRUS,
   id: "neon",
+  appCoverFont: {
+    owner: "neon",
+    font: "sans",
+    measureCssRoles: true,
+    bodyBadge: true,
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 77, onlyDefaultGeometry: true },
+      // The painted badge's intrinsic width sits clear of the right bloom.
+      // Retain that left rail instead of attributing the empty box to it.
+      lehrbeginn: { xMm: 0, yMm: 0, widthMm: 96, onlyDefaultGeometry: true },
+    },
+  },
   archetype: "dark",
   pagePaintComposition: "single-asset",
   colors: { ink: "F8FAFC", accent: "E11D8F", paper: "0D0B2B" },
   cover: {
     ...CITRUS.cover,
+    hiddenDecorationIds: ["trenner"],
+    decorationPlacement: "first-header",
     nativePhotoPlaceholder: "editable-initials",
     align: "left",
     photoAlign: "right",

@@ -71,7 +71,7 @@ test("native title-page descriptors and diagnostic capabilities do not imply Wor
       const approve = () => assertAppDocxNextSource(source, part);
       if (
         id === "modern" ||
-        (["brief", "serioes", "human", "freundlich", "forestFlow", "studio3", "colorful", "blockig", "terracotta", "sonne", "studio"].includes(id) &&
+        (["brief", "serioes", "human", "freundlich", "forestFlow", "studio3", "colorful", "blockig", "terracotta", "sonne", "studio", "neon"].includes(id) &&
           part === "cover")
       )
         expect(approve).not.toThrow();
@@ -690,7 +690,8 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           (id === "blockig" && part !== "cv") ||
           (id === "terracotta" && part !== "cv") ||
           (id === "sonne" && part !== "cv") ||
-          (id === "studio" && part !== "cv")
+          (id === "studio" && part !== "cv") ||
+          (id === "neon" && part === "cover")
         )
           expect(solo).not.toThrow();
         else if (
