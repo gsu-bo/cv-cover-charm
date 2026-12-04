@@ -13,6 +13,7 @@ import {
   paintDefaultCompactMasthead,
   paintHorizonCompactMasthead,
   paintPaleCanopyMasthead,
+  paintNeonCompactMasthead,
   type CompactMastheadPolicy,
 } from "./compact-masthead";
 import { applyCvPaintedFooterReserve } from "./cv-painted-footer";
@@ -31,6 +32,7 @@ export type SourceCompactBandPolicy = {
   stationerySeal?: true;
   horizonBand?: true;
   paleCanopy?: true;
+  neonGlowMasthead?: true;
   defaultMasthead?: CompactMastheadPolicy;
   /** A distinct first-page template surface replaces the shared compact head. */
   headerContinuationOnly?: true;
@@ -180,10 +182,21 @@ export function composeSourceCompactBands(
     }
     return;
   }
+  const neonDefaultMasthead = policy.neonGlowMasthead && !options.headerBackgroundColor;
+  if (neonDefaultMasthead && (headerHeight <= 0.35 || border))
+    return incompatible("Das Neon-Band benötigt genügend Höhe und keine zusätzliche Trennlinie.");
   // CSS border-box edges replace the surface in their strip; avoid double alpha.
   if (headerHeight > border && !(policy.paleCanopy && options.headerBackgroundColor)) {
     paint("header", 0, headerHeight - border, color(headerColor, "FFFFFF"), 1);
-    if (policy.paleCanopy && source) {
+    if (neonDefaultMasthead && source) {
+      const shapes = part.headerShapes!;
+      const band = shapes.pop()!;
+      shapes.push(...paintNeonCompactMasthead(band, {
+        primary: source.colors.primary ?? headerColor,
+        secondary: source.colors.secondary ?? footerColor,
+        paper: source.colors.bg ?? "#0d0b2b",
+      }));
+    } else if (policy.paleCanopy && source) {
       const shapes = part.headerShapes!;
       const band = shapes.pop()!;
       const colors = source.colors;

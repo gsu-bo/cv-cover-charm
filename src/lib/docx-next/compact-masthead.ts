@@ -236,3 +236,77 @@ export function paintPaleCanopyMasthead(
     },
   ];
 }
+
+/**
+ * Decorative derivative of the blank Neon header in chrome-template-surfaces.css.
+ * Native paint samples only the decorative CSS layers at submillimetre steps;
+ * no text, borders selected by the author, or neighbouring content is sampled.
+ * Verify against actual browser and BOTH Writer builds before enabling.
+ */
+export function paintNeonCompactMasthead(
+  base: DecorativeShape,
+  palette: { primary: string; secondary: string; paper: string },
+): DecorativeShape[] {
+  const { widthMm: w, heightMm: h } = base;
+  const primary = color(palette.primary, "E11D8F");
+  const secondary = color(palette.secondary, "7C3AED");
+  const paper = color(palette.paper, "0D0B2B");
+  const first = compositeTextColor(primary, paper, 0.16);
+  const mid = compositeTextColor(primary, paper, 0.58);
+  const last = compositeTextColor(secondary, paper, 0.88);
+  const glow = compositeTextColor(secondary, "FFFFFF", 0.72);
+  const spark = compositeTextColor(primary, "FFFFFF", 0.38);
+  const spans = (r: number, target: number) => Math.max(0, Math.min(1, r / target));
+  const angle = (112 * Math.PI) / 180;
+  const dx = Math.sin(angle);
+  const dy = -Math.cos(angle);
+  const r = Math.hypot(w * 0.82, h * 0.82);
+  const corner = Math.hypot(31, 19);
+  const height = h - 0.35;
+  const bands = Math.ceil(height / 0.75);
+  const steps = 30;
+  const sample = (x: number, y: number) => {
+    const t = spans(x * dx + y * dy, w * dx + h * dy);
+    let rgb = t <= 0.42
+      ? compositeTextColor(mid, first, t / 0.42)
+      : compositeTextColor(last, mid, (t - 0.42) / 0.58);
+    const v = Math.hypot(x - 0.82 * w, y - 0.18 * h) / r;
+    if (v < 0.16) {
+      const t = v / 0.16;
+      const a = 1 - 0.46 * t;
+      rgb = compositeTextColor(compositeTextColor(secondary, glow, (0.54 * t) / a), rgb, a);
+    } else if (v < 0.34) {
+      rgb = compositeTextColor(secondary, rgb, 0.54 * (1 - (v - 0.16) / 0.18));
+    }
+    const x2 = x - (w - 19);
+    const y2 = y - 7;
+    if ((x2 / 31) ** 2 + (y2 / 19) ** 2 <= 1) {
+      const v2 = Math.hypot(x2, y2) / corner;
+      if (v2 < 0.38) {
+        const t = v2 / 0.38;
+        const a = 1 - 0.58 * t;
+        rgb = compositeTextColor(compositeTextColor(secondary, spark, (0.42 * t) / a), rgb, a * 0.56);
+      } else if (v2 < 0.72) {
+        rgb = compositeTextColor(secondary, rgb, 0.42 * (1 - (v2 - 0.38) / 0.34) * 0.56);
+      }
+    }
+    if (y >= height) rgb = compositeTextColor("FFFFFF", rgb, 0.22);
+    return rgb;
+  };
+  return Array.from({ length: bands + 1 }, (_, index) => {
+    const edge = index === bands;
+    const row = edge ? height : (index * height) / bands;
+    const thickness = edge ? 0.35 : height / bands;
+    const stops = Array.from({ length: steps + 1 }, (_, stop) => ({
+      offsetPct: (stop * 100) / steps,
+      color: sample((stop * w) / steps, row + thickness / 2),
+    }));
+    return {
+      ...base,
+      id: `${base.id}.wash:neon-${index}`,
+      yMm: base.yMm + row,
+      heightMm: thickness,
+      fill: { color: stops[0].color, angleDeg: 90, stops },
+    };
+  });
+}

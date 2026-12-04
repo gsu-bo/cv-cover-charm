@@ -2346,8 +2346,19 @@ export function buildDossierDocModel(
               theme.paper,
             ),
           };
-    if (profile?.baseMotifs)
-      composePageMotifs(target, profile.baseMotifs, motifColors, theme.accent, 1, true);
+    if (profile?.baseMotifs) {
+      const baseColors = { ...motifColors };
+      // Blending each input colour with the same underlay commutes with
+      // composing the gradient group. Keep the opaque writing card outside it.
+      for (const slot of letterProfile?.motifGroupColorSlots ?? []) {
+        baseColors[slot] = compositeTextColor(
+          color(baseColors[slot], theme.accent),
+          color(letter.design.paperColor, "FFFFFF"),
+          normalizeLetterMotifOpacity(letter.design.bgOpacity),
+        );
+      }
+      composePageMotifs(target, profile.baseMotifs, baseColors, theme.accent, 1, true);
+    }
     if (policies)
       composePageMotifs(
         target,

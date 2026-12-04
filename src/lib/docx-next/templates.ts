@@ -1,4 +1,5 @@
 import { BRIEF_CHROME_COLORS } from "@/lib/dossier-chrome-colors";
+import { NEON_SHEET_FADE, NEON_SHEET_SPOTS } from "@/lib/neon-sheet-background";
 import type { SourceCompactBandPolicy } from "./compact-chrome";
 import type { Alignment, PageMargins } from "./model";
 
@@ -147,6 +148,7 @@ export type TemplateDefinition = {
       useResolvedMotifAccent?: true;
       senderMasthead?: { heightMm: number; widthMm: number };
       motifs: readonly TemplateMotif[];
+      motifGroupColorSlots?: readonly string[];
     };
   };
   chrome: {
@@ -5135,6 +5137,25 @@ const SOFT_CARD: TemplateMotif = {
   cornerRadiiMm: [6, 6, 6, 6],
   paintLayer: 3,
 };
+const NEON_LETTER_SURROUND: readonly TemplateMotif[] = [
+  { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297, fillSlot: "bg", paintLayer: 1 },
+  ...[...NEON_SHEET_SPOTS].reverse().map((spot, index): TemplateMotif => {
+    const x = 210 * spot.x;
+    const y = 297 * spot.y;
+    const radius = Math.hypot(Math.max(x, 210 - x), Math.max(y, 297 - y)) * NEON_SHEET_FADE;
+    return {
+      shape: "circle",
+      xFraction: (x - radius) / 210,
+      widthFraction: (2 * radius) / 210,
+      topMm: y - radius,
+      heightMm: 2 * radius,
+      fillSlot: index === 0 ? "secondary" : "primary",
+      radialFade: { innerPct: 0, outerPct: 100 },
+      paintLayer: index + 2,
+    };
+  }),
+  { ...SOFT_CARD, paintLayer: 4 },
+];
 export const NEON: TemplateDefinition = {
   ...CITRUS,
   id: "neon",
@@ -5193,6 +5214,22 @@ export const NEON: TemplateDefinition = {
       },
     ],
     motifs: [],
+  },
+  letter: {
+    ...CITRUS.letter,
+    appSourceFlow: {
+      owner: "neon",
+      label: "Neon",
+      chrome: {
+        footerOpacity: 1,
+        useResolvedPaletteDefaults: true,
+        motifsBelowBands: true,
+        neonGlowMasthead: true,
+      },
+      baseMotifs: NEON_LETTER_SURROUND,
+      motifGroupColorSlots: ["bg", "primary", "secondary"],
+      motifs: [],
+    },
   },
   cv: { ...CITRUS.cv, headingBadge: undefined },
   pageMotifs: {
