@@ -161,14 +161,21 @@ test("template and explicit CV layout can be changed independently and survive r
   await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
 
-  // A Standard layout with no authored masonry is not the Modern/Masonry profile.
+  // Plain Modern stays exportable without forcing Masonry, just like Sidebar.
   await openPicker(page);
   await option(page, "Standard").click({ timeout: 10000 });
   await shape(page, "modern", "classic");
   await page.getByRole("button", { name: "Download", exact: true }).click({ timeout: 10000 });
-  await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeDisabled();
-  await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeDisabled();
+  await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeEnabled();
+  await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeEnabled();
   await expect(menu.getByRole("menuitem", { name: "PDF", exact: true })).toBeEnabled();
+  await page.keyboard.press("Escape");
+
+  const classic = join(out, "modern-standard.docx");
+  await download(page, "DOCX", classic);
+  const xml = await readDocxDocument(classic);
+  for (const marker of Object.values(markers)) expect(xml).toContain(marker);
+  expect(tags(xml)).toContain("cv.section.schule.heading");
 });
 
 for (const mode of ["left", "right", "masonry"] as const) {
