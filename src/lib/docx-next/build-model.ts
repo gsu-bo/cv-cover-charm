@@ -61,7 +61,7 @@ import { applyCvSidebarTypography } from "./cv-sidebar-typography";
 import { composeTwoPageCvSidebar } from "./cv-sidebar-two-page";
 import { canMeasureCabinSidebar, type CvSidebarTextMetrics } from "./cv-sidebar-text-metrics";
 import { cvSidebarGeometry, cvSidebarPhotoWidthMm } from "@/components/cv/sidebar-geometry";
-import { sidebarPlan } from "@/components/cv/intelligence";
+import { sidebarPlan, smartNameSize } from "@/components/cv/intelligence";
 import { cvContentBox, cvFrameFor, cvSurface } from "@/components/cv/archetype";
 import {
   chromeTextHeight,
@@ -1004,15 +1004,21 @@ export function buildDossierDocModel(
           },
         ),
       );
+    const personName = name(person.vorname, person.nachname);
+    const browserNameSize = appCvProfile?.documentNameScale
+      ? smartNameSize(personName, "classic") * appCvProfile.documentNameScale
+      : undefined;
+    const personNamePt = (browserNameSize ?? template.typography.namePt) * (cd.titleScale ?? 1);
     cvPart.blocks.push(
       compound(
         p(
           "cv.person.name",
-          name(person.vorname, person.nachname),
+          personName,
           {
             ...body,
             bold: true,
-            sizePt: template.typography.namePt * (cd.titleScale ?? 1),
+            sizePt: personNamePt,
+            ...(browserNameSize ? { trackingPt: -0.02 * personNamePt } : {}),
             ...person.nameStyle,
             font: wordFont(person.nameStyle?.font, theme.font),
             ...(person.nameStyle?.fontSizePt !== undefined
@@ -2318,7 +2324,7 @@ export function buildDossierDocModel(
             target.id === "letter" && letterPalette
               ? authoredLetterPaper
               : target.id === "cv" && cvPalette
-                ? cvPalette.paper
+                ? (!cv.design.paperColor && appCvProfile?.surroundingPaper) || cvPalette.paper
                 : input[target.id].design.paperColor,
             theme.paper,
           );

@@ -158,8 +158,10 @@ export type TemplateDefinition = {
       font?: "times";
       chrome?: SourceCompactBandPolicy;
       quietPaperOverlay?: true;
+      surroundingPaper?: string;
       quietRubricRuleOpacity?: number;
       documentEyebrow?: true;
+      documentNameScale?: number;
       motifs: readonly TemplateMotif[];
     };
     sectionSpaceMm: number;
@@ -3039,6 +3041,47 @@ export const EDEL: TemplateDefinition = {
           widthFraction: 162 / 210,
           topMm: 24,
           heightMm: 249,
+          stroke: { slot: "accent", widthMm: 0.265 },
+          opacity: 0.3,
+        },
+      ],
+    },
+  },
+
+  cv: {
+    ...KLASSISCH.cv,
+    appClassicFlow: {
+      owner: "edel",
+      label: "Edel",
+      font: "times",
+      chrome: {
+        footerOpacity: 1,
+        useResolvedPaletteDefaults: true,
+        stationerySeal: true,
+        motifsBelowBands: true,
+      },
+      surroundingPaper: "#fffdfa",
+      quietPaperOverlay: true,
+      quietRubricRuleOpacity: 0.72,
+      documentEyebrow: true,
+      // Use the measured native Times advance for the browser name role.
+      documentNameScale: 1.06,
+      motifs: [
+        {
+          shape: "rect",
+          xFraction: 12 / 210,
+          widthFraction: 186 / 210,
+          topMm: 12,
+          heightMm: 273,
+          stroke: { slot: "accent", widthMm: 0.265 },
+          opacity: 0.5,
+        },
+        {
+          shape: "rect",
+          xFraction: 15 / 210,
+          widthFraction: 180 / 210,
+          topMm: 15,
+          heightMm: 267,
           stroke: { slot: "accent", widthMm: 0.265 },
           opacity: 0.3,
         },

@@ -748,10 +748,17 @@ for (const [template, label] of [
   ["human", "Human"],
   ["klassisch", "Editorial"],
   ["freundlich", "Warm"],
+  ["edel", "Edel"],
 ] as const)
   test(`${label} CV measures its automatic left portrait before composing the contact rail`, () => {
     const { source } = setup();
     source.cv.design.template = template;
+    if (template === "edel") {
+      source.cv.design.font = "times";
+      source.cv.design.colors = { bg: "#fcfbf8", accent: "#8d6b2d", ink: "#181817" };
+      source.cv.design.paperColor = null;
+      source.cv.design.bgOpacity = 1;
+    }
     if (template === "freundlich") {
       source.cv.design.font = "sans";
       source.cv.design.colors = {
@@ -797,6 +804,19 @@ for (const [template, label] of [
     const contact = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.contact");
     expect(contact?.kind).toBe("table");
     expect(contact?.kind === "table" ? contact.indentMm : 0).toBe(37);
+    if (template === "edel") {
+      expect(model.cv.artwork.find((paint) => paint.id === "cv.artwork.paper")?.fill.color).toBe(
+        "FFFDFA",
+      );
+      expect(model.cv.headerShapes?.map((shape) => shape.id)).toContain("cv.compact.footer-seal");
+      const name = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.name");
+      expect(name?.kind === "paragraph" ? name.runs[0]?.style.sizePt : 0).toBeGreaterThan(25);
+      source.cv.design.paperColor = "#fff7ec";
+      const custom = buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv");
+      expect(custom.cv.artwork.find((paint) => paint.id === "cv.artwork.paper")?.fill.color).toBe(
+        "FFF7EC",
+      );
+    }
     if (template === "human") {
       expect(model.cv.artwork.find((paint) => paint.id === "cv.artwork.paper")?.fill.color).toBe(
         "FDF6F0",
