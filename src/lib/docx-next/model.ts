@@ -185,6 +185,8 @@ export type TableBlock = {
   /** Flowing boxes keep width/padding, with no fixed height or text clipping. */
   widthMm?: number;
   indentMm?: number;
+  /** Keep required untagged paragraphs without adding visible CV row spacing. */
+  compactReadingBoundaries?: "one-twip";
   /** Spacing after the existing native table-ending paragraph; no new paragraph. */
   afterMm?: number;
   /** A one-twip untagged paragraph before content in the first cell. */

@@ -9,6 +9,7 @@ import {
   coverTextPresentationForDocx,
 } from "@/components/cover/presentation";
 import { captureCoverTextMetrics } from "@/components/cover/resolve";
+import { cvSectionLayout, cvSectionOrder } from "@/components/cv/types";
 import { FONT_STACKS, lineText } from "@/components/cover/types";
 import { measureLines } from "./text-fit";
 import { downloadBlob, safeFileName } from "./download";
@@ -54,6 +55,13 @@ import type {
   CvPersonalHeaderMetrics,
   InteriorTextMetrics,
 } from "./docx-next/interior-metrics";
+
+/** Standard full-width CV profiles where native row separators were checked. */
+const COMPACT_CV_TABLE_BOUNDARIES = new Set([
+  "aurora", "cove", "diagonal", "edge", "forestFlow", "gallery", "horizon", "ledger",
+  "modern", "monoLuxe", "orbit", "prism", "ribbon", "studio", "sunrise", "verlauf2",
+  "verlauf3", "violetPulse", "warm2", "warm3",
+]);
 
 export function buildAppDocxNextModel(
   source: DossierAppSnapshot,
@@ -129,6 +137,13 @@ export function buildAppDocxNextModel(
     ...(classicCv
       ? {
           cvContentComposition: "reading-rows",
+          ...(COMPACT_CV_TABLE_BOUNDARIES.has(source.cv.design.template) &&
+             cvSectionOrder(source.cv.data).every((key) => {
+               const layout = cvSectionLayout(source.cv.data, key);
+               return layout.width === "full" && layout.positioning === "flow" && layout.packing === "rows";
+             })
+            ? { compactCvReadingBoundaries: true as const }
+            : {}),
           ...(briefCv ? { cvReadingRhythm: "brief-preview" as const } : {}),
           ...(serioesCv || profileCv
             ? {

@@ -118,6 +118,7 @@ export type BuildModelOptions = {
   calibrateCompactLetterBody?: true;
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
+  compactCvReadingBoundaries?: true;
   /** Compact native spacing in explicitly selected QA reading previews only. */
   cvReadingRhythm?:
     | "brief-preview"
@@ -2621,6 +2622,16 @@ export function buildDossierDocModel(
   }
   if (readingRows && capturedInteriorMetrics?.cvFlowScale !== undefined)
     cvPart.blocks = scaleCvReadingFlow(cvPart, capturedInteriorMetrics.cvFlowScale);
+  if (includeCv && readingRows && options.compactCvReadingBoundaries) {
+    for (const block of walkBlocks(cvPart.blocks))
+      if (
+        block.kind === "table" &&
+        block.id.startsWith("cv.entry.") &&
+        /\.(dateRail|languageRow)$/.test(block.id) &&
+        !block.position
+      )
+        block.compactReadingBoundaries = "one-twip";
+  }
   if (includeCv && options.cvSidebarTextMetrics)
     applyCvSidebarTypography(cvPart, input, options.cvSidebarTextMetrics);
   if (options.cvSidebarContinuationEntryId !== undefined)

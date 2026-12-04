@@ -1382,3 +1382,28 @@ test("compact source Letter compensates native baseline and wrapping without cha
   expect(walkBlocks(revised.blocks).find((b) => b.id.startsWith("letter.body.paragraph:")))
     .toMatchObject({ runs: [{ style: { trackingPt: 0.05 } }] });
 });
+
+test("compact Classic row boundaries keep native date and language table fields", () => {
+  const { source, measured } = setup();
+  source.settings.cvLayout = "classic";
+  source.cv.design.useElements = false;
+  source.cv.design.sectionTitlePill = false;
+  source.cv.data.sectionLayouts = {};
+  source.cv.data.person.foto = null;
+  const interior = { ...measured.interior, sourceKey: JSON.stringify(source), cvMasonryColumns: [] };
+  const result = buildAppDocxNextModel(source, { ...measured, interior }, "cv");
+  const tables = walkBlocks(result.cv.blocks).filter((b) => b.kind === "table");
+  const regularRows = tables.filter((b) => /\.(dateRail|languageRow)$/.test(b.id));
+  expect(regularRows.length).toBeGreaterThan(0);
+  expect(regularRows.every((b) => b.compactReadingBoundaries === "one-twip")).toBe(true);
+  expect(tables.find((b) => b.id === "cv.person.contact")?.compactReadingBoundaries).toBeUndefined();
+
+  const half = { width: "half", packing: "masonry", positioning: "flow", page: 1 } as const;
+  source.cv.data.sectionLayouts = { schule: half, erfahrung: half };
+  const columns: [string[], string[]][] = [[["cv.section.schule"], ["cv.section.erfahrung"]]];
+  const masonry = buildAppDocxNextModel(source, {
+    ...measured,
+    interior: { ...interior, sourceKey: JSON.stringify(source), cvMasonryColumns: columns },
+  }, "cv");
+  expect(walkBlocks(masonry.cv.blocks).filter((b) => b.kind === "table").some((b) => b.compactReadingBoundaries)).toBe(false);
+});

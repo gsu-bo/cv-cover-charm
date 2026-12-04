@@ -556,6 +556,16 @@ export function validateDossierDocModel(model: DossierDocModel): void {
         throw new Error(`DOCX Next invalid image geometry ${block.id}`);
       if (
         block.kind === "table" &&
+        block.compactReadingBoundaries !== undefined &&
+        (block.compactReadingBoundaries !== "one-twip" ||
+          part.id !== "cv" ||
+          part.layout.mode !== "classic" ||
+          block.position ||
+          !/^cv\.entry\..+\.(dateRail|languageRow)$/.test(block.id))
+      )
+        throw Error("DOCX Next invalid compact CV table boundaries");
+      if (
+        block.kind === "table" &&
         (!block.widths.length ||
           block.widths.some((width) => !Number.isFinite(width) || width <= 0) ||
           (block.columnWidthsMm &&
