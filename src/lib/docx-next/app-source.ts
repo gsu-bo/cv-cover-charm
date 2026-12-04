@@ -237,7 +237,7 @@ export function assertAppDocxNextSource(
   )
     throw new DocxDownloadError(
       part === "cover"
-        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont» und «Rahmen»."
+        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont», «Rahmen» und «Forest Flow»."
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont» und «Rahmen»."
           : part === "cv"

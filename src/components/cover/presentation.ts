@@ -100,5 +100,20 @@ export function coverTextPresentationForDocx(
     !hasUserStyle(block, "align")
   )
     presentation.style.align = "left";
+  if (template === ("forestFlow" as TemplateId)) {
+    const set = <K extends keyof BlockStyle>(key: K, value: BlockStyle[K]) => {
+      if (!hasUserStyle(block, key)) presentation.style[key] = value;
+    };
+    if (!colors.coverInk && ["eyebrow", "ortDatum", "kontaktTitel", "kontakt"].includes(block.id))
+      set("color", "#f7faf8");
+    if (block.id === "kontakt") {
+      set("size", 8.2);
+      set("lineHeight", 1.42);
+    }
+    if (block.id === "ortDatum") {
+      set("size", 9.2);
+      set("tracking", 0.22);
+    }
+  }
   return presentation;
 }

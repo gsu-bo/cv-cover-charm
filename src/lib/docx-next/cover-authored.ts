@@ -11,7 +11,7 @@ import type { DocBlock, DocumentPart } from "./model";
 import { textElement, shapeElement } from "./elements";
 import { nativeTextHeightMm } from "./layouts";
 import { coverHeaderRails } from "./cover-header-rails";
-import { registeredAppCoverProfile } from "./templates";
+import { nextTemplate, registeredAppCoverProfile } from "./templates";
 import { compositeTextColor } from "./colors";
 import { coverTextMetricsKey, type CoverTextMetrics } from "@/components/cover/text-metrics";
 
@@ -81,6 +81,25 @@ export function composeAuthoredCover(
         `DOCX Next cover font metrics exclude field typography overrides: ${id} (${keys.join(", ")}). Apply the edit to the authored cover block and recapture metrics.`,
       );
   };
+  const backdropIndex = graphicFamilyQa
+    ? undefined
+    : registeredAppCoverProfile(cover.template)?.solidTextBackdropMotif;
+  const solidBackdrop =
+    backdropIndex === undefined ? undefined : nextTemplate(cover.template).cover.motifs?.[backdropIndex];
+  if (
+    backdropIndex !== undefined &&
+    (!solidBackdrop ||
+      solidBackdrop.shape !== "rect" ||
+      !solidBackdrop.heightMm ||
+      !solidBackdrop.fillSlot ||
+      solidBackdrop.stroke ||
+      solidBackdrop.cornerRadiiMm ||
+      solidBackdrop.endSlot ||
+      solidBackdrop.radialFade ||
+      solidBackdrop.gradientStops ||
+      (solidBackdrop.opacity ?? 1) !== 1)
+  )
+    throw Error("DOCX Next translucent text requires an opaque rectangular artwork backdrop");
   const metrics = new Map<string, { size: number; height: number }>();
   for (const b of measuredBlocks) {
     let size =
@@ -376,6 +395,17 @@ export function composeAuthoredCover(
       const height =
         ((measured?.lines ?? 1) * pos.size * visual.style.lineHeight * 25.4) / 72 +
         (s.bg ? s.padY * 2 : 0);
+      if (solidBackdrop) {
+        const x = solidBackdrop.xFraction * page.widthMm;
+        const right = x + solidBackdrop.widthFraction * page.widthMm;
+        const y = solidBackdrop.topMm;
+        const bottom = y + solidBackdrop.heightMm!;
+        if (textRight > x && textLeft < right && pos.y + height > y && pos.y < bottom) {
+          if (textLeft < x || textRight > right || pos.y < y || pos.y + height > bottom)
+            throw Error("DOCX Next translucent text intersects an artwork boundary: " + id);
+          textPaper = context.color(cover.colors[solidBackdrop.fillSlot!], textPaper ?? "FFFFFF");
+        }
+      }
       const overlaps = blocks.filter((other) => {
         if (
           other.kind !== "shape" ||

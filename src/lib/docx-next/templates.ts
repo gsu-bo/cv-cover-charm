@@ -41,6 +41,8 @@ export type TemplateDefinition = {
     inlineTitleMaxLines?: 2;
     stackedBackdrop?: true;
     filledBackdropIds?: readonly string[];
+    /** A declared opaque rectangular cover motif can back wholly contained translucent text. */
+    solidTextBackdropMotif?: number;
     measureCssRoles?: true;
     bodyBadge?: true;
     photoTransform?: { xMm: number; yMm: number; scale: number };
@@ -1805,6 +1807,14 @@ export const SUNRISE: TemplateDefinition = {
 /** Native cover rail columns and quiet paper chrome, configured without sidebar reconstruction. */
 export const FOREST_FLOW: TemplateDefinition = {
   id: "forestFlow",
+  appCoverFont: {
+    owner: "forestFlow",
+    font: "sans",
+    measureCssRoles: true,
+    solidTextBackdropMotif: 0,
+    inlineTitle: true,
+    inlineTitleMaxLines: 2,
+  },
   archetype: "organic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "1D2B27", accent: "9ABF9C", paper: "F5F8F4" },

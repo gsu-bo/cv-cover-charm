@@ -13,6 +13,7 @@ import { validateDossierDocModel } from "../../src/lib/docx-next/validation";
 import { coverHeaderRails } from "../../src/lib/docx-next/cover-header-rails";
 import { coverTextMetricsKey } from "../../src/components/cover/text-metrics";
 import { normalizedCoverLabels } from "../../src/components/cover/presentation";
+import { authoredCoverMeasurementBlocks } from "../../src/lib/docx-next/cover-authored";
 import { paragraph } from "../../src/lib/docx-next/native-text";
 const option = { coverComposition: "authored-frames" as const };
 const find = (m: ReturnType<typeof buildDossierDocModel>, id: string) =>
@@ -440,4 +441,33 @@ test("Warm keeps editable pale text over two proven uniform paint layers, never 
   Object.assign(circle.style, { x: 165, w: 40, y: 10 });
   metrics.sourceKey = coverTextMetricsKey(input.cover.blocks, input.cover.fontScale);
   expect(() => build()).toThrow(/translucent cover text over artwork/);
+});
+
+
+test("a solid authored side rail never composites text straddling its edge", () => {
+  const input = graphicCandidateFixture("forestFlow", "normal");
+  const contact = input.cover.blocks.find((block) => block.id === "kontakt")!;
+  contact.lines = ["Beispiel"];
+  Object.assign(contact.style, {
+    font: "sans",
+    x: 7,
+    y: 203,
+    w: 38,
+    align: "center",
+    anchorBottom: false,
+  });
+  input.cover.blocks = [contact];
+  const build = () => {
+    const measured = authoredCoverMeasurementBlocks(input.cover.blocks, input.cover);
+    const coverTextMetrics: CoverTextMetrics = {
+      version: 1,
+      profile: "unit-sans",
+      sourceKey: coverTextMetricsKey(measured, input.cover.fontScale),
+      blocks: { kontakt: { sizePt: measured[0].style.size * input.cover.fontScale, lines: 1 } },
+    };
+    return buildDossierDocModel(input, { ...option, exportPart: "cover", coverTextMetrics });
+  };
+  expect(find(build(), "cover.kontakt").runs[0].style.color).toBe("D7E0DD");
+  contact.style.x = 31;
+  expect(build).toThrow(/translucent text intersects an artwork boundary: cover.kontakt/);
 });
