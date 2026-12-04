@@ -55,7 +55,9 @@ export function paragraph(
   }
   if (value.list && !numberingId) throw new Error(`DOCX Next unplanned list ${value.id}`);
   const style = value.role === "heading" ? "Heading1" : value.role === "title" ? "Title" : "Normal";
-  const rule = value.bottomRule
+  const rule = value.leadingRule
+    ? `<w:pBdr><w:left w:val="single" w:sz="${Math.round((value.leadingRule.widthMm * 72 * 8) / 25.4)}" w:space="${Math.round((value.leadingRule.gapMm * 72) / 25.4)}" w:color="${xml(value.leadingRule.color)}"/></w:pBdr>`
+    : value.bottomRule
     ? `<w:pBdr><w:bottom w:val="single" w:sz="${Math.max(2, Math.round((value.bottomRule.heightMm * 72 * 8) / 25.4))}" w:space="${Math.round((value.bottomRule.gapMm * 72) / 25.4)}" w:color="${xml(value.bottomRule.color)}"/></w:pBdr>`
     : value.ruleColor
       ? `<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="2" w:color="${xml(value.ruleColor)}"/></w:pBdr>`

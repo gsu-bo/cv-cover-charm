@@ -215,6 +215,26 @@ export function validateDossierDocModel(model: DossierDocModel): void {
         )
           throw Error("DOCX Next invalid wrapped Sidebar heading rule");
       }
+      if (block.kind === "paragraph" && block.leadingRule) {
+        const side = block.leadingRule;
+        if (
+          part.id !== "cv" ||
+          part.layout.mode !== "classic" ||
+          block.role !== "heading" ||
+          block.flowSurface ||
+          block.bottomRule ||
+          block.ruleColor ||
+          block.list ||
+          !/^[0-9A-F]{6}$/.test(side.color) ||
+          ![side.widthMm, side.gapMm].every(Number.isFinite) ||
+          side.widthMm < 0.1 ||
+          side.widthMm > 4 ||
+          side.gapMm < 0 ||
+          side.gapMm > 10 ||
+          (block.indentMm ?? 0) < side.widthMm + side.gapMm
+        )
+          throw Error("DOCX Next invalid native heading side rule");
+      }
       if (block.kind === "paragraph" && block.flowSurface) {
         const s = block.flowSurface;
         if (

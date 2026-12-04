@@ -2910,6 +2910,65 @@ async function readRahmenCvPaint(
   return rows;
 }
 
+function forestCvDesign(custom: boolean) {
+  return {
+    font: "sans" as const,
+    colors: {
+      bg: "#f5f8f4",
+      primary: "#1f4d43",
+      secondary: "#2e8b7f",
+      accent: "#9abf9c",
+      ink: "#1d2b27",
+    },
+    bgOpacity: custom ? 0.75 : 1,
+    paperColor: custom ? "#fff7ec" : null,
+  };
+}
+
+async function expectForestCvPaint(
+  path: string,
+  long: boolean,
+  native = false,
+  range?: { first: number; total: number },
+) {
+  const points = [
+    [4, 150],
+    [4, 294],
+    [15, 23],
+    [120, 170],
+    [50, 1.6],
+    [120, 294],
+    [45, 9],
+    ...[-0.5, -0.25, 0, 0.25, 0.5].map((d) => [200 + d, 150]),
+  ];
+  const rows = await sampleHumanInteriorPaint(path, long ? 2 : 1, points, range);
+  for (const paint of rows) {
+    expect(paint[0][1]).toBeLessThan(150);
+    expect(paint[1][1]).toBeLessThan(150);
+    expect(paint[2][1]).toBeLessThan(paint[3][1] - 5);
+    expect(paint[3][1]).toBeGreaterThan(231);
+    expect(paint[5][1]).toBeGreaterThan(231);
+    if (!long) expect(paint[4][1]).toBeLessThan(paint[6][1] - 7);
+    else expect(Math.abs(paint[4][1] - paint[6][1])).toBeLessThanOrEqual(5);
+    expect(Math.min(...paint.slice(7).map((sample) => sample[1]))).toBeLessThan(paint[3][1] - 3);
+  }
+  if (native && !range) {
+    const [first] = await readTextPages(path);
+    const heading = first.find((item) => item.str.toLowerCase().trim() === "familie");
+    expect(heading, `Forest Flow's first editable CV rubric in ${path}`).toBeDefined();
+    const x = (heading!.transform[4] * 25.4) / 72;
+    const y = 297 - (heading!.transform[5] * 25.4) / 72;
+    const stripe = [-4.4, -4, -3.6, -3.2, -2.8].flatMap((dx) =>
+      [-1.5, -0.8, -0.1].map((dy) => [x + dx, y + dy]),
+    );
+    const [line] = await sampleHumanInteriorPaint(path, 1, stripe, { first: 1, total: rows.length });
+    expect(
+      line.some(([r, g, b]) => Math.abs(r - 46) <= 8 && Math.abs(g - 139) <= 8 && Math.abs(b - 127) <= 8),
+      `Forest Flow's native vertical rubric rule in ${path}`,
+    ).toBe(true);
+  }
+}
+
 for (const template of [
   "brief",
   "serioes",
@@ -2920,6 +2979,7 @@ for (const template of [
   "edel",
   "welle",
   "pastell",
+  "forestFlow",
 ] as const) {
   const label =
     template === "serioes"
@@ -2938,7 +2998,9 @@ for (const template of [
                   ? "Horizont"
                   : template === "pastell"
                     ? "Rahmen"
-                    : "Brief";
+                    : template === "forestFlow"
+                      ? "Forest Flow"
+                      : "Brief";
   for (const variant of [
     "short",
     "long",
@@ -3023,6 +3085,10 @@ for (const template of [
             headerBackgroundColor: long ? "#31596b" : null,
             footerBackgroundColor: long ? "#764338" : null,
           });
+        }
+        if (template === "forestFlow") {
+          Object.assign(project.cv.design, forestCvDesign(long));
+          Object.assign(project.chrome.cv, rahmenCvChrome(long));
         }
         if (template === "pastell") Object.assign(project.cv.design, rahmenCvDesign(long));
         if (template === "pastell") Object.assign(project.chrome.cv, rahmenCvChrome(long));
@@ -3145,7 +3211,8 @@ for (const template of [
         template === "monoLuxe" ||
         template === "edel" ||
         template === "welle" ||
-        template === "pastell"
+        template === "pastell" ||
+        template === "forestFlow"
       ) {
         await page.getByRole("button", { name: "Download", exact: true }).click();
         const requestedPdf = page.waitForEvent("download");
@@ -3161,6 +3228,7 @@ for (const template of [
         if (template === "edel") await expectEdelCvPaint(web, long);
         if (template === "welle") await expectHorizontCvPaint(web, long);
         if (template === "pastell") rahmenPalette = await readRahmenCvPaint(web, long);
+        if (template === "forestFlow") await expectForestCvPaint(web, long);
         if (template === "human") {
           humanPalette = await sampleHumanInteriorPaint(web, webPages, HUMAN_CV_PAINT_PROBES);
           for (const samples of humanPalette) {
@@ -3209,6 +3277,10 @@ for (const template of [
         template === "pastell"
       )
         expect(xml).toContain('w:ascii="Times New Roman"');
+      if (template === "forestFlow") {
+        expect(xml).toContain('w:ascii="Arial"');
+        expect(xml).toMatch(/<w:left w:val="single" w:sz="18" w:space="7" w:color="2E8B7F"/);
+      }
       for (const marker of markers) expect(xml).toContain(marker);
       expect(tags.every((tag) => tag.startsWith("cv."))).toBe(true);
       if (hasPhoto) expect(xml).toContain('name="cv.person.photo"');
@@ -3227,6 +3299,7 @@ for (const template of [
         if (template === "edel") await expectEdelCvPaint(first, long);
         if (template === "welle") await expectHorizontCvPaint(first, long);
         if (rahmenPalette) await expectHumanInteriorPaint(first, rahmenPalette, RAHMEN_CV_PROBES);
+        if (template === "forestFlow") await expectForestCvPaint(first, long, true);
         if (humanPalette)
           await expectHumanInteriorPaint(first, humanPalette, HUMAN_CV_PAINT_PROBES);
         const originalCrop = hasPhoto ? await expectBriefVisibleCrop(first, cropMode) : undefined;
@@ -3250,14 +3323,16 @@ for (const template of [
             webPdf,
             cropMode,
             1,
-            template === "klassisch" ||
-              template === "freundlich" ||
-              template === "monoLuxe" ||
-              template === "edel" ||
-              template === "welle" ||
-              template === "pastell"
-              ? 14
-              : 8,
+            template === "forestFlow"
+              ? 15
+              : template === "klassisch" ||
+                  template === "freundlich" ||
+                  template === "monoLuxe" ||
+                  template === "edel" ||
+                  template === "welle" ||
+                  template === "pastell"
+                ? 14
+                : 8,
           );
           if (!webCrop) throw Error("Missing browser PDF portrait bounds");
           originalCrop.forEach((value, index) =>
@@ -3284,6 +3359,7 @@ for (const template of [
           if (template === "edel") await expectEdelCvPaint(pdf, long);
           if (template === "welle") await expectHorizontCvPaint(pdf, long);
           if (rahmenPalette) await expectHumanInteriorPaint(pdf, rahmenPalette, RAHMEN_CV_PROBES);
+          if (template === "forestFlow") await expectForestCvPaint(pdf, long, true);
           if (humanPalette)
             await expectHumanInteriorPaint(pdf, humanPalette, HUMAN_CV_PAINT_PROBES);
           if (cropMode === "left" && webPhoto) await expectLeftPortraitContact(pdf, webPhoto);
@@ -3312,6 +3388,7 @@ for (const template of [
   "edel",
   "welle",
   "pastell",
+  "forestFlow",
 ] as const) {
   const label =
     template === "serioes"
@@ -3330,7 +3407,9 @@ for (const template of [
                   ? "Horizont"
                   : template === "pastell"
                     ? "Rahmen"
-                    : "Brief";
+                    : template === "forestFlow"
+                      ? "Forest Flow"
+                      : "Brief";
   test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {
@@ -3362,6 +3441,10 @@ for (const template of [
           headerBackgroundColor: null,
           footerBackgroundColor: null,
         });
+      }
+      if (template === "forestFlow") {
+        Object.assign(project.cv.design, forestCvDesign(false));
+        Object.assign(project.chrome.cv, rahmenCvChrome(false));
       }
       if (template === "pastell") {
         Object.assign(project.cv.design, rahmenCvDesign(false));
@@ -3444,6 +3527,7 @@ for (const template of [
     if (template === "edel") await expectEdelCvPaint(pdf, false);
     if (template === "welle") await expectHorizontCvPaint(pdf, false);
     if (template === "pastell") await readRahmenCvPaint(pdf, false);
+    if (template === "forestFlow") await expectForestCvPaint(pdf, false);
     const readRegularDocx = async () => {
       const pending = page.waitForEvent("download", { timeout: 20_000 });
       await item("DOCX").click();
@@ -3457,7 +3541,8 @@ for (const template of [
       template === "monoLuxe" ||
       template === "edel" ||
       template === "welle" ||
-      template === "pastell"
+      template === "pastell" ||
+      template === "forestFlow"
     ) {
       await open();
       original = await readRegularDocx();

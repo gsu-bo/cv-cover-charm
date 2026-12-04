@@ -43,6 +43,8 @@ export type Paragraph = {
   ruleColor?: string;
   /** Full-width native paragraph border following a wrapped Sidebar heading. */
   bottomRule?: { color: string; heightMm: number; gapMm: number };
+  /** Native side accent of a flowing heading. */
+  leadingRule?: { color: string; widthMm: number; gapMm: number };
   indentMm?: number;
   rightIndentMm?: number;
   /** QA-only native placement: row identity, or independent fields in a header row. */

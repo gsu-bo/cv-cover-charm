@@ -1454,7 +1454,21 @@ export function buildDossierDocModel(
       sectionHeading.indentMm =
         cvFlow.indentMm +
         (layout.width === "half" ? Math.max(0, rubric.horizontalMm) : rubric.horizontalMm);
-      if (rubric.pill && capturedInteriorMetrics?.rubrics) {
+      const sideRule = appCvProfile?.leadingRubricRule;
+      if (sideRule) {
+        sectionHeading.indentMm += sideRule.widthMm + sideRule.gapMm;
+        sectionHeading.leadingRule = {
+          color: color(cd.colors[sideRule.fillSlot], cvAccent),
+          widthMm: sideRule.widthMm,
+          gapMm: sideRule.gapMm,
+        };
+        for (const run of sectionHeading.runs) {
+          run.style.color = color(cd.colors[sideRule.inkSlot], cvAccent);
+          run.style.bold = true;
+          run.style.trackingPt = run.style.sizePt * sideRule.trackingEm;
+          run.style.allCaps = false;
+        }
+      } else if (rubric.pill && capturedInteriorMetrics?.rubrics) {
         const measured = capturedInteriorMetrics.rubrics[sectionHeading.id];
         // The generic native CV retains its contact metadata label. The Web
         // personal header is not one of the user's rubric capsules.
@@ -1506,7 +1520,7 @@ export function buildDossierDocModel(
             .toUpperCase();
         }
       }
-      if (cd.headingRule === "short" && !sectionHeading.flowSurface) {
+      if (cd.headingRule === "short" && !sectionHeading.flowSurface && !sideRule) {
         const afterMm = sectionHeading.afterMm;
         sectionHeading.afterMm = 0;
         delete sectionHeading.ruleColor;

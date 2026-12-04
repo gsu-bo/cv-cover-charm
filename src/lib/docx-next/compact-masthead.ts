@@ -173,3 +173,66 @@ export function paintHorizonCompactMasthead(
     ]),
   ];
 }
+
+/** Pale slate-to-paper field with a clipped canopy and a short native rule. */
+export function paintPaleCanopyMasthead(
+  base: DecorativeShape,
+  source: { secondary: string; paper: string; accent: string },
+): DecorativeShape[] {
+  if (!base.fill || base.widthMm < 52 || base.heightMm < 3.2)
+    throw Error("DOCX Next pale compact canopy does not fit the masthead.");
+  const primary = base.fill.color;
+  const secondary = color(source.secondary, primary);
+  const paper = color(source.paper, "FFFFFF");
+  const accent = color(source.accent, secondary);
+  const path = washContour({
+    rightMm: base.widthMm - 35,
+    topMm: -9,
+    widthMm: 42,
+    heightMm: 32,
+    radii: [50, 50, 50, 50],
+    angleDeg: 0,
+    slot: "secondary",
+    opacity: 0.24,
+  }, base.widthMm, base.heightMm);
+  const start = compositeTextColor(primary, paper, 0.11);
+  const mid = compositeTextColor(secondary, paper, 0.07);
+  return [
+    {
+      ...base,
+      fill: { color: start, angleDeg: 90, stops: [
+        { color: start, offsetPct: 0 },
+        { color: mid, offsetPct: 34 },
+        { color: paper, offsetPct: 72 },
+        { color: paper, offsetPct: 100 },
+      ] },
+    },
+    ...(path ? [{
+      ...base,
+      id: base.id + ".canopy",
+      shape: "path" as const,
+      path,
+      fill: { color: secondary },
+      opacity: 0.24,
+    }] : []),
+    {
+      ...base,
+      id: base.id + ".line",
+      xMm: 18,
+      yMm: base.heightMm - 3.2,
+      widthMm: 34,
+      heightMm: 1.2,
+      cornerRadiiMm: [0, 0.6, 0.6, 0],
+      fill: { color: accent },
+      opacity: 0.9,
+    },
+    {
+      ...base,
+      id: base.id + ".edge",
+      yMm: base.heightMm - 0.35,
+      heightMm: 0.35,
+      fill: { color: accent },
+      opacity: 0.6,
+    },
+  ];
+}

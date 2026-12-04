@@ -166,6 +166,13 @@ export type TemplateDefinition = {
       quietPaperOverlay?: true;
       surroundingPaper?: string;
       quietRubricRuleOpacity?: number;
+      leadingRubricRule?: {
+        widthMm: number;
+        gapMm: number;
+        fillSlot: string;
+        inkSlot: string;
+        trackingEm: number;
+      };
       documentEyebrow?: true;
       documentNameScale?: number;
       motifs: readonly TemplateMotif[];
@@ -1968,7 +1975,67 @@ export const FOREST_FLOW: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: false, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6,
+    headingRule: false,
+    sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "forestFlow",
+      label: "Forest Flow",
+      chrome: {
+        footerOpacity: 0,
+        useResolvedPaletteDefaults: true,
+        paleCanopy: true,
+        motifsBelowBands: true,
+      },
+      documentEyebrow: true,
+      documentNameScale: 1.06,
+      leadingRubricRule: {
+        widthMm: 0.8,
+        gapMm: 2.5,
+        fillSlot: "secondary",
+        inkSlot: "primary",
+        trackingEm: 0.025,
+      },
+      motifs: [
+        {
+          shape: "rect",
+          xFraction: 0,
+          widthFraction: 10 / 210,
+          topMm: 0,
+          heightMm: 297,
+          fillSlot: "primary",
+        },
+        {
+          shape: "circle",
+          xFraction: 5 / 210,
+          widthFraction: 24 / 210,
+          topMm: 14,
+          heightMm: 24,
+          fillSlot: "secondary",
+          opacity: 0.2,
+        },
+        {
+          shape: "rect",
+          xFraction: 22 / 210,
+          widthFraction: 25 / 210,
+          topMm: 32,
+          heightMm: 1.2,
+          fillSlot: "accent",
+          cornerRadiiMm: [0, 0.6, 0.6, 0],
+        },
+        {
+          shape: "rect",
+          xFraction: 10 / 210,
+          widthFraction: 190 / 210,
+          topMm: 10,
+          heightMm: 277,
+          opacity: 0.46,
+          stroke: { slot: "accent", widthMm: 0.265 },
+        },
+      ],
+    },
+  },
   pageMotifs: {
     letter: [
       {

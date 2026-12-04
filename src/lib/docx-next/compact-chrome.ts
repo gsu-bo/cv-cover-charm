@@ -12,6 +12,7 @@ import { color } from "./colors";
 import {
   paintDefaultCompactMasthead,
   paintHorizonCompactMasthead,
+  paintPaleCanopyMasthead,
   type CompactMastheadPolicy,
 } from "./compact-masthead";
 import { applyCvPaintedFooterReserve } from "./cv-painted-footer";
@@ -27,6 +28,7 @@ export type SourceCompactBandPolicy = {
   /** Warm-white stationery with a fine accent edge and an outlined central seal. */
   stationerySeal?: true;
   horizonBand?: true;
+  paleCanopy?: true;
   defaultMasthead?: CompactMastheadPolicy;
   /** A distinct first-page template surface replaces the shared compact head. */
   headerContinuationOnly?: true;
@@ -171,9 +173,18 @@ export function composeSourceCompactBands(
     return;
   }
   // CSS border-box edges replace the surface in their strip; avoid double alpha.
-  if (headerHeight > border) {
+  if (headerHeight > border && !(policy.paleCanopy && options.headerBackgroundColor)) {
     paint("header", 0, headerHeight - border, color(headerColor, "FFFFFF"), 1);
-    if (!options.headerBackgroundColor && policy.horizonBand && source) {
+    if (policy.paleCanopy && source) {
+      const shapes = part.headerShapes!;
+      const band = shapes.pop()!;
+      const colors = source.colors;
+      shapes.push(...paintPaleCanopyMasthead(band, {
+        secondary: colors.secondary ?? cvPalette(colors).accent,
+        paper: cvPalette(colors).paper,
+        accent: colors.accent ?? cvPalette(colors).accent,
+      }));
+    } else if (!options.headerBackgroundColor && policy.horizonBand && source) {
       const shapes = part.headerShapes!;
       const band = shapes.pop()!;
       const colors = source.colors;
