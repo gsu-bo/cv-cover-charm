@@ -1814,6 +1814,7 @@ export const SUNRISE: TemplateDefinition = {
 /** Native cover rail columns and quiet paper chrome, configured without sidebar reconstruction. */
 export const FOREST_FLOW: TemplateDefinition = {
   id: "forestFlow",
+  regularSameTemplateDossier: { owner: "forestFlow" },
   appCoverFont: {
     owner: "forestFlow",
     font: "sans",

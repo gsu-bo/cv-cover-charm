@@ -1183,7 +1183,7 @@ for (const withPhoto of [true, false]) {
   });
 }
 
-async function expectForestCoverPaint(path: string, photo: boolean, total = 1) {
+async function expectForestCoverPaint(path: string, photo: boolean, total = 1, distinctPhoto = false) {
   const checks: [number, number, number[]][] = [
     [7, 45, [31, 77, 67]],
     [45, 155, [31, 77, 67]],
@@ -1193,7 +1193,7 @@ async function expectForestCoverPaint(path: string, photo: boolean, total = 1) {
     [90, 155, [245, 248, 244]],
     ...(photo
       ? ([
-          [158, 46, [201, 72, 56]],
+          [distinctPhoto ? 152 : 158, 46, [201, 72, 56]],
           [180, 46, [36, 107, 175]],
           [175, 80, [229, 197, 81]],
         ] as [number, number, number[]][])
@@ -3590,6 +3590,8 @@ for (const [template, long] of [
   ["welle", true],
   ["pastell", false],
   ["pastell", true],
+  ["forestFlow", false],
+  ["forestFlow", true],
 ] as const) {
   const serioes = template === "serioes";
   const human = template === "human";
@@ -3599,7 +3601,9 @@ for (const [template, long] of [
   const edel = template === "edel";
   const welle = template === "welle";
   const rahmen = template === "pastell";
-  const measuredLeftPhoto = serioes || human || editorial || warm || mono || edel || welle || rahmen;
+  const forest = template === "forestFlow";
+  const measuredLeftPhoto =
+    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest;
   const label = serioes
     ? "Seriös"
     : human
@@ -3616,10 +3620,13 @@ for (const [template, long] of [
                 ? "Horizont"
                 : rahmen
                   ? "Rahmen"
-                  : "Brief";
+                  : forest
+                    ? "Forest Flow"
+                    : "Brief";
   test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
+    if (forest && long) test.setTimeout(150_000);
     const makePhoto = (different: boolean) =>
       page.evaluate((mark) => {
         const canvas = document.createElement("canvas");
@@ -3851,6 +3858,30 @@ for (const [template, long] of [
             footerBackgroundColor: "#574a73",
           });
       }
+      if (forest) {
+        Object.assign(project.cover, { layout: {} });
+        Object.assign(project.cover.data, {
+          ort: long ? "Biel" : "",
+          datum: long ? "04.12.2026" : "",
+          showBetriebOnCover: false,
+        });
+        Object.assign(project.cv.design, forestCvDesign(long), {
+          useElements: false,
+          paperColor: long ? "#eef7f4" : null,
+        });
+        Object.assign(project.letter.design, {
+          colors: forestCvDesign(long).colors,
+          bgOpacity: long ? 0.75 : 1,
+          paperColor: long ? "#fff7ec" : null,
+        });
+        Object.assign(project.chrome.letter, rahmenCvChrome(long));
+        Object.assign(project.chrome.cv, rahmenCvChrome(false));
+        if (long)
+          Object.assign(project.chrome.cv, {
+            headerBackgroundColor: "#396051",
+            footerBackgroundColor: "#574a73",
+          });
+      }
       const font = editorial || mono || edel || welle || rahmen ? "times" : "sans";
       project.cover.font = project.cv.design.font = project.letter.design.font = font;
       project.letter.design.fontOverride = font;
@@ -3957,6 +3988,10 @@ for (const [template, long] of [
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     if (editorial || mono || edel || welle || rahmen) expect(xml).toContain('w:ascii="Times New Roman"');
+    if (forest) {
+      expect(xml).toContain('w:ascii="Arial"');
+      expect(xml).toMatch(/<w:left w:val="single" w:sz="18" w:space="7" w:color="2E8B7F"/);
+    }
     if (measuredLeftPhoto && long) expect(tags).toContain("cover.ortDatum");
     if (measuredLeftPhoto && !long) expect(tags).not.toContain("cover.ortDatum");
     expect(xml.match(/<w:sectPr(?:\s|>)/g) ?? []).toHaveLength(3);
@@ -3986,11 +4021,15 @@ for (const [template, long] of [
       expect(pages[1]).toContain(input.letter.data.betreff);
       if (measuredLeftPhoto && long) {
         const placeAndDate =
-          warm || mono || edel || welle || rahmen
+          warm || mono || edel || welle || rahmen || forest
             ? pages[0].replace(/\s+/g, "").toUpperCase()
             : pages[0].replace(/\s+/g, " ");
         expect(placeAndDate).toContain(
-          warm || mono || edel || welle || rahmen ? "SOLOTHURN,04.12.2026" : "Solothurn",
+          forest
+            ? "BIEL,04.12.2026"
+            : warm || mono || edel || welle || rahmen
+              ? "SOLOTHURN,04.12.2026"
+              : "Solothurn",
         );
         expect(placeAndDate).toContain("04.12.2026");
       }
@@ -4124,7 +4163,23 @@ for (const [template, long] of [
       const rahmenCvPaint = rahmen
         ? await readRahmenCvPaint(browserPdf, long, cvRange)
         : undefined;
+      const forestLetterProbes = [
+        [4, 2], [11.5, 8], [20, 23], [31, 32.5], [110, 2], [120, 295], [4, 295], [110, 273],
+      ];
+      const forestLetterPaint = forest
+        ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, forestLetterProbes, letterRange)
+        : undefined;
+      if (forest) {
+        await expectForestCoverPaint(browserPdf, true, pages.length, true);
+        await expectForestCvPaint(browserPdf, long, false, cvRange);
+      }
       const checkPaint = async (pdf: string) => {
+        if (forestLetterPaint) {
+          await expectForestCoverPaint(pdf, true, pages.length, true);
+          await expectHumanInteriorPaint(pdf, forestLetterPaint, forestLetterProbes, letterRange);
+          await expectForestCvPaint(pdf, long, true, cvRange);
+          return;
+        }
         if (rahmenLetterPaint && rahmenCvPaint) {
           await expectRahmenCoverPaint(pdf, true, pages.length);
           await expectHumanInteriorPaint(pdf, rahmenLetterPaint, rahmenLetterProbes, letterRange);
@@ -4200,7 +4255,7 @@ for (const [template, long] of [
           browserPdf,
           cvMode,
           cvPage,
-          edel || welle || rahmen ? 14 : editorial || warm || mono ? 13 : 8,
+          forest ? 15 : edel || welle || rahmen ? 14 : editorial || warm || mono ? 13 : 8,
         );
         if (!browserCrop) throw Error("Missing browser portrait");
         crop.forEach((v, i) =>
@@ -4262,7 +4317,8 @@ for (const [template, long] of [
         template,
       ]);
       expect(data.cover.data.foto).toBe(coverPhoto);
-      expect(data.cover.data.ort).toBe("Solothurn");
+      expect(data.cover.data.ort).toBe(input.cover.data.ort);
+      expect(data.cover.data.datum).toBe(input.cover.data.datum);
       expect(data.cv.data.person.foto).toBe(cvPhoto);
       expect(data.letter.data.bodyMode).toBe("unified-v1");
       page.once("dialog", (event) => void event.accept());
