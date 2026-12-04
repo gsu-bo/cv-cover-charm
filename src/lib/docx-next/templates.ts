@@ -1739,7 +1739,7 @@ export const LEDGER: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "ledger" },
   appCoverFont: {
     owner: "ledger", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: -57, yMm: -31, scale: 0.78 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -3509,7 +3509,7 @@ export const VERLAUF_2: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "verlauf2" },
   appCoverFont: {
     owner: "verlauf2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 49, yMm: -22, scale: 0.8 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -3679,7 +3679,7 @@ export const VERLAUF_3: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "verlauf3" },
   appCoverFont: {
     owner: "verlauf3", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 47, yMm: -20, scale: 0.81 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -4623,7 +4623,7 @@ export const WELLE: TemplateDefinition = {
     owner: "welle",
     font: "times",
     stackedBackdrop: true,
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     filledBackdropIds: ["decor-bottom-field"],
   },
   archetype: "graphic",
@@ -4999,7 +4999,7 @@ export const SONNE: TemplateDefinition = {
   appCoverFont: {
     owner: "sonne",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     stackedBackdrop: true,
     filledBackdropIds: ["decor-top-field"],
     authoredVisibleDecorationIds: ["decor-photo-circle"],
@@ -5422,7 +5422,7 @@ export const EDGE: TemplateDefinition = {
     font: "sans",
     inlineTitle: true,
     inlineTitleMaxLines: 2,
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     solidTextBackdropMotif: 0,
     containedText: {
@@ -5732,7 +5732,7 @@ export const KOLUMNE: TemplateDefinition = {
   appCoverFont: {
     owner: "terracotta",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     stackedBackdrop: true,
     filledBackdropIds: ["decor-side-column"],
   },
@@ -5922,7 +5922,7 @@ export const CITRUS: TemplateDefinition = {
   appCoverFont: {
     owner: "citrus",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     gradientTextBackdrop: { decorationIds: [], paperCardMotif: 1 },
     containedText: {
@@ -6227,7 +6227,7 @@ export const NEON: TemplateDefinition = {
   appCoverFont: {
     owner: "neon",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 77, onlyDefaultGeometry: true },
@@ -6405,7 +6405,7 @@ export const VERLAUF: TemplateDefinition = {
   appCoverFont: {
     owner: "verlauf",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     authoredVisibleDecorationIds: ["decor-soft-circle-left", "decor-soft-circle-right"],
     gradientTextBackdrop: { decorationIds: ["decor-soft-circle-left", "decor-soft-circle-right"] },
@@ -6516,7 +6516,7 @@ const AURORA: TemplateDefinition = {
   appCoverFont: {
     owner: "aurora",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     authoredVisibleDecorationIds: ["decor-accent-line"],
     structuralMotifs: [{
