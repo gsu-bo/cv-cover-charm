@@ -1166,6 +1166,7 @@ export const COVE: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "cove", label: "Cove",
+      reviewedRubricLeadMm: { first: -2.4, following: 0.64, portraitGapCap: 2, defaultPaletteOnly: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, coveCompactChrome: "cv" },
       measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true, motifs: [],
@@ -5536,6 +5537,7 @@ export const EDGE: TemplateDefinition = {
     appClassicFlow: {
       owner: "edge",
       label: "Edge",
+      reviewedRubricLeadMm: { first: -2.8, following: 0.4, portraitGapCap: 2, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true,
         motifsBelowBands: true, edgeCvRail: true, emptyNativeFooterAtPageEdge: true,
