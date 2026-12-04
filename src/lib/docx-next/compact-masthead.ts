@@ -35,6 +35,37 @@ export function paintRuledCompactHeader(
   ];
 }
 
+/** The authored compact Prism surface clips two gradients to the band. */
+export function paintPrismCompactMasthead(
+  base: DecorativeShape,
+  palette: { primary?: string; secondary?: string; accent?: string },
+): DecorativeShape[] {
+  const navy = color(palette.primary, base.fill?.color ?? "172554");
+  const blue = color(palette.secondary, "2F66E6");
+  const accent = color(palette.accent, blue);
+  const gradient = (angleDeg: number, stops: NonNullable<NonNullable<DecorativeShape["fill"]>["stops"]>) =>
+    ({ color: stops[0].color, angleDeg, stops });
+  return [
+    { ...base, fill: gradient(104, [
+      { offsetPct: 0, color: compositeTextColor("09132F", navy, 0.06) },
+      { offsetPct: 57, color: navy },
+      { offsetPct: 100, color: compositeTextColor(blue, navy, 0.82) },
+    ]) },
+    { ...base, id: `${base.id}.wash:navy`, shape: "path", path: "M 0 0 L 100 0 L 78 100 L 0 72 L 0 0",
+      xMm: -1, widthMm: base.widthMm * 0.68, clipToPage: true,
+      fill: gradient(108, [
+        { offsetPct: 0, color: compositeTextColor("09132F", navy, 0.1) },
+        { offsetPct: 100, color: navy },
+      ]) },
+    { ...base, id: `${base.id}.wash:blue`, shape: "path", path: "M 28 0 L 100 0 L 100 100 L 0 78 L 28 0",
+      xMm: base.widthMm * 0.61 + 1, widthMm: base.widthMm * 0.39, clipToPage: true,
+      fill: gradient(132, [
+        { offsetPct: 0, color: blue },
+        { offsetPct: 100, color: compositeTextColor(accent, blue, 0.22) },
+      ]) },
+  ];
+}
+
 type Point = [number, number];
 type Wash = {
   rightMm: number;

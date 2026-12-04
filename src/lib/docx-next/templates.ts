@@ -509,6 +509,22 @@ export const PRISM: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "prism", label: "Prism",
+      chrome: {
+        footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
+        prismMasthead: true,
+      },
+      useResolvedMotifAccent: true,
+      motifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 7,
+          fillSlot: "primary" },
+        // The PDF's fixed letter signature is separate from compact chrome.
+        { shape: "path", path: "M 16 0 L 100 0 L 100 100 L 0 100 L 16 0",
+          xFraction: 156 / 210, widthFraction: 54 / 210, topMm: 15, heightMm: 7,
+          fillSlot: "secondary" },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
