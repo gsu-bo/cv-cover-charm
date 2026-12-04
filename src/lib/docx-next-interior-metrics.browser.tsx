@@ -512,6 +512,8 @@ export async function captureInteriorTextMetrics(
         };
         const rule = el.parentElement?.querySelector<HTMLElement>("[data-cv-accent='section']"),
           rs = rule ? getComputedStyle(rule) : null;
+        const softOutline = authoredCv?.softSolidRubric &&
+          style.boxShadow.includes("inset") && alpha(style.backgroundColor) > 0;
         let gradientFill: readonly { color: string; offsetPct: number }[] | undefined;
         if (authoredCv?.softGradientRubric) {
           const surface = el.closest("[data-cv-page]")?.querySelector("[data-cv-surface]");
@@ -549,12 +551,13 @@ export async function captureInteriorTextMetrics(
             paddingXMm: authoredRubrics ? px + mm(parseFloat(style.borderLeftWidth)) : px,
             paddingYMm: authoredRubrics ? py + mm(parseFloat(style.borderTopWidth)) : py,
             ink,
-            outlineMm: authoredRubrics ? mm(parseFloat(style.borderTopWidth)) : 0.2,
+            outlineMm: softOutline ? 0.15 : authoredRubrics ? mm(parseFloat(style.borderTopWidth)) : 0.2,
             ...(authoredRubrics ? {
               radiusMm: Math.min(mm(r.height) / 2, mm(parseFloat(style.borderTopLeftRadius))),
               ...(gradientFill ? { gradientFill } : {}),
               fillOpacity: alpha(style.backgroundColor),
-              outlineOpacity: alpha(style.borderTopColor),
+              ...(authoredCv?.softSolidRubric ? { fillColor: rgb(style.backgroundColor) } : {}),
+              outlineOpacity: softOutline ? 0.3 : alpha(style.borderTopColor),
             } : {}),
             ...(rs
               ? {

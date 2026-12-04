@@ -69,6 +69,7 @@ export type Paragraph = {
     outlineMm: number;
     radiusMm?: number;
     fillOpacity?: number;
+    fillColor?: string;
     /** Reviewed solid-on-paper stops for a non-semantic leading rubric wash. */
     gradientFill?: readonly { color: string; offsetPct: number }[];
     outlineOpacity?: number;
@@ -276,7 +277,7 @@ export type DecorativeShape = {
     /** Ordered nonsemantic stops; authored percentages may extend beyond the painted box. */
     stops?: readonly { color: string; offsetPct: number }[];
     /** Circular, nonsemantic color-to-transparency bloom. */
-    radialFade?: { innerPct: number; outerPct: number };
+    radialFade?: { innerPct: number; outerPct: number; placement?: { xMm: number; yMm: number; radiusMm: number } };
   };
   stroke: { color: string; widthMm: number };
 };

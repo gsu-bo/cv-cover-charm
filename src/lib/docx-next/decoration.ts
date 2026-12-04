@@ -190,6 +190,13 @@ export function validateDecoration(shape: DecorationPaint): void {
       fill.radialFade.innerPct >= fill.radialFade.outerPct)
   )
     throw new Error(`DOCX Next invalid radial fade ${shape.id}`);
+  const radialPlacement = fill?.radialFade?.placement;
+  if (radialPlacement && (
+    ![radialPlacement.xMm, radialPlacement.yMm, radialPlacement.radiusMm].every(Number.isFinite) ||
+    radialPlacement.xMm < 0 || radialPlacement.xMm > shape.widthMm ||
+    radialPlacement.yMm < 0 || radialPlacement.yMm > shape.heightMm ||
+    radialPlacement.radiusMm <= 0 || radialPlacement.radiusMm > 300
+  )) throw Error("DOCX Next invalid radial motif placement");
   if (
     shape.cornerRadiiMm &&
     (shape.shape !== "rect" ||
@@ -282,14 +289,11 @@ function drawDecoration(context: CanvasRenderingContext2D, shape: DecorativeShap
   if (shape.fill) {
     paint = `#${shape.fill.color}`;
     if (shape.fill.radialFade) {
-      const gradient = context.createRadialGradient(
-        shape.widthMm / 2,
-        shape.heightMm / 2,
-        0,
-        shape.widthMm / 2,
-        shape.heightMm / 2,
-        Math.min(shape.widthMm, shape.heightMm) / 2,
-      );
+      const { xMm, yMm, radiusMm } = shape.fill.radialFade.placement ?? {
+        xMm: shape.widthMm / 2, yMm: shape.heightMm / 2,
+        radiusMm: Math.min(shape.widthMm, shape.heightMm) / 2,
+      };
+      const gradient = context.createRadialGradient(xMm, yMm, 0, xMm, yMm, radiusMm);
       gradient.addColorStop(shape.fill.radialFade.innerPct / 100, `#${shape.fill.color}`);
       gradient.addColorStop(shape.fill.radialFade.outerPct / 100, `#${shape.fill.color}00`);
       paint = gradient;

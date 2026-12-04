@@ -27,7 +27,7 @@ export function flowSurfacePaint(p: Paragraph): DecorationPaint {
             radiusMm: s.radiusMm ?? s.heightMm / 2,
             fill: s.gradientFill
               ? { color: s.gradientFill[0].color, angleDeg: 90, stops: s.gradientFill }
-              : { color: s.ink },
+              : { color: s.fillColor ?? s.ink },
             ...(s.gradientFill ? { cornerRadiiMm: [s.radiusMm ?? 0, 0, 0, s.radiusMm ?? 0] as const } : {}),
             opacity: s.gradientFill ? 1 : (s.fillOpacity ?? 0.14),
           },

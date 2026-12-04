@@ -263,6 +263,7 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           [s.fillOpacity, s.outlineOpacity].some(
             (opacity) => opacity !== undefined && (!Number.isFinite(opacity) || opacity < 0 || opacity > 1),
           ) ||
+          (s.fillColor !== undefined && !/^[0-9A-F]{6}$/.test(s.fillColor)) ||
           !/^[0-9A-F]{6}$/.test(s.ink) ||
           part.page.margins.left + (block.indentMm ?? 0) < 0 ||
           block.runs.some(

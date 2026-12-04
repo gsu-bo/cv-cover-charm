@@ -27,7 +27,7 @@ export type TemplateMotif = {
   angleDeg?: number;
   /** A translucent stationary CSS tint, baked into gradient stops, not text. */
   gradientTint?: { tint: string; opacity: number; fadeAtPct: number };
-  radialFade?: { innerPct: number; outerPct: number };
+  radialFade?: { innerPct: number; outerPct: number; placement?: { xMm: number; yMm: number; radiusMm: number } };
   opacity?: number;
   repeat?: "first" | "continuation";
 };
@@ -204,6 +204,7 @@ export type TemplateDefinition = {
       /** Native title typography stays inside the authored light paper. */
       measuredTitleOnPaper?: true;
       softGradientRubric?: true;
+      softSolidRubric?: true;
       motifGroupColorSlots?: readonly string[];
       /** First-page header card measured in the classic application canvas. */
       measuredHeaderCard?: {
@@ -5095,6 +5096,35 @@ export const CITRUS: TemplateDefinition = {
     },
   },
   cv: {
+    appClassicFlow: {
+      owner: "citrus",
+      label: "Citrus",
+      chrome: {
+        footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
+        citrusChrome: true, emptyNativeFooterAtPageEdge: true,
+      },
+      measureClassicBody: true,
+      measureRubricPaint: true,
+      softSolidRubric: true,
+      singleReferenceFlow: true,
+      motifGroupColorSlots: ["primary", "secondary"],
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297,
+          fillSlot: "primary", endSlot: "secondary", angleDeg: 160, paintLayer: 1 },
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 46, heightMm: 251,
+          fillColor: "FFFDF9", cornerRadiiMm: [16, 0, 0, 0], paintLayer: 3, repeat: "first" },
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 10, heightMm: 277,
+          fillSlot: "sheet", paintLayer: 3, repeat: "continuation" },
+      ],
+      motifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 46, heightMm: 251,
+          fillColor: "FB7185", cornerRadiiMm: [16, 0, 0, 0], paintLayer: 4, repeat: "first", opacity: 0.16,
+          radialFade: { innerPct: 0, outerPct: 100, placement: { xMm: 197.4, yMm: 20.08, radiusMm: 31 } } },
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 46, heightMm: 251,
+          fillColor: "FBBF24", cornerRadiiMm: [16, 0, 0, 0], paintLayer: 4, repeat: "first", opacity: 0.13,
+          radialFade: { innerPct: 0, outerPct: 100, placement: { xMm: 18.9, yMm: 245.98, radiusMm: 38 } } },
+      ],
+    },
     sectionSpaceMm: 3.6,
     headingRule: false,
     sidebarFraction: 0.3,
