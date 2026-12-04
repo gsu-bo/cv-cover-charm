@@ -7,7 +7,7 @@ import { letterPageGeometry } from "@/components/letter/layout-system";
 import { datedFlowAfterMm as tableFlowAfterMm, NATIVE_BOUNDARY_HEIGHT_MM } from "./flow-boundaries";
 import { resolveDossierChromeSnapshot } from "@/lib/dossier-resolved-chrome";
 import { DEFAULT_DOSSIER_CHROME_STATE } from "@/lib/dossier-chrome";
-import { NEXT_TEMPLATES } from "./templates";
+import { registeredAppLetterProfile } from "./templates";
 
 const MAX_KEPT_LETTER_FLOW_MM = 80;
 type SourceLetterTemplate = DossierAppSnapshot["letter"]["design"]["template"];
@@ -18,6 +18,7 @@ export function sourceLetterFlowInputIssue(
   template: SourceLetterTemplate = "modern",
 ): "rich-text" | "layout" | null {
   const { data, design } = source.letter;
+  const profile = registeredAppLetterProfile(template);
   if (data.richTextHtml?.trim()) return "rich-text";
   const customised = [
     design.senderTypography,
@@ -38,7 +39,11 @@ export function sourceLetterFlowInputIssue(
   ].some((value) => value !== undefined && value !== null);
   if (
     design.template !== template ||
-    (template === "brief" ? design.font : (design.fontOverride ?? design.font)) !== "sans" ||
+    (template === "brief"
+      ? design.font
+      : profile
+        ? design.fontOverride
+        : (design.fontOverride ?? design.font)) !== (profile?.font ?? "sans") ||
     customised ||
     !data.text.trim() ||
     !data.betreff.trim() ||
@@ -74,6 +79,7 @@ export function composeSourceLetterFlow(
   requireSupportedFlow = template === "modern",
 ): void {
   const { data, design } = source.letter;
+  const profile = registeredAppLetterProfile(template);
   const { options: chrome } = resolveDossierChromeSnapshot(
     source,
     source.settings.chrome ?? DEFAULT_DOSSIER_CHROME_STATE,
@@ -84,10 +90,10 @@ export function composeSourceLetterFlow(
     // composition could export. Regular downloads stay strict.
     if (requireSupportedFlow) {
       const name =
-        NEXT_TEMPLATES[template]?.letter.appSourceFlow?.label ??
+        profile?.label ??
         (template === "brief" ? "Brief" : template === "serioes" ? "Seriös" : "Modern");
       throw Error(
-        `DOCX Next: Source-Letter-Fluss unterstützt nur einfache ${name}/Sans-Anschreiben.`,
+        `DOCX Next: Source-Letter-Fluss unterstützt nur einfache ${name}/${profile?.font === "times" ? "Times" : "Sans"}-Anschreiben.`,
       );
     }
   };
@@ -123,7 +129,9 @@ export function composeSourceLetterFlow(
     paragraphs.some(
       (p) =>
         (!compact && p.id.startsWith("letter.sender.")) ||
-        p.runs.some((r) => r.style.font !== "Arial"),
+        p.runs.some(
+          (r) => r.style.font !== (profile?.font === "times" ? "Times New Roman" : "Arial"),
+        ),
     ) ||
     [...recipients, ...senders].some((p) => p.runs.some((r) => /[\n\t]/.test(r.text)))
   )
@@ -154,7 +162,7 @@ export function composeSourceLetterFlow(
     return incompatible();
   // In the opted-in template profile the actual Web reserve owns the top.
   // A custom band height is paint plus a minimum, not a second body inset.
-  if (NEXT_TEMPLATES[template]?.letter.appSourceFlow) part.page.margins.top = top;
+  if (profile) part.page.margins.top = top;
   part.page.margins.left = left;
   part.page.margins.right = right;
   // A painted compact footer already occupies its source band. Empty Word

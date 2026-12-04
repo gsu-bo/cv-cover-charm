@@ -999,9 +999,58 @@ async function expectHumanInteriorPaint(
     }
 }
 
-for (const template of ["brief", "serioes", "human"] as const)
+async function expectEditorialLetterPaint(path: string, long: boolean) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
+  try {
+    const doc = await task.promise;
+    expect(doc.numPages).toBe(long ? 2 : 1);
+    for (let index = 1; index <= doc.numPages; index++) {
+      const page = await doc.getPage(index);
+      const viewport = page.getViewport({ scale: 144 / 72 });
+      expect((viewport.width * 25.4) / 144).toBeCloseTo(210, 0);
+      expect((viewport.height * 25.4) / 144).toBeCloseTo(297, 0);
+      const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+      await page.render({ canvas: canvas as never, viewport }).promise;
+      const ctx = canvas.getContext("2d");
+      const at = (x: number, y: number) => [
+        ...ctx.getImageData(Math.round((x * 144) / 25.4), Math.round((y * 144) / 25.4), 1, 1).data,
+      ];
+      const paper = long ? [255, 247, 236] : [245, 239, 228];
+      for (const [x, y, rgb] of [
+        [50, 2, long ? [49, 89, 107] : [138, 106, 59]],
+        [50, 295, long ? [118, 67, 56] : [138, 106, 59]],
+        [110, 8, paper],
+        [82, 291, paper],
+      ] as [number, number, number[]][]) {
+        const actual = at(x, y);
+        rgb.forEach((v, k) =>
+          expect(
+            Math.abs(v - actual[k]),
+            `Editorial Letter ${index} ${x}/${y} in ${path}`,
+          ).toBeLessThanOrEqual(6),
+        );
+      }
+      const stroke = [9.75, 9.9, 10, 10.1, 10.25].map((y) => at(50, y)[0]);
+      expect(Math.min(...stroke), `Editorial Letter frame ${index} in ${path}`).toBeLessThan(
+        paper[0] - 10,
+      );
+    }
+  } finally {
+    await task.destroy();
+  }
+}
+
+for (const template of ["brief", "serioes", "human", "klassisch"] as const)
   for (const length of ["short", "long"] as const) {
-    const label = template === "brief" ? "Brief" : template === "serioes" ? "Seriös" : "Human";
+    const label =
+      template === "brief"
+        ? "Brief"
+        : template === "serioes"
+          ? "Seriös"
+          : template === "human"
+            ? "Human"
+            : "Editorial";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -1011,8 +1060,10 @@ for (const template of ["brief", "serioes", "human"] as const)
           : Array.from({ length: 8 }, (_, i) => `Abschnitt ${i + 1}`);
       const input = await importNativeDossier(page, (project) => {
         project.letter.design.template = template;
-        project.letter.design.font = "sans";
-        project.letter.design.fontOverride = "sans";
+        Object.assign(project.letter.design, {
+          font: template === "klassisch" ? "times" : "sans",
+          fontOverride: template === "klassisch" ? "times" : "sans",
+        });
         project.chrome.sync = false;
         project.chrome.letter.headerMode = "compact";
         project.chrome.letter.headerDifferentFirstPage = false;
@@ -1042,6 +1093,19 @@ for (const template of ["brief", "serioes", "human"] as const)
             headerHeightMm: null,
             headerDifferentFirstPage: false,
             footerMode: "compact",
+            headerBackgroundColor: length === "short" ? null : "#31596b",
+            footerBackgroundColor: length === "short" ? null : "#764338",
+          });
+        }
+        if (template === "klassisch") {
+          Object.assign(project.letter.design, {
+            colors: { bg: "#f5efe4", accent: "#8a6a3b", ink: "#111111" },
+            bgOpacity: length === "short" ? 1 : 0.8,
+            paperColor: length === "short" ? null : "#fff7ec",
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null,
+            footerHeightMm: null,
             headerBackgroundColor: length === "short" ? null : "#31596b",
             footerBackgroundColor: length === "short" ? null : "#764338",
           });
@@ -1083,7 +1147,9 @@ for (const template of ["brief", "serioes", "human"] as const)
         const webPdf = info.outputPath("letter-web.pdf");
         await (await pdfRequest).saveAs(webPdf);
         if (template === "serioes") await expectSerioesInteriorPaint(webPdf, length === "long");
-        else {
+        else if (template === "klassisch")
+          await expectEditorialLetterPaint(webPdf, length === "long");
+        else if (template === "human") {
           humanPalette = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1);
           for (const samples of humanPalette) {
             expect(samples[0][0]).toBeGreaterThan(length === "short" ? 140 : 40);
@@ -1119,6 +1185,7 @@ for (const template of ["brief", "serioes", "human"] as const)
       const source = info.outputPath(`${template}-letter.docx`);
       await result.saveAs(source);
       const xml = await readDocxDocument(source);
+      if (template === "klassisch") expect(xml).toContain('w:ascii="Times New Roman"');
       const tags = fieldTags(xml);
       expect(tags).toContain("letter.subject");
       expect(xml).toContain(input.letter.data.betreff);
@@ -1139,6 +1206,7 @@ for (const template of ["brief", "serioes", "human"] as const)
         if (template === "serioes") await expectSerioesInteriorPaint(initial, length === "long");
         expect(words).toHaveLength(length === "short" ? 1 : 2);
         if (humanPalette) await expectHumanInteriorPaint(initial, humanPalette);
+        if (template === "klassisch") await expectEditorialLetterPaint(initial, length === "long");
         let prior = source;
         for (let index = 1; index <= 2; index++) {
           const saved = info.outputPath(`save-${index}.docx`);
@@ -1149,10 +1217,11 @@ for (const template of ["brief", "serioes", "human"] as const)
           expect(await visibleWords(pdf)).toEqual(words);
           if (template === "serioes") await expectSerioesInteriorPaint(pdf, length === "long");
           if (humanPalette) await expectHumanInteriorPaint(pdf, humanPalette);
+          if (template === "klassisch") await expectEditorialLetterPaint(pdf, length === "long");
           prior = saved;
         }
       }
-      if (template === "human" && length === "long") {
+      if ((template === "human" || template === "klassisch") && length === "long") {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
         const open = page.getByRole("button", { name: /Gesamtdossier herunterladen/ });
         await open.click();
@@ -1161,12 +1230,14 @@ for (const template of ["brief", "serioes", "human"] as const)
         await dialog.getByRole("radio", { name: /^Projektdatei/ }).click();
         const pendingBackup = page.waitForEvent("download");
         await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
-        const json = info.outputPath("human-letter-backup.json");
+        const json = info.outputPath(`${template}-letter-backup.json`);
         await (await pendingBackup).saveAs(json);
         const backup = JSON.parse(await readFile(json, "utf-8"));
         expect(backup.letter.data.text).toEqual(input.letter.data.text);
         expect(backup.letter.design.paperColor).toBe("#fff7ec");
-        expect(backup.chrome.shared.headerBackgroundColor).toBe("#31596b");
+        expect(
+          backup.chrome[template === "human" ? "shared" : "letter"].headerBackgroundColor,
+        ).toBe("#31596b");
         page.once("dialog", (e) => void e.accept());
         const ready = page.waitForEvent("domcontentloaded", { timeout: 20_000 });
         await page.locator('input[type="file"][accept*="json"]').setInputFiles(json);
@@ -1177,7 +1248,7 @@ for (const template of ["brief", "serioes", "human"] as const)
         await page.getByRole("button", { name: "Download", exact: true }).click();
         const pendingRestored = page.waitForEvent("download", { timeout: 20_000 });
         await docx.click();
-        const restored = info.outputPath("human-letter-restored.docx");
+        const restored = info.outputPath(`${template}-letter-restored.docx`);
         await (await pendingRestored).saveAs(restored);
         expect(await readDocxDocument(restored)).toEqual(xml);
       }

@@ -100,7 +100,13 @@ export type TemplateDefinition = {
     compactMasthead?: { heightMm: number; widthMm: number; fillSlot: string };
     keepTailTogether?: boolean;
     /** Opt-in for a compact source-flow letter in the ordinary download. */
-    appSourceFlow?: { label: string; motifs: readonly TemplateMotif[] };
+    appSourceFlow?: {
+      owner?: string;
+      label: string;
+      font?: "times";
+      chrome?: SourceCompactBandPolicy;
+      motifs: readonly TemplateMotif[];
+    };
   };
   chrome: {
     /** Opt-in native paint for the source's empty compact header/footer bands. */
@@ -2739,7 +2745,29 @@ export const KLASSISCH: TemplateDefinition = {
       },
     ],
   },
-  letter: { ...BRIEF.letter, fontSource: "dossier", keepTailTogether: true },
+  letter: {
+    ...BRIEF.letter,
+    fontSource: "dossier",
+    keepTailTogether: true,
+    appSourceFlow: {
+      owner: "klassisch",
+      label: "Editorial",
+      font: "times",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      motifs: [
+        {
+          shape: "rect",
+          xFraction: 10 / 210,
+          widthFraction: 190 / 210,
+          topMm: 10,
+          heightMm: 277,
+          stroke: { slot: "accent", widthMm: 0.265 },
+          opacity: 0.3,
+          paintLayer: 1,
+        },
+      ],
+    },
+  },
   chrome: {
     ...BRIEF.chrome,
     ignoreEmptyHeader: true,
@@ -4694,6 +4722,13 @@ export const NEXT_TEMPLATES: Readonly<Record<string, TemplateDefinition>> = {
   verlauf: VERLAUF,
   aurora: AURORA,
 };
+export function registeredAppLetterProfile(id: string) {
+  const profile = Object.hasOwn(NEXT_TEMPLATES, id)
+    ? NEXT_TEMPLATES[id].letter.appSourceFlow
+    : undefined;
+  return profile && (profile.owner === undefined || profile.owner === id) ? profile : undefined;
+}
+
 export function nextTemplate(id: string): TemplateDefinition {
   const template = NEXT_TEMPLATES[id];
   if (!template) throw new Error(`DOCX Next template ${id} has not passed migration gates.`);

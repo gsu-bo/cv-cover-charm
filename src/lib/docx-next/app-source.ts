@@ -31,7 +31,7 @@ import type { DossierAppSnapshot, DossierCvSource } from "./source";
 import { CV_EXPLICIT_SECOND_PAGE_ERROR, DocxDownloadError } from "./download-error";
 import { sourceLetterFlowInputIssue } from "./letter-source-flow";
 import type { DocumentPart } from "./model";
-import { NEXT_TEMPLATES } from "./templates";
+import { NEXT_TEMPLATES, registeredAppLetterProfile } from "./templates";
 
 export { DocxDownloadError } from "./download-error";
 
@@ -187,7 +187,7 @@ export function isReviewedSameTemplateDossier(
 
 export function reviewedAppSourceLetter(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
   return part === "letter" || isReviewedSameTemplateDossier(source, part)
-    ? registeredDocxProfile(source.letter.design.template)?.letter.appSourceFlow
+    ? registeredAppLetterProfile(source.letter.design.template)
     : undefined;
 }
 
@@ -240,7 +240,7 @@ export function assertAppDocxNextSource(
       part === "cover"
         ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human» und «Editorial»."
         : part === "letter"
-          ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös» und «Human»."
+          ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human» und «Editorial»."
           : part === "cv"
             ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief», «Seriös» und «Human» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
             : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-, «Seriös»- und «Human»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
@@ -254,13 +254,14 @@ export function assertAppDocxNextSource(
     (includes("letter") &&
       (profileLetter
         ? source.letter.design.fontOverride
-        : (source.letter.design.fontOverride ?? source.letter.design.font)) !== "sans")
+        : (source.letter.design.fontOverride ?? source.letter.design.font)) !==
+        (profileLetter?.font ?? "sans"))
   )
     throw new DocxDownloadError(
       part === "cv"
         ? "Bitte im Lebenslauf die Schrift «Sans» wählen."
         : part === "letter"
-          ? "Bitte im Brief die Schrift «Sans» wählen."
+          ? `Bitte im Brief die Schrift «${profileLetter?.font === "times" ? "Times" : "Sans"}» wählen.`
           : "Bitte in Brief und Lebenslauf die Schrift «Sans» wählen.",
     );
   if (

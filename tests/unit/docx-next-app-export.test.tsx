@@ -658,7 +658,8 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           (id === "human" && part !== "cv")
         )
           expect(solo).not.toThrow();
-        else if (id === "klassisch" && part === "cover") expect(solo).toThrow(/Schrift «Times»/);
+        else if (id === "klassisch" && (part === "cover" || part === "letter"))
+          expect(solo).toThrow(/Schrift «Times»/);
         else expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);
         expect(dossier, `${id}/${part} in a mixed dossier`).toThrow(/unterstützt.*Modern/);
         for (const other of parts.filter((candidate) => candidate !== part))
@@ -955,7 +956,47 @@ test("Editorial cover requires the independently reviewed Times profile", () => 
   expect(() => assertAppDocxNextSource(source, "cover")).not.toThrow();
   expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
   source.letter.design.template = source.cv.design.template = "klassisch";
-  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Brief-Word-Download/);
+  // The same template may be used separately with its independently selected font.
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Schrift «Times»/);
   expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/CV-Word-Download/);
   expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+});
+
+test("Editorial letter accepts only explicit Times and does not inherit into Edel", () => {
+  const { source } = setup();
+  source.letter.design.template = "klassisch";
+  source.letter.design.colors = { bg: "#f5efe4", accent: "#8a6a3b", ink: "#111111" };
+  source.letter.design.font = "times";
+  source.letter.design.fontOverride = "times";
+  source.letter.design.bgOpacity = 0.5;
+  source.settings.chrome!.sync = false;
+  const chrome = source.settings.chrome!.letter;
+  Object.assign(chrome, {
+    headerMode: "compact",
+    headerDifferentFirstPage: false,
+    headerHeightMm: null,
+    headerBackgroundColor: null,
+    footerMode: "compact",
+    footerBackgroundColor: null,
+  });
+  const model = buildAppDocxNextModel(source, {}, "letter");
+  expect(model.exportPart).toBe("letter");
+  expect(model.letter.pagePaintComposition).toBe("single-asset");
+  const shapes = model.letter.headerShapes ?? [];
+  expect(shapes.find((shape) => shape.id === "letter.compact.header")?.fill?.color).toBe("8A6A3B");
+  expect(shapes.find((shape) => shape.id === "letter.compact.footer")?.fill?.color).toBe("8A6A3B");
+  expect(
+    shapes.filter((shape) => shape.id.includes(".motif.")).map((shape) => shape.opacity),
+  ).toEqual([0.15, 0.15]);
+  expect(
+    walkBlocks(model.letter.blocks).every(
+      (block) =>
+        block.kind !== "paragraph" ||
+        block.runs.every((run) => run.style.font === "Times New Roman"),
+    ),
+  ).toBe(true);
+  source.letter.design.fontOverride = undefined;
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Schrift «Times»/);
+  source.letter.design.template = "edel";
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Brief-Word-Download/);
 });

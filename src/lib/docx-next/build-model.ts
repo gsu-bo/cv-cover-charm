@@ -36,7 +36,7 @@ import type {
   ModelIssue,
 } from "./model";
 import { walkBlocks } from "./model";
-import { nextTemplate } from "./templates";
+import { nextTemplate, registeredAppLetterProfile } from "./templates";
 import { nativeCoverPagination } from "./native-cover-pagination";
 import { color, compositeTextColor } from "./colors";
 export { color } from "./colors";
@@ -453,7 +453,7 @@ export function buildDossierDocModel(
   const appLetterProfile =
     (exportPart === "letter" || reviewedTemplateDossier) &&
     options.letterFlowComposition === "template-app-source-lines"
-      ? template.letter.appSourceFlow
+      ? registeredAppLetterProfile(template.id)
       : undefined;
   // These shared app functions consume authored colors only, never browser/PDF geometry.
   const letterPalette =
@@ -2061,15 +2061,22 @@ export function buildDossierDocModel(
       // Fresh Sidebar metrics own the CV bands. The adjacent letter still
       // uses the current shared compact composition, never the legacy footer.
       if (sourceCompactBands && !(scope === "cv" && capturedSidebarMetrics))
-        composeSourceCompactBands(target, options, content, template.chrome.sourceCompactBands!, {
-          template: design.template,
-          colors: design.colors,
-          ...(scope === "letter" && appLetterProfile
-            ? { motifOpacity: normalizeLetterMotifOpacity(letter.design.bgOpacity) }
-            : scope === "cv" && appCvProfile
-              ? { motifOpacity: Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25)) }
-              : {}),
-        });
+        composeSourceCompactBands(
+          target,
+          options,
+          content,
+          (scope === "letter" ? appLetterProfile?.chrome : undefined) ??
+            template.chrome.sourceCompactBands!,
+          {
+            template: design.template,
+            colors: design.colors,
+            ...(scope === "letter" && appLetterProfile
+              ? { motifOpacity: normalizeLetterMotifOpacity(letter.design.bgOpacity) }
+              : scope === "cv" && appCvProfile
+                ? { motifOpacity: Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25)) }
+                : {}),
+          },
+        );
       if (capturedInteriorMetrics?.headers[scope]) {
         composeMeasuredHeaders(target, input, capturedInteriorMetrics, contact, options);
         if (scope === "cv") cvHeaderReserveMm = target.page.margins.top;
@@ -2180,7 +2187,7 @@ export function buildDossierDocModel(
         : (profile?.motifs ?? template.pageMotifs?.[target.id]);
     const compactForeground =
       sourceCompactBands &&
-      template.chrome.sourceCompactBands?.motifsBelowBands &&
+      (letterProfile?.chrome ?? template.chrome.sourceCompactBands)?.motifsBelowBands &&
       target.pagePaintComposition === "single-asset"
         ? (target.headerShapes ?? [])
         : undefined;

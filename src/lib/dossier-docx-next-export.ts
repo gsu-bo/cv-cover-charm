@@ -269,7 +269,7 @@ export async function createSavedDossierDocxNext(
       : [400, 600, 650, 700, 800],
     {
       allowItalic: includeCover && (source.cover.template === "human" || coverFontKey === "times"),
-      fontKey: coverFontKey,
+      fontKey: coverFontKey ?? profileLetter?.font,
     },
   );
   try {
