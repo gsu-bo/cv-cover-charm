@@ -794,6 +794,28 @@ export const HUMAN: TemplateDefinition = {
 /** Offset circular cover field and restrained interior stationery, all semantic content native. */
 export const ORBIT: TemplateDefinition = {
   id: "orbit",
+  appCoverFont: {
+    owner: "orbit", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    photoTransform: { xMm: 57, yMm: -42, scale: 0.82 },
+    textTransforms: {
+      eyebrow: { xMm: 102, yMm: -2, widthMm: 68 },
+      ortDatum: { xMm: -2, yMm: 9, widthMm: 68 },
+      name: { xMm: 0, yMm: -25, widthMm: 150 },
+      beruf: { xMm: 0, yMm: -22, widthMm: 150 },
+      lehrbeginn: { xMm: 0, yMm: -22, widthMm: 150 },
+    },
+    tonedTextBackdrop: {
+      fields: ["ortDatum"], xMm: 114, endXMm: 205, endYMm: 31,
+      slot: "primary", behindSlot: "primary", opacity: 1, whiteTint: 0,
+    },
+    structuralMotifs: [
+      { shape: "circle", xFraction: 106 / 210, widthFraction: 138 / 210,
+        topMm: -34, heightMm: 138, fillSlot: "primary", paintLayer: 1 },
+      { shape: "circle", xFraction: 72 / 210, widthFraction: 82 / 210,
+        topMm: 58, heightMm: 82, fillSlot: "secondary", opacity: 0.9, paintLayer: 2 },
+    ],
+  },
   archetype: "graphic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "19182D", accent: "625FE8", paper: "F7F8FC" },
