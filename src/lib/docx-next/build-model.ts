@@ -114,6 +114,8 @@ export type BuildModelOptions = {
     | "template-app-source-lines"
     | "serioes-source-lines"
     | "serioes-dossier-source-lines";
+  /** Calibrate editable compact application letters to the live text baselines. */
+  calibrateCompactLetterBody?: true;
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
   /** Compact native spacing in explicitly selected QA reading previews only. */
@@ -2650,6 +2652,7 @@ export function buildDossierDocModel(
       brief ? "brief" : serioes ? "serioes" : appLetterProfile ? letter.design.template : "modern",
       guardRecipient || brief || serioes || !!appLetterProfile,
       true,
+      options.calibrateCompactLetterBody,
     );
     issues.push({
       code: "letter-source-flow-unaccepted",

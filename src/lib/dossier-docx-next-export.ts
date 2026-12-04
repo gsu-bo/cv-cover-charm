@@ -155,6 +155,7 @@ export function buildAppDocxNextModel(
     chromeFirstPageIdentity: "distinct-stories",
     ...(includeLetter
       ? {
+          calibrateCompactLetterBody: true,
           letterFlowComposition: briefDossier
             ? "brief-dossier-source-lines"
             : briefLetter

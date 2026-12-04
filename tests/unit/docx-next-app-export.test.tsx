@@ -1349,3 +1349,36 @@ test("Sonne letter band ends before flowing text on the first and continuation p
     expect(letter.headerShapes?.find((shape) => shape.id === `letter.artwork.motif.${repeat}:0.base`))
       .toMatchObject({ repeat, heightMm, fill: { color: "FBBF24" } });
 });
+
+test("compact source Letter compensates native baseline and wrapping without changing fields", () => {
+  const { source } = setup();
+  source.letter.design.template = "brief";
+  source.letter.design.font = source.letter.design.fontOverride = "sans";
+  source.settings.chrome!.sync = false;
+  Object.assign(source.settings.chrome!.letter, {
+    headerMode: "compact",
+    headerDifferentFirstPage: false,
+    headerHeightMm: 4,
+    footerMode: "compact",
+  });
+  source.settings.flowPageTops = { letter: { firstMm: 16, continuationMm: 16 } };
+  const base = {
+    exportPart: "letter",
+    coverComposition: "authored-frames",
+    compactChromeComposition: "source-bands",
+    letterFlowComposition: "brief-source-lines",
+  } as const;
+  const ordinary = buildDossierDocModel(source, base).letter;
+  const revised = buildAppDocxNextModel(source, {}, "letter").letter;
+  expect(revised.page.margins.top).toBeCloseTo(ordinary.page.margins.top - 0.6);
+  const content = (model: typeof revised) =>
+    walkBlocks(model.blocks).flatMap((b) =>
+      b.kind === "paragraph" ? b.runs.map((r) => [r.fieldId, r.text]) : [],
+    );
+  expect(content(revised)).toEqual(content(ordinary));
+  expect(walkBlocks(revised.blocks).find((b) => b.id === "letter.salutation")).toMatchObject({
+    afterMm: 4.5,
+  });
+  expect(walkBlocks(revised.blocks).find((b) => b.id.startsWith("letter.body.paragraph:")))
+    .toMatchObject({ runs: [{ style: { trackingPt: 0.05 } }] });
+});

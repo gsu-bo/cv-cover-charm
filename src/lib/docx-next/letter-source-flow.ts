@@ -81,6 +81,7 @@ export function composeSourceLetterFlow(
   template: SourceLetterTemplate = "modern",
   preserveFirstRecipientField = false,
   requireSupportedFlow = template === "modern",
+  calibrateCompactBody = false,
 ): void {
   const { data, design } = source.letter;
   const profile = registeredAppLetterProfile(template);
@@ -175,6 +176,25 @@ export function composeSourceLetterFlow(
     part.page.margins.bottom = bottom;
     part.page.footerDistanceMm = 0;
   }
+  // Word places the first ink lower than the CSS line box and rounds the
+  // inter-character advances differently. Compensate only the reviewed,
+  // default compact source flow. The text is still fully reflowable in Word.
+  const compactCalibration =
+    calibrateCompactBody &&
+    compact &&
+    !chrome.headerDifferentFirstPage &&
+    !chrome.headerContentOffsetYMm &&
+    !chrome.letterRecipientOffsetYMm &&
+    !profile?.senderMasthead &&
+    !usesCompleteLetterFlow(data) &&
+    part.page.margins.top >= (chrome.headerHeightMm ?? 4) + 0.6;
+  if (compactCalibration) {
+    part.page.margins.top -= 0.6;
+    if (part.layout.pagination) {
+      part.layout.pagination.firstTopMarginMm -= 0.6;
+      part.layout.pagination.continuationTopMarginMm -= 0.6;
+    }
+  }
   const attachments = paragraphs.some((p) => p.id === "letter.attachments-heading");
   const muted = resolveLetterPalette(design).muted.slice(1).toUpperCase();
   const set = (p: Paragraph, sizePt: number, lineHeight: number, beforeMm = 0, afterMm = 0) => {
@@ -196,8 +216,12 @@ export function composeSourceLetterFlow(
         r.style.color = muted;
       });
     } else if (p.id === "letter.subject") set(p, 12, 1.25, 0, 8);
-    else if (p.id === "letter.salutation") set(p, 10.5, 1.48, 0, 5);
-    else if (p.id.startsWith("letter.body.paragraph:")) set(p, 10.5, 1.55);
+    else if (p.id === "letter.salutation") set(p, 10.5, 1.48, 0, compactCalibration ? 4.5 : 5);
+    else if (p.id.startsWith("letter.body.paragraph:")) {
+      set(p, 10.5, 1.55);
+      if (compactCalibration)
+        p.runs.forEach((r) => { r.style.trackingPt = (r.style.trackingPt ?? 0) + 0.05; });
+    }
     else if (p.id === "letter.closing") set(p, 10.5, 1.48, 4);
     else if (p.id === "letter.signature") set(p, 10.5, 1.48, 1, attachments ? 9 : 0);
     else if (p.id === "letter.attachments-heading") set(p, 10, 1.45, 0, 1.5);
