@@ -2501,6 +2501,15 @@ export const VIOLET_PULSE: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "violetPulse", label: "Violet Pulse",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      // The right-shifted gradient is cropped at the physical edge, not rescaled.
+      motifs: [
+        { shape: "rect", xFraction: 155 / 210, widthFraction: 1, topMm: 0, heightMm: 6,
+          fillSlot: "primary", endSlot: "secondary", angleDeg: 90, opacity: 0.92 },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
