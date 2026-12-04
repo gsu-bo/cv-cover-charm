@@ -49,3 +49,20 @@ test("a nonsemantic path clip must close and participates in raster cache identi
     ...shape, clipFrame: { ...frame, path: frame.path + " L 0 0" },
   }));
 });
+
+test("a second rounded, shaded field clips at the same nonsemantic hero boundary", () => {
+  const shape: DecorativeShape = {
+    id: "cover.amber", kind: "decorative-shape", semanticText: false, shape: "rect",
+    xMm: 134, yMm: 0, widthMm: 76, heightMm: 74, radiusMm: 0, opacity: 0.92,
+    cornerRadiiMm: [0, 0, 0, 38],
+    stroke: { widthMm: 0, color: "000000" },
+    fill: { color: "F3B24D", angleDeg: 145, stops: [
+      { offsetPct: 0, color: "F0BC56" }, { offsetPct: 100, color: "F3B24D" },
+    ] },
+    clipFrame: { xMm: 0, yMm: 0, widthMm: 210, heightMm: 94,
+      cornerRadiiMm: [0, 0, 72, 0] },
+  };
+  expect(() => validateDecoration(shape)).not.toThrow();
+  expect(() => validateDecoration({ ...shape, cornerRadiiMm: undefined })).toThrow(/rounded decoration clip/);
+  expect(decorationAssetKey(shape)).not.toBe(decorationAssetKey({ ...shape, clipFrame: undefined }));
+});

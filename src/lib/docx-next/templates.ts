@@ -2907,6 +2907,31 @@ const WARM_2_PAGE_MOTIFS: readonly TemplateMotif[] = [
 /** Organic candidate: shared centered native hero and quiet curved stationery. */
 export const WARM_2: TemplateDefinition = {
   id: "warm2",
+  appCoverFont: {
+    owner: "warm2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+    },
+    tonedTextBackdrop: {
+      fields: ["ortDatum"], xMm: 135, endXMm: 205, endYMm: 30,
+      slot: "secondary", behindSlot: "primary", opacity: 0.92, whiteTint: 0.02,
+    },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 94,
+        fillSlot: "primary", angleDeg: 128, cornerRadiiMm: [0, 0, 72, 0], paintLayer: 1,
+        linearVeil: { tint: "FFFFFF", stops: [
+          { offsetPct: 0, opacity: 0.07 }, { offsetPct: 58, opacity: 0 }, { offsetPct: 100, opacity: 0 },
+        ] } },
+      { shape: "rect", xFraction: 134 / 210, widthFraction: 76 / 210, topMm: 0, heightMm: 74,
+        fillSlot: "secondary", angleDeg: 145, cornerRadiiMm: [0, 0, 0, 38], opacity: 0.92, paintLayer: 2,
+        clipFrame: { xMm: 0, yMm: 0, widthMm: 210, heightMm: 94, cornerRadiiMm: [0, 0, 72, 0] },
+        linearVeil: { tint: "FFFFFF", stops: [
+          { offsetPct: 0, opacity: 0.07, shade: 0.026 }, { offsetPct: 30, opacity: 0.019, shade: 0.034 },
+          { offsetPct: 55, opacity: 0, shade: 0.02 }, { offsetPct: 72, opacity: 0 }, { offsetPct: 100, opacity: 0 },
+        ] } },
+    ],
+  },
   archetype: "organic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "16312D", accent: "D96C50", paper: "FFFAF2" },
