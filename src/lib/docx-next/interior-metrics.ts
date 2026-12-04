@@ -58,7 +58,12 @@ export type CvPersonalHeaderMetrics = {
 
 export type ClassicCvBodyMetrics = {
   firstTopMm: number;
+  headerHeightMm: number;
+  headerContentInsetLeftMm: number;
+  headerContentInsetRightMm: number;
   leftMm: number;
   rightMm: number;
   rightPhotoInsetMm?: number;
+  leftPhotoInsetMm?: number;
+  photoYOffsetMm?: number;
 };

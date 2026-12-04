@@ -184,6 +184,16 @@ export type TemplateDefinition = {
       quietPaperOverlay?: true;
       surroundingPaper?: string;
       measureClassicBody?: true;
+      /** First-page header card measured in the classic application canvas. */
+      measuredHeaderCard?: {
+        ruleSlot: string;
+        ruleWidthMm: number;
+        startSlot: string;
+        startOpacity: number;
+        middleSlot: string;
+        middleOpacity: number;
+        angleDeg: number;
+      };
       quietRubricRuleOpacity?: number;
       leadingRubricRule?: {
         widthMm: number;
@@ -3551,6 +3561,27 @@ export const COLORFUL: TemplateDefinition = {
       accentSlot: "secondary",
       compactFirstMm: 13,
       compactContinuationMm: 14,
+    },
+  },
+  cv: {
+    ...BRIEF.cv,
+    appClassicFlow: {
+      owner: "colorful",
+      label: "Colorful",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      measureClassicBody: true,
+      measuredHeaderCard: {
+        ruleSlot: "secondary",
+        ruleWidthMm: 2.2,
+        startSlot: "primary",
+        startOpacity: 0.10,
+        middleSlot: "tertiary",
+        middleOpacity: 0.07,
+        angleDeg: 100,
+      },
+      documentEyebrow: true,
+      documentNameScale: 1.06,
+      motifs: [],
     },
   },
   pageMotifs: {

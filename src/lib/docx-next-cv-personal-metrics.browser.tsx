@@ -151,14 +151,22 @@ export async function captureClassicCvBody(source: DossierAppSnapshot): Promise<
       throw Error("DOCX Next: Classic-CV-Seitengeometrie fehlt.");
     const horizontal = 210 / frame.width;
     const vertical = 297 / frame.height;
-    const photo = header?.querySelector<HTMLElement>("[data-cv-photo]");
+    const photo = header?.querySelector<HTMLElement>("[data-cv-photo]")?.getBoundingClientRect();
+    const headerCss = getComputedStyle(header!);
+    const rightPhoto = headerCss.flexDirection === "row-reverse";
     return {
       firstTopMm: (heading.top - frame.top) * vertical,
+      headerHeightMm: heading.height * vertical,
+      headerContentInsetLeftMm: mm(parseFloat(headerCss.paddingLeft) + parseFloat(headerCss.borderLeftWidth)),
+      headerContentInsetRightMm: mm(parseFloat(headerCss.paddingRight) + parseFloat(headerCss.borderRightWidth)),
       leftMm: (body.left - frame.left) * horizontal,
       rightMm: (frame.right - body.right) * horizontal,
-      ...(photo && getComputedStyle(header!).flexDirection === "row-reverse"
+      ...(photo
         ? {
-            rightPhotoInsetMm: Math.max(0, (body.right - photo.getBoundingClientRect().right) * horizontal),
+            ...(rightPhoto
+              ? { rightPhotoInsetMm: Math.max(0, (body.right - photo.right) * horizontal) }
+              : { leftPhotoInsetMm: Math.max(0, (photo.left - body.left) * horizontal) }),
+            photoYOffsetMm: Math.max(0, (photo.top - heading.top) * vertical),
           }
         : {}),
     };

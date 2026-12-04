@@ -433,7 +433,7 @@ export async function renderDossierDocx(
             ? Math.max(inset, Math.min(originWidth - finalWidth - inset, value.xMm))
             : value.placement === "right"
               ? Math.max(0, widthMm - finalWidth - (value.rightInsetMm ?? 0))
-              : 0;
+              : (value.leftInsetMm ?? 0);
       const y =
         authoredParagraphOffsets || exactFreeOffsets
           ? value.yMm
@@ -469,11 +469,13 @@ export async function renderDossierDocx(
           : (value.verticalOrigin ??
             (authoredParagraphOffsets ? "line" : pageOrigin ? "page" : "paragraph"));
       const offsetX = relativeToMargin ? x - page.margins.left : x;
-      const offsetY = value.measuredPageAnchor || freeSidebarPagePhoto ? y - page.margins.top : y;
+      const offsetY = value.measuredPageAnchor || freeSidebarPagePhoto
+        ? y - page.margins.top
+        : y + (value.contentYOffsetMm ?? 0);
       // Free placement overlays the Web layout. Square wrap also clamps
       // negative margin offsets to the body, incorrectly dropping the photo.
       const overlay = behind || noTextWrap || freeSidebarPagePhoto;
-      drawing = `<wp:anchor ${distances} simplePos="0" relativeHeight="${paintLayer ?? id}" behindDoc="${behind ? 1 : 0}" locked="0" layoutInCell="${value.nativeOwner === "page-picture" ? 0 : 1}" allowOverlap="${overlay ? 1 : 0}"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="${horizontal}"><wp:posOffset>${emu(offsetX)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="${vertical}"><wp:posOffset>${emu(offsetY)}</wp:posOffset></wp:positionV>${extent}${overlay ? "<wp:wrapNone/>" : `<wp:wrapSquare wrapText="${value.rightInsetMm ? "left" : "bothSides"}"/>`}${properties}${graphic}</wp:anchor>`;
+      drawing = `<wp:anchor ${distances} simplePos="0" relativeHeight="${paintLayer ?? id}" behindDoc="${behind ? 1 : 0}" locked="0" layoutInCell="${value.nativeOwner === "page-picture" ? 0 : 1}" allowOverlap="${overlay ? 1 : 0}"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="${horizontal}"><wp:posOffset>${emu(offsetX)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="${vertical}"><wp:posOffset>${emu(offsetY)}</wp:posOffset></wp:positionV>${extent}${overlay ? "<wp:wrapNone/>" : `<wp:wrapSquare wrapText="${value.rightInsetMm ? "left" : value.leftInsetMm ? "right" : "bothSides"}"/>`}${properties}${graphic}</wp:anchor>`;
     }
     return `<w:r><w:drawing>${drawing}</w:drawing></w:r>`;
   }

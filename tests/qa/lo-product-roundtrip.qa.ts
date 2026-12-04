@@ -3269,6 +3269,7 @@ async function expectBriefVisibleCrop(
   mode: boolean | "cover" | "left" | "inset-right",
   pageNumber = 1,
   colorTolerance = 8,
+  photoRegionMm?: readonly number[],
 ) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
@@ -3305,6 +3306,15 @@ async function expectBriefVisibleCrop(
     }
     if (mode) {
       const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      // The Colorful PDF can reproduce individual lettering pixels in the
+      // photo's red swatch range. Classify the neighbourhood of the measured
+      // Web portrait while leaving the swatch count and bounds checks strict.
+      const [x, y, w, h] = photoRegionMm ?? [0, 0, 210, 297];
+      const px = 96 / 25.4;
+      const minX = Math.max(0, Math.floor((x - 2) * px));
+      const minY = Math.max(0, Math.floor((y - 2) * px));
+      const maxX = Math.min(canvas.width, Math.ceil((x + w + 2) * px));
+      const maxY = Math.min(canvas.height, Math.ceil((y + h + 2) * px));
       const bounds = [
         [201, 72, 56],
         [36, 107, 175],
@@ -3315,8 +3325,8 @@ async function expectBriefVisibleCrop(
           x1 = 0,
           y1 = 0,
           count = 0;
-        for (let y = 0; y < canvas.height; y++) {
-          for (let x = 0; x < canvas.width; x++) {
+        for (let y = minY; y < maxY; y++) {
+          for (let x = minX; x < maxX; x++) {
             const i = 4 * (y * canvas.width + x);
             if (
               !color.every(
@@ -3652,6 +3662,27 @@ function studio3CvDesign(custom: boolean) {
   };
 }
 
+function colorfulCvColors() {
+  return { bg: "#fffdf7", primary: "#ef4444", secondary: "#3b82f6", tertiary: "#facc15", ink: "#161616" };
+}
+
+async function expectColorfulCvPaint(path: string, long: boolean) {
+  const first = await sampleHumanInteriorPaint(
+    path, 1, [[50, 2], [50, 6], [21.05, 33], [24, 33], [50, 291], [50, 295]],
+    { first: 1, total: long ? 2 : 1 },
+  );
+  for (const paint of first) {
+    expect(paint[0][0]).toBeGreaterThan(225);
+    expect(paint[0][1]).toBeLessThan(90);
+    expect(paint[1][1]).toBeGreaterThan(230);
+    expect(paint[2][2]).toBeGreaterThan(225);
+    expect(paint[2][0]).toBeLessThan(75);
+    expect(paint[3][1]).toBeGreaterThan(215);
+    expect(paint[4][1]).toBeGreaterThan(230);
+    expect(paint[5][2]).toBeGreaterThan(225);
+  }
+}
+
 async function expectStudio3CvPaint(path: string, long: boolean, range?: { first: number; total: number }) {
   const points = [
     [16, 15],
@@ -3687,6 +3718,7 @@ for (const template of [
   "forestFlow",
   "edelDark",
   "studio3",
+  "colorful",
 ] as const) {
   const label =
     template === "serioes"
@@ -3711,7 +3743,9 @@ for (const template of [
                         ? "Edel Dark"
                         : template === "studio3"
                           ? "Studio 3"
-                          : "Brief";
+                          : template === "colorful"
+                            ? "Colorful"
+                            : "Brief";
   for (const variant of [
     "short",
     "long",
@@ -3800,6 +3834,13 @@ for (const template of [
             headerBackgroundColor: long ? "#31596b" : null,
             footerBackgroundColor: long ? "#764338" : null,
           });
+        }
+        if (template === "colorful") {
+          Object.assign(project.cv.design, {
+            font: "sans", useElements: false, colors: colorfulCvColors(),
+            bgOpacity: long ? 0.75 : 1, paperColor: long ? "#fff7ec" : null,
+          });
+          Object.assign(project.chrome.cv, rahmenCvChrome(false));
         }
         if (template === "studio3") {
           Object.assign(project.cv.design, studio3CvDesign(long));
@@ -3938,7 +3979,8 @@ for (const template of [
         template === "pastell" ||
         template === "forestFlow" ||
         template === "edelDark" ||
-        template === "studio3"
+        template === "studio3" ||
+        template === "colorful"
       ) {
         await page.getByRole("button", { name: "Download", exact: true }).click();
         const requestedPdf = page.waitForEvent("download");
@@ -3957,6 +3999,7 @@ for (const template of [
         if (template === "forestFlow") await expectForestCvPaint(web, long);
         if (template === "edelDark") await expectEdelDarkCvPaint(web, long);
         if (template === "studio3") await expectStudio3CvPaint(web, long);
+        if (template === "colorful") await expectColorfulCvPaint(web, long);
         if (template === "human") {
           humanPalette = await sampleHumanInteriorPaint(web, webPages, HUMAN_CV_PAINT_PROBES);
           for (const samples of humanPalette) {
@@ -4038,6 +4081,7 @@ for (const template of [
         if (template === "forestFlow") await expectForestCvPaint(first, long, true);
         if (template === "edelDark") await expectEdelDarkCvPaint(first, long);
         if (template === "studio3") await expectStudio3CvPaint(first, long);
+        if (template === "colorful") await expectColorfulCvPaint(first, long);
         if (humanPalette)
           await expectHumanInteriorPaint(first, humanPalette, HUMAN_CV_PAINT_PROBES);
         const originalCrop = hasPhoto ? await expectBriefVisibleCrop(first, cropMode) : undefined;
@@ -4071,6 +4115,7 @@ for (const template of [
                   template === "pastell"
                 ? 14
                 : 8,
+            template === "colorful" ? webPhoto : undefined,
           );
           if (!webCrop) throw Error("Missing browser PDF portrait bounds");
           originalCrop.forEach((value, index) =>
@@ -4100,6 +4145,7 @@ for (const template of [
           if (template === "forestFlow") await expectForestCvPaint(pdf, long, true);
           if (template === "edelDark") await expectEdelDarkCvPaint(pdf, long);
           if (template === "studio3") await expectStudio3CvPaint(pdf, long);
+          if (template === "colorful") await expectColorfulCvPaint(pdf, long);
           if (humanPalette)
             await expectHumanInteriorPaint(pdf, humanPalette, HUMAN_CV_PAINT_PROBES);
           if (cropMode === "left" && webPhoto) await expectLeftPortraitContact(pdf, webPhoto);
@@ -4131,6 +4177,7 @@ for (const template of [
   "forestFlow",
   "edelDark",
   "studio3",
+  "colorful",
 ] as const) {
   const label =
     template === "serioes"
@@ -4155,7 +4202,9 @@ for (const template of [
                         ? "Edel Dark"
                         : template === "studio3"
                           ? "Studio 3"
-                          : "Brief";
+                          : template === "colorful"
+                            ? "Colorful"
+                            : "Brief";
   test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {
@@ -4187,6 +4236,12 @@ for (const template of [
           headerBackgroundColor: null,
           footerBackgroundColor: null,
         });
+      }
+      if (template === "colorful") {
+        Object.assign(project.cv.design, {
+          font: "sans", useElements: false, colors: colorfulCvColors(), bgOpacity: 1, paperColor: null,
+        });
+        Object.assign(project.chrome.cv, rahmenCvChrome(false));
       }
       if (template === "studio3") {
         Object.assign(project.cv.design, studio3CvDesign(false));
@@ -4284,6 +4339,7 @@ for (const template of [
     if (template === "forestFlow") await expectForestCvPaint(pdf, false);
     if (template === "edelDark") await expectEdelDarkCvPaint(pdf, false);
     if (template === "studio3") await expectStudio3CvPaint(pdf, false);
+    if (template === "colorful") await expectColorfulCvPaint(pdf, false);
     const readRegularDocx = async () => {
       const pending = page.waitForEvent("download", { timeout: 20_000 });
       await item("DOCX").click();
@@ -4300,7 +4356,8 @@ for (const template of [
       template === "pastell" ||
       template === "forestFlow" ||
       template === "edelDark" ||
-      template === "studio3"
+      template === "studio3" ||
+      template === "colorful"
     ) {
       await open();
       original = await readRegularDocx();

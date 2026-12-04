@@ -73,6 +73,8 @@ export type Paragraph = {
 export type ImageBlock = {
   /** Measured inset of a right-aligned portrait from the right content edge. */
   rightInsetMm?: number;
+  leftInsetMm?: number;
+  contentYOffsetMm?: number;
   /** Authored alpha is retained; anything except full opacity currently blocks export. */
   opacity?: number;
   kind: "image";

@@ -985,6 +985,8 @@ export function buildDossierDocModel(
           ...(headingHasRule ? { ruleColor: headingRuleColor } : {}),
         },
       );
+    const headerContentInsetLeft = cvClassicBody?.headerContentInsetLeftMm ?? 0;
+    const headerContentInsetRight = cvClassicBody?.headerContentInsetRightMm ?? 0;
     const documentTitlePt = (cd.docTitleFontSizePx ?? 18) * 0.75;
     if (cd.showDocumentTitle !== false && data.titel?.trim())
       cvPart.blocks.push(
@@ -1010,7 +1012,8 @@ export function buildDossierDocModel(
             role: "title",
             keepNext: true,
             afterMm: ((cd.docTitleMarginBottomPx ?? 10) * 25.4) / 96,
-            indentMm: cvFlow.indentMm,
+            indentMm: cvFlow.indentMm + headerContentInsetLeft,
+            ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
           },
         ),
       );
@@ -1038,7 +1041,8 @@ export function buildDossierDocModel(
           {
             role: "heading",
             keepNext: !!person.untertitel,
-            indentMm: cvFlow.indentMm,
+            indentMm: cvFlow.indentMm + headerContentInsetLeft,
+            ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
             afterMm: person.untertitel ? 1.5 : cvFlow.headerGapMm,
           },
         ),
@@ -1052,7 +1056,8 @@ export function buildDossierDocModel(
     if (person.untertitel)
       cvPart.blocks.push(
         p("cv.person.subtitle", person.untertitel, body, {
-          indentMm: cvFlow.indentMm,
+          indentMm: cvFlow.indentMm + headerContentInsetLeft,
+            ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
           afterMm: cvFlow.headerGapMm,
         }),
       );
@@ -1089,6 +1094,12 @@ export function buildDossierDocModel(
         gapMm: autoWidth === undefined ? 3 : 7,
         ...(position === "right" && cvClassicBody?.rightPhotoInsetMm
           ? { rightInsetMm: cvClassicBody.rightPhotoInsetMm }
+          : {}),
+        ...(position === "left" && cvClassicBody?.leftPhotoInsetMm
+          ? { leftInsetMm: cvClassicBody.leftPhotoInsetMm }
+          : {}),
+        ...(position !== "free" && cvClassicBody?.photoYOffsetMm
+          ? { contentYOffsetMm: cvClassicBody.photoYOffsetMm }
           : {}),
         frame: {
           heightRatio: dossierPhotoRatio(photoStyle.shape),
@@ -1275,15 +1286,22 @@ export function buildDossierDocModel(
             const photoIndentMm =
               galleryPhoto?.kind === "image" && galleryPhoto.placement === "left"
                 ? galleryPhoto.widthMm +
+                  (galleryPhoto.leftInsetMm ?? 0) +
                   (galleryPhoto.gapMm ?? 0) +
                   (galleryPhoto.frame?.borderWidthMm ?? 0) / 2
                 : 0;
+            const contactIndentMm = Math.max(photoIndentMm, headerContentInsetLeft);
+            const contactRightClearance =
+              cvClassicBody && galleryPhoto?.kind === "image" && galleryPhoto.placement === "right"
+                ? galleryPhoto.widthMm + (galleryPhoto.rightInsetMm ?? 0) + (galleryPhoto.gapMm ?? 0)
+                : headerContentInsetRight;
             const contentWidth =
               cvPart.page.widthMm -
               cvPart.page.margins.left -
               cvPart.page.margins.right -
               cvFlow.indentMm -
-              photoIndentMm;
+              contactIndentMm -
+              contactRightClearance;
             if (personalMetrics && personalMetrics.valueOffsetMm >= contentWidth)
               throw Error("DOCX Next: Die gemessene Kontaktspalte überschreitet den Textbereich.");
             blocks = rows.length
@@ -1293,7 +1311,7 @@ export function buildDossierDocModel(
                     id: "cv.person.contact",
                     widths: columns,
                     widthMm: Math.min(contentWidth, columns[0] + columns[1]),
-                    ...(photoIndentMm ? { indentMm: photoIndentMm } : {}),
+                    ...(contactIndentMm ? { indentMm: contactIndentMm } : {}),
                     ...(personalMetrics
                       ? {
                           widthMm: contentWidth,
@@ -2167,10 +2185,16 @@ export function buildDossierDocModel(
         throw Error(
           "DOCX Next: Header-Messgeometrie stimmt nicht mit den gespeicherten Seitenrändern überein.",
         );
-      applyFlowPageTops(
-        target,
-        target.id === "cv" && cvClassicBody ? { ...tops, firstMm: cvClassicBody.firstTopMm } : tops,
-      );
+      const measuredFirst = target.id === "cv" ? cvClassicBody?.firstTopMm : undefined;
+      // CSS rectangles include subpixel A4 scaling. Reconcile near-equal origins
+      // before applying the native first/continuation margin constraint.
+      const firstMm =
+        measuredFirst === undefined
+          ? tops.firstMm
+          : Math.abs(measuredFirst - tops.continuationMm) <= 0.05
+            ? tops.continuationMm
+            : measuredFirst;
+      applyFlowPageTops(target, { ...tops, firstMm });
     }
   }
   if (includeCv && !settings.flowPageTops?.cv && !capturedInteriorMetrics?.headers.cv)
@@ -2321,6 +2345,35 @@ export function buildDossierDocModel(
             ? normalizeLetterMotifOpacity(letter.design.bgOpacity)
             : 1,
       );
+    const card = cvProfile?.measuredHeaderCard;
+    if (card && cvClassicBody && cvPalette) {
+      const { firstTopMm: top, headerHeightMm: height, leftMm: left, rightMm: right } = cvClassicBody;
+      const width = target.page.widthMm - left - right;
+      if (top + height > target.page.heightMm || width <= card.ruleWidthMm)
+        throw Error("DOCX Next: Classic-CV-Kopfkarte überschreitet die Seite.");
+      const paper = color(cv.design.paperColor, color(cvPalette.paper, theme.paper));
+      const start = compositeTextColor(color(designColors[card.startSlot], cvAccent), "FFFFFF", card.startOpacity);
+      const middle = compositeTextColor(color(designColors[card.middleSlot], cvAccent), "FFFFFF", card.middleOpacity);
+      const rail = color(designColors[card.ruleSlot], cvAccent);
+      const bounds = {
+        kind: "decorative-shape" as const, shape: "rect" as const, semanticText: false as const,
+        yMm: top, heightMm: height, radiusMm: 0, opacity: 1,
+        stroke: { color: "000000", widthMm: 0 }, repeat: "first" as const,
+      };
+      target.headerShapes = [
+        ...(target.headerShapes ?? []),
+        { ...bounds, id: "cv.artwork.measured-header.rail", xMm: left, widthMm: card.ruleWidthMm, fill: { color: rail } },
+        {
+          ...bounds, id: "cv.artwork.measured-header.paint",
+          xMm: left + card.ruleWidthMm, widthMm: width - card.ruleWidthMm,
+          fill: { color: start, angleDeg: card.angleDeg, stops: [
+            { color: start, offsetPct: 0 },
+            { color: middle, offsetPct: 72 },
+            { color: paper, offsetPct: 100 },
+          ] },
+        },
+      ];
+    }
     if (cvProfile?.quietPaperOverlay && cvPalette && settings.chrome) {
       const frame = cvFrameFor(cv.design.template);
       const chrome = resolveDossierChromeSnapshot(input, settings.chrome).cv.options;
