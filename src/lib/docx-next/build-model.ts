@@ -2254,7 +2254,7 @@ export function buildDossierDocModel(
                     designColors.primary ??
                     designColors.ink ??
                     "#111111",
-                  ...(letterProfile?.useResolvedMotifAccent
+                  ...(profile?.useResolvedMotifAccent
                     ? {
                         accent:
                           designColors.accent ??

@@ -160,6 +160,7 @@ export type TemplateDefinition = {
       label: string;
       font?: "times";
       chrome?: SourceCompactBandPolicy;
+      useResolvedMotifAccent?: true;
       quietPaperOverlay?: true;
       surroundingPaper?: string;
       quietRubricRuleOpacity?: number;
@@ -3706,6 +3707,41 @@ export const PASTELL: TemplateDefinition = {
           xFraction: 23 / 210,
           widthFraction: 164 / 210,
           topMm: 23,
+          heightMm: 6,
+          cornerRadiiMm: [0.5, 0.5, 0.5, 0.5],
+          fillSlot: "secondary",
+          opacity: 0.58,
+        },
+      ],
+    },
+  },
+  cv: {
+    ...KLASSISCH.cv,
+    appClassicFlow: {
+      owner: "pastell",
+      label: "Rahmen",
+      font: "times",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
+      useResolvedMotifAccent: true,
+      quietPaperOverlay: true,
+      quietRubricRuleOpacity: 0.72,
+      documentEyebrow: true,
+      documentNameScale: 1.06,
+      motifs: [
+        {
+          shape: "rect",
+          xFraction: 12 / 210,
+          widthFraction: 186 / 210,
+          topMm: 12,
+          heightMm: 273,
+          stroke: { slot: "accent", widthMm: 0.265 },
+          opacity: 0.46,
+        },
+        {
+          shape: "rect",
+          xFraction: 11 / 210,
+          widthFraction: 188 / 210,
+          topMm: 11,
           heightMm: 6,
           cornerRadiiMm: [0.5, 0.5, 0.5, 0.5],
           fillSlot: "secondary",
