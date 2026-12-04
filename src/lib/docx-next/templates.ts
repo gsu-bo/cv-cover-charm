@@ -2999,7 +2999,23 @@ export const WARM_2: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "warm2", label: "Warm 2",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
+      useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
+      motifs: [
+        { shape: "rect", xFraction: 146.28 / 210, widthFraction: 63.72 / 210,
+          topMm: 0, heightMm: 8.74, fillSlot: "secondary", opacity: 0.88 },
+        { shape: "rect", xFraction: 24.74 / 210, widthFraction: 22 / 210,
+          topMm: 17.74, heightMm: 1.2, fillSlot: "accent", opacity: 0.95 },
+        { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
+          topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.46 },
+      ],
+    },
+  },
   pageMotifs: { letter: WARM_2_PAGE_MOTIFS, cv: WARM_2_PAGE_MOTIFS },
   artwork: [],
 };
