@@ -967,6 +967,27 @@ export const ORBIT: TemplateDefinition = {
 /** Asymmetric rounded masthead and coral bay; semantic content stays in native flow. */
 export const COVE: TemplateDefinition = {
   id: "cove",
+  appCoverFont: {
+    owner: "cove", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    photoTransform: { xMm: 57, yMm: -59, scale: 0.82 },
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+      name: { xMm: 0, yMm: -38, widthMm: 148 },
+      beruf: { xMm: 0, yMm: -35, widthMm: 148 },
+      lehrbeginn: { xMm: 0, yMm: -35, widthMm: 148 },
+    },
+    tonedTextBackdrop: {
+      fields: ["ortDatum"], xMm: 134, endXMm: 210, endYMm: 31,
+      slot: "secondary", behindSlot: "primary", opacity: 0.94, whiteTint: 0,
+    },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 76,
+        cornerRadiiMm: [0, 0, 46, 0], fillSlot: "primary", paintLayer: 1 },
+      { shape: "rect", xFraction: 134 / 210, widthFraction: 76 / 210, topMm: 0, heightMm: 108,
+        cornerRadiiMm: [0, 0, 0, 48], fillSlot: "secondary", opacity: 0.94, paintLayer: 2 },
+    ],
+  },
   archetype: "graphic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "2B1F2A", accent: "B84959", paper: "FFF8F5" },
