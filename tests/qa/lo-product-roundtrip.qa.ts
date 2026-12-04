@@ -5539,6 +5539,7 @@ for (const template of [
   "orbit",
   "cove",
   "ribbon",
+  "diagonal",
 ] as const)
   for (const length of ["short", "long"] as const) {
     const label =
@@ -5576,7 +5577,7 @@ for (const template of [
                                       ? "Studio"
                                       : template === "neon"
                                         ? "Neon"
-                                        : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : template === "prism" ? "Prism" : template === "orbit" ? "Orbit" : template === "cove" ? "Cove" : template === "ribbon" ? "Ribbon" : "Warm";
+                                        : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : template === "prism" ? "Prism" : template === "orbit" ? "Orbit" : template === "cove" ? "Cove" : template === "ribbon" ? "Ribbon" : template === "diagonal" ? "Diagonal" : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -5747,7 +5748,7 @@ for (const template of [
           });
         }
 
-        if (template === "ledger" || template === "prism" || template === "orbit" || template === "cove" || template === "ribbon") {
+        if (template === "ledger" || template === "prism" || template === "orbit" || template === "cove" || template === "ribbon" || template === "diagonal") {
           const long = length === "long";
           Object.assign(project.letter.design, {
             colors: long
@@ -5760,7 +5761,9 @@ for (const template of [
                     ? { bg: "#fff8f5", primary: "#5a244f", secondary: "#e36d5a", accent: "#b84959", ink: "#111111" }
                     : template === "ribbon"
                       ? { bg: "#fafbf7", primary: "#174d3f", secondary: "#d5a13d", accent: "#a57a2d", ink: "#1a302a" }
-                      : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
+                      : template === "diagonal"
+                        ? { bg: "#f8fafc", primary: "#156082", secondary: "#0f4c5c", accent: "#2b7a9b", ink: "#172033" }
+                        : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
             bgOpacity: long ? 0.76 : 1, paperColor: long ? "#fbf7ef" : null,
           });
           Object.assign(project.chrome.letter, {
@@ -6063,6 +6066,11 @@ for (const template of [
       let sunrisePalette: typeof humanPalette;
       let violetPulsePalette: typeof humanPalette;
       let studio2Palette: typeof humanPalette;
+      let diagonalLetterPaint: typeof humanPalette;
+      // At y7 the diagonal crosses x11.7. Probe the flat fill and the
+      // paper separately rather than comparing renderer anti-aliasing on the edge.
+      const diagonalLetterProbes = [[4, 1], [105, 1], [207, 2], [4, 7], [8, 7], [23, 8],
+        [206, 13], [21, 35], [195, 130], [187, 288], [207, 290], [100, 295]];
       let ribbonLetterPaint: typeof humanPalette;
       const ribbonLetterProbes = [[10, 2], [190, 2], [140, 5], [150, 7], [140, 9], [40, 16],
         [42, 19.6], [72, 20], [95, 19.6], [40, 23], [195, 130], [100, 294], [180, 294]];
@@ -6191,6 +6199,16 @@ for (const template of [
           .click();
         const webPdf = info.outputPath("letter-web.pdf");
         await (await pdfRequest).saveAs(webPdf);
+        if (template === "diagonal") {
+          diagonalLetterPaint = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, diagonalLetterProbes);
+          for (const paint of diagonalLetterPaint) {
+            expect(paint[5][0] - paint[3][0]).toBeGreaterThan(130);
+            if (length === "short") {
+              expect(paint[1][0] - paint[2][0]).toBeGreaterThan(150);
+              expect(paint[11][0] - paint[10][0]).toBeGreaterThan(130);
+            }
+          }
+        }
         if (template === "ribbon") {
           ribbonLetterPaint = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, ribbonLetterProbes);
           for (const paint of ribbonLetterPaint) {
@@ -6650,6 +6668,7 @@ for (const template of [
         if (orbitLetterPaint) await expectHumanInteriorPaint(initial, orbitLetterPaint, orbitLetterProbes);
         if (coveLetterPaint) await expectHumanInteriorPaint(initial, coveLetterPaint, coveLetterProbes);
         if (ribbonLetterPaint) await expectHumanInteriorPaint(initial, ribbonLetterPaint, ribbonLetterProbes);
+        if (diagonalLetterPaint) await expectHumanInteriorPaint(initial, diagonalLetterPaint, diagonalLetterProbes);
         if (prismLetterPaint) await expectHumanInteriorPaint(initial, prismLetterPaint, prismLetterProbes);
         if (ledgerLetterPaint) await expectHumanInteriorPaint(initial, ledgerLetterPaint, ledgerLetterProbes);
         if (ownVerlaufLetterPaint) await expectHumanInteriorPaint(initial, ownVerlaufLetterPaint, verlaufLetterProbes);
@@ -6705,6 +6724,7 @@ for (const template of [
           if (orbitLetterPaint) await expectHumanInteriorPaint(pdf, orbitLetterPaint, orbitLetterProbes);
           if (coveLetterPaint) await expectHumanInteriorPaint(pdf, coveLetterPaint, coveLetterProbes);
           if (ribbonLetterPaint) await expectHumanInteriorPaint(pdf, ribbonLetterPaint, ribbonLetterProbes);
+          if (diagonalLetterPaint) await expectHumanInteriorPaint(pdf, diagonalLetterPaint, diagonalLetterProbes);
           if (prismLetterPaint) await expectHumanInteriorPaint(pdf, prismLetterPaint, prismLetterProbes);
           if (ledgerLetterPaint) await expectHumanInteriorPaint(pdf, ledgerLetterPaint, ledgerLetterProbes);
           if (ownVerlaufLetterPaint) await expectHumanInteriorPaint(pdf, ownVerlaufLetterPaint, verlaufLetterProbes);

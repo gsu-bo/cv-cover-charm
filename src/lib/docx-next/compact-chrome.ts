@@ -50,6 +50,7 @@ export type SourceCompactBandPolicy = {
   prismMasthead?: true;
   orbitMasthead?: true;
   coveCompactChrome?: "letter" | "cv";
+  cornerCompactChrome?: true;
   /** Template gradient stops apply only to the shared default surface. */
   defaultGradient?: { angleDeg: number; middlePct: number };
   citrusChrome?: true;
@@ -235,6 +236,8 @@ export function composeSourceCompactBands(
   } : undefined;
   if (citrus && (border || headerHeight <= 0.35 || headerHeight > 8 || footerHeight <= 0.35))
     return incompatible("Citrus unterstützt hier nur geprüfte kompakte Leisten ohne Zusatzrahmen.");
+  if (policy.cornerCompactChrome && border && (!options.headerBackgroundColor || !options.footerBackgroundColor))
+    return incompatible("Die diagonalen Eckflächen benötigen Grundfarben ohne zusätzlichen Rahmen.");
   const headerBorder = defaultGradient ? 0 : border;
   // CSS border-box edges replace the surface in their strip; avoid double alpha.
   if (headerHeight > headerBorder && !(policy.paleCanopy && options.headerBackgroundColor)) {
@@ -293,6 +296,16 @@ export function composeSourceCompactBands(
           paper: colors.bg ?? cvPalette(colors).paper,
         }),
       );
+    } else if (!options.headerBackgroundColor && policy.cornerCompactChrome) {
+      const shapes = part.headerShapes!;
+      const base = shapes.pop()!;
+      const width = Math.min(20, base.widthMm / 2);
+      shapes.push(
+        { ...base, id: `${base.id}.wash:corner-left`, widthMm: width,
+          shape: "path", path: "M 0 0 L 100 0 L 0 100" },
+        { ...base, id: `${base.id}.wash:corner-right`, xMm: base.widthMm - width, widthMm: width,
+          shape: "path", path: "M 100 0 L 100 100 L 0 100" },
+      );
     } else if (!options.headerBackgroundColor && policy.coveCompactChrome === "letter" && source) {
       const shapes = part.headerShapes!;
       shapes.push(...paintCoveCompactMasthead(shapes.pop()!, source.colors));
@@ -335,7 +348,7 @@ export function composeSourceCompactBands(
       part.page.heightMm - footerHeight + border,
       footerHeight - border,
       color(footerColor, "FFFFFF"),
-      policy.footerOpacity,
+      policy.cornerCompactChrome && !options.footerBackgroundColor ? 0 : policy.footerOpacity,
     );
   if (citrus && !options.footerBackgroundColor) {
     const shapes = part.headerShapes!;

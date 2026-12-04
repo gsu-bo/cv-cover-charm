@@ -3772,6 +3772,15 @@ export const VERLAUF_3: TemplateDefinition = {
     ],
   },
 };
+function diagonalCornerMotifs(width: number, height: number, opacity: number): readonly TemplateMotif[] {
+  return [
+    { shape: "path", path: "M 0 0 L 100 0 L 0 100", xFraction: 0,
+      widthFraction: width / 210, topMm: 0, heightMm: height, fillSlot: "primary", opacity },
+    { shape: "path", path: "M 100 0 L 100 100 L 0 100", xFraction: (210 - width) / 210,
+      widthFraction: width / 210, topMm: 297 - height, heightMm: height, fillSlot: "primary", opacity },
+  ];
+}
+
 /** Authored corner blocks plus native asymmetric hero/callout composition. */
 export const DIAGONAL: TemplateDefinition = {
   id: "diagonal",
@@ -3841,12 +3850,19 @@ export const DIAGONAL: TemplateDefinition = {
       },
     ],
   },
+  interiorPaletteSource: "dossier",
   letter: {
     paragraphSpaceMm: 3,
     lineHeight: 1.2,
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "diagonal", label: "Diagonal",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, cornerCompactChrome: true },
+      baseMotifs: diagonalCornerMotifs(22, 15, 0.92),
+      motifs: [],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
