@@ -2756,6 +2756,36 @@ export const STUDIO_3: TemplateDefinition = {
 export const STUDIO_2: TemplateDefinition = {
   ...STUDIO_3,
   id: "studio2",
+  appCoverFont: {
+    owner: "studio2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true,
+    photoTransform: { xMm: 54, yMm: -28, scale: 0.82 },
+    photoPlaceholderFillSlot: "bg",
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+      name: { xMm: 0, yMm: -18, widthMm: 150 },
+      beruf: { xMm: 0, yMm: -14, widthMm: 150 },
+      lehrbeginn: { xMm: 0, yMm: -14, widthMm: 150 },
+    },
+    tonedTextBackdrop: {
+      fields: ["ortDatum"], xMm: 127, endXMm: 205, endYMm: 30,
+      slot: "secondary", behindSlot: "secondary", opacity: 1, whiteTint: 0.025,
+    },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 96,
+        fillSlot: "primary", angleDeg: 135, paintLayer: 1,
+        linearVeil: { tint: "FFFFFF", stops: [
+          { offsetPct: 0, opacity: 0.055 }, { offsetPct: 58, opacity: 0 }, { offsetPct: 100, opacity: 0 },
+        ] } },
+      { shape: "rect", xFraction: 124 / 210, widthFraction: 86 / 210, topMm: 0, heightMm: 96,
+        fillSlot: "secondary", angleDeg: 145, cornerRadiiMm: [0, 0, 0, 30], paintLayer: 2,
+        linearVeil: { tint: "FFFFFF", stops: [
+          { offsetPct: 0, opacity: 0.16, shade: 0.02 }, { offsetPct: 20, opacity: 0.079, shade: 0.038 },
+          { offsetPct: 42, opacity: 0.01, shade: 0.05 }, { offsetPct: 60, opacity: 0.002, shade: 0.025 },
+          { offsetPct: 70, opacity: 0 }, { offsetPct: 100, opacity: 0 },
+        ] } },
+    ],
+  },
   colors: { ink: "1B2430", accent: "E78A2F", paper: "FBFBF8" },
   cover: {
     ...STUDIO_3.cover,

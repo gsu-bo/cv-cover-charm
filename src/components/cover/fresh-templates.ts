@@ -103,7 +103,7 @@ if (typeof window !== "undefined") {
 const freshDefinitions: TemplateDefinition[] = FRESH_TEMPLATE_REGISTRY.map((definition) => ({
   id: definition.id as TemplateId,
   name: definition.name,
-  ...(definition.id === "edge" || definition.id === "glow" || definition.id === "horizon" || definition.id === "sunrise" || definition.id === "violetPulse" || definition.id === "monoLuxe" || definition.id === "forestFlow" || definition.id === "studio3"
+  ...(definition.id === "edge" || definition.id === "glow" || definition.id === "horizon" || definition.id === "sunrise" || definition.id === "violetPulse" || definition.id === "monoLuxe" || definition.id === "forestFlow" || definition.id === "studio2" || definition.id === "studio3"
     ? { authoredCoverPresentation: "template-values-with-css-roles" as const }
     : {}),
   description: definition.description,
