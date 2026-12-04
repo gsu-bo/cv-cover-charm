@@ -125,6 +125,7 @@ export type BuildModelOptions = {
     | "native-pagination-qa";
   /** Fresh CSS width for the supported automatic Classic picture. */
   cvAutoPhotoWidthMm?: number;
+  cvClassicBodyMetrics?: import("./interior-metrics").ClassicCvBodyMetrics;
   /** Use the Web reserve for an empty painted footer in the explicit CV reading trial. */
   cvFooterComposition?: "painted-compact";
   /** Explicit one-template Word trial; no default serialization change. */
@@ -364,6 +365,14 @@ export function buildDossierDocModel(
       ? registeredAppCvProfile(template.id)
       : undefined;
   const nativeClassicCv = serioesCv || !!appCvProfile;
+  const cvClassicBody = options.cvClassicBodyMetrics;
+  if (
+    Boolean(appCvProfile?.measureClassicBody) !== Boolean(cvClassicBody) ||
+    (cvClassicBody &&
+      (Object.values(cvClassicBody).some((value) => !Number.isFinite(value) || value < 0 || value > 120) ||
+        cvClassicBody.leftMm + cvClassicBody.rightMm > 100))
+  )
+    throw Error("DOCX Next: Ungültige Classic-CV-Messgeometrie.");
   const nativePaginationCv = options.cvReadingRhythm === "native-pagination-qa";
   // Relative Word spacing uses the target font’s full line box. These
   // galleries use denser body rows to match the authored Web baseline spacing,
@@ -624,8 +633,8 @@ export function buildDossierDocModel(
         ...(id === "cover" ? template.cover.margins : settings.margins?.[id]),
         ...(id === "cv" && nativeCvContentBox
           ? {
-              left: nativeCvContentBox.left,
-              right: nativeCvContentBox.right,
+              left: cvClassicBody?.leftMm ?? nativeCvContentBox.left,
+              right: cvClassicBody?.rightMm ?? nativeCvContentBox.right,
               ...(appCvProfile ? { top: nativeCvContentBox.top } : {}),
             }
           : {}),
@@ -929,7 +938,8 @@ export function buildDossierDocModel(
   if (includeCv) {
     const body = { sizePt: template.typography.bodyPt * (cd.bodyScale ?? 1), color: cvInk };
     const rubric = resolveCvRubricOptions(cd, template.cv.headingBadge);
-    const headingHasRule = cd.headingRule !== "none" && template.cv.headingRule;
+    const headingHasRule =
+      !appCvProfile?.leadingRubricRule && cd.headingRule !== "none" && template.cv.headingRule;
     const palettePaper = color(cvPalette?.paper, theme.paper);
     const headingRuleColor =
       appCvProfile?.quietRubricRuleOpacity === undefined
@@ -1077,6 +1087,9 @@ export function buildDossierDocModel(
         xMm: photoPlacement.xMm,
         yMm: position === "free" ? photoPlacement.yMm : 0,
         gapMm: autoWidth === undefined ? 3 : 7,
+        ...(position === "right" && cvClassicBody?.rightPhotoInsetMm
+          ? { rightInsetMm: cvClassicBody.rightPhotoInsetMm }
+          : {}),
         frame: {
           heightRatio: dossierPhotoRatio(photoStyle.shape),
           radiusMm: photoStyle.shape === "circle" ? 999 : 1.5,
@@ -1458,12 +1471,14 @@ export function buildDossierDocModel(
       if (sideRule) {
         sectionHeading.indentMm += sideRule.widthMm + sideRule.gapMm;
         sectionHeading.leadingRule = {
-          color: color(cd.colors[sideRule.fillSlot], cvAccent),
+          color: color(sideRule.fixedFill ?? cd.colors[sideRule.fillSlot], cvAccent),
           widthMm: sideRule.widthMm,
           gapMm: sideRule.gapMm,
         };
         for (const run of sectionHeading.runs) {
-          run.style.color = color(cd.colors[sideRule.inkSlot], cvAccent);
+          run.style.color = color(sideRule.fixedInk ?? cd.colors[sideRule.inkSlot], cvAccent);
+          if (sideRule.defaultSizePt !== undefined && cd.sectionTitleFontSizePx === undefined)
+            run.style.sizePt = sideRule.defaultSizePt * (cd.headingScale ?? 1);
           run.style.bold = true;
           run.style.trackingPt = run.style.sizePt * sideRule.trackingEm;
           run.style.allCaps = false;
@@ -2152,7 +2167,10 @@ export function buildDossierDocModel(
         throw Error(
           "DOCX Next: Header-Messgeometrie stimmt nicht mit den gespeicherten Seitenrändern überein.",
         );
-      applyFlowPageTops(target, tops);
+      applyFlowPageTops(
+        target,
+        target.id === "cv" && cvClassicBody ? { ...tops, firstMm: cvClassicBody.firstTopMm } : tops,
+      );
     }
   }
   if (includeCv && !settings.flowPageTops?.cv && !capturedInteriorMetrics?.headers.cv)

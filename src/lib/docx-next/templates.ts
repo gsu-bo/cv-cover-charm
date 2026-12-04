@@ -183,6 +183,7 @@ export type TemplateDefinition = {
       useResolvedMotifAccent?: true;
       quietPaperOverlay?: true;
       surroundingPaper?: string;
+      measureClassicBody?: true;
       quietRubricRuleOpacity?: number;
       leadingRubricRule?: {
         widthMm: number;
@@ -190,6 +191,9 @@ export type TemplateDefinition = {
         fillSlot: string;
         inkSlot: string;
         trackingEm: number;
+        defaultSizePt?: number;
+        fixedFill?: string;
+        fixedInk?: string;
       };
       documentEyebrow?: true;
       documentNameScale?: number;
@@ -2415,7 +2419,43 @@ export const STUDIO_3: TemplateDefinition = {
       ],
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6,
+    headingRule: true,
+    sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "studio3",
+      label: "Studio 3",
+      measureClassicBody: true,
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
+      documentEyebrow: true,
+      documentNameScale: 1.06,
+      leadingRubricRule: {
+        widthMm: 1.1,
+        gapMm: 2.4,
+        fillSlot: "secondary",
+        inkSlot: "primary",
+        trackingEm: 0.11,
+        defaultSizePt: 10.8,
+        fixedFill: "5EC6B6",
+        fixedInk: "173D3A",
+      },
+      motifs: [
+        {
+          shape: "rect",
+          xFraction: 128 / 210,
+          widthFraction: 82 / 210,
+          topMm: 0,
+          heightMm: 60,
+          fillSlot: "primary",
+          opacity: 0.98,
+          cornerRadiiMm: [0, 0, 0, 34],
+          angleDeg: 130,
+          gradientTint: { tint: "FFFFFF", opacity: 0.2, fadeAtPct: 70 },
+        },
+      ],
+    },
+  },
   artwork: [],
 };
 /** Studio split candidate: shared editable hero and two-tone native stationery. */

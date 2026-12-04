@@ -6,7 +6,11 @@ import { cvSectionLayout, cvSectionOrder } from "@/components/cv/types";
 import { FONT_STACKS } from "@/components/cover/types";
 import { resolveDossierChromeSnapshot } from "./dossier-resolved-chrome";
 import type { DossierAppSnapshot } from "./docx-next/source";
-import { interiorMetricsKey, type CvPersonalHeaderMetrics } from "./docx-next/interior-metrics";
+import {
+  interiorMetricsKey,
+  type ClassicCvBodyMetrics,
+  type CvPersonalHeaderMetrics,
+} from "./docx-next/interior-metrics";
 import { briefFontTextSupported } from "./docx-next/brief-fonts.browser";
 
 const mm = (px: number) => (px * 25.4) / 96;
@@ -129,6 +133,35 @@ export async function captureClassicCvAutoPhotoWidth(source: DossierAppSnapshot)
     if (!Number.isFinite(width) || width < 15 || width > 60)
       throw Error("DOCX Next: Ungültige Classic-CV-Fotobreite.");
     return width;
+  });
+}
+
+/** The live first header can have its own lead and a narrower photo row than the body. */
+export async function captureClassicCvBody(source: DossierAppSnapshot): Promise<ClassicCvBodyMetrics> {
+  if (!source.settings.chrome || source.settings.cvLayout !== "classic")
+    throw Error("DOCX Next: Classic-CV-Messfläche fehlt.");
+  return withMeasuredClassicCv(source, (host) => {
+    const sheet = host.querySelector<HTMLElement>('[data-cv-page="0"]')!;
+    const main = sheet?.querySelector<HTMLElement>("[data-cv-main]");
+    const header = main?.querySelector<HTMLElement>("[data-cv-header]");
+    const frame = sheet?.getBoundingClientRect();
+    const body = main?.getBoundingClientRect();
+    const heading = header?.getBoundingClientRect();
+    if (!frame?.width || !frame.height || !body?.width || !heading?.height)
+      throw Error("DOCX Next: Classic-CV-Seitengeometrie fehlt.");
+    const horizontal = 210 / frame.width;
+    const vertical = 297 / frame.height;
+    const photo = header?.querySelector<HTMLElement>("[data-cv-photo]");
+    return {
+      firstTopMm: (heading.top - frame.top) * vertical,
+      leftMm: (body.left - frame.left) * horizontal,
+      rightMm: (frame.right - body.right) * horizontal,
+      ...(photo && getComputedStyle(header!).flexDirection === "row-reverse"
+        ? {
+            rightPhotoInsetMm: Math.max(0, (body.right - photo.getBoundingClientRect().right) * horizontal),
+          }
+        : {}),
+    };
   });
 }
 

@@ -55,3 +55,10 @@ export type CvPersonalHeaderMetrics = {
   contactTopGapMm: number;
   paragraphs: Record<string, { style: TextStyle; lineHeightPt: number; afterMm: number }>;
 };
+
+export type ClassicCvBodyMetrics = {
+  firstTopMm: number;
+  leftMm: number;
+  rightMm: number;
+  rightPhotoInsetMm?: number;
+};

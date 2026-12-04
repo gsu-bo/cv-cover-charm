@@ -33,6 +33,7 @@ import {
 } from "./docx-next/cover-badges.browser";
 import {
   captureClassicCvAutoPhotoWidth,
+  captureClassicCvBody,
   captureCvPersonalHeaderMetrics,
 } from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
@@ -46,7 +47,11 @@ import type { DossierAppSnapshot } from "./docx-next/source";
 import type { CoverTextMetrics } from "@/components/cover/text-metrics";
 import type { CvSidebarTextMetrics } from "./docx-next/cv-sidebar-text-metrics";
 import { composeLongCvSidebar } from "./docx-next/cv-sidebar-continuation";
-import type { CvPersonalHeaderMetrics, InteriorTextMetrics } from "./docx-next/interior-metrics";
+import type {
+  ClassicCvBodyMetrics,
+  CvPersonalHeaderMetrics,
+  InteriorTextMetrics,
+} from "./docx-next/interior-metrics";
 
 export function buildAppDocxNextModel(
   source: DossierAppSnapshot,
@@ -56,6 +61,7 @@ export function buildAppDocxNextModel(
     interior?: InteriorTextMetrics;
     personal?: CvPersonalHeaderMetrics;
     classicAutoPhotoWidth?: number;
+    classicCvBody?: ClassicCvBodyMetrics;
   },
   part?: DocumentPart["id"],
   options?: AppDocxNextOptions,
@@ -128,6 +134,7 @@ export function buildAppDocxNextModel(
                   ? ("template-app-classic" as const)
                   : ("serioes-regular" as const),
                 cvAutoPhotoWidthMm: measured.classicAutoPhotoWidth,
+                cvClassicBodyMetrics: measured.classicCvBody,
               }
             : {}),
           cvContactComposition: "compact-grid",
@@ -424,11 +431,14 @@ export async function createSavedDossierDocxNext(
         ((serioesCv || profileCv) && classicCvPhotoPosition(source) !== "free"))
         ? await captureClassicCvAutoPhotoWidth(source)
         : undefined;
+    const classicCvBody = profileCv?.measureClassicBody
+      ? await captureClassicCvBody(source)
+      : undefined;
     unchanged();
     fonts.verify();
     const model = buildAppDocxNextModel(
       source,
-      { cover, interior, sidebar, personal, classicAutoPhotoWidth },
+      { cover, interior, sidebar, personal, classicAutoPhotoWidth, classicCvBody },
       part,
       options,
     );

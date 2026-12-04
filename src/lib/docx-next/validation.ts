@@ -515,6 +515,12 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           Number.isFinite,
         ) ||
           block.widthMm <= 0 ||
+          (block.rightInsetMm !== undefined &&
+            (block.placement !== "right" ||
+              !Number.isFinite(block.rightInsetMm) ||
+              block.rightInsetMm < 0 ||
+              block.rightInsetMm + block.widthMm >
+                part.page.widthMm - part.page.margins.left - part.page.margins.right)) ||
           block.maxHeightMm <= 0)
       )
         throw new Error(`DOCX Next invalid image geometry ${block.id}`);
