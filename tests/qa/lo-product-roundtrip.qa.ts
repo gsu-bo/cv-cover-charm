@@ -3622,6 +3622,15 @@ async function expectNeonInteriorPaint(
       });
 }
 
+const AURORA_LETTER_PAINT_PROBES = [
+  [10, 2], [195, 2], [15, 8], [100, 8], [195, 8], [12, 30], [193, 53],
+  [8, 60], [15, 150], [100, 291], [100, 292.65], [100, 295],
+];
+
+function auroraColors() {
+  return { bg: "#ffffff", primary: "#0ea5e9", secondary: "#6d28d9", ink: "#111827" };
+}
+
 function neonLetterColors() {
   return { bg: "#0d0b2b", primary: "#e11d8f", secondary: "#7c3aed", ink: "#f8fafc" };
 }
@@ -3675,6 +3684,7 @@ for (const template of [
   "sonne",
   "studio",
   "neon",
+  "aurora",
 ] as const)
   for (const length of ["short", "long"] as const) {
     const label =
@@ -3712,7 +3722,7 @@ for (const template of [
                                       ? "Studio"
                                       : template === "neon"
                                         ? "Neon"
-                                        : "Warm";
+                                        : template === "aurora" ? "Aurora" : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -3804,6 +3814,17 @@ for (const template of [
         if (template === "neon") {
           Object.assign(project.letter.design, {
             colors: neonLetterColors(), bgOpacity: length === "short" ? 1 : 0.75,
+            paperColor: length === "short" ? null : "#fff7ec",
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null, footerHeightMm: null,
+            headerBackgroundColor: length === "short" ? null : "#31596b",
+            footerBackgroundColor: length === "short" ? null : "#764338",
+          });
+        }
+        if (template === "aurora") {
+          Object.assign(project.letter.design, {
+            colors: auroraColors(), bgOpacity: length === "short" ? 1 : 0.75,
             paperColor: length === "short" ? null : "#fff7ec",
           });
           Object.assign(project.chrome.letter, {
@@ -4025,6 +4046,7 @@ for (const template of [
       let sonnePalette: typeof humanPalette;
       let studioPalette: typeof humanPalette;
       let neonPalette: typeof humanPalette;
+      let auroraPalette: typeof humanPalette;
       const neonProbes = [[20, 2], [100, 2], [175, 2], [205, 2], [5, 52], [5, 90], [5, 165], [208, 234], [17, 16], [150, 239], [100, 295]];
       const studioProbes = [[30, 2], [10, 8], [10, 39], [10, 46], [10, 245], [115, 292], [115, 295], [170, 216]];
       const sonneProbes = [[30, 2], [100, 12], [100, 23], [100, 25], [188, 26], [188, 31], [115, 292], [115, 295]];
@@ -4100,6 +4122,16 @@ for (const template of [
           .click();
         const webPdf = info.outputPath("letter-web.pdf");
         await (await pdfRequest).saveAs(webPdf);
+        if (template === "aurora") {
+          auroraPalette = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, AURORA_LETTER_PAINT_PROBES);
+          for (const paint of auroraPalette) {
+            expect(paint[2][1]).toBeGreaterThan(paint[4][1] + 55);
+            expect(paint[7][0]).toBeGreaterThan(240);
+            expect(paint[11][0]).toBeLessThan(130);
+          }
+          expect(auroraPalette[0][6][1]).toBeLessThan(100);
+          if (length === "long") expect(auroraPalette[1][6][1]).toBeGreaterThan(230);
+        }
         if (template === "serioes") await expectSerioesInteriorPaint(webPdf, length === "long");
         else if (template === "welle") {
           wellePalette = await sampleHumanInteriorPaint(
@@ -4282,7 +4314,7 @@ for (const template of [
         template === "edelDark"
       )
         expect(xml).toContain('w:ascii="Times New Roman"');
-      if (template === "forestFlow" || template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon") expect(xml).toContain('w:ascii="Arial"');
+      if (template === "forestFlow" || template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "aurora") expect(xml).toContain('w:ascii="Arial"');
       if (template === "edelDark" && length === "short") expect(xml).toContain('w:color w:val="F3EEE5"');
       const tags = fieldTags(xml);
       const readWarmSenderFields = (path: string) => {
@@ -4386,6 +4418,7 @@ for (const template of [
         if (sonnePalette) await expectHumanInteriorPaint(initial, sonnePalette, sonneProbes);
         if (studioPalette) await expectHumanInteriorPaint(initial, studioPalette, studioProbes);
         if (neonPalette) await expectNeonInteriorPaint(initial, neonPalette, neonProbes, length === "short");
+        if (auroraPalette) await expectHumanInteriorPaint(initial, auroraPalette, AURORA_LETTER_PAINT_PROBES);
         if (monoPalette) await expectHumanInteriorPaint(initial, monoPalette, monoProbes);
         if (humanPalette) await expectHumanInteriorPaint(initial, humanPalette);
         if (template === "klassisch")
@@ -4422,6 +4455,7 @@ for (const template of [
           if (sonnePalette) await expectHumanInteriorPaint(pdf, sonnePalette, sonneProbes);
           if (studioPalette) await expectHumanInteriorPaint(pdf, studioPalette, studioProbes);
           if (neonPalette) await expectNeonInteriorPaint(pdf, neonPalette, neonProbes, length === "short");
+          if (auroraPalette) await expectHumanInteriorPaint(pdf, auroraPalette, AURORA_LETTER_PAINT_PROBES);
           if (monoPalette) await expectHumanInteriorPaint(pdf, monoPalette, monoProbes);
           if (humanPalette) await expectHumanInteriorPaint(pdf, humanPalette);
           if (template === "klassisch") await expectEditorialInteriorPaint(pdf, length === "long");
@@ -4438,7 +4472,7 @@ for (const template of [
           template === "pastell" ||
           template === "forestFlow" ||
           template === "edelDark" ||
-          template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon") &&
+          template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "aurora") &&
         length === "long"
       ) {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });

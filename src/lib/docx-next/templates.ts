@@ -5536,6 +5536,28 @@ const AURORA: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "aurora",
+      label: "Aurora",
+      chrome: {
+        footerOpacity: 1,
+        useResolvedPaletteDefaults: true,
+        motifsBelowBands: true,
+      },
+      useResolvedMotifAccent: true,
+      // The letter's stationery is separate from the 128 mm title-page hero.
+      // Its decorative gradient blends into the underlying solid blue field;
+      // the user's compact head and foot are painted above that field.
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 56, fillSlot: "primary", repeat: "first" },
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 14, fillSlot: "primary", repeat: "continuation" },
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 292, heightMm: 5, fillSlot: "accent" },
+      ],
+      motifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 56, fillSlot: "primary", endSlot: "secondary", angleDeg: 90, repeat: "first" },
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 14, fillSlot: "primary", endSlot: "secondary", angleDeg: 90, repeat: "continuation" },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 18,
