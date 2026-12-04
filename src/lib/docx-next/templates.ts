@@ -1928,6 +1928,19 @@ export const SUNRISE: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "sunrise", label: "Sunrise",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 10,
+          fillSlot: "primary", endSlot: "secondary", angleDeg: 90 },
+      ],
+      useResolvedMotifAccent: true,
+      motifs: [
+        { shape: "circle", xFraction: 188 / 210, widthFraction: 12 / 210,
+          topMm: 6, heightMm: 12, fillSlot: "accent", opacity: 0.28 },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
