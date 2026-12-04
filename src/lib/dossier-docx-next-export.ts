@@ -502,14 +502,25 @@ export async function createSavedDossierDocxNext(
               ...(part === "cv" || part === "letter" ? { scope: part } : {}),
             })
           : undefined;
-    const modernChrome = source.settings.chrome
+    const classicChrome = source.settings.chrome
       ? resolveDossierChromeSnapshot(source, source.settings.chrome).cv.options
       : undefined;
+    const appPlainText =
+      profileCv?.measureClassicBody &&
+      !profileCv.measureRubricPaint &&
+      profileCv.measurePlainClassicFlow &&
+      classicChrome?.headerMode === "compact" &&
+      !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv &&
+      (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free")
+        ? await capturePlainClassicTextMetrics(source, fonts.profile, { includeFlowScale: true })
+            .catch(() => undefined)
+        : undefined;
     const modernPlainText =
       classicCv &&
       source.cv.design.template === "modern" &&
-      modernChrome?.headerMode === "compact" &&
-      !modernChrome.headerDifferentFirstPage &&
+      classicChrome?.headerMode === "compact" &&
+      !classicChrome.headerDifferentFirstPage &&
       !source.settings.margins?.cv &&
       (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free") &&
       interior?.cvFlowScale !== undefined
@@ -520,16 +531,18 @@ export async function createSavedDossierDocxNext(
     const modernBody = modernPlainText
       ? await captureClassicCvBody(source).catch(() => undefined)
       : undefined;
-    if (modernPlainText && modernBody && interior) {
+    const plainText = modernBody ? modernPlainText : appPlainText;
+    if (plainText) {
+      const basis = interior ?? plainText;
       // Classic reading rows are scaled once after model construction.
       // Convert these already-physical browser measurements back to row units.
-      const scale = interior.cvFlowScale ?? 1;
+      const scale = basis.cvFlowScale ?? 1;
       interior = {
-        ...interior,
+        ...basis,
         textRoles: {
-          ...interior.textRoles,
+          ...(interior?.textRoles ?? {}),
           ...Object.fromEntries(
-            Object.entries(modernPlainText.textRoles ?? {}).map(([id, value]) => [
+            Object.entries(plainText.textRoles ?? {}).map(([id, value]) => [
               id,
               {
                 ...value,
@@ -544,7 +557,7 @@ export async function createSavedDossierDocxNext(
           ),
         },
         plainCvRules: Object.fromEntries(
-          Object.entries(modernPlainText.plainCvRules ?? {}).map(([id, value]) => [
+          Object.entries(plainText.plainCvRules ?? {}).map(([id, value]) => [
             id,
             {
               ...value,

@@ -1407,3 +1407,47 @@ test("compact Classic row boundaries keep native date and language table fields"
   }, "cv");
   expect(walkBlocks(masonry.cv.blocks).filter((b) => b.kind === "table").some((b) => b.compactReadingBoundaries)).toBe(false);
 });
+
+for (const template of ["blockig", "sonne"] as const)
+  test(`${template} Classic CV applies matching measured typography without replacing field styles`, () => {
+    const { source, measured } = setup();
+    source.cv.design.template = template;
+    source.settings.cvLayout = "classic";
+    source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+    source.cv.design.useElements = false;
+    source.cv.design.sectionTitlePill = false;
+    source.cv.data.sectionLayouts = {};
+    const portrait = source.cv.data.person.foto;
+    source.cv.data.person.foto = null;
+    source.cv.data.hidden.schule = false;
+    source.cv.data.labels.schule = "Schulbildung";
+    const field = "cv.section.schule.heading";
+    const build = (text: string, id = field, measuredFlow = true) => {
+      const interior = {
+        ...measured.interior, sourceKey: JSON.stringify(source), headers: {}, ...(measuredFlow ? { plainCvRules: {} } : {}),
+        textRoles: {
+          [field]: {
+            text, style: { font: "Arial", color: "203040", bold: true, sizePt: 12.5 },
+            lineHeightPt: 15, relativeLeading: 1.09,
+          },
+        },
+      };
+      return walkBlocks(buildAppDocxNextModel(source, {
+        ...measured, interior, classicAutoPhotoWidth: 32,
+        classicCvBody: {
+          firstTopMm: 12, headerHeightMm: 36, headerAfterMm: 3.2,
+          headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0, leftMm: 20, rightMm: 20,
+        },
+      }, "cv").cv.blocks).find((b) => b.id === id);
+    };
+    expect(build("Schulbildung")).toMatchObject({
+      lineHeight: 1.09, runs: [{ style: { font: "Arial", color: "203040", sizePt: 12.5 } }],
+    });
+    expect(build("Andere Rubrik")).not.toMatchObject({ lineHeight: 1.09 });
+    source.settings.fieldStyles = { ...source.settings.fieldStyles, [field]: { sizePt: 13 } };
+    expect(build("Schulbildung")).toMatchObject({ runs: [{ style: { sizePt: 13 } }] });
+    source.cv.data.person.foto = portrait;
+    source.settings.cvPhotoPlacement = { ...source.settings.cvPhotoPlacement, mode: "left" };
+    expect(build("Schulbildung", "cv.person.photo")).toMatchObject({ gapMm: 7, verticalWrapGapMm: 3.2 });
+    expect(build("Schulbildung", "cv.person.photo", false)).not.toHaveProperty("verticalWrapGapMm");
+  });

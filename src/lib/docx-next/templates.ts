@@ -248,6 +248,8 @@ export type TemplateDefinition = {
       quietPaperCornersMm?: readonly [number, number, number, number];
       surroundingPaper?: string;
       measureClassicBody?: true;
+      /** Measure live typography and straight rules for the ordinary Classic flow. */
+      measurePlainClassicFlow?: true;
       measureRubricPaint?: true;
       /** Native title typography stays inside the authored light paper. */
       measuredTitleOnPaper?: true;
@@ -4540,6 +4542,7 @@ export const BLOCKIG: TemplateDefinition = {
       label: "Blockig",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true,
+      measurePlainClassicFlow: true,
       documentEyebrow: true,
       documentNameScale: 1.06,
       baseMotifs: [
@@ -5078,6 +5081,7 @@ export const SONNE: TemplateDefinition = {
       label: "Sonne",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, solarSeal: true },
       measureClassicBody: true,
+      measurePlainClassicFlow: true,
       documentEyebrow: true,
       documentNameScale: 1.06,
       motifs: [],

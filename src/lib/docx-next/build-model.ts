@@ -376,7 +376,10 @@ export function buildDossierDocModel(
     cvVariant === "classic" &&
     readingRows &&
     !!capturedInteriorMetrics?.plainCvRules;
-  const measuredPlainClassic = measuredModernClassic || options.cvReadingRhythm === "brief-preview";
+  const measuredPlainClassic =
+    measuredModernClassic ||
+    options.cvReadingRhythm === "brief-preview" ||
+    (!!appCvProfile?.measurePlainClassicFlow && !!capturedInteriorMetrics?.plainCvRules);
   if (
     Boolean(appCvProfile?.measureClassicBody || measuredModernClassic) !== Boolean(cvClassicBody) ||
     (cvClassicBody &&
@@ -1114,6 +1117,14 @@ export function buildDossierDocModel(
         (autoWidth === undefined || !Number.isFinite(autoWidth) || autoWidth < 15 || autoWidth > 60)
       )
         throw Error(`DOCX Next: Gemessene ${appCvProfile?.label ?? "Seriös"}-Fotobreite fehlt.`);
+      const portraitGapMm = autoWidth === undefined ? 3 : 7;
+      // Keep the Web's shorter vertical clearance for a measured heading. A
+      // wider horizontal Word exclusion otherwise indents the first heading
+      // without moving its separately painted inline rule.
+      const measuredPortraitClearance =
+        measuredPlainClassic && appCvProfile?.measurePlainClassicFlow
+          ? cvClassicBody?.headerAfterMm
+          : undefined;
       cvPart.blocks.unshift({
         kind: "image",
         id: "cv.person.photo",
@@ -1125,8 +1136,12 @@ export function buildDossierDocModel(
         coordinateOrigin: position === "free" ? "page" : "content",
         xMm: photoPlacement.xMm,
         yMm: position === "free" ? photoPlacement.yMm : 0,
-        gapMm: autoWidth === undefined ? 3 : 7,
-        ...(measuredModernClassic && position !== "free" ? { verticalWrapGapMm: 1 } : {}),
+        gapMm: portraitGapMm,
+        ...(position === "free" ? {} : measuredModernClassic
+          ? { verticalWrapGapMm: 1 }
+          : measuredPortraitClearance === undefined
+            ? {}
+            : { verticalWrapGapMm: Math.min(portraitGapMm, measuredPortraitClearance) }),
         ...(position === "right" && cvClassicBody?.rightPhotoInsetMm
           ? { rightInsetMm: cvClassicBody.rightPhotoInsetMm }
           : {}),

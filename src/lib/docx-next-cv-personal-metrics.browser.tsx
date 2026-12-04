@@ -12,7 +12,7 @@ import {
   type CvPersonalHeaderMetrics,
   type InteriorTextMetrics,
 } from "./docx-next/interior-metrics";
-import { cvDocumentZoom } from "./docx-next-cv-zoom.browser";
+import { cvDocumentZoom, cvReadingFlowZoom } from "./docx-next-cv-zoom.browser";
 import { isolateMeasurementZoom } from "./docx-next-measurement-host.browser";
 import { briefFontTextSupported } from "./docx-next/brief-fonts.browser";
 
@@ -173,6 +173,7 @@ export async function captureClassicCvBody(
     return {
       firstTopMm: (heading.top - frame.top) * vertical,
       headerHeightMm: heading.height * vertical,
+      headerAfterMm: Math.max(0, mm(parseFloat(headerCss.marginBottom) || 0)),
       headerContentInsetLeftMm: mm(
         parseFloat(headerCss.paddingLeft) + parseFloat(headerCss.borderLeftWidth),
       ),
@@ -198,9 +199,11 @@ export async function captureClassicCvBody(
 export async function capturePlainClassicTextMetrics(
   source: DossierAppSnapshot,
   profile: string,
+  options: { includeFlowScale?: true } = {},
 ): Promise<InteriorTextMetrics | undefined> {
   if (
-    !["brief", "modern"].includes(source.cv.design.template) ||
+    (!["brief", "modern"].includes(source.cv.design.template) &&
+      !registeredAppCvProfile(source.cv.design.template)?.measurePlainClassicFlow) ||
     source.settings.cvLayout !== "classic" ||
     source.cv.design.useElements ||
     source.cv.design.sectionTitlePill ||
@@ -223,6 +226,7 @@ export async function capturePlainClassicTextMetrics(
         profile,
         headers: {},
         textRoles,
+        ...(options.includeFlowScale ? { cvFlowScale: cvReadingFlowZoom(host) } : {}),
       };
       const canvas = document.createElement("canvas").getContext("2d");
       if (!canvas) return result;
@@ -250,7 +254,8 @@ export async function capturePlainClassicTextMetrics(
         const lineHeightPt = parseFloat(css.lineHeight) * 0.75 * scale;
         const syntax = css.fontStyle === "italic" ? "italic" : "normal";
         if (
-          ![400, 500, 600, 700, 800, 900].includes(weight) ||
+          (![400, 500, 600, 700, 800, 900].includes(weight) &&
+            !(options.includeFlowScale && weight === 650)) ||
           !Number.isFinite(sizePt) ||
           sizePt < 5 ||
           sizePt > 72 ||

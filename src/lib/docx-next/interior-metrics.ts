@@ -66,6 +66,7 @@ export type CvPersonalHeaderMetrics = {
 export type ClassicCvBodyMetrics = {
   firstTopMm: number;
   headerHeightMm: number;
+  headerAfterMm?: number;
   headerContentInsetLeftMm: number;
   headerContentInsetRightMm: number;
   leftMm: number;
