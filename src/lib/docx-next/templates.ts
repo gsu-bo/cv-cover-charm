@@ -1917,6 +1917,41 @@ export const FOREST_FLOW: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "forestFlow",
+      label: "Forest Flow",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
+      baseMotifs: [
+        {
+          shape: "rect",
+          xFraction: 0,
+          widthFraction: 10 / 210,
+          topMm: 0,
+          heightMm: 297,
+          fillSlot: "primary",
+        },
+      ],
+      motifs: [
+        {
+          shape: "circle",
+          xFraction: 5 / 210,
+          widthFraction: 24 / 210,
+          topMm: 14,
+          heightMm: 24,
+          fillSlot: "secondary",
+          opacity: 0.2,
+        },
+        {
+          shape: "rect",
+          xFraction: 22 / 210,
+          widthFraction: 25 / 210,
+          topMm: 32,
+          heightMm: 1.2,
+          fillSlot: "accent",
+          cornerRadiiMm: [0, 0.6, 0.6, 0],
+        },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 12,

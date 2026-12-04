@@ -2073,6 +2073,7 @@ for (const template of [
   "edel",
   "welle",
   "pastell",
+  "forestFlow",
 ] as const)
   for (const length of ["short", "long"] as const) {
     const label =
@@ -2092,7 +2093,9 @@ for (const template of [
                     ? "Horizont"
                     : template === "pastell"
                       ? "Rahmen"
-                      : "Warm";
+                      : template === "forestFlow"
+                        ? "Forest Flow"
+                        : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -2169,6 +2172,25 @@ for (const template of [
         if (template === "welle") {
           Object.assign(project.letter.design, {
             colors: { bg: "#fbf8f4", primary: "#243447", secondary: "#c08457", ink: "#1b232c" },
+            bgOpacity: length === "short" ? 1 : 0.75,
+            paperColor: length === "short" ? null : "#fff7ec",
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: length === "short" ? null : "#31596b",
+            footerBackgroundColor: length === "short" ? null : "#764338",
+          });
+        }
+        if (template === "forestFlow") {
+          Object.assign(project.letter.design, {
+            colors: {
+              bg: "#f5f8f4",
+              primary: "#1f4d43",
+              secondary: "#2e8b7f",
+              accent: "#9abf9c",
+              ink: "#1d2b27",
+            },
             bgOpacity: length === "short" ? 1 : 0.75,
             paperColor: length === "short" ? null : "#fff7ec",
           });
@@ -2273,6 +2295,17 @@ for (const template of [
       let edelPalette: typeof humanPalette;
       let wellePalette: typeof humanPalette;
       let rahmenPalette: typeof humanPalette;
+      let forestPalette: typeof humanPalette;
+      const forestProbes = [
+        [4, 2],
+        [11.5, 8],
+        [20, 23],
+        [31, 32.5], // The line crosses the sender; its x31 segment is clear on both pages.
+        [110, 2],
+        [120, 295],
+        [4, 295],
+        [110, 273],
+      ];
       const rahmenProbes = [
         [50, 1.5],
         [105, 25.5],
@@ -2338,6 +2371,20 @@ for (const template of [
             length === "long" ? 2 : 1,
             welleProbes,
           );
+        } else if (template === "forestFlow") {
+          forestPalette = await sampleHumanInteriorPaint(
+            webPdf,
+            length === "long" ? 2 : 1,
+            forestProbes,
+          );
+          for (const paint of forestPalette) {
+            expect(paint[0][1]).toBeLessThan(85);
+            expect(paint[6][1]).toBeLessThan(85);
+            expect(paint[4][1]).toBeGreaterThan(230);
+            expect(paint[5][1]).toBeGreaterThan(230);
+            expect(paint[2][1]).toBeLessThan(paint[4][1] - 6);
+            expect(paint[3][1]).toBeLessThan(paint[4][1] - 28);
+          }
         } else if (template === "pastell") {
           rahmenPalette = await sampleHumanInteriorPaint(
             webPdf,
@@ -2417,6 +2464,7 @@ for (const template of [
         template === "pastell"
       )
         expect(xml).toContain('w:ascii="Times New Roman"');
+      if (template === "forestFlow") expect(xml).toContain('w:ascii="Arial"');
       const tags = fieldTags(xml);
       const readWarmSenderFields = (path: string) => {
         const files = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" })
@@ -2507,6 +2555,7 @@ for (const template of [
         }
         if (wellePalette) await expectHumanInteriorPaint(initial, wellePalette, welleProbes);
         if (rahmenPalette) await expectHumanInteriorPaint(initial, rahmenPalette, rahmenProbes);
+        if (forestPalette) await expectHumanInteriorPaint(initial, forestPalette, forestProbes);
         if (monoPalette) await expectHumanInteriorPaint(initial, monoPalette, monoProbes);
         if (humanPalette) await expectHumanInteriorPaint(initial, humanPalette);
         if (template === "klassisch")
@@ -2531,6 +2580,7 @@ for (const template of [
           }
           if (wellePalette) await expectHumanInteriorPaint(pdf, wellePalette, welleProbes);
           if (rahmenPalette) await expectHumanInteriorPaint(pdf, rahmenPalette, rahmenProbes);
+          if (forestPalette) await expectHumanInteriorPaint(pdf, forestPalette, forestProbes);
           if (monoPalette) await expectHumanInteriorPaint(pdf, monoPalette, monoProbes);
           if (humanPalette) await expectHumanInteriorPaint(pdf, humanPalette);
           if (template === "klassisch") await expectEditorialInteriorPaint(pdf, length === "long");
@@ -2544,7 +2594,8 @@ for (const template of [
           template === "monoLuxe" ||
           template === "edel" ||
           template === "welle" ||
-          template === "pastell") &&
+          template === "pastell" ||
+          template === "forestFlow") &&
         length === "long"
       ) {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
