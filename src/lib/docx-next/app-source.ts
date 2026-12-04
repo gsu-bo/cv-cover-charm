@@ -158,7 +158,7 @@ export function assertAppDocxNextSource(
     (includes("cover") &&
       source.cover.template !== "modern" &&
       !briefDossier &&
-      !(part === "cover" && source.cover.template === "brief")) ||
+      !(part === "cover" && ["brief", "serioes"].includes(source.cover.template))) ||
     (includes("letter") && source.letter.design.template !== "modern" && !briefLetter) ||
     (includes("cv") &&
       (briefCv
@@ -168,7 +168,7 @@ export function assertAppDocxNextSource(
   )
     throw new DocxDownloadError(
       part === "cover"
-        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern» und «Brief»."
+        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief» und «Seriös»."
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern» und «Brief»."
           : part === "cv"

@@ -277,7 +277,9 @@ export const CoverCanvas = forwardRef<HTMLDivElement, Props>(function CoverCanva
         onMove={onMove}
         dossierFont={dossierFont}
         textPresentationTemplate={
-          TEMPLATES.find((t) => t.id === template)?.authoredCoverPresentation ? template : undefined
+          TEMPLATES.find((t) => t.id === template)?.authoredCoverPresentation === "semantic-roles"
+            ? template
+            : undefined
         }
         data={data}
         {...rest}

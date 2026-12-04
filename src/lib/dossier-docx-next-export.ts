@@ -3,7 +3,10 @@ import {
   DEFAULT_DOSSIER_CHROME_STATE,
   effectiveDossierHeaderModeForOptions,
 } from "./dossier-chrome";
-import { normalizedCoverLabels, coverTextPresentation } from "@/components/cover/presentation";
+import {
+  normalizedCoverLabels,
+  coverTextPresentationForDocx,
+} from "@/components/cover/presentation";
 import { captureCoverTextMetrics } from "@/components/cover/resolve";
 import { FONT_STACKS, lineText } from "@/components/cover/types";
 import { measureLines } from "./text-fit";
@@ -19,7 +22,10 @@ import {
   type AppDocxNextOptions,
 } from "./docx-next/app-source";
 import { prepareBriefFontProfile } from "./docx-next/brief-fonts.browser";
-import { captureCoverBadgeAdvances } from "./docx-next/cover-badges.browser";
+import {
+  captureCoverBadgeAdvances,
+  captureSerioesCoverHeaderRailAdvances,
+} from "./docx-next/cover-badges.browser";
 import {
   captureBriefCvAutoPhotoWidth,
   captureCvPersonalHeaderMetrics,
@@ -195,7 +201,7 @@ export async function createSavedDossierDocxNext(
     )
     .map((b) => ({
       ...b,
-      style: coverTextPresentation(b, source.cover.template, source.cover.colors).style,
+      style: coverTextPresentationForDocx(b, source.cover.template, source.cover.colors).style,
     }));
   const fonts = await prepareBriefFontProfile(
     !includeCover
@@ -216,7 +222,9 @@ export async function createSavedDossierDocxNext(
             },
           ];
         }),
-    [400, 600, 650, 700, 800],
+    source.cover.template === "serioes" && includeCover
+      ? [400, 500, 600, 650, 700, 800]
+      : [400, 600, 650, 700, 800],
   );
   try {
     unchanged();
@@ -224,7 +232,10 @@ export async function createSavedDossierDocxNext(
     const cover = includeCover
       ? captureCoverTextMetrics(blocks, source.cover.fontScale, fonts.profile)
       : undefined;
-    if (cover) captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
+    if (cover) {
+      captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
+      captureSerioesCoverHeaderRailAdvances(blocks, source.cover.template, cover);
+    }
     for (const block of (cover ? visible : []).filter(
       (b) => b.kind === "text" && b.lines.some((l) => lineText(l).trim()),
     )) {

@@ -7,7 +7,10 @@ export type CoverTextMetrics = {
   sourceKey: string;
   /** Measured browser profile identifier, not proof of installed target-application fonts. */
   profile: string;
-  blocks: Record<string, { sizePt: number; lines: number; badgeAdvanceMm?: number }>;
+  blocks: Record<
+    string,
+    { sizePt: number; lines: number; badgeAdvanceMm?: number; headerRailAdvanceMm?: number }
+  >;
 };
 
 /** Exact stale-input check, deliberately excluding image bytes and rendered positions. */

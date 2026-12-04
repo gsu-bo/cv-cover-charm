@@ -867,6 +867,15 @@ const roundtripFixtures = [
   })),
 ];
 
+// These historical Brief projects match the newly reviewed profile. The
+// older Modern-only audit must not mistake that for an unexpected unlock.
+const historicalBriefWordFixtures: string[] = [
+  historicalFixturePaths.portraitPhoto,
+  historicalFixturePaths.longBriefLegacy,
+  historicalFixturePaths.longBriefV2,
+  historicalFixturePaths.longBriefV3,
+];
+
 const legacyFontFixtures: string[] = [
   historicalFixturePaths.neonSaved,
   historicalFixturePaths.longModernLegacy,
@@ -1081,7 +1090,11 @@ async function downloadRestoredDossier(
 ) {
   await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
   const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
-  if (!word) await expectUnreviewedDocxBlocked(page);
+  if (!word)
+    await expectUnreviewedDocxBlocked(
+      page,
+      /Der Word-Download unterstützt «Modern».+PDF-Download|Bitte in Brief und Lebenslauf die Schrift «Sans» wählen/,
+    );
   const [option, action] = dossierFormats[format];
   await dialog.getByRole("radio", { name: option, exact: true }).click();
   const button = dialog.getByRole("button", { name: action, exact: true });
@@ -1187,6 +1200,18 @@ function inspectRestoredDocx(bytes: Buffer, input: RoundtripParts, subject: stri
   return Object.fromEntries(entries.map(({ name, bytes }) => [name, sha256(bytes)]));
 }
 
+function inspectRestoredBriefDocx(bytes: Buffer, subject: string) {
+  const entries = readZipEntries(bytes);
+  const xml = new TextDecoder().decode(
+    entries.find((entry) => entry.name === "word/document.xml")?.bytes,
+  );
+  expect(xml).toContain(subject);
+  for (const tag of ["cover.fullName", "letter.subject", "cv.person.name"])
+    expect(xml).toContain(`<w:tag w:val="${tag}"`);
+  expect(xml.match(/<w:sectPr>/g)).toHaveLength(3);
+  return Object.fromEntries(entries.map(({ name, bytes }) => [name, sha256(bytes)]));
+}
+
 for (const fixture of roundtripFixtures) {
   test(`${fixture.label}: confirmed restore survives save, downloads and JSON reimport`, async ({
     page,
@@ -1227,7 +1252,9 @@ for (const fixture of roundtripFixtures) {
         : undefined;
     await boot(page);
 
-    const beforePdf = await downloadRestoredDossier(page, "pdf", "before", fixture.word);
+    const briefWord = historicalBriefWordFixtures.includes(fixture.path);
+    const wordAvailable = fixture.word || briefWord;
+    const beforePdf = await downloadRestoredDossier(page, "pdf", "before", wordAvailable);
     const pdfPages = await inspectRestoredPdf(beforePdf.bytes, input, subject);
     if (
       fixture.path === historicalFixturePaths.twoCvPages ||
@@ -1242,7 +1269,13 @@ for (const fixture of roundtripFixtures) {
           subject,
         )
       : undefined;
-    const json = await downloadRestoredDossier(page, "json", "before", fixture.word);
+    const briefParts = briefWord
+      ? inspectRestoredBriefDocx(
+          (await downloadRestoredDossier(page, "docx", "before", true)).bytes,
+          subject,
+        )
+      : undefined;
+    const json = await downloadRestoredDossier(page, "json", "before", wordAvailable);
     const exported: typeof modernSidebar & Pick<RoundtripInput, "hyphenation"> = JSON.parse(
       json.bytes.toString("utf8"),
     );
@@ -1330,13 +1363,17 @@ for (const fixture of roundtripFixtures) {
         : undefined;
     expect(continuationAfter).toEqual(continuationBefore);
 
-    const afterPdf = await downloadRestoredDossier(page, "pdf", "after", fixture.word);
+    const afterPdf = await downloadRestoredDossier(page, "pdf", "after", wordAvailable);
     expect(await inspectRestoredPdf(afterPdf.bytes, input, subject)).toEqual(pdfPages);
     if (fixture.word) {
       const afterDocx = await downloadRestoredDossier(page, "docx", "after", true);
       expect(inspectRestoredDocx(afterDocx.bytes, input, subject)).toEqual(docxParts);
     }
-    const afterJson = await downloadRestoredDossier(page, "json", "after", fixture.word);
+    if (briefWord) {
+      const afterDocx = await downloadRestoredDossier(page, "docx", "after", true);
+      expect(inspectRestoredBriefDocx(afterDocx.bytes, subject)).toEqual(briefParts);
+    }
+    const afterJson = await downloadRestoredDossier(page, "json", "after", wordAvailable);
     // Import projects canonical chrome into the legacy letter design. The
     // editor may omit these aliases when their effective values live in chrome.
     const chrome = exported.chrome.sync ? exported.chrome.shared : exported.chrome.letter;

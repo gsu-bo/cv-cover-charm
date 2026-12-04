@@ -118,7 +118,8 @@ export async function renderDossierDocx(
     !(
       model.templateId === "brief" &&
       (model.exportPart === undefined || model.exportPart === "cover")
-    )
+    ) &&
+    !(model.templateId === "serioes" && model.exportPart === "cover")
   )
     throw Error("DOCX Next: Cover crop fallback requires a supported cover profile.");
   if (options.sidebarFreePhotoMarginAnchor && model.cv.layout.mode !== "sidebar")

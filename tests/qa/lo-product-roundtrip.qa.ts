@@ -393,6 +393,153 @@ for (const withPhoto of [true, false]) {
   });
 }
 
+async function expectSerioesCoverPaint(path: string, withPhoto: boolean) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
+  try {
+    const pdf = await task.promise;
+    expect(pdf.numPages).toBe(1);
+    const page = await pdf.getPage(1);
+    const viewport = page.getViewport({ scale: 96 / 72 });
+    expect((viewport.width * 25.4) / 96).toBeCloseTo(210, 0);
+    expect((viewport.height * 25.4) / 96).toBeCloseTo(297, 0);
+    const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    await page.render({ canvas: canvas as never, viewport }).promise;
+    const ctx = canvas.getContext("2d");
+    const primary = withPhoto ? [30, 58, 95] : [49, 89, 107];
+    const samples: [number, number, number[]][] = [
+      [105, 3, primary],
+      [105, 295, primary],
+      [105, 10, [255, 255, 255]],
+    ];
+    if (withPhoto)
+      samples.push([94, 76, [201, 72, 56]], [116, 76, [36, 107, 175]], [105, 103, [229, 197, 81]]);
+    for (const [x, y, rgb] of samples) {
+      const sample = ctx.getImageData(
+        Math.round((x * 96) / 25.4),
+        Math.round((y * 96) / 25.4),
+        1,
+        1,
+      ).data;
+      rgb.forEach((v, i) =>
+        expect(
+          Math.abs(v - sample[i]),
+          `Seriös paint at ${x}/${y} mm in ${path}`,
+        ).toBeLessThanOrEqual(12),
+      );
+    }
+  } finally {
+    await task.destroy();
+  }
+}
+
+for (const withPhoto of [true, false]) {
+  test(`Seriös cover regular DOCX remains independent: ${withPhoto ? "photo" : "no photo"}`, async ({
+    page,
+  }, info) => {
+    const sourceImage = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 160;
+      canvas.height = 200;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#c94838";
+      ctx.fillRect(0, 0, 80, 200);
+      ctx.fillStyle = "#246baf";
+      ctx.fillRect(80, 0, 80, 200);
+      ctx.fillStyle = "#e5c551";
+      ctx.fillRect(0, 140, 160, 60);
+      return canvas.toDataURL("image/png");
+    });
+    await importNativeDossier(page, (project) => {
+      project.cover.template = "serioes";
+      project.cover.font = "sans";
+      Object.assign(project.cover, { layout: {} });
+      if (withPhoto) Object.assign(project.cover.data, { ort: "", datum: "" });
+      else
+        Object.assign(project.cover.colors, {
+          serioes: { bg: "#ffffff", primary: "#31596b", accent: "#94a3b8", ink: "#1f2937" },
+        });
+      Object.assign(project.cover.data, { foto: withPhoto ? sourceImage : null });
+      project.cv.design.template = "brief";
+      project.letter.design.template = "warm";
+    });
+    await page.goto("http://127.0.0.1:4173/titelblatt", { waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
+    const currentParts = () =>
+      page.evaluate(() =>
+        ["titelblatt:v3", "lebenslauf:v1", "anschreiben:v1"].map((key) =>
+          localStorage.getItem(key),
+        ),
+      );
+    const before = await currentParts();
+    const button = page.getByRole("button", { name: "Download", exact: true });
+    await button.click();
+    const webPdfRequest = page.waitForEvent("download", { timeout: 35_000 });
+    await page
+      .locator("[data-editor-download-menu]")
+      .getByRole("menuitem", { name: "PDF", exact: true })
+      .click();
+    const webPdf = info.outputPath("web.pdf");
+    await (await webPdfRequest).saveAs(webPdf);
+    await expectSerioesCoverPaint(webPdf, withPhoto);
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    const menu = page.locator("[data-editor-download-menu]");
+    const docx = menu.getByRole("menuitem", { name: "DOCX", exact: true });
+    await expect(docx).toBeEnabled();
+    await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeDisabled();
+    const requested = page.waitForEvent("download", { timeout: 20_000 });
+    await docx.click();
+    const result = await requested.catch(async (error: unknown) => {
+      const cause = await page.evaluate(async () => {
+        const path = "/src/lib/dossier-docx-next-export.ts";
+        const { createSavedDossierDocxNext } = await import(path);
+        return createSavedDossierDocxNext("cover").then(
+          () => "no direct error",
+          (e: unknown) => String(e),
+        );
+      });
+      throw new Error(
+        `Seriös cover export: ${await menu.textContent()} (${String(error)}; ${cause})`,
+      );
+    });
+    expect(result.suggestedFilename()).toMatch(/^Titelblatt-.*\.docx$/);
+    const source = info.outputPath("Serioes-cover.docx");
+    await result.saveAs(source);
+    const xml = await readDocxDocument(source);
+    const tags = fieldTags(xml);
+    expect(tags).toContain("cover.fullName");
+    expect(tags).toContain("cover.lehrbeginn");
+    if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
+    else expect(tags).toContain("cover.ortDatum");
+    if (!withPhoto) expect(tags).toContain("cover.photo.initials");
+    expect(tags.every((tag) => tag.startsWith("cover."))).toBe(true);
+    if (withPhoto) expect(xml).toContain('name="cover.photo"');
+    expect(await currentParts()).toEqual(before);
+    const fingerprint = await photoPixels(Buffer.from(sourceImage.split(",")[1], "base64"));
+    if (!fingerprint) throw Error("Missing test photo");
+    if (withPhoto) expect(await originalPhotoPresent(source, fingerprint)).toBe(true);
+    if (testWriter) {
+      const originalPdf = info.outputPath("source.pdf");
+      await writer(source, originalPdf, "pdf");
+      const words = await visibleWords(originalPdf);
+      await expectSerioesCoverPaint(originalPdf, withPhoto);
+      expect(words).toHaveLength(1);
+      let prior = source;
+      for (let index = 1; index <= 2; index++) {
+        const saved = info.outputPath(`save-${index}.docx`);
+        const rendered = info.outputPath(`save-${index}.pdf`);
+        await writer(prior, saved, "docx");
+        await writer(saved, rendered, "pdf");
+        expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
+        expect(await visibleWords(rendered)).toEqual(words);
+        await expectSerioesCoverPaint(rendered, withPhoto);
+        if (withPhoto) expect(await originalPhotoPresent(saved, fingerprint)).toBe(true);
+        prior = saved;
+      }
+    }
+  });
+}
+
 for (const length of ["short", "long"] as const) {
   test(`Brief letter regular DOCX stays in its own document: ${length}`, async ({ page }, info) => {
     const markers =

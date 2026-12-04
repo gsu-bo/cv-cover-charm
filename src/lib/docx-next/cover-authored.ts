@@ -1,5 +1,8 @@
 import { TEMPLATES, lineText, type Block } from "@/components/cover/types";
-import { normalizedCoverLabels, coverTextPresentation } from "@/components/cover/presentation";
+import {
+  normalizedCoverLabels,
+  coverTextPresentationForDocx,
+} from "@/components/cover/presentation";
 import { resolveCoverAnchors } from "@/components/cover/anchors";
 import { hasUserStyle } from "@/components/cover/user-style-precedence";
 import { dossierNameScale } from "@/lib/dossier-theme";
@@ -7,6 +10,7 @@ import type { DossierCoverSource } from "./source";
 import type { DocBlock, DocumentPart } from "./model";
 import { textElement, shapeElement } from "./elements";
 import { nativeTextHeightMm } from "./layouts";
+import { serioesCoverHeaderRails } from "./cover-header-rails";
 import { compositeTextColor } from "./colors";
 import { coverTextMetricsKey, type CoverTextMetrics } from "@/components/cover/text-metrics";
 
@@ -122,6 +126,7 @@ export function composeAuthoredCover(
     });
   }
   const positions = resolveCoverAnchors(blocks, metrics);
+  const rails = serioesCoverHeaderRails(cover.template, blocks);
   const result: DocBlock[] = [],
     occupied: { id: string; x: number; y: number; w: number; h: number }[] = [];
   const check = (id: string, x: number, y: number, w: number, h: number) => {
@@ -310,7 +315,7 @@ export function composeAuthoredCover(
     if (b.src || (s.borderWidth ?? 0) > 0 || (s.h ?? 0) > 0 || s.list !== "none")
       throw Error("DOCX Next authored cover text box paint/list needs separate acceptance: " + id);
     assertMeasuredTypography(id);
-    const visual = coverTextPresentation(b, cover.template, cover.colors);
+    const visual = coverTextPresentationForDocx(b, cover.template, cover.colors);
     const measured = fontMetrics?.blocks[b.id];
     const alpha = visual.style.opacity * visual.paintOpacity;
     if (alpha < 1 && !graphicFamilyQa) {
@@ -456,13 +461,31 @@ export function composeAuthoredCover(
     const height = measured
       ? (measured.lines * pos.size * visual.style.lineHeight * 25.4) / 72
       : nativeTextHeightMm(paragraphs, s.w);
-    check(id, badge?.x ?? s.x, pos.y, badge?.width ?? s.w, badge?.height ?? height);
+    const rail = rails.find((item) => item.id === b.id);
+    if (rail) {
+      const advance = measured?.headerRailAdvanceMm;
+      if (
+        measured?.lines !== 1 ||
+        advance === undefined ||
+        !Number.isFinite(advance) ||
+        advance <= 0 ||
+        advance > rail.width - 2
+      )
+        throw Error("DOCX Next: Kopfzeilentext passt nicht in die Seriös-Spalte: " + id);
+    }
+    check(
+      id,
+      badge?.x ?? rail?.x ?? s.x,
+      pos.y,
+      badge?.width ?? rail?.width ?? s.w,
+      badge?.height ?? height,
+    );
     result.push({
       kind: "paragraph-frame",
       id: id + ".frame",
-      xMm: badgeSurface ? badge!.x : s.x + (badge ? s.padX : 0),
+      xMm: badgeSurface ? badge!.x : (rail?.x ?? s.x) + (badge ? s.padX : 0),
       yMm: pos.y + (badge && !badgeSurface ? s.padY : 0),
-      widthMm: badgeSurface ? badge!.width : s.w - (badge ? 2 * s.padX : 0),
+      widthMm: badgeSurface ? badge!.width : (rail?.width ?? s.w) - (badge ? 2 * s.padX : 0),
       ...(graphicFamilyQa ? { wrapMode: "none" as const } : {}),
       paragraphs: badgeSurface ? paragraphs.map((p) => ({ ...p, align: "left" })) : paragraphs,
       ...(badgeSurface ? { surface: badgeSurface } : {}),

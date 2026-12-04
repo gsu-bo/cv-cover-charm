@@ -10,6 +10,9 @@ import { graphicCandidateFixture } from "../fixtures/docx-next/graphic-candidate
 import captured from "../fixtures/docx-next/cover-text-metrics.json";
 import type { CoverTextMetrics } from "../../src/components/cover/text-metrics";
 import { validateDossierDocModel } from "../../src/lib/docx-next/validation";
+import { serioesCoverHeaderRails } from "../../src/lib/docx-next/cover-header-rails";
+import { coverTextMetricsKey } from "../../src/components/cover/text-metrics";
+import { normalizedCoverLabels } from "../../src/components/cover/presentation";
 import { paragraph } from "../../src/lib/docx-next/native-text";
 const option = { coverComposition: "authored-frames" as const };
 const find = (m: ReturnType<typeof buildDossierDocModel>, id: string) =>
@@ -333,4 +336,45 @@ test("bounded Brief cases build; clipping, collisions and undeclared templates f
   expect(() => buildDossierDocModel(graphicCandidateFixture("prism"), option)).toThrow(
     "not declared",
   );
+});
+
+test("Seriös legacy header gutters preserve the two text edges and require verified advance", () => {
+  const input = graphicCandidateFixture("serioes", "normal");
+  const left = input.cover.blocks.find((block) => block.id === "eyebrow")!;
+  const right = input.cover.blocks.find((block) => block.id === "ortDatum")!;
+  right.lines = ["Hubersdorf, 01.12.2026"];
+  input.cover.blocks = [left, right];
+  const before = structuredClone(input.cover.blocks);
+  const rails = serioesCoverHeaderRails("serioes", input.cover.blocks);
+  expect(rails).toHaveLength(2);
+  expect(rails[0].x).toBe(left.style.x);
+  expect(rails[1].x + rails[1].width).toBe(right.style.x + right.style.w);
+  expect(rails[1].x - (rails[0].x + rails[0].width)).toBe(2);
+  const build = (coverTextMetrics?: CoverTextMetrics) =>
+    buildDossierDocModel(input, { ...option, exportPart: "cover", coverTextMetrics });
+  expect(() => build()).toThrow(/Kopfzeilentext passt nicht/);
+  const metrics: CoverTextMetrics = {
+    version: 1,
+    profile: "unit-serif-free",
+    sourceKey: coverTextMetricsKey(
+      normalizedCoverLabels(input.cover.blocks, input.cover.data.labelKontakt),
+      input.cover.fontScale,
+    ),
+    blocks: Object.fromEntries(
+      input.cover.blocks.map((block) => [
+        block.id,
+        { sizePt: block.style.size, lines: 1, headerRailAdvanceMm: 40 },
+      ]),
+    ),
+  };
+  const model = build(metrics);
+  expect(
+    model.cover.blocks.map(
+      (block) => block.kind === "paragraph-frame" && [block.xMm, block.widthMm],
+    ),
+  ).toEqual(rails.map((rail) => [rail.x, rail.width]));
+  expect(find(model, "cover.eyebrow").runs[0].style).toMatchObject({ bold: true, allCaps: true });
+  expect(input.cover.blocks).toEqual(before);
+  metrics.blocks.ortDatum.headerRailAdvanceMm = rails[1].width;
+  expect(() => build(metrics)).toThrow(/Kopfzeilentext passt nicht.*ortDatum/);
 });

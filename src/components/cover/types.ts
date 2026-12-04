@@ -91,7 +91,7 @@ export type TemplateDefinition = {
   description: string;
   slots: ColorSlot[];
   /** Shared semantic-role contract; not native Word acceptance. */
-  authoredCoverPresentation?: "semantic-roles";
+  authoredCoverPresentation?: "semantic-roles" | "template-values";
 };
 
 /** Aufzählungszeichen für mehrzeilige Textblöcke. */
@@ -403,6 +403,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "serioes",
+    authoredCoverPresentation: "template-values",
     name: "Seriös",
     description: "Zurückhaltend, Marineblau",
     slots: [

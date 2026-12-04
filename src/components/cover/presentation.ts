@@ -1,4 +1,4 @@
-import type { Block, BlockStyle, TemplateId } from "./types";
+import { TEMPLATES, type Block, type BlockStyle, type TemplateId } from "./types";
 import { dossierThemeFor } from "@/lib/dossier-theme";
 import { hasUserStyle } from "./user-style-precedence";
 
@@ -81,4 +81,16 @@ export function coverTextPresentation(
         ? theme.accentTreatment.opacity
         : 1,
   };
+}
+
+/** Match the Web's existing authored typography without enabling role defaults on a template. */
+export function coverTextPresentationForDocx(
+  block: Block,
+  template: TemplateId,
+  colors: Record<string, string>,
+) {
+  const profile = TEMPLATES.find((item) => item.id === template)?.authoredCoverPresentation;
+  return profile === "template-values"
+    ? { style: block.style, paintOpacity: 1 }
+    : coverTextPresentation(block, template, colors);
 }
