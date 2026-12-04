@@ -65,7 +65,12 @@ export type TemplateDefinition = {
     bodyBadge?: true;
     photoTransform?: { xMm: number; yMm: number; scale: number };
     /** CSS presentation offsets after the editor resolves the saved anchoring. */
-    textTransforms?: Readonly<Record<string, { xMm: number; yMm: number; widthMm: number }>>;
+    textTransforms?: Readonly<Record<string, {
+      xMm: number;
+      yMm: number;
+      widthMm: number;
+      onlyDefaultGeometry?: true;
+    }>>;
   };
   archetype: "minimal" | "organic" | "editorial" | "sidebar" | "graphic" | "dark";
   typography: { font: string; bodyPt: number; namePt: number; headingPt: number; heroPt: number };
@@ -4121,7 +4126,7 @@ export const SONNE: TemplateDefinition = {
     filledBackdropIds: ["decor-top-field"],
     authoredVisibleDecorationIds: ["decor-photo-circle"],
     boundedBackdropFields: ["kicker"],
-    textTransforms: { kicker: { xMm: 0, yMm: 0, widthMm: 83 } },
+    textTransforms: { kicker: { xMm: 0, yMm: 0, widthMm: 83, onlyDefaultGeometry: true } },
     bodyBadge: true,
   },
   archetype: "graphic",
@@ -4297,6 +4302,19 @@ const STUDIO_CV_MOTIFS: readonly TemplateMotif[] = [
 export const STUDIO: TemplateDefinition = {
   ...BRIEF,
   id: "studio",
+  appCoverFont: {
+    owner: "studio",
+    font: "sans",
+    measureCssRoles: true,
+    stackedBackdrop: true,
+    filledBackdropIds: ["decor-side-column", "decor-name-band"],
+    bodyBadge: true,
+    textTransforms: {
+      beilagen: { xMm: 24, yMm: 0, widthMm: 56, onlyDefaultGeometry: true },
+      beilagenTitel: { xMm: 24, yMm: 0, widthMm: 56, onlyDefaultGeometry: true },
+      ortDatum: { xMm: 0, yMm: 0, widthMm: 49, onlyDefaultGeometry: true },
+    },
+  },
   archetype: "editorial",
   colors: { ink: "1F2937", accent: "F5D547", paper: "FFFFFF" },
   interiorPaletteSource: "dossier",

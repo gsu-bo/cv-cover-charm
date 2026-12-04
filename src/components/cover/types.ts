@@ -494,6 +494,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "studio",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Studio",
     description: "Dunkle Spalte links, Farbband mit Namen",
     slots: [

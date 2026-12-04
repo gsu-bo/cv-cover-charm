@@ -8,6 +8,8 @@ import {
   DocxDownloadError,
 } from "../../src/lib/docx-next/app-source";
 import { buildDossierDocModel } from "../../src/lib/docx-next/build-model";
+import { authoredCoverMeasurementBlocks } from "../../src/lib/docx-next/cover-authored";
+import { withUserStyleKeys } from "../../src/components/cover/user-style-precedence";
 import { composeTwoPageCvSidebar } from "../../src/lib/docx-next/cv-sidebar-two-page";
 import { walkBlocks } from "../../src/lib/docx-next/model";
 import { renderDossierDocx } from "../../src/lib/docx-next/renderer";
@@ -32,6 +34,23 @@ function setup() {
   };
 }
 
+test("Studio and Sonne preserve saved geometry instead of silently narrowing edited text rails", () => {
+  const { source } = setup();
+  const seed = source.cover.blocks.find((block) => block.kind === "text")!;
+  for (const [template, id, expected] of [
+    ["studio", "beilagen", 56],
+    ["sonne", "kicker", 83],
+  ] as const) {
+    const cover = { ...source.cover, template };
+    const defaultBlock = { ...seed, id, style: { ...seed.style, w: 97 } };
+    expect(authoredCoverMeasurementBlocks([defaultBlock], cover)[0].style.w).toBe(expected);
+    const moved = withUserStyleKeys(defaultBlock, { x: 40 });
+    expect(authoredCoverMeasurementBlocks([moved], cover)[0].style.w).toBe(97);
+    const resized = withUserStyleKeys(defaultBlock, { w: 97 });
+    expect(authoredCoverMeasurementBlocks([resized], cover)[0].style.w).toBe(97);
+  }
+});
+
 test("native title-page descriptors and diagnostic capabilities do not imply Word download support", () => {
   const ids = Object.keys(NEXT_TEMPLATES);
   expect(ids).toHaveLength(39);
@@ -52,7 +71,7 @@ test("native title-page descriptors and diagnostic capabilities do not imply Wor
       const approve = () => assertAppDocxNextSource(source, part);
       if (
         id === "modern" ||
-        (["brief", "serioes", "human", "freundlich", "forestFlow", "studio3", "colorful", "blockig", "terracotta", "sonne"].includes(id) &&
+        (["brief", "serioes", "human", "freundlich", "forestFlow", "studio3", "colorful", "blockig", "terracotta", "sonne", "studio"].includes(id) &&
           part === "cover")
       )
         expect(approve).not.toThrow();
@@ -670,7 +689,8 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           (id === "colorful" && part !== "cv") ||
           (id === "blockig" && part !== "cv") ||
           (id === "terracotta" && part !== "cv") ||
-          (id === "sonne" && part !== "cv")
+          (id === "sonne" && part !== "cv") ||
+          (id === "studio" && part === "cover")
         )
           expect(solo).not.toThrow();
         else if (

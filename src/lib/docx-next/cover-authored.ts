@@ -26,13 +26,22 @@ export function usesAuthoredTemplateValues(template: string): boolean {
   );
 }
 
+function authoredTextTransform(block: Block, template: DossierCoverSource["template"]) {
+  if (block.kind !== "text") return;
+  const transform = registeredAppCoverProfile(template)?.textTransforms?.[block.id];
+  if (transform?.onlyDefaultGeometry &&
+      (["x", "w", "align"] as const).some((key) => hasUserStyle(block, key)))
+    return;
+  return transform;
+}
+
 /** Compare the same effective cover roles before and after rounding to Word's font sizes. */
 export function authoredCoverMeasurementBlocks(blocks: Block[], cover: DossierCoverSource) {
   const profile = registeredAppCoverProfile(cover.template);
   if (!profile?.measureCssRoles) return blocks;
   return blocks.map((block) => {
     const style = coverTextPresentationForDocx(block, cover.template, cover.colors).style;
-    const transform = block.kind === "text" && profile.textTransforms?.[block.id];
+    const transform = authoredTextTransform(block, cover.template);
     return { ...block, style: transform ? { ...style, w: transform.widthMm } : style };
   });
 }
@@ -202,10 +211,7 @@ export function composeAuthoredCover(
     if (["beilagen", "beilagenTitel"].includes(b.id) && cover.data.showBeilagenOnCover === false)
       continue;
     const id = key(b);
-    const offset =
-      b.kind === "text" && !graphicFamilyQa
-        ? registeredAppCoverProfile(cover.template)?.textTransforms?.[b.id]
-        : undefined;
+    const offset = graphicFamilyQa ? undefined : authoredTextTransform(b, cover.template);
     const s = offset ? { ...b.style, x: b.style.x + offset.xMm, w: offset.widthMm } : b.style;
     const position = positions[b.id];
     const pos = offset ? { ...position, y: position.y + offset.yMm } : position;
