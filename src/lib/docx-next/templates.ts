@@ -211,6 +211,7 @@ export const BRIEF: TemplateDefinition = {
 /** Isolated stress candidate; registration does not imply Word acceptance. */
 export const WARM: TemplateDefinition = {
   id: "freundlich",
+  regularSameTemplateDossier: { owner: "freundlich" },
   appCoverFont: {
     owner: "freundlich",
     font: "sans",

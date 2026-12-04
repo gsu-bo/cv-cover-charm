@@ -869,12 +869,12 @@ for (const withPhoto of [true, false]) {
   });
 }
 
-async function expectWarmCoverPaint(path: string, withPhoto: boolean) {
+async function expectWarmCoverPaint(path: string, withPhoto: boolean, total = 1) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
   try {
     const doc = await task.promise;
-    expect(doc.numPages).toBe(1);
+    expect(doc.numPages).toBe(total);
     const page = await doc.getPage(1);
     const viewport = page.getViewport({ scale: 96 / 72 });
     expect((viewport.width * 25.4) / 96).toBeCloseTo(210, 0);
@@ -1690,7 +1690,11 @@ async function expectLeftPortraitContact(path: string, photo: number[], pageInde
   }
 }
 
-async function expectWarmCvPaint(path: string, long: boolean) {
+async function expectWarmCvPaint(
+  path: string,
+  long: boolean,
+  range?: { first: number; total: number; custom: boolean },
+) {
   const probes = [
     [42, 2],
     [197, 2],
@@ -1699,10 +1703,11 @@ async function expectWarmCvPaint(path: string, long: boolean) {
     [70, 295],
     [4, 292],
   ];
-  const samples = await sampleHumanInteriorPaint(path, long ? 2 : 1, probes);
-  const paper = long ? [255, 247, 236] : [255, 249, 239];
-  const head = long ? [49, 89, 107] : [15, 118, 110];
-  const foot = long ? [118, 67, 56] : [245, 158, 11];
+  const samples = await sampleHumanInteriorPaint(path, long ? 2 : 1, probes, range);
+  const custom = range?.custom ?? long;
+  const paper = custom ? [255, 247, 236] : [255, 249, 239];
+  const head = custom ? [49, 89, 107] : [15, 118, 110];
+  const foot = custom ? [118, 67, 56] : [245, 158, 11];
   for (const line of samples)
     [head, head, paper, paper, foot, paper].forEach((rgb, i) =>
       rgb.forEach((v, k) =>
@@ -2111,12 +2116,23 @@ for (const [template, long] of [
   ["human", true],
   ["klassisch", false],
   ["klassisch", true],
+  ["freundlich", false],
+  ["freundlich", true],
 ] as const) {
   const serioes = template === "serioes";
   const human = template === "human";
   const editorial = template === "klassisch";
-  const measuredLeftPhoto = serioes || human || editorial;
-  const label = serioes ? "Seriös" : human ? "Human" : editorial ? "Editorial" : "Brief";
+  const warm = template === "freundlich";
+  const measuredLeftPhoto = serioes || human || editorial || warm;
+  const label = serioes
+    ? "Seriös"
+    : human
+      ? "Human"
+      : editorial
+        ? "Editorial"
+        : warm
+          ? "Warm"
+          : "Brief";
   test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
@@ -2214,6 +2230,30 @@ for (const [template, long] of [
             footerBackgroundColor: "#764338",
           });
         }
+      }
+      if (warm) {
+        Object.assign(project.cover, { layout: {} });
+        Object.assign(project.cover.data, {
+          ort: long ? "Solothurn" : "",
+          datum: long ? "04.12.2026" : "",
+          showBetriebOnCover: false,
+        });
+        const colors = { bg: "#fff9ef", primary: "#0f766e", secondary: "#f59e0b", ink: "#0b1f24" };
+        Object.assign(project.cv.design, { colors, bgOpacity: 1, useElements: false });
+        Object.assign(project.letter.design, { colors, bgOpacity: long ? 0.75 : 1 });
+        for (const chrome of [project.chrome.letter, project.chrome.cv]) {
+          Object.assign(chrome, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: null,
+            footerBackgroundColor: null,
+          });
+        }
+        if (long)
+          Object.assign(project.chrome.letter, {
+            headerBackgroundColor: "#31596b",
+            footerBackgroundColor: "#764338",
+          });
       }
       const font = editorial ? "times" : "sans";
       project.cover.font = project.cv.design.font = project.letter.design.font = font;
@@ -2349,8 +2389,11 @@ for (const [template, long] of [
       expect(pages[0]).toContain(input.cover.data.beruf);
       expect(pages[1]).toContain(input.letter.data.betreff);
       if (measuredLeftPhoto && long) {
-        expect(pages[0].replace(/\s+/g, " ")).toContain("Solothurn");
-        expect(pages[0].replace(/\s+/g, " ")).toContain("04.12.2026");
+        const placeAndDate = warm
+          ? pages[0].replace(/\s+/g, "").toUpperCase()
+          : pages[0].replace(/\s+/g, " ");
+        expect(placeAndDate).toContain(warm ? "SOLOTHURN,04.12.2026" : "Solothurn");
+        expect(placeAndDate).toContain("04.12.2026");
       }
       if (long) {
         expect(pages[2].replace(/\s+/g, " ")).toContain("Abschnitt 8");
@@ -2377,8 +2420,69 @@ for (const [template, long] of [
             cvRange,
           )
         : undefined;
+      const warmProbes = [
+        [112, 2],
+        [112, 10],
+        [112, 24],
+        [112, 51],
+        [112, 54],
+        [195, 24],
+        [50, 295],
+        [50, 291],
+      ];
+      const warmLetterPaint = warm
+        ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, warmProbes, letterRange)
+        : undefined;
+      const warmCover = warm
+        ? await expectWarmCoverPaint(browserPdf, true, pages.length)
+        : undefined;
+      let warmSenderPositions: number[] | undefined;
+      if (warm) {
+        const compared = await readTextPages(browserPdf);
+        expect(compared).toHaveLength(pages.length);
+        const senderLines = [
+          input.letter.data.absenderName,
+          input.letter.data.absenderAdresse,
+          input.letter.data.absenderPlzOrt,
+          input.letter.data.absenderTelefon,
+          input.letter.data.absenderEmail,
+        ];
+        const senderPosition = async (pdf: string) => {
+          const rendered = await readTextPages(pdf);
+          const distance = (y: number) => 297 - (y * 25.4) / 72;
+          const inCap = rendered[1].filter((item) => distance(item.transform[5]) < 52);
+          const positions = senderLines.map((str) => {
+            const item = inCap.find((item) => item.str.includes(str));
+            expect(item, `first-page sender line in ${pdf}: ${str}`).toBeDefined();
+            return distance(item!.transform[5]);
+          });
+          expect(positions[0]).toBeGreaterThan(12);
+          expect(positions[0]).toBeLessThan(27);
+          for (let i = 1; i < positions.length; i++)
+            expect(positions[i] - positions[i - 1]).toBeGreaterThan(1);
+          if (long)
+            expect(rendered[2].some((item) => item.str.includes(senderLines[4]))).toBe(false);
+          return positions;
+        };
+        warmSenderPositions = await senderPosition(sourcePdf);
+        const actual = await senderPosition(browserPdf);
+        actual.forEach((v, i) =>
+          expect(Math.abs(v - warmSenderPositions![i])).toBeLessThanOrEqual(2),
+        );
+      }
       if (human) await expectHumanCoverPaint(browserPdf, true, pages.length, true);
       const checkPaint = async (pdf: string) => {
+        if (warmLetterPaint && warmCover) {
+          const badge = await expectWarmCoverPaint(pdf, true, pages.length);
+          badge.forEach((v, i) =>
+            expect(Math.abs(v - warmCover[i]), `Warm badge feature ${i}`).toBeLessThanOrEqual(
+              i < 4 ? 6 : 14,
+            ),
+          );
+          await expectHumanInteriorPaint(pdf, warmLetterPaint, warmProbes, letterRange);
+          await expectWarmCvPaint(pdf, long, { ...cvRange, custom: false });
+          return;
+        }
         if (editorial) {
           await expectEditorialCoverPaint(pdf, true, pages.length, true);
           await expectEditorialInteriorPaint(pdf, long, false, letterRange);
@@ -2418,7 +2522,7 @@ for (const [template, long] of [
           browserPdf,
           cvMode,
           cvPage,
-          editorial ? 13 : 8,
+          editorial || warm ? 13 : 8,
         );
         if (!browserCrop) throw Error("Missing browser portrait");
         crop.forEach((v, i) =>
@@ -2437,6 +2541,25 @@ for (const [template, long] of [
         await writer(saved, pdf, "pdf");
         expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
         expect(await visibleWords(pdf)).toEqual(words);
+        if (warmSenderPositions) {
+          const actual = (await readTextPages(pdf))[1];
+          const lines = [
+            input.letter.data.absenderName,
+            input.letter.data.absenderAdresse,
+            input.letter.data.absenderPlzOrt,
+            input.letter.data.absenderTelefon,
+            input.letter.data.absenderEmail,
+          ];
+          lines.forEach((value, j) => {
+            const match = actual.find(
+              (item) => item.str.includes(value) && 297 - (item.transform[5] * 25.4) / 72 < 52,
+            );
+            expect(match).toBeDefined();
+            expect(
+              Math.abs(297 - (match!.transform[5] * 25.4) / 72 - warmSenderPositions![j]),
+            ).toBeLessThanOrEqual(0.6);
+          });
+        }
         await requirePhotos(saved);
         await checkPaint(pdf);
         const after = await expectBriefVisibleCrop(pdf, cvMode, cvPage);

@@ -139,11 +139,13 @@ async function openDocxOption(page: import("@playwright/test").Page) {
 }
 
 test.describe("Warm DOCX reference download", () => {
-  test("complete Warm dossier keeps the unreviewed Word composition blocked", async ({ page }) => {
+  test("Warm dossier with a legacy font keeps the unreviewed Word composition blocked", async ({
+    page,
+  }) => {
     await seedWarmDossier(page);
 
     await openDocxOption(page);
-    await expectUnreviewedDocxBlocked(page);
+    await expectUnreviewedDocxBlocked(page, /Schrift «Sans»/);
   });
 
   test("mixed Brief/Warm dossier is not offered as a coherent DOCX", async ({ page }) => {
