@@ -737,10 +737,16 @@ test("Brief CV's standalone classic rows do not unlock other layouts or the doss
 for (const [template, label] of [
   ["serioes", "Seriös"],
   ["human", "Human"],
+  ["klassisch", "Editorial"],
 ] as const)
   test(`${label} CV measures its automatic left portrait before composing the contact rail`, () => {
     const { source } = setup();
     source.cv.design.template = template;
+    if (template === "klassisch") {
+      source.cv.design.font = "times";
+      source.cv.design.colors = { bg: "#f5efe4", accent: "#8a6a3b", ink: "#111111" };
+      source.cv.design.bgOpacity = 1;
+    }
     if (template === "human") {
       source.cv.design.colors = {
         bg: "#fdf6f0",
@@ -791,6 +797,23 @@ for (const [template, label] of [
       expect(model.letter.blocks).toEqual([]);
       expect(model.cover.blocks).toEqual([]);
       source.cover.template = source.letter.design.template = template;
+    }
+    if (template === "klassisch") {
+      expect(
+        model.cv.headerShapes
+          ?.filter((shape) => shape.id.includes(".motif."))
+          .map((shape) => shape.opacity),
+      ).toEqual([0.3, 0.3]);
+      expect(
+        walkBlocks(model.cv.blocks).every(
+          (block) =>
+            block.kind !== "paragraph" ||
+            block.runs.every((run) => run.style.font === "Times New Roman"),
+        ),
+      ).toBe(true);
+      source.cv.design.font = "serif";
+      expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/Schrift «Times»/);
+      source.cv.design.font = "times";
     }
     expect(() => assertAppDocxNextSource(source)).toThrow();
     chrome.headerDifferentFirstPage = true;

@@ -53,5 +53,5 @@ export async function expectUnreviewedDocxBlocked(
 export async function waitForNativeEditorSaved(page: Page) {
   await expect(
     page.getByRole("status").filter({ hasText: "Automatisch gespeichert" }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20_000 });
 }

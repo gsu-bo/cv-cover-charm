@@ -1,4 +1,4 @@
-import { NEXT_TEMPLATES } from "./templates";
+import { NEXT_TEMPLATES, registeredAppCvProfile } from "./templates";
 import { usesAuthoredTemplateValues } from "./cover-authored";
 import type {
   DossierDocModel,
@@ -125,7 +125,7 @@ export async function renderDossierDocx(
   if (options.cvPhotoCropFallback === "template-app-classic") {
     const profile = NEXT_TEMPLATES[model.templateId];
     if (
-      !profile?.cv.appClassicFlow ||
+      !registeredAppCvProfile(model.templateId) ||
       model.cv.layout.mode !== "classic" ||
       (model.exportPart !== "cv" &&
         !(model.exportPart === undefined && profile.regularSameTemplateDossier))

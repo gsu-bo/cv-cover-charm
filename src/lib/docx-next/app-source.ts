@@ -31,7 +31,7 @@ import type { DossierAppSnapshot, DossierCvSource } from "./source";
 import { CV_EXPLICIT_SECOND_PAGE_ERROR, DocxDownloadError } from "./download-error";
 import { sourceLetterFlowInputIssue } from "./letter-source-flow";
 import type { DocumentPart } from "./model";
-import { NEXT_TEMPLATES, registeredAppLetterProfile } from "./templates";
+import { NEXT_TEMPLATES, registeredAppLetterProfile, registeredAppCvProfile } from "./templates";
 
 export { DocxDownloadError } from "./download-error";
 
@@ -193,7 +193,7 @@ export function reviewedAppSourceLetter(source: DossierAppSnapshot, part?: Docum
 
 export function reviewedAppClassicCv(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
   return part === "cv" || isReviewedSameTemplateDossier(source, part)
-    ? registeredDocxProfile(source.cv.design.template)?.cv.appClassicFlow
+    ? registeredAppCvProfile(source.cv.design.template)
     : undefined;
 }
 
@@ -242,7 +242,7 @@ export function assertAppDocxNextSource(
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human» und «Editorial»."
           : part === "cv"
-            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief», «Seriös» und «Human» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
+            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief», «Seriös», «Human» und «Editorial» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
             : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-, «Seriös»- und «Human»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
     );
   if (briefCv && source.cv.data.person.foto && classicCvPhotoPosition(source) === "left")
@@ -250,7 +250,7 @@ export function assertAppDocxNextSource(
       "Bei «Brief» das Foto rechts oder frei platzieren, um Word herunterzuladen. Alternativ kannst du das PDF herunterladen.",
     );
   if (
-    (includes("cv") && source.cv.design.font !== "sans") ||
+    (includes("cv") && source.cv.design.font !== (profileCv?.font ?? "sans")) ||
     (includes("letter") &&
       (profileLetter
         ? source.letter.design.fontOverride
@@ -259,7 +259,7 @@ export function assertAppDocxNextSource(
   )
     throw new DocxDownloadError(
       part === "cv"
-        ? "Bitte im Lebenslauf die Schrift «Sans» wählen."
+        ? `Bitte im Lebenslauf die Schrift «${profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`
         : part === "letter"
           ? `Bitte im Brief die Schrift «${profileLetter?.font === "times" ? "Times" : "Sans"}» wählen.`
           : "Bitte in Brief und Lebenslauf die Schrift «Sans» wählen.",

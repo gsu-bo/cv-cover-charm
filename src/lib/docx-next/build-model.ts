@@ -36,7 +36,7 @@ import type {
   ModelIssue,
 } from "./model";
 import { walkBlocks } from "./model";
-import { nextTemplate, registeredAppLetterProfile } from "./templates";
+import { nextTemplate, registeredAppLetterProfile, registeredAppCvProfile } from "./templates";
 import { nativeCoverPagination } from "./native-cover-pagination";
 import { color, compositeTextColor } from "./colors";
 export { color } from "./colors";
@@ -193,11 +193,12 @@ export function buildDossierDocModel(
   if (options.cvTwoPage && (!includeCv || !twoPageMembership))
     throw Error("DOCX Next two-page export requires measured CV pages");
   const personalMetrics = options.cvPersonalHeaderMetrics;
+  const personalFont = registeredAppCvProfile(cv.design.template)?.font ?? "sans";
   if (
     personalMetrics &&
     (personalMetrics.version !== 1 ||
       personalMetrics.sourceKey !== JSON.stringify(input) ||
-      !personalMetrics.profile.startsWith("brief-sans-v1;") ||
+      !personalMetrics.profile.startsWith(`brief-${personalFont}-v1;`) ||
       options.cvContactComposition !== "compact-grid" ||
       ![
         personalMetrics.valueOffsetMm,
@@ -207,6 +208,7 @@ export function buildDossierDocModel(
       personalMetrics.valueOffsetMm <= 0 ||
       Object.entries(personalMetrics.paragraphs).some(
         ([id, v]) =>
+          (personalFont === "times" && v.style.font !== "Times New Roman") ||
           !id.startsWith("cv.person.") ||
           ["cv.person.name", "cv.person.subtitle"].includes(id) ||
           !Number.isFinite(v.lineHeightPt) ||
@@ -354,7 +356,7 @@ export function buildDossierDocModel(
     options.cvReadingRhythm === "template-app-classic" &&
     (exportPart === "cv" || reviewedTemplateDossier) &&
     cvVariant === "classic"
-      ? template.cv.appClassicFlow
+      ? registeredAppCvProfile(template.id)
       : undefined;
   const nativeClassicCv = serioesCv || !!appCvProfile;
   const nativePaginationCv = options.cvReadingRhythm === "native-pagination-qa";
@@ -2065,7 +2067,7 @@ export function buildDossierDocModel(
           target,
           options,
           content,
-          (scope === "letter" ? appLetterProfile?.chrome : undefined) ??
+          (scope === "letter" ? appLetterProfile?.chrome : appCvProfile?.chrome) ??
             template.chrome.sourceCompactBands!,
           {
             template: design.template,
@@ -2187,7 +2189,7 @@ export function buildDossierDocModel(
         : (profile?.motifs ?? template.pageMotifs?.[target.id]);
     const compactForeground =
       sourceCompactBands &&
-      (letterProfile?.chrome ?? template.chrome.sourceCompactBands)?.motifsBelowBands &&
+      (profile?.chrome ?? template.chrome.sourceCompactBands)?.motifsBelowBands &&
       target.pagePaintComposition === "single-asset"
         ? (target.headerShapes ?? [])
         : undefined;

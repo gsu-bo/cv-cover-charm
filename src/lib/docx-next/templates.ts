@@ -142,7 +142,10 @@ export type TemplateDefinition = {
   cv: {
     /** Bounded application profile for native classic flowing rows. */
     appClassicFlow?: {
+      owner?: string;
       label: string;
+      font?: "times";
+      chrome?: SourceCompactBandPolicy;
       quietPaperOverlay?: true;
       motifs: readonly TemplateMotif[];
     };
@@ -2782,6 +2785,27 @@ export const KLASSISCH: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
+  cv: {
+    ...BRIEF.cv,
+    appClassicFlow: {
+      owner: "klassisch",
+      label: "Editorial",
+      font: "times",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      motifs: [
+        {
+          shape: "rect",
+          xFraction: 9.75 / 210,
+          widthFraction: 190.5 / 210,
+          topMm: 9.75,
+          heightMm: 277.5,
+          stroke: { slot: "accent", widthMm: 0.265 },
+          opacity: 0.3,
+          paintLayer: 1,
+        },
+      ],
+    },
+  },
   pageMotifs: {
     cover: [
       {
@@ -4725,6 +4749,13 @@ export const NEXT_TEMPLATES: Readonly<Record<string, TemplateDefinition>> = {
 export function registeredAppLetterProfile(id: string) {
   const profile = Object.hasOwn(NEXT_TEMPLATES, id)
     ? NEXT_TEMPLATES[id].letter.appSourceFlow
+    : undefined;
+  return profile && (profile.owner === undefined || profile.owner === id) ? profile : undefined;
+}
+
+export function registeredAppCvProfile(id: string) {
+  const profile = Object.hasOwn(NEXT_TEMPLATES, id)
+    ? NEXT_TEMPLATES[id].cv.appClassicFlow
     : undefined;
   return profile && (profile.owner === undefined || profile.owner === id) ? profile : undefined;
 }
