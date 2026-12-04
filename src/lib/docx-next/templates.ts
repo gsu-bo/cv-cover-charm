@@ -5623,7 +5623,21 @@ export const GALLERY: TemplateDefinition = {
     },
   },
   chrome: { ...EDGE.chrome, footerSurfaceSlot: "secondary" },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "gallery", label: "Gallery",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, transparentDefaultChrome: true },
+      measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
+      singleReferenceFlow: true, compositeMotifs: true,
+      motifs: [
+        { shape: "rect", paintLayer: 1, xFraction: 184 / 210, widthFraction: 26 / 210,
+          topMm: 0, heightMm: 297, fillSlot: "primary", opacity: 0.96 },
+        { shape: "rect", paintLayer: 2, xFraction: 0, widthFraction: 1,
+          topMm: 279, heightMm: 18, fillSlot: "secondary", opacity: 0.6912, cornerRadiiMm: [12, 0, 0, 0] },
+      ],
+    },
+  },
   pageMotifs: {
     cover: GALLERY_COVER_MOTIFS,
     letter: [
