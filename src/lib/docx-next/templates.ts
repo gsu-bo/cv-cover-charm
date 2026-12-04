@@ -3612,6 +3612,12 @@ export const COLORFUL: TemplateDefinition = {
 export const BLOCKIG: TemplateDefinition = {
   ...COLORFUL,
   id: "blockig",
+  appCoverFont: {
+    owner: "blockig",
+    font: "sans",
+    stackedBackdrop: true,
+    filledBackdropIds: ["decor-bottom-block"],
+  },
   colors: { ink: "111111", accent: "F97316", paper: "F4F4F2" },
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 29 },
   margins: { top: 24, right: 22, bottom: 22, left: 35 },

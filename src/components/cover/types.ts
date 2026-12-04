@@ -388,6 +388,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "blockig",
+    authoredCoverPresentation: "template-values",
     name: "Blockig",
     description: "Grosse Rechtecke, Bauhaus-Raster",
     slots: [
