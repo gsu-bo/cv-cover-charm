@@ -35,6 +35,8 @@ export type TemplateMotif = {
   clipFrame?: DecorativeShape["clipFrame"];
   radialFade?: { innerPct: number; outerPct: number; placement?: { xMm: number; yMm: number; radiusMm: number } };
   opacity?: number;
+  /** Cap a CSS-derived multiplier after the saved motif strength is applied. */
+  strengthCurve?: { gain: number; maximum: number };
   repeat?: "first" | "continuation";
 };
 
@@ -1676,7 +1678,37 @@ export const LEDGER: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "ledger", label: "Ledger",
+      chrome: {
+        footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
+        ruledCompactHeader: {
+          leftTint: { widthMm: 9, opacity: 0.4 },
+          rule: { xMm: 10, widthMm: 0.4, opacity: 0.72 },
+          writingRules: [
+            { xMm: 20, rightMm: 24, topMm: 2, heightMm: 0.3, opacity: 0.5 },
+            { xMm: 20, rightMm: 24, topMm: 4.2, heightMm: 0.3, opacity: 0.29 },
+          ],
+          bottomRule: { heightMm: 0.35, opacity: 0.62 },
+        },
+      },
+      measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
+      leadingRubricRule: {
+        widthMm: 1.1, gapMm: 2.4, fillSlot: "cvHeading", inkSlot: "cvHeading", trackingEm: 0.075,
+      },
+      singleReferenceFlow: true, compositeMotifs: true,
+      motifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 54 / 210, topMm: 0, heightMm: 10,
+          fillSlot: "secondary", opacity: 0.78 },
+        { shape: "rect", xFraction: 0, widthFraction: 9 / 210, topMm: 10, heightMm: 287,
+          fillSlot: "secondary", strengthCurve: { gain: 1.8, maximum: 0.52 } },
+        { shape: "rect", xFraction: 10 / 210, widthFraction: 0.35 / 210, topMm: 10, heightMm: 287,
+          fillSlot: "primary", strengthCurve: { gain: 2.4, maximum: 0.68 } },
+      ],
+    },
+  },
   pageMotifs: {
     letter: [
       {

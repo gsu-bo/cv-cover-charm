@@ -18,6 +18,7 @@ export function templateMotifs(
   fallback: string,
   bandHeightMm?: number,
   repeat?: "first" | "continuation",
+  strength = 1,
 ): DecorativeShape[] {
   return policies
     .filter((policy) => !repeat || !policy.repeat || policy.repeat === repeat)
@@ -57,6 +58,11 @@ export function templateMotifs(
         throw new Error(
           "DOCX Next motif requires a fill or visible outline; gradients require a fill.",
         );
+      const curve = policy.strengthCurve;
+      if (curve && (policy.opacity !== undefined || !Number.isFinite(curve.gain) || curve.gain <= 0 ||
+          !Number.isFinite(curve.maximum) || curve.maximum <= 0 || curve.maximum > 1))
+        throw Error("DOCX Next invalid motif strength curve");
+      const opacity = curve ? Math.min(curve.maximum, strength * curve.gain) : (policy.opacity ?? 1) * strength;
       return {
         kind: "decorative-shape",
         ...(policy.paintLayer !== undefined ? { paintLayer: policy.paintLayer } : {}),
@@ -73,7 +79,7 @@ export function templateMotifs(
         heightMm: policy.heightMm ?? bandHeightMm ?? 0,
         radiusMm: 0,
         ...(policy.cornerRadiiMm ? { cornerRadiiMm: [...policy.cornerRadiiMm] } : {}),
-        opacity: policy.opacity ?? 1,
+        opacity,
         ...(hasFill
           ? {
               fill: {
@@ -150,10 +156,9 @@ export function composePageMotifs(
   for (const repeat of ["first", "continuation"] as const)
     part.headerShapes = [
       ...(part.headerShapes ?? []),
-      ...templateMotifs(part, policies, colors, fallback, undefined, repeat).map((shape) => ({
+      ...templateMotifs(part, policies, colors, fallback, undefined, repeat, opacity).map((shape) => ({
         ...shape,
         ...(baseLayer ? { id: `${shape.id}.base` } : {}),
-        opacity: shape.opacity * opacity,
       })),
     ];
 }

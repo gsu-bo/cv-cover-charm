@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildDossierDocModel } from "../../src/lib/docx-next/build-model";
 import { walkBlocks, type Paragraph } from "../../src/lib/docx-next/model";
+import { composePageMotifs, templateMotifs } from "../../src/lib/docx-next/template-motifs";
+import { paintRuledCompactHeader } from "../../src/lib/docx-next/compact-masthead";
+import { LEDGER } from "../../src/lib/docx-next/templates";
 import { LEDGER_FIXTURES, ledgerFixture } from "../fixtures/docx-next/ledger";
 describe("Ledger native cover columns and quiet index paint", () => {
   test("all cases preserve portable identities and deterministic models", () => {
@@ -79,4 +82,34 @@ describe("Ledger native cover columns and quiet index paint", () => {
     ])
       expect(readFileSync(`src/lib/docx-next/${file}`, "utf8")).not.toContain('"ledger"');
   });
+});
+
+test("Ledger classic CV spine observes the measured motif strength clamps", () => {
+  const cases = [[0, 0, 0], [0.1, 0.18, 0.24], [0.76, 0.52, 0.68]] as const;
+  for (const [strength, left, edge] of cases) {
+    const { cv } = buildDossierDocModel(ledgerFixture());
+    cv.headerShapes = [];
+    composePageMotifs(cv, LEDGER.cv.appClassicFlow!.motifs, { primary: "#1f2933", secondary: "#d8c9b2" }, "111111", strength);
+    if (!strength) expect(cv.headerShapes).toEqual([]);
+    else {
+      const first = cv.headerShapes!.filter((shape) => shape.repeat === "first");
+      expect(first).toHaveLength(3);
+      expect(first[1].opacity).toBeCloseTo(left, 6);
+      expect(first[2].opacity).toBeCloseTo(edge, 6);
+    }
+  }
+});
+
+test("Default ruled header clips writing-rule repetitions to the current band", () => {
+  const { cv } = buildDossierDocModel(ledgerFixture());
+  const [sample] = templateMotifs(cv, [
+    { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 4, fillSlot: "primary" },
+  ], { primary: "#1f2933" }, "111111");
+  const rules = LEDGER.cv.appClassicFlow!.chrome!.ruledCompactHeader!;
+  const shapes = paintRuledCompactHeader(sample, rules, { primary: "#1f2933", secondary: "#d8c9b2", paper: "#f7f4ee" });
+  expect(shapes[0].fill?.color).toBe("F7F4EE");
+  expect(shapes.filter((shape) => shape.id.includes(".rule:"))).toHaveLength(1);
+  expect(shapes.find((shape) => shape.id.endsWith(".bottom"))?.yMm).toBeCloseTo(3.65);
+  const taller = paintRuledCompactHeader({ ...sample, heightMm: 4.3 }, rules, {});
+  expect(taller.find((shape) => shape.id.endsWith(".rule:1"))?.heightMm).toBeCloseTo(0.1);
 });

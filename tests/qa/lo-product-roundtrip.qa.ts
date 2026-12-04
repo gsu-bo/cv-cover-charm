@@ -7187,6 +7187,7 @@ for (const template of [
   "warm3",
   "verlauf2",
   "verlauf3",
+  "ledger",
 ] as const) {
   const label =
     template === "serioes"
@@ -7223,7 +7224,7 @@ for (const template of [
                                     ? "Studio"
                                     : template === "neon"
                                       ? "Neon"
-                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : "Brief";
+                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : "Brief";
   for (const variant of [
     "short",
     "long",
@@ -7349,6 +7350,15 @@ for (const template of [
           Object.assign(project.cv.design, {
             font: "sans", useElements: false, colors: studio2CvColors(),
             bgOpacity: long ? 0.75 : 1, paperColor: long ? "#fff7ec" : null,
+          });
+          Object.assign(project.chrome.cv, rahmenCvChrome(long));
+        }
+        if (template === "ledger") {
+          Object.assign(project.cv.design, {
+            colors: long
+              ? { bg: "#fbf7ef", primary: "#284353", secondary: "#c49c79", accent: "#936237", ink: "#28323a" }
+              : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
+            bgOpacity: long ? 0.76 : 1, paperColor: long ? "#fbf7ef" : null,
           });
           Object.assign(project.chrome.cv, rahmenCvChrome(long));
         }
@@ -7583,6 +7593,9 @@ for (const template of [
       let violetPulsePaint: number[][][] | undefined;
       let studio2Paint: number[][][] | undefined;
       let warm2Paint: number[][][] | undefined;
+      let ledgerCvPaint: number[][][] | undefined;
+      const ledgerCvProbes = [[4, 1], [205, 1], [4, 5], [56, 6], [4, 60], [13, 60],
+        [4, 278], [190, 278], [160, 295]];
       let ownVerlaufCvPaint: number[][][] | undefined;
       let warm3Paint: number[][][] | undefined;
       if (
@@ -7607,6 +7620,7 @@ for (const template of [
         template === "verlauf" ||
         template === "citrus" ||
         template === "edge" ||
+        template === "ledger" ||
         template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2" || template === "warm3" || template === "verlauf2" || template === "verlauf3"
       ) {
         await page.getByRole("button", { name: "Download", exact: true }).click();
@@ -7639,6 +7653,14 @@ for (const template of [
         if (template === "studio2") studio2Paint = await readStudio2CvPaint(web, long);
         if (template === "warm2") warm2Paint = await readWarm2CvPaint(web, long);
         if (template === "warm3") warm3Paint = await readWarm3CvPaint(web, long);
+        if (template === "ledger") {
+          ledgerCvPaint = await sampleHumanInteriorPaint(web, webPages, ledgerCvProbes);
+          for (const paint of ledgerCvPaint) {
+            expect(paint[3][0] - paint[2][0]).toBeGreaterThan(19);
+            expect(paint[5][0] - paint[4][0]).toBeGreaterThan(10);
+            expect(paint[7][0] - paint[8][0]).toBeGreaterThan(55);
+          }
+        }
         if (template === "verlauf2" || template === "verlauf3") ownVerlaufCvPaint = await readVerlaufOwnCvPaint(web, long);
         if (template === "edge") edgePaint = await readEdgeCvPaint(web, long);
         if (template === "citrus") {
@@ -7758,6 +7780,7 @@ for (const template of [
         if (studio2Paint) await expectStudio2CvPaintParity(first, studio2Paint);
         if (warm2Paint) await expectWarm2CvPaintParity(first, warm2Paint);
         if (warm3Paint) await expectWarm3CvPaintParity(first, warm3Paint);
+        if (ledgerCvPaint) await expectHumanInteriorPaint(first, ledgerCvPaint, ledgerCvProbes);
         if (ownVerlaufCvPaint) {
           await expectVerlaufOwnCvPaintParity(first, ownVerlaufCvPaint);
           if (variant === "without-photo") await expectVerlaufNativePill(first, webPages);
@@ -7851,6 +7874,7 @@ for (const template of [
           if (studio2Paint) await expectStudio2CvPaintParity(pdf, studio2Paint);
           if (warm2Paint) await expectWarm2CvPaintParity(pdf, warm2Paint);
           if (warm3Paint) await expectWarm3CvPaintParity(pdf, warm3Paint);
+          if (ledgerCvPaint) await expectHumanInteriorPaint(pdf, ledgerCvPaint, ledgerCvProbes);
           if (ownVerlaufCvPaint) {
             await expectVerlaufOwnCvPaintParity(pdf, ownVerlaufCvPaint);
             if (variant === "without-photo") await expectVerlaufNativePill(pdf, webPages);
@@ -7914,6 +7938,7 @@ for (const template of [
   "warm3",
   "verlauf2",
   "verlauf3",
+  "ledger",
 ] as const) {
   const label =
     template === "serioes"
@@ -7950,12 +7975,19 @@ for (const template of [
                                     ? "Studio"
                                     : template === "neon"
                                       ? "Neon"
-                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : "Brief";
+                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : "Brief";
   test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {
     await importNativeDossier(page, (project) => {
       project.cv.design.template = template;
+      if (template === "ledger") {
+        Object.assign(project.cv.design, {
+          font: "sans", useElements: false, bgOpacity: 1, paperColor: null,
+          colors: { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
+        });
+        Object.assign(project.chrome.cv, rahmenCvChrome(false));
+      }
       if (template === "serioes") {
         Object.assign(project.cv.design, {
           colors: { bg: "#ffffff", primary: "#1e3a5f", accent: "#94a3b8", ink: "#1f2937" },
@@ -8218,7 +8250,7 @@ for (const template of [
       template === "verlauf" ||
       template === "citrus" ||
       template === "edge" ||
-      template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2"
+      template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2" || template === "ledger"
     ) {
       await open();
       original = await readRegularDocx();

@@ -57,6 +57,20 @@ test("physical text units scale once while IDs, text, page geometry and source s
   expect(scaleCvReadingFlow(cv, 0.9)).toEqual(scaled);
 });
 
+test("native leading rules scale with their semantic heading indent", () => {
+  const cv = part();
+  cv.blocks = [{
+    ...para,
+    role: "heading",
+    indentMm: 3.5,
+    leadingRule: { color: "1F2933", widthMm: 1.1, gapMm: 2.4 },
+  }];
+  const p = scaleCvReadingFlow(cv, 0.83)[0] as Paragraph;
+  expect(p.leadingRule!.widthMm).toBeCloseTo(1.1 * 0.83);
+  expect(p.leadingRule!.gapMm).toBeCloseTo(2.4 * 0.83);
+  expect(p.indentMm).toBe(p.leadingRule!.widthMm + p.leadingRule!.gapMm);
+});
+
 test("fixed rails and gaps scale while flexible columns retain the physical available width", () => {
   const cv = part();
   const width = cv.page.widthMm - cv.page.margins.left - cv.page.margins.right;

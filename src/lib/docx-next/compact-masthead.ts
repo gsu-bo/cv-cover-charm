@@ -1,6 +1,40 @@
 import type { DecorativeShape } from "./model";
 import { color, compositeTextColor } from "./colors";
 
+/** A paper band with an optional tinted spine and clipped writing rules. */
+export type RuledCompactHeaderPolicy = {
+  leftTint: { widthMm: number; opacity: number };
+  rule: { xMm: number; widthMm: number; opacity: number };
+  writingRules: readonly { xMm: number; rightMm: number; topMm: number; heightMm: number; opacity: number }[];
+  bottomRule: { heightMm: number; opacity: number };
+};
+
+export function paintRuledCompactHeader(
+  base: DecorativeShape,
+  policy: RuledCompactHeaderPolicy,
+  palette: { primary?: string; secondary?: string; paper?: string },
+): DecorativeShape[] {
+  const paper = color(palette.paper, "FFFFFF");
+  const ink = color(palette.primary, base.fill?.color ?? "111111");
+  const tint = color(palette.secondary, paper);
+  const rect = (id: string, left: number, top: number, width: number, height: number, fill: string, alpha: number) => {
+    const clipped = Math.min(height, base.heightMm - top);
+    if (clipped <= 0 || width <= 0) return [];
+    return [{ ...base, id: `${base.id}.${id}`, xMm: left, yMm: top, widthMm: width,
+      heightMm: clipped, fill: { color: fill }, opacity: alpha }];
+  };
+  const { leftTint, rule, writingRules, bottomRule } = policy;
+  return [
+    { ...base, fill: { color: paper } },
+    ...rect("tint", 0, 0, leftTint.widthMm, base.heightMm, tint, leftTint.opacity),
+    ...rect("spine", rule.xMm, 0, rule.widthMm, base.heightMm, ink, rule.opacity),
+    ...writingRules.flatMap((r, i) =>
+      rect(`rule:${i}`, r.xMm, r.topMm, base.widthMm - r.xMm - r.rightMm, r.heightMm, ink, r.opacity)),
+    ...rect("bottom", 0, Math.max(0, base.heightMm - bottomRule.heightMm),
+      base.widthMm, bottomRule.heightMm, ink, bottomRule.opacity),
+  ];
+}
+
 type Point = [number, number];
 type Wash = {
   rightMm: number;

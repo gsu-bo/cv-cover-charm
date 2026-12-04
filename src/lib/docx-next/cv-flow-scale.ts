@@ -22,6 +22,16 @@ export function scaleCvReadingFlow(part: DocumentPart, scale: number): DocBlock[
   });
   function paragraph(p: Paragraph, oldWidth: number, newWidth: number): Paragraph {
     const surface = p.flowSurface;
+    const leadingRule = p.leadingRule && {
+      ...p.leadingRule,
+      widthMm: p.leadingRule.widthMm * scale,
+      gapMm: p.leadingRule.gapMm * scale,
+    };
+    const indent = p.indentMm === undefined ? undefined
+      : leadingRule && p.leadingRule
+        ? (p.indentMm - (p.leadingRule.widthMm + p.leadingRule.gapMm)) * scale +
+          (leadingRule.widthMm + leadingRule.gapMm)
+        : p.indentMm * scale;
     const rowWidth = surface
       ? surface.rowWidthMm + newWidth - oldWidth + (p.indentMm ?? 0) * (1 - scale)
       : 0;
@@ -44,7 +54,8 @@ export function scaleCvReadingFlow(part: DocumentPart, scale: number): DocBlock[
       ...(p.minimumLineHeightPt === undefined
         ? {}
         : { minimumLineHeightPt: p.minimumLineHeightPt * scale }),
-      ...(p.indentMm === undefined ? {} : { indentMm: p.indentMm * scale }),
+      ...(indent === undefined ? {} : { indentMm: indent }),
+      ...(leadingRule ? { leadingRule } : {}),
       ...(p.tabStopsMm ? { tabStopsMm: p.tabStopsMm.map((value) => value * scale) } : {}),
       ...(surface
         ? {
