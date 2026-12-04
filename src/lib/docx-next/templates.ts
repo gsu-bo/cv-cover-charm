@@ -3343,6 +3343,29 @@ export const VERLAUF_2: TemplateDefinition = {
 export const VERLAUF_3: TemplateDefinition = {
   ...VERLAUF_2,
   id: "verlauf3",
+  appCoverFont: {
+    owner: "verlauf3", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    photoTransform: { xMm: 47, yMm: -20, scale: 0.81 },
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+      name: { xMm: 0, yMm: -10 }, beruf: { xMm: 0, yMm: -7 },
+      lehrbeginn: { xMm: 0, yMm: -7 },
+    },
+    gradientTextBackdrop: { decorationIds: [], structuralCircles: true },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297,
+        fillSlot: "primary", angleDeg: 162, paintLayer: 1,
+        // The actual browser PDF clamps the last CSS gradient stop to the page edge.
+        gradientStops: [{ slot: "primary", offsetPct: 0 }, { slot: "secondary", offsetPct: 72 },
+          { slot: "accent", offsetPct: 100 }] },
+      // PDF print flattens the Web filters to translucent circles; use its exact contour.
+      { shape: "circle", xFraction: -28 / 210, widthFraction: 118 / 210,
+        topMm: -30, heightMm: 118, fillColor: "FFFFFF", opacity: 0.13, paintLayer: 2 },
+      { shape: "circle", xFraction: 126 / 210, widthFraction: 128 / 210,
+        topMm: 184, heightMm: 128, fillColor: "FFFFFF", opacity: 0.16, paintLayer: 3 },
+    ],
+  },
   colors: { ink: "FFFFFF", accent: "F4BB8A", paper: "FFF8F5" },
   margins: { top: 24, right: 24, bottom: 22, left: 27 },
   cover: {
