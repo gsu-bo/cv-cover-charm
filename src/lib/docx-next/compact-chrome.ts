@@ -49,7 +49,7 @@ export type SourceCompactBandPolicy = {
   ruledCompactHeader?: RuledCompactHeaderPolicy;
   prismMasthead?: true;
   orbitMasthead?: true;
-  coveLetterChrome?: true;
+  coveCompactChrome?: "letter" | "cv";
   /** Template gradient stops apply only to the shared default surface. */
   defaultGradient?: { angleDeg: number; middlePct: number };
   citrusChrome?: true;
@@ -293,9 +293,12 @@ export function composeSourceCompactBands(
           paper: colors.bg ?? cvPalette(colors).paper,
         }),
       );
-    } else if (!options.headerBackgroundColor && policy.coveLetterChrome && source) {
+    } else if (!options.headerBackgroundColor && policy.coveCompactChrome === "letter" && source) {
       const shapes = part.headerShapes!;
       shapes.push(...paintCoveCompactMasthead(shapes.pop()!, source.colors));
+    } else if (!options.headerBackgroundColor && policy.coveCompactChrome === "cv" && source) {
+      const band = part.headerShapes!.at(-1)!;
+      band.fill = { color: color(source.colors.primary, headerColor) };
     } else if (!options.headerBackgroundColor && policy.orbitMasthead && source) {
       const shapes = part.headerShapes!;
       shapes.push(...paintOrbitCompactMasthead(shapes.pop()!, source.colors, palette?.motifOpacity ?? 1));
@@ -338,7 +341,7 @@ export function composeSourceCompactBands(
     const shapes = part.headerShapes!;
     shapes.push(...paintCitrusCompactFooter(shapes.pop()!, citrus));
   }
-  if (policy.coveLetterChrome && source && !options.footerBackgroundColor && footerHeight > border) {
+  if (policy.coveCompactChrome && source && !options.footerBackgroundColor && footerHeight > border) {
     const shapes = part.headerShapes!;
     shapes.push(...paintCoveCompactFooter(shapes.pop()!, source.colors));
   }

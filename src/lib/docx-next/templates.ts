@@ -1063,7 +1063,7 @@ export const COVE: TemplateDefinition = {
     keepTailTogether: true,
     appSourceFlow: {
       owner: "cove", label: "Cove",
-      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, coveLetterChrome: true },
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, coveCompactChrome: "letter" },
       baseMotifs: [
         { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 8, fillSlot: "primary" },
       ],
@@ -1118,7 +1118,15 @@ export const COVE: TemplateDefinition = {
       ],
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "cove", label: "Cove",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, coveCompactChrome: "cv" },
+      measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
+      singleReferenceFlow: true, compositeMotifs: true, motifs: [],
+    },
+  },
   artwork: [],
 };
 /** Rounded luminous stationery: all paint is generic and all fields are native. */
