@@ -3300,6 +3300,8 @@ for (const [template, long] of [
   ["edel", true],
   ["welle", false],
   ["welle", true],
+  ["pastell", false],
+  ["pastell", true],
 ] as const) {
   const serioes = template === "serioes";
   const human = template === "human";
@@ -3308,7 +3310,8 @@ for (const [template, long] of [
   const mono = template === "monoLuxe";
   const edel = template === "edel";
   const welle = template === "welle";
-  const measuredLeftPhoto = serioes || human || editorial || warm || mono || edel || welle;
+  const rahmen = template === "pastell";
+  const measuredLeftPhoto = serioes || human || editorial || warm || mono || edel || welle || rahmen;
   const label = serioes
     ? "Seriös"
     : human
@@ -3323,7 +3326,9 @@ for (const [template, long] of [
               ? "Edel"
               : welle
                 ? "Horizont"
-                : "Brief";
+                : rahmen
+                  ? "Rahmen"
+                  : "Brief";
   test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
@@ -3536,7 +3541,29 @@ for (const [template, long] of [
             footerBackgroundColor: "#764338",
           });
       }
-      const font = editorial || mono || edel || welle ? "times" : "sans";
+      if (rahmen) {
+        Object.assign(project.cover, { layout: {} });
+        Object.assign(project.cover.data, {
+          ort: long ? "Solothurn" : "",
+          datum: long ? "04.12.2026" : "",
+          showBetriebOnCover: false,
+        });
+        const cvDesign = rahmenCvDesign(long);
+        Object.assign(project.cv.design, cvDesign, { useElements: false });
+        Object.assign(project.letter.design, {
+          colors: { ...cvDesign.colors, ...(long ? { accent: "#dedbd5" } : {}) },
+          bgOpacity: long ? 0.75 : 1,
+          paperColor: long ? "#fff7ec" : null,
+        });
+        Object.assign(project.chrome.letter, rahmenCvChrome(long));
+        Object.assign(project.chrome.cv, rahmenCvChrome(false));
+        if (long)
+          Object.assign(project.chrome.cv, {
+            headerBackgroundColor: "#396051",
+            footerBackgroundColor: "#574a73",
+          });
+      }
+      const font = editorial || mono || edel || welle || rahmen ? "times" : "sans";
       project.cover.font = project.cv.design.font = project.letter.design.font = font;
       project.letter.design.fontOverride = font;
       Object.assign(project.cv.portableState, { layout: "classic", mirrored: false });
@@ -3641,7 +3668,7 @@ for (const [template, long] of [
     const tags = fieldTags(xml);
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
-    if (editorial || mono || edel || welle) expect(xml).toContain('w:ascii="Times New Roman"');
+    if (editorial || mono || edel || welle || rahmen) expect(xml).toContain('w:ascii="Times New Roman"');
     if (measuredLeftPhoto && long) expect(tags).toContain("cover.ortDatum");
     if (measuredLeftPhoto && !long) expect(tags).not.toContain("cover.ortDatum");
     expect(xml.match(/<w:sectPr(?:\s|>)/g) ?? []).toHaveLength(3);
@@ -3671,11 +3698,11 @@ for (const [template, long] of [
       expect(pages[1]).toContain(input.letter.data.betreff);
       if (measuredLeftPhoto && long) {
         const placeAndDate =
-          warm || mono || edel || welle
+          warm || mono || edel || welle || rahmen
             ? pages[0].replace(/\s+/g, "").toUpperCase()
             : pages[0].replace(/\s+/g, " ");
         expect(placeAndDate).toContain(
-          warm || mono || edel || welle ? "SOLOTHURN,04.12.2026" : "Solothurn",
+          warm || mono || edel || welle || rahmen ? "SOLOTHURN,04.12.2026" : "Solothurn",
         );
         expect(placeAndDate).toContain("04.12.2026");
       }
@@ -3793,7 +3820,29 @@ for (const [template, long] of [
       const welleLetterPaint = welle
         ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, welleProbes, letterRange)
         : undefined;
+      const rahmenLetterProbes = [
+        [50, 1.5],
+        [105, 25.5],
+        [110, 27],
+        [70, 20],
+        [80, 290],
+        [50, 295],
+        [12, 150],
+      ];
+      if (rahmen) await expectRahmenCoverPaint(browserPdf, true, pages.length);
+      const rahmenLetterPaint = rahmen
+        ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, rahmenLetterProbes, letterRange)
+        : undefined;
+      const rahmenCvPaint = rahmen
+        ? await readRahmenCvPaint(browserPdf, long, cvRange)
+        : undefined;
       const checkPaint = async (pdf: string) => {
+        if (rahmenLetterPaint && rahmenCvPaint) {
+          await expectRahmenCoverPaint(pdf, true, pages.length);
+          await expectHumanInteriorPaint(pdf, rahmenLetterPaint, rahmenLetterProbes, letterRange);
+          await expectHumanInteriorPaint(pdf, rahmenCvPaint, RAHMEN_CV_PROBES, cvRange);
+          return;
+        }
         if (welleLetterPaint) {
           await expectHorizontCoverPaint(pdf, true, pages.length);
           await expectHumanInteriorPaint(pdf, welleLetterPaint, welleProbes, letterRange);
@@ -3863,7 +3912,7 @@ for (const [template, long] of [
           browserPdf,
           cvMode,
           cvPage,
-          edel || welle ? 14 : editorial || warm || mono ? 13 : 8,
+          edel || welle || rahmen ? 14 : editorial || warm || mono ? 13 : 8,
         );
         if (!browserCrop) throw Error("Missing browser portrait");
         crop.forEach((v, i) =>
