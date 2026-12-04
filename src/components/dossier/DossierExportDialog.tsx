@@ -261,7 +261,7 @@ export function DossierExportDialog({
       ? missingFieldsCompact
       : !canDownloadDocx
         ? "Nicht verfügbar"
-        : "Bereit";
+        : docxNext.reason;
   const checkSummary = blockingCount
     ? `Was fehlt noch? · ${blockingCount} Punkt${blockingCount === 1 ? "" : "e"}`
     : (layoutPending || !preflight || preflight.status === "pending") && canDownloadPdf

@@ -221,13 +221,14 @@ test("the two-page Word export refuses a page boundary through one native entry 
   expect(cv).toEqual(before);
 });
 
-test("availability keeps other templates, classic layouts and unmeasured font/header modes explicit", () => {
+test("availability keeps other templates, free classic layouts and unmeasured font/header modes explicit", () => {
   for (const change of [
     (s: DossierAppSnapshot) => {
       s.cover.template = "brief";
     },
     (s: DossierAppSnapshot) => {
       s.settings.cvLayout = "classic";
+      s.cv.data.sectionLayouts = { person: { positioning: "free", x: 20, y: 45 } };
     },
     (s: DossierAppSnapshot) => {
       s.cv.design.font = "serif";
@@ -443,12 +444,31 @@ test("CV-only download keeps the CV's own unsupported template and font blocked"
     },
     (source: DossierAppSnapshot) => {
       source.settings.cvLayout = "classic";
+      source.cv.data.sectionLayouts = { person: { positioning: "free", x: 20, y: 45 } };
     },
   ]) {
     const { source } = setup();
     change(source);
     expect(() => assertAppDocxNextSource(source, "cv")).toThrow();
   }
+});
+
+test("Modern without saved CV columns exports ordinary full-width rows without changing the draft", () => {
+  const { source, measured } = setup();
+  source.settings.cvLayout = "classic";
+  source.cv.data.sectionLayouts = {};
+  source.cv.design.useElements = false;
+  source.cv.design.sectionTitlePill = false;
+  measured.interior.sourceKey = JSON.stringify(source);
+  measured.interior.cvMasonryColumns = [];
+  const before = structuredClone(source);
+  for (const part of [undefined, "cv"] as const) {
+    expect(() => assertAppDocxNextSource(source, part)).not.toThrow();
+    const model = buildAppDocxNextModel(source, measured, part);
+    expect(model.cv.blocks.some((block) => block.id === "cv.section.person")).toBe(true);
+    expect(walkBlocks(model.cv.blocks).some((block) => block.kind === "parallel-flow")).toBe(false);
+  }
+  expect(source).toEqual(before);
 });
 
 test("unresolved CV typography remains blocking in a CV-only model", () => {

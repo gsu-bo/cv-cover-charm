@@ -156,7 +156,8 @@ function supportsClassicFullRows(source: DossierAppSnapshot) {
   return (
     source.settings.cvLayout === "classic" &&
     !design.useElements &&
-    (!design.sectionTitlePill || registeredAppCvProfile(design.template)?.softSolidRubric === true) &&
+    (!design.sectionTitlePill ||
+      registeredAppCvProfile(design.template)?.softSolidRubric === true) &&
     order[0] === "person" &&
     order
       .filter((key) => key === "person" || hasCvSectionContent(data, key))
@@ -233,7 +234,9 @@ export function assertAppDocxNextSource(
       (briefCv || serioesCv || profileCv
         ? !supportsClassicFullRows(source)
         : source.cv.design.template !== "modern" ||
-          (source.settings.cvLayout !== "sidebar" && !supportsClassicMasonry(source))))
+          (source.settings.cvLayout !== "sidebar" &&
+            !supportsClassicMasonry(source) &&
+            !supportsClassicFullRows(source))))
   )
     throw new DocxDownloadError(
       part === "cover"
@@ -241,8 +244,8 @@ export function assertAppDocxNextSource(
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont», «Rahmen», «Forest Flow», «Edel Dark», «Studio 3», «Colorful», «Blockig», «Kolumne», «Sonne», «Studio», «Neon», «Aurora», «Verlauf», «Citrus», «Edge», «Glow», «Horizon», «Sunrise», «Violet Pulse», «Studio 2», «Warm 2», «Warm 3», «Verlauf 2», «Verlauf 3», «Ledger», «Prism», «Orbit», «Cove», «Ribbon», «Diagonal» und «Gallery»."
           : part === "cv"
-            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont», «Rahmen», «Forest Flow», «Edel Dark», «Studio 3», «Colorful», «Blockig», «Kolumne», «Sonne», «Studio», «Neon», «Aurora», «Verlauf», «Citrus», «Edge», «Glow», «Horizon», «Sunrise», «Violet Pulse», «Studio 2», «Warm 2», «Warm 3», «Verlauf 2», «Verlauf 3», «Ledger», «Prism», «Orbit», «Cove», «Ribbon», «Diagonal» und «Gallery» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
-            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-, «Seriös»-, «Human»-, «Editorial»-, «Warm»-, «Mono-Luxe»-, «Edel»-, «Horizont»-, «Rahmen»-, «Forest-Flow»-, «Edel-Dark»-, «Studio-3»-, «Colorful»-, «Blockig»-, «Kolumne»-, «Sonne»-, «Studio»-, «Neon»-, «Aurora»-, «Verlauf»-, «Citrus»-, «Edge»-, «Glow»-, «Horizon»-, «Sunrise»-, «Violet-Pulse»-, «Studio-2»-, «Warm-2»-, «Warm-3»-, «Verlauf-2»-, «Verlauf-3»-, «Ledger»-, «Prism»-, «Orbit»-, «Cove»-, «Ribbon»-, «Diagonal»- und «Gallery»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
+            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte, vollen Rubriken oder Masonry sowie «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont», «Rahmen», «Forest Flow», «Edel Dark», «Studio 3», «Colorful», «Blockig», «Kolumne», «Sonne», «Studio», «Neon», «Aurora», «Verlauf», «Citrus», «Edge», «Glow», «Horizon», «Sunrise», «Violet Pulse», «Studio 2», «Warm 2», «Warm 3», «Verlauf 2», «Verlauf 3», «Ledger», «Prism», «Orbit», «Cove», «Ribbon», «Diagonal» und «Gallery» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
+            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte, vollen Rubriken oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-, «Seriös»-, «Human»-, «Editorial»-, «Warm»-, «Mono-Luxe»-, «Edel»-, «Horizont»-, «Rahmen»-, «Forest-Flow»-, «Edel-Dark»-, «Studio-3»-, «Colorful»-, «Blockig»-, «Kolumne»-, «Sonne»-, «Studio»-, «Neon»-, «Aurora»-, «Verlauf»-, «Citrus»-, «Edge»-, «Glow»-, «Horizon»-, «Sunrise»-, «Violet-Pulse»-, «Studio-2»-, «Warm-2»-, «Warm-3»-, «Verlauf-2»-, «Verlauf-3»-, «Ledger»-, «Prism»-, «Orbit»-, «Cove»-, «Ribbon»-, «Diagonal»- und «Gallery»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
     );
   if (briefCv && source.cv.data.person.foto && classicCvPhotoPosition(source) === "left")
     throw new DocxDownloadError(
@@ -382,7 +385,7 @@ export function assertAppDocxNextSource(
     throw new DocxDownloadError(CV_EXPLICIT_SECOND_PAGE_ERROR);
 }
 
-export function captureSavedAppDocxNextSource(part?: DocumentPart["id"]): DossierAppSnapshot {
+function captureSavedAppDocxNextInput(part?: DocumentPart["id"]) {
   // Optional documents can still supply the existing synchronized contact and
   // palette intent. Unreadable unrelated content is never rendered or saved.
   const read = <T>(id: DocumentPart["id"], capture: () => T): T | null => {
@@ -399,7 +402,13 @@ export function captureSavedAppDocxNextSource(part?: DocumentPart["id"]): Dossie
   const letter = read("letter", () =>
     letterPdfDocumentFromSaved(readStoredDossierPart(LETTER_STORAGE_KEY)),
   );
-  const cv = read("cv", () => cvPdfDocumentFromSaved(readStoredDossierPart(CV_STORAGE_KEY)));
+  let hasSavedCvFont = false;
+  const cv = read("cv", () => {
+    const saved = readStoredDossierPart(CV_STORAGE_KEY);
+    const savedDesign = saved?.design as { font?: unknown } | undefined;
+    hasSavedCvFont = typeof savedDesign?.font === "string";
+    return cvPdfDocumentFromSaved(saved);
+  });
   const ready = {
     cover: !!cover && coverPdfHasContent(cover.data),
     letter: !!letter && letterReadiness(letter.data).readyToSend,
@@ -423,8 +432,22 @@ export function captureSavedAppDocxNextSource(part?: DocumentPart["id"]): Dossie
     {},
     part,
   );
+  // A legacy draft without an explicit font can use the reviewed Word-safe Sans
+  // profile. Keep the old implicit Cabin font in the editor/PDF and never
+  // replace an explicitly chosen font.
+  const useDefaultWordCvFont =
+    (!part || part === "cv") &&
+    source.cv.design.template === "modern" &&
+    !hasSavedCvFont &&
+    supportsClassicFullRows(source);
+  const cvFontAdjusted = useDefaultWordCvFont && source.cv.design.font === "freundlich";
+  if (useDefaultWordCvFont) source.cv.design.font = "sans";
   assertAppDocxNextSource(source, part);
-  return source;
+  return { source, cvFontAdjusted };
+}
+
+export function captureSavedAppDocxNextSource(part?: DocumentPart["id"]): DossierAppSnapshot {
+  return captureSavedAppDocxNextInput(part).source;
 }
 
 export function savedAppDocxNextAvailability(part?: DocumentPart["id"]): {
@@ -432,8 +455,11 @@ export function savedAppDocxNextAvailability(part?: DocumentPart["id"]): {
   reason: string;
 } {
   try {
-    captureSavedAppDocxNextSource(part);
-    return { available: true, reason: "Bereit" };
+    const { cvFontAdjusted } = captureSavedAppDocxNextInput(part);
+    return {
+      available: true,
+      reason: cvFontAdjusted ? "Word verwendet im Lebenslauf die Schrift Sans." : "Bereit",
+    };
   } catch (error) {
     return {
       available: false,

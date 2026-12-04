@@ -6,6 +6,8 @@ import { join } from "node:path";
 import catalog from "../fixtures/import/historical-projects-28okt.json" with { type: "json" };
 import approvedProject from "../fixtures/import/modern-sidebar-from-23okt.json" with { type: "json" };
 import { readZipEntries } from "../../src/lib/docx-next/zip";
+import { migrateImportedLetterBody } from "../../src/components/letter/complete-body";
+import type { DossierProject } from "../../src/lib/dossier-project";
 
 const BASE = "http://127.0.0.1:4174";
 const OUT = "artifacts/historical-import-28okt/browser";
@@ -66,7 +68,14 @@ for (const [index, item] of catalog.entries()) {
   test(`historical ${id}: ${item.path}`, async ({ page }) => {
     const raw = await readFile(item.path);
     expect(sha256(raw)).toBe(item.sha256);
-    const input = JSON.parse(raw.toString("utf8")) as InputProject;
+    const input = JSON.parse(raw.toString("utf8")) as InputProject & DossierProject;
+    const expectedData = {
+      cover: input.cover.data,
+      cv: input.cv.data,
+      letter: JSON.parse(
+        JSON.stringify(migrateImportedLetterBody(input.letter, input.fieldTypography?.letter).data),
+      ) as InputProject["letter"]["data"],
+    };
     await writeFile(join(OUT, `${id}-input.json`), raw);
     await page.evaluate(() => {
       localStorage.setItem("lebenslauf:layout:v1", "timeline");
@@ -76,7 +85,7 @@ for (const [index, item] of catalog.entries()) {
     await loadFile(page, raw, `${id}-historical.json`);
     const first = await storedParts(page);
     for (const part of ["cover", "letter", "cv"] as const) {
-      expect(first[part].data, `${part}: imported document content`).toEqual(input[part].data);
+      expect(first[part].data, `${part}: imported document content`).toEqual(expectedData[part]);
       // Shared chrome is migrated and projected into the saved letter design.
       // Content and authored template/font/colour choices must still survive.
       const design = (input[part] as Record<string, unknown>).design as
@@ -98,12 +107,37 @@ for (const [index, item] of catalog.entries()) {
       const path = "/src/lib/docx-next/app-source.ts";
       return (await import(path)).savedAppDocxNextAvailability();
     });
-    expect(availability.available, "original files have no saved Sidebar choice").toBe(false);
-    expect(availability.reason).toContain("seitlicher Spalte");
-    const dialog = await openDownload(page);
-    await expect(
-      dialog.getByRole("radio", { name: "Bearbeitbares Dossier (DOCX)", exact: true }),
-    ).toBeDisabled();
+    let dialog = await openDownload(page);
+    const wordOption = () =>
+      dialog.getByRole("radio", { name: "Bearbeitbares Dossier (DOCX)", exact: true });
+    const legacyModern =
+      item.path === "docs/qa/docx-next-design-fidelity-16okt/audit/modern/project.json";
+    if (legacyModern) {
+      expect(availability.available, "Modern can now export its original full-width rows").toBe(
+        true,
+      );
+      await expect(wordOption()).toBeEnabled();
+      await expect(wordOption()).toContainText("Word verwendet im Lebenslauf die Schrift Sans.");
+      await wordOption().click();
+      const downloadingWord = page.waitForEvent("download", { timeout: 90_000 });
+      await dialog.getByRole("button", { name: "DOCX herunterladen", exact: true }).click();
+      const word = await downloadingWord;
+      const output = join(OUT, id + "-legacy-modern.docx");
+      await word.saveAs(output);
+      const entries = readZipEntries(await readFile(output));
+      const xml = new TextDecoder().decode(
+        entries.find((entry) => entry.name === "word/document.xml")?.bytes,
+      );
+      expect(xml).toContain(input.letter.data.betreff);
+      if (input.cv.data.person.foto) expect(xml).toContain('name="cv.person.photo"');
+      expect(await storedParts(page)).toEqual(first);
+      await expect(dialog).toBeHidden();
+      dialog = await openDownload(page);
+    } else if (availability.available) {
+      await expect(wordOption()).toBeEnabled();
+    } else {
+      await expect(wordOption()).toBeDisabled();
+    }
     await dialog.getByRole("radio", { name: /Projektdatei \(JSON\)/ }).click();
     const downloading = page.waitForEvent("download");
     await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
@@ -112,14 +146,14 @@ for (const [index, item] of catalog.entries()) {
     await download.saveAs(savedPath);
     const saved = JSON.parse(await readFile(savedPath, "utf8"));
     for (const part of ["cover", "letter", "cv"] as const)
-      expect(saved[part].data).toEqual(input[part].data);
+      expect(saved[part].data).toEqual(expectedData[part]);
     await boot(page);
     await page.evaluate(() => localStorage.clear());
     await boot(page);
     await loadFile(page, Buffer.from(JSON.stringify(saved)), `${id}-saved.json`);
     const second = await storedParts(page);
     for (const part of ["cover", "letter", "cv"] as const)
-      expect(second[part].data).toEqual(input[part].data);
+      expect(second[part].data).toEqual(expectedData[part]);
     const decodedImages = await page.evaluate(async (project) => {
       const sources = [project.cover.data.foto, project.cv.data.person.foto].filter(
         (value): value is string => typeof value === "string" && value.length > 0,
