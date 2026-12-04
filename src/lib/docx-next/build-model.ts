@@ -368,8 +368,14 @@ export function buildDossierDocModel(
       : undefined;
   const nativeClassicCv = serioesCv || !!appCvProfile;
   const cvClassicBody = options.cvClassicBodyMetrics;
+  const measuredModernClassic =
+    cv.design.template === "modern" &&
+    cvVariant === "classic" &&
+    readingRows &&
+    !!capturedInteriorMetrics?.plainCvRules;
+  const measuredPlainClassic = measuredModernClassic || options.cvReadingRhythm === "brief-preview";
   if (
-    Boolean(appCvProfile?.measureClassicBody) !== Boolean(cvClassicBody) ||
+    Boolean(appCvProfile?.measureClassicBody || measuredModernClassic) !== Boolean(cvClassicBody) ||
     (cvClassicBody &&
       (Object.values(cvClassicBody).some((value) => !Number.isFinite(value) || value < 0 || value > 120) ||
         cvClassicBody.leftMm + cvClassicBody.rightMm > 100))
@@ -641,11 +647,11 @@ export function buildDossierDocModel(
       margins: {
         ...template.margins,
         ...(id === "cover" ? template.cover.margins : settings.margins?.[id]),
-        ...(id === "cv" && nativeCvContentBox
+        ...(id === "cv" && (nativeCvContentBox || cvClassicBody)
           ? {
-              left: cvClassicBody?.leftMm ?? nativeCvContentBox.left,
-              right: cvClassicBody?.rightMm ?? nativeCvContentBox.right,
-              ...(appCvProfile ? { top: nativeCvContentBox.top } : {}),
+              left: cvClassicBody?.leftMm ?? nativeCvContentBox?.left ?? template.margins.left,
+              right: cvClassicBody?.rightMm ?? nativeCvContentBox?.right ?? template.margins.right,
+              ...(appCvProfile && nativeCvContentBox ? { top: nativeCvContentBox.top } : {}),
             }
           : {}),
         ...(id === "letter" && nativeLetterContentBox
@@ -1117,6 +1123,7 @@ export function buildDossierDocModel(
         xMm: photoPlacement.xMm,
         yMm: position === "free" ? photoPlacement.yMm : 0,
         gapMm: autoWidth === undefined ? 3 : 7,
+        ...(measuredModernClassic && position !== "free" ? { verticalWrapGapMm: 1 } : {}),
         ...(position === "right" && cvClassicBody?.rightPhotoInsetMm
           ? { rightInsetMm: cvClassicBody.rightPhotoInsetMm }
           : {}),
@@ -2557,7 +2564,7 @@ export function buildDossierDocModel(
     if (
       !role ||
       !block.id.startsWith("cv.") ||
-      (options.cvReadingRhythm === "brief-preview" && settings.fieldStyles?.[block.id])
+      (measuredPlainClassic && settings.fieldStyles?.[block.id])
     )
       continue;
     const nativeText = block.runs
@@ -2569,7 +2576,7 @@ export function buildDossierDocModel(
       continue;
     for (const run of block.runs) run.style = { ...role.style };
     if (
-      options.cvReadingRhythm === "brief-preview" &&
+      measuredPlainClassic &&
       role.relativeLeading !== undefined &&
       role.relativeLeading >= 0.75 &&
       role.relativeLeading <= 1.5
@@ -2586,7 +2593,7 @@ export function buildDossierDocModel(
       cvPart.page.widthMm - cvPart.page.margins.left - cvPart.page.margins.right -
       (block.indentMm ?? 0);
     if (
-      options.cvReadingRhythm === "brief-preview" &&
+      measuredPlainClassic &&
       cvVariant === "classic" &&
       plainRule &&
       block.ruleColor &&

@@ -35,7 +35,7 @@ import {
 import {
   captureClassicCvAutoPhotoWidth,
   captureClassicCvBody,
-  captureBriefClassicTextMetrics,
+  capturePlainClassicTextMetrics,
   captureCvPersonalHeaderMetrics,
 } from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
@@ -138,6 +138,9 @@ export function buildAppDocxNextModel(
                 cvAutoPhotoWidthMm: measured.classicAutoPhotoWidth,
                 cvClassicBodyMetrics: measured.classicCvBody,
               }
+            : {}),
+          ...(source.cv.design.template === "modern" && measured.classicCvBody
+            ? { cvClassicBodyMetrics: measured.classicCvBody }
             : {}),
           ...(source.cv.design.template === "modern" &&
           measured.classicAutoPhotoWidth !== undefined
@@ -464,8 +467,8 @@ export async function createSavedDossierDocxNext(
         measured.lines = safe.lines;
       }
     }
-    const interior = briefCv
-      ? await captureBriefClassicTextMetrics(source, fonts.profile)
+    let interior = briefCv
+      ? await capturePlainClassicTextMetrics(source, fonts.profile)
       : profileCv?.measureRubricPaint
         ? await captureInteriorTextMetrics(source, fonts.profile, {
             scope: "cv",
@@ -483,6 +486,64 @@ export async function createSavedDossierDocxNext(
               ...(part === "cv" || part === "letter" ? { scope: part } : {}),
             })
           : undefined;
+    const modernChrome = source.settings.chrome
+      ? resolveDossierChromeSnapshot(source, source.settings.chrome).cv.options
+      : undefined;
+    const modernPlainText =
+      classicCv &&
+      source.cv.design.template === "modern" &&
+      modernChrome?.headerMode === "compact" &&
+      !modernChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv &&
+      (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free") &&
+      interior?.cvFlowScale !== undefined
+        ? await capturePlainClassicTextMetrics(source, fonts.profile)
+        : undefined;
+    // Plain Modern already has a valid native export. If its optional
+    // first-page geometry is unavailable, preserve that established route.
+    const modernBody = modernPlainText
+      ? await captureClassicCvBody(source).catch(() => undefined)
+      : undefined;
+    if (modernPlainText && modernBody && interior) {
+      // Classic reading rows are scaled once after model construction.
+      // Convert these already-physical browser measurements back to row units.
+      const scale = interior.cvFlowScale ?? 1;
+      interior = {
+        ...interior,
+        textRoles: {
+          ...interior.textRoles,
+          ...Object.fromEntries(
+            Object.entries(modernPlainText.textRoles ?? {}).map(([id, value]) => [
+              id,
+              {
+                ...value,
+                lineHeightPt: value.lineHeightPt / scale,
+                style: {
+                  ...value.style,
+                  sizePt: value.style.sizePt / scale,
+                  trackingPt: (value.style.trackingPt ?? 0) / scale,
+                },
+              },
+            ]),
+          ),
+        },
+        plainCvRules: Object.fromEntries(
+          Object.entries(modernPlainText.plainCvRules ?? {}).map(([id, value]) => [
+            id,
+            {
+              ...value,
+              widthMm: value.widthMm / scale,
+              heightMm: value.heightMm / scale,
+              rule: value.rule && {
+                ...value.rule,
+                gapMm: value.rule.gapMm / scale,
+                heightMm: value.rule.heightMm / scale,
+              },
+            },
+          ]),
+        ),
+      };
+    }
     const sidebar = sidebarCv
       ? await captureCvSidebarTextMetrics(source, fonts.profile, twoPageCv)
       : undefined;
@@ -498,7 +559,7 @@ export async function createSavedDossierDocxNext(
         : undefined;
     const classicCvBody = profileCv?.measureClassicBody
       ? await captureClassicCvBody(source)
-      : undefined;
+      : modernBody;
     unchanged();
     fonts.verify();
     const model = buildAppDocxNextModel(

@@ -1302,3 +1302,33 @@ test.each(["left", "right", "frei"] as const)(
     }
   },
 );
+
+test("Measured Modern Classic reduces vertical portrait clearance without shrinking the contact rail", () => {
+  const { source, measured } = setup();
+  source.settings.cvLayout = "classic";
+  source.settings.cvPhotoPlacement = { mode: "left", xMm: 150, yMm: 20, widthMm: 34, frameColor: null };
+  source.cv.design.useElements = false;
+  source.cv.design.sectionTitlePill = false;
+  source.cv.data.sectionLayouts = {};
+  const interior = {
+    ...measured.interior,
+    sourceKey: JSON.stringify(source),
+    cvMasonryColumns: [] as [string[], string[]][],
+    plainCvRules: {},
+  };
+  const model = buildAppDocxNextModel(source, {
+    ...measured,
+    interior,
+    classicAutoPhotoWidth: 27,
+    classicCvBody: {
+      firstTopMm: 20, headerHeightMm: 38, leftMm: 20, rightMm: 20,
+      headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0,
+    },
+  }, "cv");
+  expect(model.cv.page.margins).toMatchObject({ left: 20, right: 20 });
+  const blocks = walkBlocks(model.cv.blocks);
+  expect(blocks.find((b) => b.id === "cv.person.photo")).toMatchObject({
+    kind: "image", widthMm: 27, gapMm: 7, verticalWrapGapMm: 1,
+  });
+  expect(blocks.find((b) => b.id === "cv.person.contact")).toMatchObject({ indentMm: 34 });
+});

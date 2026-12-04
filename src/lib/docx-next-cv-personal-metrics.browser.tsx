@@ -184,13 +184,19 @@ export async function captureClassicCvBody(
 
 /** Character and baseline metrics from the regular Classic flow. Unsupported
  * fonts, duplicate fragments and mismatched semantic text keep native defaults. */
-export async function captureBriefClassicTextMetrics(
+export async function capturePlainClassicTextMetrics(
   source: DossierAppSnapshot,
   profile: string,
 ): Promise<InteriorTextMetrics | undefined> {
   if (
-    source.cv.design.template !== "brief" ||
+    !["brief", "modern"].includes(source.cv.design.template) ||
     source.settings.cvLayout !== "classic" ||
+    source.cv.design.useElements ||
+    source.cv.design.sectionTitlePill ||
+    !cvSectionOrder(source.cv.data).every((key) => {
+      const layout = cvSectionLayout(source.cv.data, key);
+      return layout.width === "full" && layout.positioning === "flow" && layout.packing === "rows";
+    }) ||
     source.cv.design.font !== "sans" ||
     !profile.startsWith("brief-sans-v1;") ||
     !source.settings.chrome

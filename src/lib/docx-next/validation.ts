@@ -540,6 +540,13 @@ export function validateDossierDocModel(model: DossierDocModel): void {
               block.leftInsetMm < 0 ||
               block.leftInsetMm + block.widthMm >
                 part.page.widthMm - part.page.margins.left - part.page.margins.right)) ||
+          (block.verticalWrapGapMm !== undefined &&
+            (part.id !== "cv" ||
+              block.id !== "cv.person.photo" ||
+              !["left", "right"].includes(block.placement) ||
+              !Number.isFinite(block.verticalWrapGapMm) ||
+              block.verticalWrapGapMm < 0 ||
+              block.verticalWrapGapMm > block.gapMm)) ||
           (block.contentYOffsetMm !== undefined &&
             (!["left", "right"].includes(block.placement) ||
               !Number.isFinite(block.contentYOffsetMm) ||

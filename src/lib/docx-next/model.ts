@@ -81,6 +81,8 @@ export type ImageBlock = {
   rightInsetMm?: number;
   leftInsetMm?: number;
   contentYOffsetMm?: number;
+  /** Extra clearance above/below a native auto-portrait, independent of its text rail. */
+  verticalWrapGapMm?: number;
   /** Authored alpha is retained; anything except full opacity currently blocks export. */
   opacity?: number;
   kind: "image";
