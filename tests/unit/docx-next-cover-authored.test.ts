@@ -334,7 +334,7 @@ test("bounded Brief cases build; clipping, collisions and undeclared templates f
     w: 100,
   });
   expect(() => buildDossierDocModel(overlap, option)).toThrow("overlaps");
-  expect(() => buildDossierDocModel(graphicCandidateFixture("diagonal"), option)).toThrow(
+  expect(() => buildDossierDocModel(graphicCandidateFixture("gallery"), option)).toThrow(
     "not declared",
   );
 });

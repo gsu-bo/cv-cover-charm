@@ -1,3 +1,4 @@
+import { applyForestFlowCoverDefaults } from "../../src/components/cover/forest-flow-cover-defaults";
 import { describe, expect, test } from "bun:test";
 import { buildDossierDocModel } from "../../src/lib/docx-next/build-model";
 import {
@@ -8,6 +9,15 @@ import {
 import { walkBlocks, type Paragraph } from "../../src/lib/docx-next/model";
 import { DIAGONAL_FIXTURES, diagonalFixture } from "../fixtures/docx-next/diagonal";
 describe("Diagonal authored geometry and reusable native callout surfaces", () => {
+  test("default legacy date moves inside the dark plane but saved width remains unchanged", () => {
+    const cover = diagonalFixture().cover;
+    const date = cover.blocks.find((b) => b.id === "ortDatum");
+    if (!date) throw Error("A Diagonal date block is required for this test");
+    const normal = applyForestFlowCoverDefaults("diagonal", date, {});
+    expect(normal.style.x + normal.style.w).toBe(182);
+    const edited = { ...date, style: { ...date.style, w: 64 } };
+    expect(applyForestFlowCoverDefaults("diagonal", edited, { ortDatum: { w: 64 } }).style.w).toBe(64);
+  });
   test("all portable stress models retain native content and validated paint", () => {
     for (const kind of DIAGONAL_FIXTURES) {
       const input = diagonalFixture(kind),

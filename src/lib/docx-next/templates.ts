@@ -54,6 +54,8 @@ export type TemplateDefinition = {
     inlineTitle?: true;
     inlineTitleMaxLines?: 2 | 3;
     inlineTitleAllowWrapping?: true;
+    /** A CSS heading prefix can have its own native size, case and leading. */
+    inlineTitlePrefix?: { scale: number; lineHeight: number; trackingEm: number; afterMm: number };
     stackedBackdrop?: true;
     filledBackdropIds?: readonly string[];
     authoredVisibleDecorationIds?: readonly string[];
@@ -97,6 +99,8 @@ export type TemplateDefinition = {
       /** Bounded full-width top field and solid authored overlays only. */
       boundedMasthead?: true;
     };
+    /** Reviewed editable triangle IDs may use their true fill contour for ink contrast. */
+    authoredSolidTriangleIds?: readonly string[];
     /** Solid CSS surface behind the full editable text frame, not its text ink width. */
     authoredTextPlanes?: Readonly<Record<string, string>>;
     measureCssRoles?: true;
@@ -3771,6 +3775,14 @@ export const VERLAUF_3: TemplateDefinition = {
 /** Authored corner blocks plus native asymmetric hero/callout composition. */
 export const DIAGONAL: TemplateDefinition = {
   id: "diagonal",
+  appCoverFont: {
+    owner: "diagonal", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    inlineTitlePrefix: { scale: 0.38, lineHeight: 1.15, trackingEm: 0.14, afterMm: 2 },
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    authoredSolidTriangleIds: ["decor-diagonal-top", "decor-diagonal-bottom"],
+    stackedBackdrop: true,
+    filledBackdropIds: ["decor-diagonal-top", "decor-diagonal-bottom"],
+  },
   archetype: "graphic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 27 },
   colors: { ink: "172033", accent: "2B7A9B", paper: "F8FAFC" },

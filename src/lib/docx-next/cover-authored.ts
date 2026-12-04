@@ -1,3 +1,5 @@
+import { coverInlinePrefixMetrics } from "./cover-inline-wrap";
+import { classifyCoverTriangleBackdrop } from "./cover-triangle-backdrop";
 import { TEMPLATES, lineText, type Block } from "@/components/cover/types";
 import {
   normalizedCoverLabels,
@@ -73,6 +75,17 @@ export function composeAuthoredCover(
     throw Error("DOCX Next Modern prototype does not yet accept custom cover elements");
   const blocks = normalizedCoverLabels(cover.blocks, cover.data.labelKontakt);
   const measuredBlocks = graphicFamilyQa ? blocks : authoredCoverMeasurementBlocks(blocks, cover);
+  const titlePrefix = (block: Block, sizePt: number) =>
+    !graphicFamilyQa && authoredProfile?.inlineTitlePrefix && block.id === "beruf" &&
+      block.lines.length === 2 && block.lines.some((line) => typeof line !== "string")
+      ? coverInlinePrefixMetrics(sizePt, authoredProfile.inlineTitlePrefix)
+      : undefined;
+  const measuredHeightMm = (block: Block, lines: number, sizePt: number, lineHeight: number) => {
+    const prefix = titlePrefix(block, sizePt);
+    if (prefix && lines !== 2) throw Error("DOCX Next separate title prefix requires two measured lines.");
+    return ((lines - (prefix ? 1 : 0)) * sizePt * lineHeight * 25.4) / 72 + (prefix?.heightMm ?? 0);
+  };
+
   if (
     fontMetrics &&
     (fontMetrics.version !== 1 ||
@@ -177,7 +190,7 @@ export function composeAuthoredCover(
           ? b.style.w * (b.style.ratio ?? 1)
           : b.lines.length
             ? measured
-              ? (measured.lines * size * b.style.lineHeight * 25.4) / 72 +
+              ? measuredHeightMm(b, measured.lines, size, b.style.lineHeight) +
                 (b.style.bg ? b.style.padY * 2 : 0)
               : nativeTextHeightMm(paragraphs, b.style.w)
             : 0,
@@ -436,7 +449,7 @@ export function composeAuthoredCover(
         (alignment === "right" ? s.w - advance : alignment === "center" ? (s.w - advance) / 2 : 0);
       const textRight = textLeft + advance;
       const height =
-        ((measured?.lines ?? 1) * pos.size * visual.style.lineHeight * 25.4) / 72 +
+        measuredHeightMm(b, measured?.lines ?? 1, pos.size, visual.style.lineHeight) +
         (s.bg ? s.padY * 2 : 0);
       const tone = registeredAppCoverProfile(cover.template)?.tonedTextBackdrop;
       if (tone?.fields.includes(b.id)) {
@@ -468,6 +481,7 @@ export function composeAuthoredCover(
           textPaper = context.color(cover.colors[solidBackdrop.fillSlot!], textPaper ?? "FFFFFF");
         }
       }
+      const triangleBackdrop = new Map<string, "inside" | "outside" | "crossing">();
       const overlaps = blocks.filter((other) => {
         if (
           other.kind !== "shape" ||
@@ -478,6 +492,17 @@ export function composeAuthoredCover(
         const o = other.style;
         const h =
           other.shape === "line" ? Math.max(o.strokeWidth ?? 0.8, 0.2) : o.w * (o.ratio ?? 1);
+        if (other.shape === "path" && art?.authoredSolidTriangleIds?.includes(other.id) &&
+            (o.strokeWidth ?? 0.8) === 0 && !o.gradFrom && o.fill && !o.bgRadius && o.opacity > 0) {
+          const classification = classifyCoverTriangleBackdrop(
+            other.path ?? "", { x: o.x, y: positions[other.id].y, width: o.w, height: h },
+            { left: textLeft - 1, right: textRight + 1, top: pos.y - 1, bottom: pos.y + height + 1 },
+          );
+          if (classification) {
+            triangleBackdrop.set(other.id, classification);
+            return classification !== "outside";
+          }
+        }
         return (
           o.opacity > 0 &&
           Math.min(textRight, o.x + o.w) > Math.max(textLeft, o.x) &&
@@ -681,17 +706,14 @@ export function composeAuthoredCover(
           const corners = [textLeft - 1, textRight + 1].flatMap((x) =>
             [pos.y - 1, pos.y + height + 1].map((y) => ({ x, y })),
           );
-          const wholeInkOnSamePaint =
-            backdrop.shape === "circle"
-              ? // An inset ellipse also fits within the real CSS rounded capsule.
-                corners.every(
-                  ({ x, y }) =>
-                    ((x - o.x - o.w / 2) / (o.w / 2)) ** 2 + ((y - y0 - h / 2) / (h / 2)) ** 2 <= 1,
-                )
-              : allowsStack &&
-                backdrop.shape === "rect" &&
-                !o.radius &&
-                corners.every(({ x, y }) => x >= o.x && x <= o.x + o.w && y >= y0 && y <= y0 + h);
+          const insideTriangle = triangleBackdrop.get(backdrop.id) === "inside";
+          // An inset ellipse also fits within the real CSS rounded capsule.
+          const insideSimpleShape = backdrop.shape === "circle"
+            ? corners.every(({ x, y }) =>
+                ((x - o.x - o.w / 2) / (o.w / 2)) ** 2 + ((y - y0 - h / 2) / (h / 2)) ** 2 <= 1)
+            : allowsStack && backdrop.shape === "rect" && !o.radius &&
+              corners.every(({ x, y }) => x >= o.x && x <= o.x + o.w && y >= y0 && y <= y0 + h);
+          const wholeInkOnSamePaint = insideTriangle || insideSimpleShape;
           if (
             !wholeInkOnSamePaint ||
             !o.fill ||
@@ -800,10 +822,10 @@ export function composeAuthoredCover(
             ...(hasUserStyle(b, "weight") ? { weight: undefined } : {}),
           })),
     );
-    const paragraphs = textElement(
+    const makeParagraphs = (textLines: typeof lines, field: string) => textElement(
       {
         ...b,
-        lines,
+        lines: textLines,
         style: {
           ...visual.style,
           size: pos.size,
@@ -811,10 +833,14 @@ export function composeAuthoredCover(
           opacity: badge || splitBackdrop ? 1 : visual.style.opacity * visual.paintOpacity,
         },
       },
-      id,
+      field,
       { ...context, fontScale: 1, paper: textPaper },
       { beforeMm: 0, afterMm: 0, keepNext: false, keepLines: true },
     );
+    const prefix = titlePrefix(b, pos.size);
+    const paragraphs = prefix
+      ? [...makeParagraphs([lines[0]], id + ".prefix"), ...makeParagraphs([lines[1]], id)]
+      : makeParagraphs(lines, id);
     if (splitBackdrop) {
       const [paragraph] = paragraphs;
       if (alignment === "justify" || paragraphs.length !== 1 || !paragraph || paragraph.runs.length !== 1)
@@ -836,8 +862,19 @@ export function composeAuthoredCover(
           throw Error("DOCX Next cover metrics do not include field size override: " + id);
         p.minimumLineHeightPt = Math.max(...p.runs.map((r) => r.style.sizePt)) * p.lineHeight;
       }
+    if (prefix) {
+      if (!measured || paragraphs.length !== 2 || badge || splitBackdrop)
+        throw Error("DOCX Next title prefix requires two independently measured native paragraphs.");
+      const first = paragraphs[0];
+      first.lineHeight = prefix.lineHeight;
+      first.minimumLineHeightPt = prefix.sizePt * prefix.lineHeight;
+      first.afterMm = prefix.afterMm;
+      for (const run of first.runs) Object.assign(run.style, {
+        sizePt: prefix.sizePt, trackingPt: prefix.trackingPt, allCaps: true,
+      });
+    }
     const height = measured
-      ? (measured.lines * pos.size * visual.style.lineHeight * 25.4) / 72
+      ? measuredHeightMm(b, measured.lines, pos.size, visual.style.lineHeight)
       : nativeTextHeightMm(paragraphs, s.w);
     const x = badge?.x ?? rail?.x ?? s.x;
     const width = badge?.width ?? rail?.width ?? s.w;

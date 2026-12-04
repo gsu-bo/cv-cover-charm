@@ -44,3 +44,19 @@ export function measuredInlineCoverLines(
   }
   return lineCount;
 }
+
+
+/** Match the separate CSS prefix paragraph with independent native Word typography. */
+export function coverInlinePrefixMetrics(
+  sizePt: number,
+  format: { scale: number; lineHeight: number; trackingEm: number; afterMm: number },
+) {
+  const prefixSizePt = Math.round(sizePt * format.scale * 2) / 2;
+  return {
+    sizePt: prefixSizePt,
+    lineHeight: format.lineHeight,
+    trackingPt: Math.round(prefixSizePt * format.trackingEm * 20) / 20,
+    afterMm: format.afterMm,
+    heightMm: (prefixSizePt * format.lineHeight * 25.4) / 72 + format.afterMm,
+  };
+}

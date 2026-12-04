@@ -1,4 +1,4 @@
-import { measuredInlineCoverLines } from "./docx-next/cover-inline-wrap";
+import { coverInlinePrefixMetrics, measuredInlineCoverLines } from "./docx-next/cover-inline-wrap";
 import { resolveDossierChromeSnapshot } from "./dossier-resolved-chrome";
 import {
   DEFAULT_DOSSIER_CHROME_STATE,
@@ -371,6 +371,27 @@ export async function createSavedDossierDocxNext(
           source.cover.template,
           source.cover.colors,
         ).style;
+        const prefixFormat = coverProfile.inlineTitlePrefix;
+        if (prefixFormat) {
+          if (!canvas || block.lines.length !== 2 || block.lines.some((line) => !lineText(line).trim()))
+            throw new DocxDownloadError("Der Berufstitel braucht eine eigene Vorzeile und eine Berufszeile.");
+          const prefix = coverInlinePrefixMetrics(sizePt, prefixFormat);
+          const width = block.style.w - 3;
+          const fits = (index: number, pt: number, trackingPt: number, uppercase: boolean) =>
+            measuredInlineCoverLines([block.lines[index]], width, (text, weight) => {
+              canvas.font = `${style.italic ? "italic " : ""}${(weight ?? style.weight) >= 600 ? 700 : 400} ${(pt * 96) / 72}px ${FONT_STACKS[style.font]}`;
+              const value = uppercase ? text.toUpperCase() : text;
+              return (canvas.measureText(value).width * 25.4) / 96 +
+                (Math.max(0, trackingPt) * value.length * 25.4) / 72;
+            }) === 1;
+          if (!fits(0, prefix.sizePt, prefix.trackingPt, true) ||
+              !fits(1, sizePt, Math.round(style.tracking * sizePt * 20) / 20, style.uppercase))
+            throw new DocxDownloadError("Vorzeile oder Berufstitel passt nicht in die vermessene Word-Zeile.");
+          // The default resolver uses one base font for all source lines. CSS
+          // instead renders the first paragraph with the declared smaller font.
+          measured.lines = 2;
+          continue;
+        }
         if (!canvas || block.lines.length > maxLines || measured.lines > maxLines ||
             (!coverProfile.inlineTitleAllowWrapping && measured.lines !== block.lines.length))
           throw new DocxDownloadError(

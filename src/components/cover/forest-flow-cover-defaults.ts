@@ -374,7 +374,9 @@ const DIAGONAL_COVER_DEFAULTS: Record<string, Partial<BlockStyle>> = {
   ortDatum: {
     x: 126,
     y: 18,
-    w: 64,
+    // The old 190-mm right edge crossed the sloping dark field. Leave
+    // an inset for the saved legacy date; an explicit user width still wins.
+    w: 56,
     size: 8.5,
     color: "bg",
     align: "right",
