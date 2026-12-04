@@ -3176,6 +3176,21 @@ export const WARM_3: TemplateDefinition = {
   artwork: [],
 };
 /** White cover ink and readable interior palettes are independent declarative choices. */
+function verlaufLetterProfile(
+  owner: "verlauf2" | "verlauf3", label: string, capsuleX: number,
+  capsuleHeight: number, capsuleOpacity: number,
+): NonNullable<TemplateDefinition["letter"]["appSourceFlow"]> {
+  const radius = capsuleHeight / 2;
+  return {
+    owner, label, useResolvedMotifAccent: true,
+    chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+    baseMotifs: [{ shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 9,
+      fillSlot: "primary", endSlot: "secondary", angleDeg: 90 }],
+    motifs: [{ shape: "rect", xFraction: capsuleX / 210, widthFraction: (210 - capsuleX) / 210,
+      topMm: 0, heightMm: capsuleHeight, cornerRadiiMm: [radius, radius, radius, radius],
+      fillSlot: "accent", opacity: capsuleOpacity }],
+  };
+}
 export const VERLAUF_2: TemplateDefinition = {
   id: "verlauf2",
   appCoverFont: {
@@ -3235,6 +3250,7 @@ export const VERLAUF_2: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: verlaufLetterProfile("verlauf2", "Verlauf 2", 178, 16, 0.28),
   },
   chrome: {
     headerDistanceMm: 18,
