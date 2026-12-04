@@ -3254,6 +3254,10 @@ async function expectEdelDarkInteriorFrame(
   }
 }
 
+function studioColors() {
+  return { bg: "#ffffff", primary: "#232b3a", accent: "#f5d547", ink: "#1f2937" };
+}
+
 function sonneColors() {
   return { bg: "#333333", primary: "#fbbf24", light: "#f7f5f0", ink: "#141414" };
 }
@@ -3297,6 +3301,7 @@ for (const template of [
   "blockig",
   "terracotta",
   "sonne",
+  "studio",
 ] as const)
   for (const length of ["short", "long"] as const) {
     const label =
@@ -3330,7 +3335,9 @@ for (const template of [
                                   ? "Kolumne"
                                   : template === "sonne"
                                     ? "Sonne"
-                                    : "Warm";
+                                    : template === "studio"
+                                      ? "Studio"
+                                      : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -3409,6 +3416,19 @@ for (const template of [
         if (template === "welle") {
           Object.assign(project.letter.design, {
             colors: { bg: "#fbf8f4", primary: "#243447", secondary: "#c08457", ink: "#1b232c" },
+            bgOpacity: length === "short" ? 1 : 0.75,
+            paperColor: length === "short" ? null : "#fff7ec",
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: length === "short" ? null : "#31596b",
+            footerBackgroundColor: length === "short" ? null : "#764338",
+          });
+        }
+        if (template === "studio") {
+          Object.assign(project.letter.design, {
+            colors: studioColors(),
             bgOpacity: length === "short" ? 1 : 0.75,
             paperColor: length === "short" ? null : "#fff7ec",
           });
@@ -3617,6 +3637,8 @@ for (const template of [
       let blockigPalette: typeof humanPalette;
       let kolumnePalette: typeof humanPalette;
       let sonnePalette: typeof humanPalette;
+      let studioPalette: typeof humanPalette;
+      const studioProbes = [[30, 2], [10, 8], [10, 39], [10, 46], [10, 245], [115, 292], [115, 295], [170, 216]];
       const sonneProbes = [[30, 2], [100, 12], [100, 23], [100, 25], [188, 26], [188, 31], [115, 292], [115, 295]];
       const kolumneProbes = [[32, 2], [8, 40], [8, 245], [120, 295], [120, 292], [24, 216]];
       const blockigProbes = [[32, 2], [10, 40], [10, 245], [120, 295], [120, 292], [25, 216]];
@@ -3697,6 +3719,15 @@ for (const template of [
             length === "long" ? 2 : 1,
             welleProbes,
           );
+        } else if (template === "studio") {
+          studioPalette = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, studioProbes);
+          for (const paint of studioPalette) {
+            expect(paint[1][0]).toBeLessThan(55);
+            expect(paint[2][0]).toBeGreaterThan(length === "short" ? 225 : 170);
+            expect(paint[3][1]).toBeLessThan(65);
+            expect(paint[5][1]).toBeGreaterThan(230);
+            expect(paint[7][1]).toBeGreaterThan(230);
+          }
         } else if (template === "sonne") {
           sonnePalette = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, sonneProbes);
           for (const paint of sonnePalette) {
@@ -3851,7 +3882,7 @@ for (const template of [
         template === "edelDark"
       )
         expect(xml).toContain('w:ascii="Times New Roman"');
-      if (template === "forestFlow" || template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne") expect(xml).toContain('w:ascii="Arial"');
+      if (template === "forestFlow" || template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio") expect(xml).toContain('w:ascii="Arial"');
       if (template === "edelDark" && length === "short") expect(xml).toContain('w:color w:val="F3EEE5"');
       const tags = fieldTags(xml);
       const readWarmSenderFields = (path: string) => {
@@ -3953,6 +3984,7 @@ for (const template of [
         if (blockigPalette) await expectHumanInteriorPaint(initial, blockigPalette, blockigProbes);
         if (kolumnePalette) await expectHumanInteriorPaint(initial, kolumnePalette, kolumneProbes);
         if (sonnePalette) await expectHumanInteriorPaint(initial, sonnePalette, sonneProbes);
+        if (studioPalette) await expectHumanInteriorPaint(initial, studioPalette, studioProbes);
         if (monoPalette) await expectHumanInteriorPaint(initial, monoPalette, monoProbes);
         if (humanPalette) await expectHumanInteriorPaint(initial, humanPalette);
         if (template === "klassisch")
@@ -3987,6 +4019,7 @@ for (const template of [
           if (blockigPalette) await expectHumanInteriorPaint(pdf, blockigPalette, blockigProbes);
           if (kolumnePalette) await expectHumanInteriorPaint(pdf, kolumnePalette, kolumneProbes);
           if (sonnePalette) await expectHumanInteriorPaint(pdf, sonnePalette, sonneProbes);
+          if (studioPalette) await expectHumanInteriorPaint(pdf, studioPalette, studioProbes);
           if (monoPalette) await expectHumanInteriorPaint(pdf, monoPalette, monoProbes);
           if (humanPalette) await expectHumanInteriorPaint(pdf, humanPalette);
           if (template === "klassisch") await expectEditorialInteriorPaint(pdf, length === "long");
@@ -4003,7 +4036,7 @@ for (const template of [
           template === "pastell" ||
           template === "forestFlow" ||
           template === "edelDark" ||
-          template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne") &&
+          template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio") &&
         length === "long"
       ) {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });

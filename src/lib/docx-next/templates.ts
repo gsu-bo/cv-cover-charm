@@ -4381,6 +4381,17 @@ export const STUDIO: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "studio",
+      label: "Studio",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 20 / 210, topMm: 0, heightMm: 297, fillSlot: "primary" },
+      ],
+      motifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 20 / 210, topMm: 20, heightMm: 24, fillSlot: "accent" },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
