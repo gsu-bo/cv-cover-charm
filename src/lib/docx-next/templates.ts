@@ -3207,6 +3207,7 @@ function verlaufCvProfile(
 }
 export const VERLAUF_2: TemplateDefinition = {
   id: "verlauf2",
+  regularSameTemplateDossier: { owner: "verlauf2" },
   appCoverFont: {
     owner: "verlauf2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",

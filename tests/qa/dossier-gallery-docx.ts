@@ -272,7 +272,7 @@ export async function captureGalleryDocx(
     | { status: "blocked"; reason: string | undefined };
   // Canonical parity uses the legacy font fixture. Keep the normal download
   // blocked here even for reviewed profiles that require explicit Sans.
-  const blockedReason = ["freundlich", "neon", "verlauf", "citrus", "edge", "glow", "horizon", "sunrise", "violetPulse", "studio2", "warm2", "warm3"].includes(template)
+  const blockedReason = ["freundlich", "neon", "verlauf", "citrus", "edge", "glow", "horizon", "sunrise", "violetPulse", "studio2", "warm2", "warm3", "verlauf2"].includes(template)
     ? /Schrift «Sans»/
     : undefined;
   if (template === "modern" || (template === "brief" && (await docx.isEnabled()))) {
