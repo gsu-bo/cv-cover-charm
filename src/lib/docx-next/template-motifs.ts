@@ -1,6 +1,6 @@
 import type { DecorativeShape, DocumentPart } from "./model";
 import type { TemplateMotif } from "./templates";
-import { color } from "./colors";
+import { color, compositeTextColor } from "./colors";
 import { ensureFirstHeader } from "./page-artwork";
 
 /** Configuration becomes existing paint primitives, never XML or semantic pictures. */
@@ -16,6 +16,21 @@ export function templateMotifs(
     .filter((policy) => !repeat || !policy.repeat || policy.repeat === repeat)
     .map((policy, index) => {
       const hasFill = !!(policy.fillSlot || policy.fillColor);
+      const tint = policy.gradientTint;
+      if (
+        tint &&
+        (!hasFill ||
+          policy.gradientStops ||
+          policy.endSlot ||
+          policy.radialFade ||
+          !/^[0-9A-F]{6}$/.test(tint.tint) ||
+          !Number.isFinite(tint.fadeAtPct) ||
+          tint.fadeAtPct <= 0 ||
+          tint.fadeAtPct >= 100)
+      )
+        throw Error("DOCX Next invalid configured gradient tint");
+      const base = policy.fillColor ?? color(colors[policy.fillSlot!], fallback);
+      const tinted = tint ? compositeTextColor(tint.tint, base, tint.opacity) : undefined;
       if (
         (policy.fillSlot && policy.fillColor) ||
         (policy.fillColor && !/^[0-9A-F]{6}$/.test(policy.fillColor)) ||
@@ -45,7 +60,17 @@ export function templateMotifs(
         ...(hasFill
           ? {
               fill: {
-                color: policy.fillColor ?? color(colors[policy.fillSlot!], fallback),
+                color: base,
+                ...(tint && tinted
+                  ? {
+                      stops: [
+                        { color: tinted, offsetPct: 0 },
+                        { color: base, offsetPct: tint.fadeAtPct },
+                        { color: base, offsetPct: 100 },
+                      ],
+                      angleDeg: policy.angleDeg ?? 135,
+                    }
+                  : {}),
                 ...(policy.gradientStops
                   ? {
                       stops: policy.gradientStops.map((stop) => ({

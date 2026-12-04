@@ -18,6 +18,7 @@ export function coverHeaderRails(template: TemplateId, blocks: Block[]): CoverHe
       "edelDark",
       "welle",
       "pastell",
+      "studio3",
     ].includes(template)
   )
     return [];

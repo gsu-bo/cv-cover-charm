@@ -28,11 +28,13 @@ export function usesAuthoredTemplateValues(template: string): boolean {
 
 /** Compare the same effective cover roles before and after rounding to Word's font sizes. */
 export function authoredCoverMeasurementBlocks(blocks: Block[], cover: DossierCoverSource) {
-  if (!registeredAppCoverProfile(cover.template)?.measureCssRoles) return blocks;
-  return blocks.map((block) => ({
-    ...block,
-    style: coverTextPresentationForDocx(block, cover.template, cover.colors).style,
-  }));
+  const profile = registeredAppCoverProfile(cover.template);
+  if (!profile?.measureCssRoles) return blocks;
+  return blocks.map((block) => {
+    const style = coverTextPresentationForDocx(block, cover.template, cover.colors).style;
+    const transform = block.kind === "text" && profile.textTransforms?.[block.id];
+    return { ...block, style: transform ? { ...style, w: transform.widthMm } : style };
+  });
 }
 
 /** Guarded fixed-page composition using existing native paragraphs, images and paint.
@@ -97,6 +99,7 @@ export function composeAuthoredCover(
       solidBackdrop.endSlot ||
       solidBackdrop.radialFade ||
       solidBackdrop.gradientStops ||
+      solidBackdrop.gradientTint ||
       (solidBackdrop.opacity ?? 1) !== 1)
   )
     throw Error("DOCX Next translucent text requires an opaque rectangular artwork backdrop");
@@ -198,9 +201,14 @@ export function composeAuthoredCover(
       continue;
     if (["beilagen", "beilagenTitel"].includes(b.id) && cover.data.showBeilagenOnCover === false)
       continue;
-    const id = key(b),
-      s = b.style,
-      pos = positions[b.id];
+    const id = key(b);
+    const offset =
+      b.kind === "text" && !graphicFamilyQa
+        ? registeredAppCoverProfile(cover.template)?.textTransforms?.[b.id]
+        : undefined;
+    const s = offset ? { ...b.style, x: b.style.x + offset.xMm, w: offset.widthMm } : b.style;
+    const position = positions[b.id];
+    const pos = offset ? { ...position, y: position.y + offset.yMm } : position;
     if (b.kind === "shape") {
       if (hiddenDecorationIds.includes(b.id)) {
         if (hasUserStyle(b, "hidden"))
@@ -395,6 +403,25 @@ export function composeAuthoredCover(
       const height =
         ((measured?.lines ?? 1) * pos.size * visual.style.lineHeight * 25.4) / 72 +
         (s.bg ? s.padY * 2 : 0);
+      const tone = registeredAppCoverProfile(cover.template)?.tonedTextBackdrop;
+      if (tone?.fields.includes(b.id)) {
+        if (
+          measured?.lines !== 1 ||
+          !Number.isFinite(ink) ||
+          textLeft - 1 < tone.xMm ||
+          textRight + 1 > tone.endXMm ||
+          pos.y < 0 ||
+          pos.y + height > tone.endYMm
+        )
+          throw Error("DOCX Next translucent header text no longer fits its stationery region: " + id);
+        const paper = textPaper ?? "FFFFFF";
+        const tinted = compositeTextColor(
+          "FFFFFF",
+          context.color(cover.colors[tone.slot], paper),
+          tone.whiteTint,
+        );
+        textPaper = compositeTextColor(tinted, context.color(cover.colors[tone.behindSlot], paper), tone.opacity);
+      }
       if (solidBackdrop) {
         const x = solidBackdrop.xFraction * page.widthMm;
         const right = x + solidBackdrop.widthFraction * page.widthMm;

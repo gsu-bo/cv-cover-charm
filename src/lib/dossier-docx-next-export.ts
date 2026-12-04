@@ -236,7 +236,7 @@ export async function createSavedDossierDocxNext(
   const blocks = includeCover
     ? normalizedCoverLabels(source.cover.blocks, source.cover.data.labelKontakt)
     : [];
-  const visible = blocks
+  const visibleBlocks = blocks
     .filter(
       (b) =>
         !b.style.hidden &&
@@ -244,12 +244,14 @@ export async function createSavedDossierDocxNext(
           source.cover.data.showBetriebOnCover !== false) &&
         (!["beilagen", "beilagenTitel"].includes(b.id) ||
           source.cover.data.showBeilagenOnCover !== false),
-    )
-    .map((b) => ({
-      ...b,
-      style: coverTextPresentationForDocx(b, source.cover.template, source.cover.colors).style,
-    }));
+    );
   const coverProfile = includeCover ? registeredAppCoverProfile(source.cover.template) : undefined;
+  const visible = coverProfile?.textTransforms
+    ? authoredCoverMeasurementBlocks(visibleBlocks, source.cover)
+    : visibleBlocks.map((b) => ({
+        ...b,
+        style: coverTextPresentationForDocx(b, source.cover.template, source.cover.colors).style,
+      }));
   const coverFontKey = coverProfile?.font;
   const fonts = await prepareBriefFontProfile(
     !includeCover
@@ -322,8 +324,8 @@ export async function createSavedDossierDocxNext(
     if (cover) {
       captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
       captureCoverHeaderRailAdvances(blocks, source.cover.template, cover);
-      if (source.cover.template === "human" || coverProfile?.stackedBackdrop) {
-        const inkBlocks = coverProfile?.stackedBackdrop
+      if (source.cover.template === "human" || coverProfile?.stackedBackdrop || coverProfile?.tonedTextBackdrop) {
+        const inkBlocks = (coverProfile?.stackedBackdrop || coverProfile?.tonedTextBackdrop)
           ? blocks.map((block) => {
               const presentation = coverTextPresentationForDocx(
                 block,

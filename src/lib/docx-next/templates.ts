@@ -24,6 +24,8 @@ export type TemplateMotif = {
   endSlot?: string;
   gradientStops?: readonly { slot: string; offsetPct: number }[];
   angleDeg?: number;
+  /** A translucent stationary CSS tint, baked into gradient stops, not text. */
+  gradientTint?: { tint: string; opacity: number; fadeAtPct: number };
   radialFade?: { innerPct: number; outerPct: number };
   opacity?: number;
   repeat?: "first" | "continuation";
@@ -46,9 +48,22 @@ export type TemplateDefinition = {
     filledBackdropIds?: readonly string[];
     /** A declared opaque rectangular cover motif can back wholly contained translucent text. */
     solidTextBackdropMotif?: number;
+    /** For editable faded text wholly inside a measured, almost uniform two-layer region. */
+    tonedTextBackdrop?: {
+      fields: readonly string[];
+      xMm: number;
+      endXMm: number;
+      endYMm: number;
+      slot: string;
+      behindSlot: string;
+      opacity: number;
+      whiteTint: number;
+    };
     measureCssRoles?: true;
     bodyBadge?: true;
     photoTransform?: { xMm: number; yMm: number; scale: number };
+    /** CSS presentation offsets after the editor resolves the saved anchoring. */
+    textTransforms?: Readonly<Record<string, { xMm: number; yMm: number; widthMm: number }>>;
   };
   archetype: "minimal" | "organic" | "editorial" | "sidebar" | "graphic" | "dark";
   typography: { font: string; bodyPt: number; namePt: number; headingPt: number; heroPt: number };
@@ -2238,6 +2253,29 @@ export const VIOLET_PULSE: TemplateDefinition = {
 /** Asymmetric editorial candidate: native split hero and shared two-tone stationery. */
 export const STUDIO_3: TemplateDefinition = {
   id: "studio3",
+  appCoverFont: {
+    owner: "studio3",
+    font: "sans",
+    measureCssRoles: true,
+    inlineTitle: true,
+    inlineTitleMaxLines: 2,
+    photoTransform: { xMm: 55, yMm: -22, scale: 0.8 },
+    textTransforms: {
+      name: { xMm: -2, yMm: -8, widthMm: 154 },
+      beruf: { xMm: -2, yMm: -5, widthMm: 154 },
+      lehrbeginn: { xMm: -2, yMm: -5, widthMm: 154 },
+    },
+    tonedTextBackdrop: {
+      fields: ["ortDatum"],
+      xMm: 126,
+      endXMm: 210,
+      endYMm: 48,
+      slot: "secondary",
+      behindSlot: "primary",
+      opacity: 0.94,
+      whiteTint: 0.06,
+    },
+  },
   archetype: "editorial",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "18302D", accent: "E2A94B", paper: "F7FBFA" },
@@ -2287,6 +2325,8 @@ export const STUDIO_3: TemplateDefinition = {
         topMm: 0,
         heightMm: 124,
         fillSlot: "primary",
+        angleDeg: 125,
+        gradientTint: { tint: "FFFFFF", opacity: 0.043, fadeAtPct: 62 },
       },
       {
         shape: "rect",
@@ -2297,6 +2337,8 @@ export const STUDIO_3: TemplateDefinition = {
         cornerRadiiMm: [0, 0, 0, 36],
         fillSlot: "secondary",
         opacity: 0.94,
+        angleDeg: 145,
+        gradientTint: { tint: "FFFFFF", opacity: 0.16, fadeAtPct: 66 },
       },
     ],
   },
