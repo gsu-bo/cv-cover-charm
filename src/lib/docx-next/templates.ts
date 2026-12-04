@@ -2257,6 +2257,7 @@ export const VIOLET_PULSE: TemplateDefinition = {
 /** Asymmetric editorial candidate: native split hero and shared two-tone stationery. */
 export const STUDIO_3: TemplateDefinition = {
   id: "studio3",
+  regularSameTemplateDossier: { owner: "studio3" },
   appCoverFont: {
     owner: "studio3",
     font: "sans",

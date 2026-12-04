@@ -1497,7 +1497,12 @@ for (const withPhoto of [true, false]) {
   });
 }
 
-async function expectStudio3CoverPaint(path: string, photo: boolean, total = 1) {
+async function expectStudio3CoverPaint(
+  path: string,
+  photo: boolean,
+  total = 1,
+  distinctPortrait = false,
+) {
   const checks: [number, number, number[]][] = [
     [25, 30, [29, 65, 63]],
     [170, 32, [89, 185, 170]],
@@ -1506,9 +1511,10 @@ async function expectStudio3CoverPaint(path: string, photo: boolean, total = 1) 
     [100, 135, [247, 251, 250]],
     ...(photo
       ? ([
-          [141, 77, [201, 72, 56]],
+          [136, 77, [201, 72, 56]],
           [165, 77, [36, 107, 175]],
           [153, 104, [229, 197, 81]],
+          ...(distinctPortrait ? [[145, 73, [128, 50, 131]]] : []),
         ] as [number, number, number[]][])
       : []),
   ];
@@ -4146,6 +4152,8 @@ for (const [template, long] of [
   ["forestFlow", true],
   ["edelDark", false],
   ["edelDark", true],
+  ["studio3", false],
+  ["studio3", true],
 ] as const) {
   const serioes = template === "serioes";
   const human = template === "human";
@@ -4157,8 +4165,9 @@ for (const [template, long] of [
   const rahmen = template === "pastell";
   const forest = template === "forestFlow";
   const edelDark = template === "edelDark";
+  const studio3 = template === "studio3";
   const measuredLeftPhoto =
-    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark;
+    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3;
   const label = serioes
     ? "Seriös"
     : human
@@ -4179,11 +4188,13 @@ for (const [template, long] of [
                     ? "Forest Flow"
                     : edelDark
                       ? "Edel Dark"
-                      : "Brief";
+                      : studio3
+                        ? "Studio 3"
+                        : "Brief";
   test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
-    if ((forest || edelDark) && long) test.setTimeout(150_000);
+    if ((forest || edelDark || studio3) && long) test.setTimeout(150_000);
     const makePhoto = (different: boolean) =>
       page.evaluate((mark) => {
         const canvas = document.createElement("canvas");
@@ -4460,6 +4471,22 @@ for (const [template, long] of [
             footerBackgroundColor: "#514659",
           });
       }
+      if (studio3) {
+        Object.assign(project.cover, { layout: {} });
+        Object.assign(project.cover.data, {
+          ort: long ? "Biel" : "",
+          datum: long ? "04.12.2026" : "",
+          showBetriebOnCover: false,
+        });
+        Object.assign(project.cv.design, studio3CvDesign(long), { useElements: false });
+        Object.assign(project.letter.design, {
+          colors: studio3Colors(),
+          bgOpacity: long ? 0.75 : 1,
+          paperColor: long ? "#fff7ec" : null,
+        });
+        for (const id of ["letter", "cv"] as const)
+          Object.assign(project.chrome[id], { headerHeightMm: null, footerHeightMm: null });
+      }
       const font = editorial || mono || edel || welle || rahmen || edelDark ? "times" : "sans";
       project.cover.font = project.cv.design.font = project.letter.design.font = font;
       project.letter.design.fontOverride = font;
@@ -4566,6 +4593,10 @@ for (const [template, long] of [
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     if (editorial || mono || edel || welle || rahmen || edelDark) expect(xml).toContain('w:ascii="Times New Roman"');
+    if (studio3) {
+      expect(xml).toContain('w:ascii="Arial"');
+      expect(xml).toMatch(/<w:left w:val="single" w:sz="25" w:space="7" w:color="5EC6B6"/);
+    }
     if (forest) {
       expect(xml).toContain('w:ascii="Arial"');
       expect(xml).toMatch(/<w:left w:val="single" w:sz="18" w:space="7" w:color="2E8B7F"/);
@@ -4599,11 +4630,11 @@ for (const [template, long] of [
       expect(pages[1]).toContain(input.letter.data.betreff);
       if (measuredLeftPhoto && long) {
         const placeAndDate =
-          warm || mono || edel || welle || rahmen || forest || edelDark
+          warm || mono || edel || welle || rahmen || forest || edelDark || studio3
             ? pages[0].replace(/\s+/g, "").toUpperCase()
             : pages[0].replace(/\s+/g, " ");
         expect(placeAndDate).toContain(
-          forest || edelDark
+          forest || edelDark || studio3
             ? "BIEL,04.12.2026"
             : warm || mono || edel || welle || rahmen
               ? "SOLOTHURN,04.12.2026"
@@ -4758,7 +4789,17 @@ for (const [template, long] of [
         await expectEdelDarkCoverPaint(browserPdf, true, pages.length);
         await expectEdelDarkCvPaint(browserPdf, long, cvRange);
       }
+      const studio3LetterProbes = [[40, 2], [175, 10], [175, 20], [175, 23], [120, 295], [10, 216]];
+      const studio3LetterPaint = studio3
+        ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, studio3LetterProbes, letterRange)
+        : undefined;
       const checkPaint = async (pdf: string) => {
+        if (studio3LetterPaint) {
+          await expectStudio3CoverPaint(pdf, true, pages.length, true);
+          await expectHumanInteriorPaint(pdf, studio3LetterPaint, studio3LetterProbes, letterRange);
+          await expectStudio3CvPaint(pdf, long, cvRange);
+          return;
+        }
         if (edelDarkLetterPaint) {
           await expectEdelDarkCoverPaint(pdf, true, pages.length);
           await expectHumanInteriorPaint(pdf, edelDarkLetterPaint, EDEL_DARK_PAINT_PROBES, letterRange);
@@ -4847,7 +4888,7 @@ for (const [template, long] of [
           browserPdf,
           cvMode,
           cvPage,
-          forest || edelDark ? 15 : edel || welle || rahmen ? 14 : editorial || warm || mono ? 13 : 8,
+          forest || edelDark || studio3 ? 15 : edel || welle || rahmen ? 14 : editorial || warm || mono ? 13 : 8,
         );
         if (!browserCrop) throw Error("Missing browser portrait");
         crop.forEach((v, i) =>
