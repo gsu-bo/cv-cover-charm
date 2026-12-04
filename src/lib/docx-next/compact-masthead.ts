@@ -107,6 +107,37 @@ export function paintDefaultCompactMasthead(
   ];
 }
 
+/** Glow's short luminous trace is clipped to the selected compact masthead. */
+export function paintGlowCompactMasthead(
+  base: DecorativeShape,
+  palette: { secondary: string; paper: string },
+): DecorativeShape[] {
+  if (!base.fill || base.widthMm < 49 || base.heightMm < 3)
+    throw Error("DOCX Next Glow compact trace does not fit the masthead.");
+  const primary = base.fill.color;
+  const secondary = color(palette.secondary, primary);
+  const paper = color(palette.paper, "FFFFFF");
+  const [gradient] = paintDefaultCompactMasthead(base, {
+    angleDeg: 104, startPct: 64, endMix: 0.28, washes: [],
+  }, palette, 1);
+  const xMm = base.widthMm - 49;
+  const yMm = base.heightMm - 3;
+  const theta = 104 * Math.PI / 180;
+  const dx = Math.sin(theta), dy = -Math.cos(theta);
+  const span = Math.abs(dx) * base.widthMm + Math.abs(dy) * base.heightMm;
+  const stops = ([ [0, paper, 0], [44, paper, 0.72], [72, secondary, 0.70], [100, secondary, 0] ] as const)
+    .map(([offsetPct, tint, alpha]) => {
+      const x = xMm + 34 * (offsetPct / 100);
+      const t = 0.5 + ((x - base.widthMm / 2) * dx + (yMm + 0.35 - base.heightMm / 2) * dy) / span;
+      const mix = 0.28 * Math.max(0, Math.min(1, (t - 0.64) / 0.36));
+      return { offsetPct, color: compositeTextColor(tint, compositeTextColor(secondary, primary, mix), alpha) };
+    });
+  return [gradient, {
+    ...base, id: `${base.id}.wash:trace`, xMm, yMm, widthMm: 34, heightMm: 0.7, radiusMm: 0.35,
+    fill: { color: stops[0].color, angleDeg: 90, stops },
+  }];
+}
+
 /** The default Horizont chrome has a navy-gradient sheet, copper horizon and a paper glint.
  * Composite each opaque stop against the underlying local navy gradient.
  */

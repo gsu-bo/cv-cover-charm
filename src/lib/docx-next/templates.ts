@@ -1061,6 +1061,12 @@ export const GLOW: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "glow", label: "Glow",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, glowMasthead: true },
+      // The legacy card-shaped background is outside/clipped from the actual letter canvas.
+      motifs: [],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
