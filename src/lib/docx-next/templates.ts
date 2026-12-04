@@ -1933,6 +1933,7 @@ export const LEDGER: TemplateDefinition = {
 /** Forest rail and growing native gold hero; quiet interior chrome reuses shared motifs. */
 export const RIBBON: TemplateDefinition = {
   id: "ribbon",
+  regularSameTemplateDossier: { owner: "ribbon" },
   appCoverFont: {
     owner: "ribbon", font: "sans", inlineTitle: true, inlineTitleMaxLines: 3,
     inlineTitleAllowWrapping: true,
