@@ -248,6 +248,8 @@ export type TemplateDefinition = {
       quietPaperCornersMm?: readonly [number, number, number, number];
       surroundingPaper?: string;
       measureClassicBody?: true;
+      /** Keep the extra spacing under the measured Classic masthead. */
+      measureClassicHeaderGap?: true;
       /** Measure live typography and straight rules for the ordinary Classic flow. */
       measurePlainClassicFlow?: true;
       measureRubricPaint?: true;
@@ -6284,6 +6286,7 @@ export const NEON: TemplateDefinition = {
         emptyNativeFooterAtPageEdge: true,
       },
       measureClassicBody: true,
+      measureClassicHeaderGap: true,
       measureRubricPaint: true,
       motifGroupColorSlots: ["bg", "primary", "secondary"],
       singleReferenceFlow: true,
@@ -6448,6 +6451,7 @@ export const VERLAUF: TemplateDefinition = {
         emptyNativeFooterAtPageEdge: true,
       },
       measureClassicBody: true,
+      measureClassicHeaderGap: true,
       measureRubricPaint: true,
       softGradientRubric: true,
       singleReferenceFlow: true,

@@ -53,6 +53,7 @@ import { composeMeasuredHeaders } from "./interior-composition";
 import { ownFlowSurfaceSpacing } from "./flow-surface-spacing";
 import { composeCvReadingColumns } from "./cv-reading-columns";
 import { scaleCvReadingFlow } from "./cv-flow-scale";
+import { applyMeasuredCvHeaderGap } from "./cv-classic-header-gap";
 import type { InteriorTextMetrics, CvPersonalHeaderMetrics } from "./interior-metrics";
 import type { CoverTextMetrics } from "@/components/cover/text-metrics";
 import { composeCover } from "./cover-composition";
@@ -2635,14 +2636,18 @@ export function buildDossierDocModel(
       delete block.ruleColor;
     }
   }
+  const compactMeasuredLanguages =
+    includeCv && readingRows && appCvProfile?.measureClassicHeaderGap &&
+    applyMeasuredCvHeaderGap(cvPart.blocks, cvClassicBody?.headerAfterMm);
   if (readingRows && capturedInteriorMetrics?.cvFlowScale !== undefined)
     cvPart.blocks = scaleCvReadingFlow(cvPart, capturedInteriorMetrics.cvFlowScale);
-  if (includeCv && readingRows && options.compactCvReadingBoundaries) {
+  if (includeCv && readingRows && (options.compactCvReadingBoundaries || compactMeasuredLanguages)) {
     for (const block of walkBlocks(cvPart.blocks))
       if (
         block.kind === "table" &&
         block.id.startsWith("cv.entry.") &&
-        /\.(dateRail|languageRow)$/.test(block.id) &&
+        (block.id.endsWith(".languageRow") ||
+          (options.compactCvReadingBoundaries && block.id.endsWith(".dateRail"))) &&
         !block.position
       )
         block.compactReadingBoundaries = "one-twip";
