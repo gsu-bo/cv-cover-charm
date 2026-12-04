@@ -238,8 +238,12 @@ export function validateDecoration(shape: DecorationPaint): void {
     (shape.shape === "circle" && Math.abs(shape.widthMm - shape.heightMm) <= 0.001 &&
       !fill?.endColor && !fill?.stops) ||
     (shape.shape === "rect" && !!shape.cornerRadiiMm);
-  if (frame && (!boundedClipPaint ||
-    shape.stroke.widthMm || !fill || fill.radialFade ||
+  const boundedRingStroke = shape.shape === "circle" &&
+    Math.abs(shape.widthMm - shape.heightMm) <= 0.001 && !!shape.stroke.widthMm &&
+    !fill && !frame?.path && frame?.cornerRadiiMm?.length === 4 &&
+    frame.cornerRadiiMm.every((radius) => radius === 0);
+  if (frame && ((!boundedClipPaint || shape.stroke.widthMm || !fill || fill.radialFade) &&
+      !boundedRingStroke ||
     ![frame.xMm, frame.yMm, frame.widthMm, frame.heightMm].every(Number.isFinite) ||
     Math.min(frame.widthMm, frame.heightMm) <= 0 || Math.max(frame.widthMm, frame.heightMm) > 300 ||
     (!!frame.path === !!frame.cornerRadiiMm) ||

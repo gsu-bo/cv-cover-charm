@@ -13,6 +13,7 @@ import {
   paintDefaultCompactMasthead,
   paintRuledCompactHeader,
   paintPrismCompactMasthead,
+  paintOrbitCompactMasthead,
   type RuledCompactHeaderPolicy,
   paintHorizonCompactMasthead,
   paintGlowCompactMasthead,
@@ -45,6 +46,7 @@ export type SourceCompactBandPolicy = {
   defaultMasthead?: CompactMastheadPolicy;
   ruledCompactHeader?: RuledCompactHeaderPolicy;
   prismMasthead?: true;
+  orbitMasthead?: true;
   /** Template gradient stops apply only to the shared default surface. */
   defaultGradient?: { angleDeg: number; middlePct: number };
   citrusChrome?: true;
@@ -288,6 +290,9 @@ export function composeSourceCompactBands(
           paper: colors.bg ?? cvPalette(colors).paper,
         }),
       );
+    } else if (!options.headerBackgroundColor && policy.orbitMasthead && source) {
+      const shapes = part.headerShapes!;
+      shapes.push(...paintOrbitCompactMasthead(shapes.pop()!, source.colors, palette?.motifOpacity ?? 1));
     } else if (!options.headerBackgroundColor && policy.prismMasthead && source) {
       const shapes = part.headerShapes!;
       shapes.push(...paintPrismCompactMasthead(shapes.pop()!, source.colors));

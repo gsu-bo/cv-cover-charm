@@ -886,6 +886,20 @@ export const ORBIT: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "orbit", label: "Orbit",
+      chrome: {
+        footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
+        orbitMasthead: true,
+      },
+      motifs: [
+        // The print background's actual two border boxes use slate-200.
+        { shape: "rect", xFraction: 190 / 210, widthFraction: 20 / 210, topMm: 0, heightMm: 20,
+          stroke: { fixedColor: "E2E8F0", widthMm: 8 * 25.4 / 96 } },
+        { shape: "rect", xFraction: 189 / 210, widthFraction: 14 / 210, topMm: 24, heightMm: 14,
+          stroke: { fixedColor: "E2E8F0", widthMm: 4 * 25.4 / 96 } },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 12,

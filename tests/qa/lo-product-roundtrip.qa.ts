@@ -5224,6 +5224,7 @@ for (const template of [
   "verlauf3",
   "ledger",
   "prism",
+  "orbit",
 ] as const)
   for (const length of ["short", "long"] as const) {
     const label =
@@ -5261,7 +5262,7 @@ for (const template of [
                                       ? "Studio"
                                       : template === "neon"
                                         ? "Neon"
-                                        : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : template === "prism" ? "Prism" : "Warm";
+                                        : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : template === "prism" ? "Prism" : template === "orbit" ? "Orbit" : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -5432,14 +5433,16 @@ for (const template of [
           });
         }
 
-        if (template === "ledger" || template === "prism") {
+        if (template === "ledger" || template === "prism" || template === "orbit") {
           const long = length === "long";
           Object.assign(project.letter.design, {
             colors: long
               ? { bg: "#fbf7ef", primary: "#284353", secondary: "#c49c79", accent: "#936237", ink: "#28323a" }
               : template === "prism"
                 ? { bg: "#f5f7fc", primary: "#172554", secondary: "#2f66e6", accent: "#6f95f2", ink: "#18223a" }
-                : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
+                : template === "orbit"
+                  ? { bg: "#f7f8fc", primary: "#24204f", secondary: "#625fe8", accent: "#8d8af0", ink: "#19182d" }
+                  : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
             bgOpacity: long ? 0.76 : 1, paperColor: long ? "#fbf7ef" : null,
           });
           Object.assign(project.chrome.letter, {
@@ -5742,6 +5745,9 @@ for (const template of [
       let sunrisePalette: typeof humanPalette;
       let violetPulsePalette: typeof humanPalette;
       let studio2Palette: typeof humanPalette;
+      let orbitLetterPaint: typeof humanPalette;
+      const orbitLetterProbes = [[4, 1], [205, 1], [193, 1], [191, 13], [196, 13],
+        [189.55, 32], [199, 32], [25, 50], [15, 130], [195, 130], [95, 282], [105, 296]];
       let prismLetterPaint: typeof humanPalette;
       const prismLetterProbes = [[4, 1], [202, 1], [25, 5], [151, 6], [173, 6],
         [204, 18], [25, 10], [187, 24], [15, 130], [195, 130], [95, 282], [105, 296]];
@@ -5861,6 +5867,14 @@ for (const template of [
           .click();
         const webPdf = info.outputPath("letter-web.pdf");
         await (await pdfRequest).saveAs(webPdf);
+        if (template === "orbit") {
+          orbitLetterPaint = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, orbitLetterProbes);
+          for (const paint of orbitLetterPaint) {
+            expect(paint[4][0] - paint[3][0]).toBeGreaterThan(10);
+            expect(paint[10][0] - paint[11][0]).toBeGreaterThan(90);
+            if (length === "short") expect(paint[1][2] - paint[0][2]).toBeGreaterThan(18);
+          }
+        }
         if (template === "prism") {
           prismLetterPaint = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, prismLetterProbes);
           for (const paint of prismLetterPaint) {
@@ -6293,6 +6307,7 @@ for (const template of [
         if (violetPulsePalette) await expectHumanInteriorPaint(initial, violetPulsePalette, violetPulseLetterProbes);
         if (studio2Palette) await expectHumanInteriorPaint(initial, studio2Palette, studio2Probes);
         if (warm2Palette) await expectHumanInteriorPaint(initial, warm2Palette, warm2Probes);        if (warm3Palette) await expectHumanInteriorPaint(initial, warm3Palette, warm3Probes);
+        if (orbitLetterPaint) await expectHumanInteriorPaint(initial, orbitLetterPaint, orbitLetterProbes);
         if (prismLetterPaint) await expectHumanInteriorPaint(initial, prismLetterPaint, prismLetterProbes);
         if (ledgerLetterPaint) await expectHumanInteriorPaint(initial, ledgerLetterPaint, ledgerLetterProbes);
         if (ownVerlaufLetterPaint) await expectHumanInteriorPaint(initial, ownVerlaufLetterPaint, verlaufLetterProbes);
@@ -6345,6 +6360,7 @@ for (const template of [
           if (violetPulsePalette) await expectHumanInteriorPaint(pdf, violetPulsePalette, violetPulseLetterProbes);
           if (studio2Palette) await expectHumanInteriorPaint(pdf, studio2Palette, studio2Probes);
           if (warm2Palette) await expectHumanInteriorPaint(pdf, warm2Palette, warm2Probes);          if (warm3Palette) await expectHumanInteriorPaint(pdf, warm3Palette, warm3Probes);
+          if (orbitLetterPaint) await expectHumanInteriorPaint(pdf, orbitLetterPaint, orbitLetterProbes);
           if (prismLetterPaint) await expectHumanInteriorPaint(pdf, prismLetterPaint, prismLetterProbes);
           if (ledgerLetterPaint) await expectHumanInteriorPaint(pdf, ledgerLetterPaint, ledgerLetterProbes);
           if (ownVerlaufLetterPaint) await expectHumanInteriorPaint(pdf, ownVerlaufLetterPaint, verlaufLetterProbes);

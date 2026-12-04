@@ -177,8 +177,12 @@ export function firstPageChromePaint(part: DocumentPart): {
     body: ["header", "footer"].map((zone) => {
       const layers = body.layers!.filter((layer) => zoneFor(layer.id) === zone);
       if (!layers.length) throw Error(`DOCX Next compact body paint is missing ${zone}`);
-      const top = Math.min(...layers.map((layer) => layer.yMm));
-      const bottom = Math.max(...layers.map((layer) => layer.yMm + layer.heightMm));
+      // A clipped ornament does not enlarge the physical chrome sticker.
+      const top = Math.min(...layers.map((layer) =>
+        Math.max(layer.yMm, layer.clipFrame?.yMm ?? layer.yMm)));
+      const bottom = Math.max(...layers.map((layer) =>
+        Math.min(layer.yMm + layer.heightMm,
+          layer.clipFrame ? layer.clipFrame.yMm + layer.clipFrame.heightMm : layer.yMm + layer.heightMm)));
       if (!(bottom > top) || bottom - top > part.page.heightMm / 4)
         throw Error(`DOCX Next compact body paint has invalid ${zone} bounds`);
       return {

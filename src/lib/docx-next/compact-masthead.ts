@@ -66,6 +66,33 @@ export function paintPrismCompactMasthead(
   ];
 }
 
+/** Orbit's right-aligned rings are physically clipped to the compact band. */
+export function paintOrbitCompactMasthead(
+  base: DecorativeShape,
+  palette: { secondary?: string; accent?: string },
+  strength: number,
+): DecorativeShape[] {
+  const primary = base.fill?.color ?? "24204F";
+  const secondary = color(palette.secondary, "625FE8");
+  const accent = color(palette.accent, secondary);
+  const clipFrame = {
+    xMm: 0, yMm: 0, widthMm: base.widthMm, heightMm: base.heightMm,
+    cornerRadiiMm: [0, 0, 0, 0] as [number, number, number, number],
+  };
+  const ring = (id: string, right: number, diameter: number, width: number, color: string, opacity: number): DecorativeShape =>
+    ({ ...base, id: `${base.id}.wash:${id}`, shape: "circle",
+      xMm: base.widthMm - right - diameter, yMm: (base.heightMm - diameter) / 2,
+      widthMm: diameter, heightMm: diameter, fill: undefined,
+      stroke: { widthMm: width, color }, opacity: opacity * strength, clipFrame, clipToPage: true });
+  return [{ ...base, fill: { color: primary, angleDeg: 102, stops: [
+    { offsetPct: 0, color: primary }, { offsetPct: 68, color: primary },
+    { offsetPct: 100, color: compositeTextColor(secondary, primary, 0.22) },
+  ] } }, ...(strength ? [
+    ring("outer", -8, 42, 2.1, secondary, 0.42),
+    ring("inner", 25, 13, 0.7, accent, 0.66),
+  ] : [])];
+}
+
 type Point = [number, number];
 type Wash = {
   rightMm: number;
