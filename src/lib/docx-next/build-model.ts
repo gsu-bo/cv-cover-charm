@@ -1,3 +1,4 @@
+import { DOSSIER_SHEET_MOTIF_FALLBACK } from "@/lib/neon-sheet-background";
 import { normalizeLetterMotifOpacity } from "@/components/letter/motif-opacity";
 import { usesCompleteLetterFlow } from "@/components/letter/complete-body";
 import {
@@ -2382,7 +2383,7 @@ export function buildDossierDocModel(
       const motifGroup = letterProfile?.motifGroupColorSlots ?? cvProfile?.motifGroupColorSlots;
       for (const slot of motifGroup ?? []) {
         baseColors[slot] = compositeTextColor(
-          color(baseColors[slot], theme.accent),
+          color(baseColors[slot], slot === "bg" ? color(DOSSIER_SHEET_MOTIF_FALLBACK, theme.accent) : theme.accent),
           color(input[target.id === "cv" ? "cv" : "letter"].design.paperColor, "FFFFFF"),
           target.id === "cv"
             ? Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25))

@@ -4,7 +4,7 @@ import { cvDefaultContentBox, cvFrameFor } from "@/components/cv/archetype";
 import { cvPalette, onColorRoles } from "@/components/cv/palette";
 import type { LetterTemplateId } from "@/components/letter/types";
 import { MODERN_SHEET_CIRCLE } from "./sheet-geometry";
-import { neonSheetBackground } from "@/lib/neon-sheet-background";
+import { DOSSIER_SHEET_MOTIF_FALLBACK, neonSheetBackground } from "@/lib/neon-sheet-background";
 
 /**
  * One visual sheet background for the complete dossier. CV and Anschreiben
@@ -246,7 +246,7 @@ function color(colors: Record<string, string>, ...keys: string[]): string {
   for (const key of keys) {
     if (colors[key]) return colors[key];
   }
-  return "#111111";
+  return DOSSIER_SHEET_MOTIF_FALLBACK;
 }
 
 /**

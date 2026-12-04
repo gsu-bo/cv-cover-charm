@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildFullCoverFamilyQaModel } from "../../src/lib/cover-family-docx-next-export";
+import { buildAppDocxNextModel } from "../../src/lib/dossier-docx-next-export";
 import { walkBlocks, type Paragraph } from "../../src/lib/docx-next/model";
 import { renderDossierDocx } from "../../src/lib/docx-next/renderer";
 import { readZipEntries } from "../../src/lib/docx-next/zip";
@@ -321,4 +322,21 @@ test("Warm gallery keeps source contact groups and gold band, shortening only CV
   expect(
     authored.cv.firstHeader?.flatMap((paragraph) => paragraph.runs).map((run) => run.text),
   ).toContain("Eigener Kopf");
+});
+
+test("Neon letter motif uses the same neutral default and preserves explicit ground colors", () => {
+  const source = graphicCandidateFixture("neon");
+  source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+  source.settings.chrome.shared.headerMode = "compact";
+  source.settings.chrome.shared.footerMode = "compact";
+  source.letter.design.fontOverride = "sans";
+  source.letter.design.bgOpacity = 0.25;
+  source.letter.design.colors = {};
+  const ground = (colors: Record<string, string>) => {
+    source.letter.design.colors = colors;
+    const { letter } = buildAppDocxNextModel(source, {}, "letter");
+    return letter.headerShapes?.find((s) => s.id === "letter.artwork.motif.first:0.base")?.fill?.color;
+  };
+  expect(ground({})).toBe("C4C4C4");
+  expect(ground({ bg: "#336699" })).toBe("CCD9E6");
 });
