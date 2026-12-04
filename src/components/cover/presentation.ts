@@ -102,6 +102,17 @@ export function coverTextPresentationForDocx(
     !hasUserStyle(block, "align")
   )
     presentation.style.align = "left";
+  if (template === ("glow" as TemplateId)) {
+    if (block.id === "kontaktTitel") {
+      presentation.style.color = "primary";
+      presentation.style.opacity = 1;
+      presentation.paintOpacity = 1;
+    }
+    if (block.id === "kontakt") {
+      presentation.style.color = "ink";
+      presentation.style.opacity = 0.9;
+    }
+  }
   if (template === ("forestFlow" as TemplateId)) {
     const set = <K extends keyof BlockStyle>(key: K, value: BlockStyle[K]) => {
       if (!hasUserStyle(block, key)) presentation.style[key] = value;

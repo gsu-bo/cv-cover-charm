@@ -14,3 +14,23 @@ test("editable translucent ink uses local gradient colour and an explicit drift 
   const edge = { ...circle, x: 103, opacity: 1 };
   expect(boundedCoverGradientInkPaper(page, crop, [edge], 0.8)).toBeUndefined();
 });
+
+test("a rounded translucent capsule supports measured ink within the bounded title gradient", () => {
+  const band = { ...page, height: 30, end: "000000" };
+  const capsule = {
+    x: 50, y: 4, width: 48, height: 18, roundedRectRadius: 9, fill: "FFFFFF", opacity: 0.25,
+  };
+  expect(boundedCoverGradientInkPaper(band, { left: 60, right: 61, top: 5, bottom: 5.2 }, [capsule], 0.75))
+    .toBe("404040");
+  expect(boundedCoverGradientInkPaper(band, { left: 49, right: 60, top: 11, bottom: 14 }, [capsule], 0.75))
+    .toBeUndefined();
+});
+
+test("balancing a measured Glow date across the capsule still uses the six-channel drift bound", () => {
+  const band = { width: 210, height: 30, angle: 100, start: "6D5DFB", end: "7DD3FC" };
+  const capsule = { x: 150, y: 4, width: 48, height: 18, roundedRectRadius: 9, fill: "7DD3FC", opacity: 0.28 };
+  const date = { left: 142.4, right: 194, top: 14, bottom: 19.16 };
+  expect(boundedCoverGradientInkPaper(band, date, [capsule], 0.68)).toBeUndefined();
+  expect(boundedCoverGradientInkPaper(band, date, [capsule], 0.68, true)).toMatch(/^[0-9A-F]{6}$/);
+  expect(boundedCoverGradientInkPaper(band, { ...date, left: 10 }, [capsule], 0.68, true)).toBeUndefined();
+});

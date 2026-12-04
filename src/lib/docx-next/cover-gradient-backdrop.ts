@@ -1,13 +1,15 @@
 import { compositeTextColor } from "./colors";
 
 type Bounds = { left: number; right: number; top: number; bottom: number };
-type Circle = {
+type BackdropLayer = {
   x: number;
   y: number;
   width: number;
   height: number;
   fill: string;
   opacity: number;
+  /** Optional radius for a CSS rounded rectangular overlay, otherwise ellipse. */
+  roundedRectRadius?: number;
 };
 
 /** Flatten editable text and its badge against a measured, gently varying
@@ -16,8 +18,9 @@ type Circle = {
 export function boundedCoverGradientInkPaper(
   page: { width: number; height: number; angle: number; start: string; end: string },
   bounds: Bounds,
-  circles: readonly Circle[],
+  layers: readonly BackdropLayer[],
   alpha: number,
+  balanceChannels = false,
 ) {
   const angle = (page.angle * Math.PI) / 180;
   const dx = Math.sin(angle),
@@ -39,12 +42,19 @@ export function boundedCoverGradientInkPaper(
     cy = (bounds.top + bounds.bottom) / 2;
   let candidates = corners.map(([x, y]) => baseAt(x, y));
   let center = baseAt(cx, cy);
-  for (const circle of circles) {
+  for (const circle of layers) {
     const rx = circle.width / 2,
       ry = circle.height / 2;
     const x = circle.x + rx,
       y = circle.y + ry;
-    const contains = (px: number, py: number) => ((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 <= 1;
+    const contains = (px: number, py: number) => {
+      const radius = circle.roundedRectRadius;
+      if (radius === undefined) return ((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 <= 1;
+      if (radius < 0 || radius > Math.min(rx, ry)) return false;
+      const dx = Math.max(0, Math.abs(px - x) - (rx - radius));
+      const dy = Math.max(0, Math.abs(py - y) - (ry - radius));
+      return dx ** 2 + dy ** 2 <= radius ** 2;
+    };
     const nearX = Math.max(bounds.left, Math.min(bounds.right, x));
     const nearY = Math.max(bounds.top, Math.min(bounds.bottom, y));
     if (!contains(nearX, nearY)) continue;
@@ -54,6 +64,15 @@ export function boundedCoverGradientInkPaper(
       ? candidates.map(blend)
       : [...candidates, ...candidates.map(blend)];
     if (contains(cx, cy)) center = blend(center);
+  }
+  // Half of the worst colour span is the best bound achievable with one
+  // solid native ink. The cap stays the same if the ink crosses the capsule.
+  if (balanceChannels) {
+    center = [0, 2, 4].map((offset) => {
+      const samples = candidates.map((value) => parseInt(value.slice(offset, offset + 2), 16));
+      return Math.round((Math.min(...samples) + Math.max(...samples)) / 2)
+        .toString(16).padStart(2, "0");
+    }).join("").toUpperCase();
   }
   const error = Math.max(
     ...candidates.flatMap((color) =>

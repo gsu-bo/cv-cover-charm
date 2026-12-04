@@ -63,7 +63,12 @@ export type TemplateDefinition = {
       whiteTint: number;
     };
     /** An opaque full-page gradient and explicitly reviewed translucent circles. */
-    gradientTextBackdrop?: { decorationIds: readonly string[]; paperCardMotif?: number };
+    gradientTextBackdrop?: {
+      decorationIds: readonly string[];
+      paperCardMotif?: number;
+      /** Bounded full-width top field and solid authored overlays only. */
+      boundedMasthead?: true;
+    };
     measureCssRoles?: true;
     /** A fixed application backdrop is distinct from historical flowing preview art. */
     structuralMotifs?: readonly TemplateMotif[];
@@ -953,6 +958,25 @@ export const COVE: TemplateDefinition = {
 /** Rounded luminous stationery: all paint is generic and all fields are native. */
 export const GLOW: TemplateDefinition = {
   id: "glow",
+  appCoverFont: {
+    owner: "glow",
+    font: "sans",
+    inlineTitle: true,
+    inlineTitleMaxLines: 2,
+    measureCssRoles: true,
+    bodyBadge: true,
+    gradientTextBackdrop: { decorationIds: [], boundedMasthead: true },
+    // The browser's wide invisible label box overlaps the date frame by 2 mm.
+    // Shrink only its default native envelope; its single visible label stays put.
+    textTransforms: { eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true } },
+    photoTransform: { xMm: 48, yMm: -10, scale: 0.78 },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 30,
+        fillSlot: "primary", endSlot: "secondary", angleDeg: 100, cornerRadiiMm: [0, 0, 16, 0], paintLayer: 1 },
+      { shape: "rect", xFraction: 150 / 210, widthFraction: 48 / 210, topMm: 4, heightMm: 18,
+        fillSlot: "secondary", opacity: 0.28, cornerRadiiMm: [9, 9, 9, 9], paintLayer: 2 },
+    ],
+  },
   archetype: "organic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "172033", accent: "4F46E5", paper: "F7F9FF" },

@@ -464,7 +464,44 @@ export function composeAuthoredCover(
             Math.max(pos.y, positions[other.id].y)
         );
       });
-      if (gradient && art) {
+      if (gradient?.boundedMasthead && art) {
+        const motifs = art.structuralMotifs ?? [];
+        const [masthead, ...overlays] = motifs;
+        if (!masthead || masthead.shape !== "rect" || !masthead.heightMm ||
+          masthead.topMm !== 0 || masthead.xFraction !== 0 || masthead.widthFraction !== 1 ||
+          !masthead.fillSlot || !masthead.endSlot || masthead.angleDeg === undefined ||
+          masthead.stroke || masthead.gradientStops || masthead.radialFade || (masthead.opacity ?? 1) !== 1 || overlaps.length)
+          throw Error("DOCX Next: Das Titelband kann nicht sicher vermessen werden: " + id);
+        const bottom = pos.y + height, cap = masthead.heightMm;
+        const layerPaper = textPaper ?? "FFFFFF";
+        const layers = overlays.flatMap((overlay) => {
+          const x = overlay.xFraction * page.widthMm, width = overlay.widthFraction * page.widthMm;
+          const y = overlay.topMm, h = overlay.heightMm;
+          if (!h || textLeft >= x + width || textRight <= x || pos.y >= y + h || bottom <= y) return [];
+          const radii = overlay.cornerRadiiMm ?? [0, 0, 0, 0];
+          if (overlay.shape !== "rect" || !overlay.fillSlot || overlay.endSlot || overlay.stroke || overlay.gradientStops || overlay.radialFade ||
+            radii.some((radius) => radius !== radii[0]) || y + h > cap)
+            throw Error("DOCX Next: Titelblatttext schneidet ein nicht geprüftes Motiv: " + id);
+          return [{
+            x, y, width, height: h, roundedRectRadius: radii[0], opacity: overlay.opacity ?? 1,
+            fill: context.color(cover.colors[overlay.fillSlot], layerPaper),
+          }];
+        });
+        if (pos.y < cap) {
+          const corner = Math.max(0, ...(masthead.cornerRadiiMm ?? []));
+          if (pos.y < 0 || bottom > cap || measured?.lines !== 1 || !Number.isFinite(ink) ||
+            (bottom > cap - corner && textRight > page.widthMm - corner))
+            throw Error("DOCX Next: Transparenter Text schneidet die Kante des Titelbands: " + id);
+          const local = boundedCoverGradientInkPaper({
+            width: page.widthMm, height: cap, angle: masthead.angleDeg,
+            start: context.color(cover.colors[masthead.fillSlot], layerPaper),
+            end: context.color(cover.colors[masthead.endSlot], layerPaper),
+          }, { left: textLeft, right: textRight, top: pos.y, bottom }, layers, alpha, true);
+          if (!local)
+            throw Error("DOCX Next: Die Farbe hinter diesem Titelbandtext wechselt zu stark: " + id);
+          textPaper = local;
+        }
+      } else if (gradient && art) {
         const motif = art.structuralMotifs?.[0];
         const paperCard = gradient.paperCardMotif === undefined
           ? undefined : art.structuralMotifs?.[gradient.paperCardMotif];
