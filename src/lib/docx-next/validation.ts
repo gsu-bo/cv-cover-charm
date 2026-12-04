@@ -274,6 +274,13 @@ export function validateDossierDocModel(model: DossierDocModel): void {
         )
           throw Error("DOCX Next invalid flowing rubric surface");
         if (
+          s.gradientFill &&
+          (s.variant || s.outlineMm !== 0 || s.gradientFill.length !== 3 ||
+            s.gradientFill[0].offsetPct !== 0 || s.gradientFill[1].offsetPct !== 62 ||
+            s.gradientFill[2].offsetPct !== 100 ||
+            s.gradientFill.some((stop) => !/^[0-9A-F]{6}$/.test(stop.color)))
+        ) throw Error("DOCX Next invalid flowing rubric gradient");
+        if (
           s.rule &&
           (![s.rule.gapMm, s.rule.heightMm, s.rule.opacity].every(Number.isFinite) ||
             s.rule.gapMm < 0 ||

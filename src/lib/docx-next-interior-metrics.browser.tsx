@@ -10,8 +10,8 @@ import {
   type HeaderMeasurement,
   type InteriorTextMetrics,
 } from "./docx-next/interior-metrics";
-import type { DossierAppSnapshot } from "./docx-next/source";
 import { compositeTextColor } from "./docx-next/colors";
+import type { DossierAppSnapshot } from "./docx-next/source";
 import { effectiveDossierFont } from "./dossier-theme";
 import { CvCanvas, resolveCvChromeContact } from "@/components/cv/CvCanvas";
 import { dossierContactFromCv } from "./dossier-contact-data";
@@ -28,9 +28,10 @@ const mm = (px: number) => (px * 25.4) / 96;
 const rgb = (value: string) => {
   const n = value.match(/[\d.]+/g)?.map(Number);
   if (!n || n.length < 3) throw Error("DOCX Next: Ungültige Headerfarbe.");
+  const normalizedSrgb = value.startsWith("color(srgb ");
   return n
     .slice(0, 3)
-    .map((v) => Math.round(v).toString(16).padStart(2, "0"))
+    .map((v) => Math.round(normalizedSrgb ? v * 255 : v).toString(16).padStart(2, "0"))
     .join("")
     .toUpperCase();
 };
@@ -511,6 +512,23 @@ export async function captureInteriorTextMetrics(
         };
         const rule = el.parentElement?.querySelector<HTMLElement>("[data-cv-accent='section']"),
           rs = rule ? getComputedStyle(rule) : null;
+        let gradientFill: readonly { color: string; offsetPct: number }[] | undefined;
+        if (authoredCv?.softGradientRubric) {
+          const surface = el.closest("[data-cv-page]")?.querySelector("[data-cv-surface]");
+          const box = surface?.getBoundingClientRect();
+          if (
+            !surface || !box || r.left < box.left || r.right > box.right ||
+            r.top < box.top || r.bottom > box.bottom ||
+            !style.backgroundImage.startsWith("linear-gradient(90deg,") ||
+            !style.backgroundImage.includes("62%")
+          ) throw Error("DOCX Next: Rubrikverlauf liegt ausserhalb der geprüften Papierfläche.");
+          const paper = rgb(getComputedStyle(surface).backgroundColor);
+          gradientFill = [
+            { color: compositeTextColor(ink, paper, 0.14), offsetPct: 0 },
+            { color: compositeTextColor(ink, paper, 0.04), offsetPct: 62 },
+            { color: paper, offsetPct: 100 },
+          ];
+        }
         result.rubrics![id] = {
           text,
           style: {
@@ -533,7 +551,8 @@ export async function captureInteriorTextMetrics(
             ink,
             outlineMm: authoredRubrics ? mm(parseFloat(style.borderTopWidth)) : 0.2,
             ...(authoredRubrics ? {
-              radiusMm: mm(parseFloat(style.borderTopLeftRadius)),
+              radiusMm: Math.min(mm(r.height) / 2, mm(parseFloat(style.borderTopLeftRadius))),
+              ...(gradientFill ? { gradientFill } : {}),
               fillOpacity: alpha(style.backgroundColor),
               outlineOpacity: alpha(style.borderTopColor),
             } : {}),

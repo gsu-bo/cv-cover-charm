@@ -69,6 +69,8 @@ export type Paragraph = {
     outlineMm: number;
     radiusMm?: number;
     fillOpacity?: number;
+    /** Reviewed solid-on-paper stops for a non-semantic leading rubric wash. */
+    gradientFill?: readonly { color: string; offsetPct: number }[];
     outlineOpacity?: number;
     rule?: { color: string; gapMm: number; heightMm: number; opacity: number };
   };

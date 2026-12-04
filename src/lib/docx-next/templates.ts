@@ -202,6 +202,7 @@ export type TemplateDefinition = {
       measureRubricPaint?: true;
       /** Native title typography stays inside the authored light paper. */
       measuredTitleOnPaper?: true;
+      softGradientRubric?: true;
       motifGroupColorSlots?: readonly string[];
       /** First-page header card measured in the classic application canvas. */
       measuredHeaderCard?: {
@@ -5413,7 +5414,33 @@ export const VERLAUF: TemplateDefinition = {
       motifs: [],
     },
   },
-  cv: { ...CITRUS.cv, headingBadge: undefined },
+  cv: {
+    ...CITRUS.cv,
+    headingBadge: undefined,
+    appClassicFlow: {
+      owner: "verlauf",
+      label: "Verlauf",
+      chrome: {
+        footerOpacity: 1,
+        useResolvedPaletteDefaults: true,
+        motifsBelowBands: true,
+        emptyNativeFooterAtPageEdge: true,
+      },
+      measureClassicBody: true,
+      measureRubricPaint: true,
+      softGradientRubric: true,
+      singleReferenceFlow: true,
+      motifGroupColorSlots: ["primary", "secondary"],
+      baseMotifs: [
+        VERLAUF_CARD[0],
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 46, heightMm: 251,
+          fillSlot: "sheet", cornerRadiiMm: [14, 0, 0, 0], paintLayer: 3, repeat: "first" },
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 10, heightMm: 277,
+          fillSlot: "sheet", paintLayer: 3, repeat: "continuation" },
+      ],
+      motifs: [],
+    },
+  },
   pageMotifs: {
     cover: [
       {
