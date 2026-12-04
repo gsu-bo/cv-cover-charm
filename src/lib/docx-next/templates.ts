@@ -5398,6 +5398,21 @@ export const VERLAUF: TemplateDefinition = {
       },
     ],
   },
+  letter: {
+    ...CITRUS.letter,
+    appSourceFlow: {
+      owner: "verlauf",
+      label: "Verlauf",
+      chrome: {
+        footerOpacity: 1,
+        useResolvedPaletteDefaults: true,
+        motifsBelowBands: true,
+      },
+      baseMotifs: VERLAUF_CARD,
+      motifGroupColorSlots: ["primary", "secondary"],
+      motifs: [],
+    },
+  },
   cv: { ...CITRUS.cv, headingBadge: undefined },
   pageMotifs: {
     cover: [
