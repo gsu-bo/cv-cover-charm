@@ -2254,6 +2254,16 @@ export function buildDossierDocModel(
                     designColors.primary ??
                     designColors.ink ??
                     "#111111",
+                  ...(letterProfile?.useResolvedMotifAccent
+                    ? {
+                        accent:
+                          designColors.accent ??
+                          designColors.secondary ??
+                          designColors.primary ??
+                          designColors.ink ??
+                          "#111111",
+                      }
+                    : {}),
                 }
               : {}),
             sheet: color(

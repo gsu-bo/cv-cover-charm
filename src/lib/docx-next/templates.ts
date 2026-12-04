@@ -117,6 +117,7 @@ export type TemplateDefinition = {
       defaultPaper?: string;
       chrome?: SourceCompactBandPolicy;
       baseMotifs?: readonly TemplateMotif[];
+      useResolvedMotifAccent?: true;
       senderMasthead?: { heightMm: number; widthMm: number };
       motifs: readonly TemplateMotif[];
     };
@@ -3681,6 +3682,37 @@ export const PASTELL: TemplateDefinition = {
     photoAbsentLeadMm: 70,
     fieldSpaceBeforeMm: { beruf: 12, name: 18 },
     flowingRules: { trenner: { beforeMm: 12, afterMm: 6 } },
+  },
+  letter: {
+    ...KLASSISCH.letter,
+    appSourceFlow: {
+      owner: "pastell",
+      label: "Rahmen",
+      font: "times",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
+      useResolvedMotifAccent: true,
+      motifs: [
+        {
+          shape: "rect",
+          xFraction: 24 / 210,
+          widthFraction: 162 / 210,
+          topMm: 24,
+          heightMm: 249,
+          stroke: { slot: "accent", widthMm: 0.265 },
+          opacity: 0.46,
+        },
+        {
+          shape: "rect",
+          xFraction: 23 / 210,
+          widthFraction: 164 / 210,
+          topMm: 23,
+          heightMm: 6,
+          cornerRadiiMm: [0.5, 0.5, 0.5, 0.5],
+          fillSlot: "secondary",
+          opacity: 0.58,
+        },
+      ],
+    },
   },
   pageMotifs: {
     cover: [
