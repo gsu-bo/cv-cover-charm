@@ -30,6 +30,8 @@ export type SourceCompactBandPolicy = {
   emptyNativeFooterAtPageEdge?: true;
   /** The browser reserves compact chrome but deliberately suppresses its decoration. */
   geometryOnly?: true;
+  /** Edge CV repeats its opaque chrome slice of the stationery rail. */
+  edgeCvRail?: true;
   /** Warm-white stationery with a fine accent edge and an outlined central seal. */
   stationerySeal?: true;
   horizonBand?: true;
@@ -122,7 +124,25 @@ export function composeSourceCompactBands(
   part.artwork = part.artwork.filter(
     (paint) => ![`${part.id}.artwork.header`, `${part.id}.artwork.footer`].includes(paint.id),
   );
-  if (policy.geometryOnly) return;
+  if (policy.geometryOnly) {
+    if (policy.edgeCvRail && part.id === "cv" && source) {
+      const colors = source.colors;
+      part.headerShapes = [
+        ...(part.headerShapes ?? []),
+        ...[
+          { id: "rail", xMm: 0, widthMm: 7, heightMm: headerHeight, fill: colors.primary ?? colors.accent ?? colors.secondary ?? colors.ink },
+          { id: "signal", xMm: 7, widthMm: 1.2, heightMm: Math.min(29, headerHeight), fill: colors.accent ?? colors.secondary ?? colors.primary ?? colors.ink },
+        ].map((shape) => ({
+          kind: "decorative-shape" as const, id: `cv.compact.edge.${shape.id}`,
+          semanticText: false as const, shape: "rect" as const,
+          xMm: shape.xMm, yMm: 0, widthMm: shape.widthMm, heightMm: shape.heightMm,
+          radiusMm: 0, opacity: 1, fill: { color: color(shape.fill, "111111") },
+          stroke: { color: "000000", widthMm: 0 },
+        })),
+      ];
+    }
+    return;
+  }
   const paint = (suffix: string, yMm: number, heightMm: number, fill: string, opacity: number) => {
     part.headerShapes = [
       ...(part.headerShapes ?? []),

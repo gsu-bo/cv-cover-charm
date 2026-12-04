@@ -4634,6 +4634,29 @@ export const EDGE: TemplateDefinition = {
       ],
     },
   },
+  cv: {
+    ...MONO_LUXE.cv,
+    appClassicFlow: {
+      owner: "edge",
+      label: "Edge",
+      chrome: {
+        footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true,
+        motifsBelowBands: true, edgeCvRail: true, emptyNativeFooterAtPageEdge: true,
+      },
+      measureClassicBody: true,
+      measureRubricPaint: true,
+      measuredTitleOnPaper: true,
+      singleReferenceFlow: true,
+      useResolvedMotifAccent: true,
+      motifs: [
+        { ...EDGE_PAGE_MOTIFS[0], opacity: 0.96 },
+        { ...EDGE_PAGE_MOTIFS[1], heightMm: 27.8, opacity: 0.864 },
+        { ...EDGE_PAGE_MOTIFS[2], widthFraction: 36 / 210, opacity: 0.96 },
+        { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
+          topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.4416 },
+      ],
+    },
+  },
   chrome: {
     ...MONO_LUXE.chrome,
     defaultContact: { heightMm: 32, gapMm: 4 },
