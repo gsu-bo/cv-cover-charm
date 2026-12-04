@@ -241,7 +241,7 @@ export function assertAppDocxNextSource(
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont», «Rahmen», «Forest Flow», «Edel Dark», «Studio 3», «Colorful» und «Blockig»."
           : part === "cv"
-            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont», «Rahmen», «Forest Flow», «Edel Dark», «Studio 3» und «Colorful» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
+            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont», «Rahmen», «Forest Flow», «Edel Dark», «Studio 3», «Colorful» und «Blockig» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
             : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-, «Seriös»-, «Human»-, «Editorial»-, «Warm»-, «Mono-Luxe»-, «Edel»-, «Horizont»-, «Rahmen»-, «Forest-Flow»-, «Edel-Dark»-, «Studio-3»- und «Colorful»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
     );
   if (briefCv && source.cv.data.person.foto && classicCvPhotoPosition(source) === "left")

@@ -3670,6 +3670,21 @@ export const BLOCKIG: TemplateDefinition = {
       compactContinuationMm: 19,
     },
   },
+  cv: {
+    ...BRIEF.cv,
+    appClassicFlow: {
+      owner: "blockig",
+      label: "Blockig",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      measureClassicBody: true,
+      documentEyebrow: true,
+      documentNameScale: 1.06,
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 19 / 210, topMm: 0, heightMm: 297, fillSlot: "primary" },
+      ],
+      motifs: [],
+    },
+  },
   pageMotifs: {
     letter: [
       {
