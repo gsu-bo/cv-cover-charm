@@ -3643,6 +3643,18 @@ export const BLOCKIG: TemplateDefinition = {
       },
     ],
   },
+  letter: {
+    ...COLORFUL.letter,
+    appSourceFlow: {
+      owner: "blockig",
+      label: "Blockig",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 19 / 210, topMm: 0, heightMm: 297, fillSlot: "primary" },
+      ],
+      motifs: [],
+    },
+  },
   chrome: {
     headerDistanceMm: 12,
     footerDistanceMm: 12,

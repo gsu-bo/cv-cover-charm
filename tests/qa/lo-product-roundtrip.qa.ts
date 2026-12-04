@@ -2747,6 +2747,10 @@ async function expectEdelDarkInteriorFrame(
   }
 }
 
+function blockigColors() {
+  return { bg: "#f4f4f2", primary: "#1f2937", accent: "#f97316", ink: "#111111" };
+}
+
 function colorfulColors() {
   return { bg: "#fffdf7", primary: "#ef4444", secondary: "#3b82f6", tertiary: "#facc15", ink: "#161616" };
 }
@@ -2775,6 +2779,7 @@ for (const template of [
   "edelDark",
   "studio3",
   "colorful",
+  "blockig",
 ] as const)
   for (const length of ["short", "long"] as const) {
     const label =
@@ -2802,7 +2807,9 @@ for (const template of [
                             ? "Studio 3"
                             : template === "colorful"
                               ? "Colorful"
-                              : "Warm";
+                              : template === "blockig"
+                                ? "Blockig"
+                                : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -2883,6 +2890,19 @@ for (const template of [
             colors: { bg: "#fbf8f4", primary: "#243447", secondary: "#c08457", ink: "#1b232c" },
             bgOpacity: length === "short" ? 1 : 0.75,
             paperColor: length === "short" ? null : "#fff7ec",
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: length === "short" ? null : "#31596b",
+            footerBackgroundColor: length === "short" ? null : "#764338",
+          });
+        }
+        if (template === "blockig") {
+          Object.assign(project.letter.design, {
+            colors: blockigColors(),
+            bgOpacity: length === "short" ? 1 : 0.75,
+            paperColor: length === "short" ? null : "#f6f9ff",
           });
           Object.assign(project.chrome.letter, {
             headerHeightMm: null,
@@ -3047,6 +3067,8 @@ for (const template of [
       let forestPalette: typeof humanPalette;
       let studio3Palette: typeof humanPalette;
       let colorfulPalette: typeof humanPalette;
+      let blockigPalette: typeof humanPalette;
+      const blockigProbes = [[32, 2], [10, 40], [10, 245], [120, 295], [120, 292], [25, 216]];
       const colorfulProbes = [[32, 2], [175, 10], [175, 14], [120, 295], [120, 292], [10, 216]];
       const studio3Probes = [[40, 2], [175, 10], [175, 20], [175, 23], [120, 295], [10, 216]];
       const forestProbes = [
@@ -3124,6 +3146,17 @@ for (const template of [
             length === "long" ? 2 : 1,
             welleProbes,
           );
+        } else if (template === "blockig") {
+          blockigPalette = await sampleHumanInteriorPaint(
+            webPdf, length === "long" ? 2 : 1, blockigProbes,
+          );
+          for (const paint of blockigPalette) {
+            expect(paint[1][0]).toBeLessThan(47);
+            expect(paint[2][2]).toBeLessThan(70);
+            expect(paint[4][1]).toBeGreaterThan(225);
+            expect(paint[5][1]).toBeGreaterThan(225);
+            expect(paint[3][0]).toBeGreaterThan(length === "short" ? 225 : 95);
+          }
         } else if (template === "colorful") {
           colorfulPalette = await sampleHumanInteriorPaint(
             webPdf, length === "long" ? 2 : 1, colorfulProbes,
@@ -3245,7 +3278,7 @@ for (const template of [
         template === "edelDark"
       )
         expect(xml).toContain('w:ascii="Times New Roman"');
-      if (template === "forestFlow" || template === "studio3" || template === "colorful") expect(xml).toContain('w:ascii="Arial"');
+      if (template === "forestFlow" || template === "studio3" || template === "colorful" || template === "blockig") expect(xml).toContain('w:ascii="Arial"');
       if (template === "edelDark" && length === "short") expect(xml).toContain('w:color w:val="F3EEE5"');
       const tags = fieldTags(xml);
       const readWarmSenderFields = (path: string) => {
@@ -3344,6 +3377,7 @@ for (const template of [
         if (forestPalette) await expectHumanInteriorPaint(initial, forestPalette, forestProbes);
         if (studio3Palette) await expectHumanInteriorPaint(initial, studio3Palette, studio3Probes);
         if (colorfulPalette) await expectHumanInteriorPaint(initial, colorfulPalette, colorfulProbes);
+        if (blockigPalette) await expectHumanInteriorPaint(initial, blockigPalette, blockigProbes);
         if (monoPalette) await expectHumanInteriorPaint(initial, monoPalette, monoProbes);
         if (humanPalette) await expectHumanInteriorPaint(initial, humanPalette);
         if (template === "klassisch")
@@ -3375,6 +3409,7 @@ for (const template of [
           if (forestPalette) await expectHumanInteriorPaint(pdf, forestPalette, forestProbes);
           if (studio3Palette) await expectHumanInteriorPaint(pdf, studio3Palette, studio3Probes);
           if (colorfulPalette) await expectHumanInteriorPaint(pdf, colorfulPalette, colorfulProbes);
+          if (blockigPalette) await expectHumanInteriorPaint(pdf, blockigPalette, blockigProbes);
           if (monoPalette) await expectHumanInteriorPaint(pdf, monoPalette, monoProbes);
           if (humanPalette) await expectHumanInteriorPaint(pdf, humanPalette);
           if (template === "klassisch") await expectEditorialInteriorPaint(pdf, length === "long");
@@ -3391,7 +3426,7 @@ for (const template of [
           template === "pastell" ||
           template === "forestFlow" ||
           template === "edelDark" ||
-          template === "studio3" || template === "colorful") &&
+          template === "studio3" || template === "colorful" || template === "blockig") &&
         length === "long"
       ) {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
