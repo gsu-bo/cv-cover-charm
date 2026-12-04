@@ -1,4 +1,4 @@
-import { NEXT_TEMPLATES, registeredAppCvProfile } from "./templates";
+import { registeredAppCvProfile, registeredAppDossierProfile } from "./templates";
 import { usesAuthoredTemplateValues } from "./cover-authored";
 import type {
   DossierDocModel,
@@ -123,12 +123,11 @@ export async function renderDossierDocx(
   )
     throw Error("DOCX Next: Seriös crop fallback requires the Seriös CV.");
   if (options.cvPhotoCropFallback === "template-app-classic") {
-    const profile = NEXT_TEMPLATES[model.templateId];
     if (
       !registeredAppCvProfile(model.templateId) ||
       model.cv.layout.mode !== "classic" ||
       (model.exportPart !== "cv" &&
-        !(model.exportPart === undefined && profile.regularSameTemplateDossier))
+        !(model.exportPart === undefined && registeredAppDossierProfile(model.templateId)))
     )
       throw Error("DOCX Next: Classic crop fallback requires the accepted CV profile.");
   }

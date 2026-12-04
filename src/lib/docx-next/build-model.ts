@@ -36,7 +36,12 @@ import type {
   ModelIssue,
 } from "./model";
 import { walkBlocks } from "./model";
-import { nextTemplate, registeredAppLetterProfile, registeredAppCvProfile } from "./templates";
+import {
+  nextTemplate,
+  registeredAppLetterProfile,
+  registeredAppCvProfile,
+  registeredAppDossierProfile,
+} from "./templates";
 import { nativeCoverPagination } from "./native-cover-pagination";
 import { color, compositeTextColor } from "./colors";
 export { color } from "./colors";
@@ -351,7 +356,7 @@ export function buildDossierDocModel(
     exportPart === undefined &&
     [cover.template, letter.design.template, cv.design.template].every((partId) => partId === id);
   const reviewedTemplateDossier =
-    template.regularSameTemplateDossier && sameTemplateDossier(template.id);
+    registeredAppDossierProfile(template.id) && sameTemplateDossier(template.id);
   const appCvProfile =
     options.cvReadingRhythm === "template-app-classic" &&
     (exportPart === "cv" || reviewedTemplateDossier) &&

@@ -10,6 +10,11 @@ const CASES = [
     colors: { bg: "#ffffff", primary: "#1e3a5f", accent: "#94a3b8", ink: "#1f2937" },
   },
   {
+    id: "klassisch",
+    label: "Editorial",
+    colors: { bg: "#f5efe4", accent: "#8a6a3b", ink: "#111111" },
+  },
+  {
     id: "pastell",
     label: "Rahmen",
     colors: { bg: "#fbfaf8", primary: "#4a4e69", secondary: "#e8e4de", ink: "#22212b" },
@@ -169,6 +174,11 @@ test("unreviewed geometry family profiles stay blocked for Word", async ({ page 
       await expectUnreviewedDocxBlocked(
         page,
         /Bitte in Brief und Lebenslauf die Schrift «Sans» wählen/,
+      );
+    else if (item.id === "klassisch")
+      await expectUnreviewedDocxBlocked(
+        page,
+        /Bitte in Brief und Lebenslauf die Schrift «Times» wählen/,
       );
     else await expectUnreviewedDocxBlocked(page);
   }

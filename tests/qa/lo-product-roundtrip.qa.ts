@@ -706,12 +706,17 @@ for (const withPhoto of [true, false]) {
   });
 }
 
-async function expectEditorialCoverPaint(path: string, withPhoto: boolean) {
+async function expectEditorialCoverPaint(
+  path: string,
+  withPhoto: boolean,
+  pages = 1,
+  marker = false,
+) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
   try {
     const doc = await task.promise;
-    expect(doc.numPages).toBe(1);
+    expect(doc.numPages).toBe(pages);
     const page = await doc.getPage(1);
     const viewport = page.getViewport({ scale: 96 / 72 });
     expect((viewport.width * 25.4) / 96).toBeCloseTo(210, 0);
@@ -735,6 +740,7 @@ async function expectEditorialCoverPaint(path: string, withPhoto: boolean) {
             [103, 105, [229, 197, 81]],
           ]
         : []),
+      ...(marker ? [[95, 74, [128, 50, 131]]] : []),
     ] as [number, number, number[]][]) {
       const actual = at(x, y);
       rgb.forEach((v, k) =>
@@ -999,13 +1005,21 @@ async function expectHumanInteriorPaint(
     }
 }
 
-async function expectEditorialInteriorPaint(path: string, long: boolean, cv = false) {
+async function expectEditorialInteriorPaint(
+  path: string,
+  long: boolean,
+  cv = false,
+  range?: { first: number; total: number; custom?: boolean },
+) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
   try {
     const doc = await task.promise;
-    expect(doc.numPages).toBe(long ? 2 : 1);
-    for (let index = 1; index <= doc.numPages; index++) {
+    const pages = long ? 2 : 1;
+    const first = range?.first ?? 1;
+    const custom = range?.custom ?? long;
+    expect(doc.numPages).toBe(range?.total ?? pages);
+    for (let index = first; index < first + pages; index++) {
       const page = await doc.getPage(index);
       const viewport = page.getViewport({ scale: 144 / 72 });
       expect((viewport.width * 25.4) / 144).toBeCloseTo(210, 0);
@@ -1016,10 +1030,10 @@ async function expectEditorialInteriorPaint(path: string, long: boolean, cv = fa
       const at = (x: number, y: number) => [
         ...ctx.getImageData(Math.round((x * 144) / 25.4), Math.round((y * 144) / 25.4), 1, 1).data,
       ];
-      const paper = long ? [255, 247, 236] : [245, 239, 228];
+      const paper = custom ? [255, 247, 236] : [245, 239, 228];
       for (const [x, y, rgb] of [
-        [50, 2, long ? [49, 89, 107] : [138, 106, 59]],
-        [50, 295, long ? [118, 67, 56] : [138, 106, 59]],
+        [50, 2, custom ? [49, 89, 107] : [138, 106, 59]],
+        [50, 295, custom ? [118, 67, 56] : [138, 106, 59]],
         [110, 8, paper],
         [82, 291, paper],
       ] as [number, number, number[]][]) {
@@ -1746,11 +1760,14 @@ for (const [template, long] of [
   ["serioes", true],
   ["human", false],
   ["human", true],
+  ["klassisch", false],
+  ["klassisch", true],
 ] as const) {
   const serioes = template === "serioes";
   const human = template === "human";
-  const measuredLeftPhoto = serioes || human;
-  const label = serioes ? "Seriös" : human ? "Human" : "Brief";
+  const editorial = template === "klassisch";
+  const measuredLeftPhoto = serioes || human || editorial;
+  const label = serioes ? "Seriös" : human ? "Human" : editorial ? "Editorial" : "Brief";
   test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
@@ -1823,8 +1840,35 @@ for (const [template, long] of [
           });
         }
       }
-      project.cover.font = project.cv.design.font = project.letter.design.font = "sans";
-      project.letter.design.fontOverride = "sans";
+      if (editorial) {
+        Object.assign(project.cover, { layout: {} });
+        Object.assign(project.cover.data, {
+          ort: long ? "Solothurn" : "",
+          datum: long ? "04.12.2026" : "",
+          showBetriebOnCover: false,
+        });
+        const palette = { bg: "#f5efe4", accent: "#8a6a3b", ink: "#111111" };
+        Object.assign(project.cv.design, { colors: palette, useElements: false, bgOpacity: 1 });
+        Object.assign(project.letter.design, { colors: palette, bgOpacity: 1 });
+        for (const chrome of [project.chrome.shared, project.chrome.letter, project.chrome.cv]) {
+          Object.assign(chrome, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: null,
+            footerBackgroundColor: null,
+          });
+        }
+        if (long) {
+          Object.assign(project.letter.design, { paperColor: "#fff7ec" });
+          Object.assign(project.chrome.letter, {
+            headerBackgroundColor: "#31596b",
+            footerBackgroundColor: "#764338",
+          });
+        }
+      }
+      const font = editorial ? "times" : "sans";
+      project.cover.font = project.cv.design.font = project.letter.design.font = font;
+      project.letter.design.fontOverride = font;
       Object.assign(project.cv.portableState, { layout: "classic", mirrored: false });
       Object.assign(
         project.cv.portableState.photoPlacement,
@@ -1927,6 +1971,7 @@ for (const [template, long] of [
     const tags = fieldTags(xml);
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
+    if (editorial) expect(xml).toContain('w:ascii="Times New Roman"');
     if (measuredLeftPhoto && long) expect(tags).toContain("cover.ortDatum");
     if (measuredLeftPhoto && !long) expect(tags).not.toContain("cover.ortDatum");
     expect(xml.match(/<w:sectPr(?:\s|>)/g) ?? []).toHaveLength(3);
@@ -1985,6 +2030,12 @@ for (const [template, long] of [
         : undefined;
       if (human) await expectHumanCoverPaint(browserPdf, true, pages.length, true);
       const checkPaint = async (pdf: string) => {
+        if (editorial) {
+          await expectEditorialCoverPaint(pdf, true, pages.length, true);
+          await expectEditorialInteriorPaint(pdf, long, false, letterRange);
+          await expectEditorialInteriorPaint(pdf, long, true, { ...cvRange, custom: false });
+          return;
+        }
         if (humanLetterPaint && humanCvPaint) {
           await expectHumanCoverPaint(pdf, true, pages.length, true);
           await expectHumanInteriorPaint(
@@ -2014,7 +2065,12 @@ for (const [template, long] of [
         const browserPages = await readPages(browserPdf);
         expect(browserPages).toHaveLength(pages.length);
         if (!human) await checkPaint(browserPdf);
-        const browserCrop = await expectBriefVisibleCrop(browserPdf, cvMode, cvPage);
+        const browserCrop = await expectBriefVisibleCrop(
+          browserPdf,
+          cvMode,
+          cvPage,
+          editorial ? 13 : 8,
+        );
         if (!browserCrop) throw Error("Missing browser portrait");
         crop.forEach((v, i) =>
           expect(

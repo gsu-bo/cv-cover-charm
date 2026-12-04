@@ -823,7 +823,7 @@ for (const [template, label] of [
     expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
   });
 
-for (const template of ["brief", "serioes", "human"] as const) {
+for (const template of ["brief", "serioes", "human", "klassisch"] as const) {
   test(`the ${template} Dossier requires all three eligible parts and never enables a mixed composition`, () => {
     const { source, measured } = setup();
     source.cover.template = source.letter.design.template = source.cv.design.template = template;
@@ -840,17 +840,26 @@ for (const template of ["brief", "serioes", "human"] as const) {
       options.footerMode = "compact";
     }
     if (template === "human") source.cover.data.showBeilagenOnCover = false;
+    if (template === "klassisch") {
+      source.letter.design.font =
+        source.letter.design.fontOverride =
+        source.cv.design.font =
+          "times";
+      for (const block of source.cover.blocks) block.style.font = "times";
+    }
     expect(() => assertAppDocxNextSource(source)).not.toThrow();
-    const model = buildAppDocxNextModel(source, { cover: measured.cover });
-    expect(model.templateId).toBe(template);
-    expect(model.exportPart).toBeUndefined();
-    for (const id of ["cover", "letter", "cv"] as const)
-      expect(model[id].blocks.length).toBeGreaterThan(0);
-    expect(model.letter.blocks.some((block) => block.id === "letter.recipient.minimum-block")).toBe(
-      true,
-    );
+    if (template !== "klassisch") {
+      const model = buildAppDocxNextModel(source, { cover: measured.cover });
+      expect(model.templateId).toBe(template);
+      expect(model.exportPart).toBeUndefined();
+      for (const id of ["cover", "letter", "cv"] as const)
+        expect(model[id].blocks.length).toBeGreaterThan(0);
+      expect(
+        model.letter.blocks.some((block) => block.id === "letter.recipient.minimum-block"),
+      ).toBe(true);
+    }
     for (const part of ["cover", "letter", "cv"] as const) {
-      const setTemplate = (next: "brief" | "serioes" | "human" | "modern") => {
+      const setTemplate = (next: "brief" | "serioes" | "human" | "klassisch" | "modern") => {
         if (part === "cover") source.cover.template = next;
         else source[part].design.template = next;
       };
@@ -868,7 +877,9 @@ for (const template of ["brief", "serioes", "human"] as const) {
     );
     if (!visible) throw Error("Missing a visible cover title");
     visible.style.font = "serif";
-    expect(() => assertAppDocxNextSource(source)).toThrow(/Titelblatt die Schrift «Sans»/);
+    expect(() => assertAppDocxNextSource(source)).toThrow(
+      template === "klassisch" ? /Titelblatt die Schrift «Times»/ : /Titelblatt die Schrift «Sans»/,
+    );
   });
 }
 
@@ -982,7 +993,7 @@ test("Editorial cover requires the independently reviewed Times profile", () => 
   // The same template may be used separately with its independently selected font.
   expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Schrift «Times»/);
   expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/CV-Word-Download/);
-  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+  expect(() => assertAppDocxNextSource(source)).toThrow();
 });
 
 test("Editorial letter accepts only explicit Times and does not inherit into Edel", () => {

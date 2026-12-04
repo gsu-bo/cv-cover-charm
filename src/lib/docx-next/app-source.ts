@@ -31,7 +31,12 @@ import type { DossierAppSnapshot, DossierCvSource } from "./source";
 import { CV_EXPLICIT_SECOND_PAGE_ERROR, DocxDownloadError } from "./download-error";
 import { sourceLetterFlowInputIssue } from "./letter-source-flow";
 import type { DocumentPart } from "./model";
-import { NEXT_TEMPLATES, registeredAppLetterProfile, registeredAppCvProfile } from "./templates";
+import {
+  NEXT_TEMPLATES,
+  registeredAppLetterProfile,
+  registeredAppCvProfile,
+  registeredAppDossierProfile,
+} from "./templates";
 
 export { DocxDownloadError } from "./download-error";
 
@@ -181,7 +186,7 @@ export function isReviewedSameTemplateDossier(
     !part &&
     source.letter.design.template === id &&
     source.cv.design.template === id &&
-    registeredDocxProfile(id)?.regularSameTemplateDossier === true
+    registeredAppDossierProfile(id)
   );
 }
 
@@ -243,7 +248,7 @@ export function assertAppDocxNextSource(
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human» und «Editorial»."
           : part === "cv"
             ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief», «Seriös», «Human» und «Editorial» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
-            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-, «Seriös»- und «Human»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
+            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-, «Seriös»-, «Human»- und «Editorial»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
     );
   if (briefCv && source.cv.data.person.foto && classicCvPhotoPosition(source) === "left")
     throw new DocxDownloadError(
@@ -262,7 +267,7 @@ export function assertAppDocxNextSource(
         ? `Bitte im Lebenslauf die Schrift «${profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`
         : part === "letter"
           ? `Bitte im Brief die Schrift «${profileLetter?.font === "times" ? "Times" : "Sans"}» wählen.`
-          : "Bitte in Brief und Lebenslauf die Schrift «Sans» wählen.",
+          : `Bitte in Brief und Lebenslauf die Schrift «${profileLetter?.font === "times" && profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`,
     );
   if (
     (part === "cover" || briefDossier || serioesDossier || reviewedDossier) &&

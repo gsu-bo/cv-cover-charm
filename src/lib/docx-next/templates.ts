@@ -32,7 +32,7 @@ export type TemplateDefinition = {
   pagePaintComposition?: "single-asset";
   id: string;
   /** Both app interior profiles and a verified authored cover may share one native dossier. */
-  regularSameTemplateDossier?: true;
+  regularSameTemplateDossier?: { owner: string };
   /** Optional reviewed regular standalone cover font, distinct from the default Web font. */
   appCoverFont?: { owner: string; font: "times" };
   archetype: "minimal" | "organic" | "editorial" | "sidebar" | "graphic" | "dark";
@@ -362,7 +362,7 @@ const ELLIPSE_PATH =
 
 export const HUMAN: TemplateDefinition = {
   id: "human",
-  regularSameTemplateDossier: true,
+  regularSameTemplateDossier: { owner: "human" },
   archetype: "organic",
   typography: { font: "Trebuchet MS", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "3B2A22", accent: "9C5B3C", paper: "FDF6F0" },
@@ -2702,6 +2702,7 @@ export const DIAGONAL: TemplateDefinition = {
 export const KLASSISCH: TemplateDefinition = {
   ...BRIEF,
   id: "klassisch",
+  regularSameTemplateDossier: { owner: "klassisch" },
   appCoverFont: { owner: "klassisch", font: "times" },
   pagePaintOrder: "layer",
   archetype: "editorial",
@@ -4758,6 +4759,12 @@ export function registeredAppCvProfile(id: string) {
     ? NEXT_TEMPLATES[id].cv.appClassicFlow
     : undefined;
   return profile && (profile.owner === undefined || profile.owner === id) ? profile : undefined;
+}
+
+export function registeredAppDossierProfile(id: string) {
+  return (
+    Object.hasOwn(NEXT_TEMPLATES, id) && NEXT_TEMPLATES[id].regularSameTemplateDossier?.owner === id
+  );
 }
 
 export function nextTemplate(id: string): TemplateDefinition {
