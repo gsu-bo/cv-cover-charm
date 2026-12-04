@@ -3612,6 +3612,7 @@ export const COLORFUL: TemplateDefinition = {
 export const BLOCKIG: TemplateDefinition = {
   ...COLORFUL,
   id: "blockig",
+  regularSameTemplateDossier: { owner: "blockig" },
   appCoverFont: {
     owner: "blockig",
     font: "sans",
