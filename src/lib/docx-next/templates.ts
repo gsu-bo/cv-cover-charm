@@ -3377,6 +3377,7 @@ export const VERLAUF_2: TemplateDefinition = {
 export const VERLAUF_3: TemplateDefinition = {
   ...VERLAUF_2,
   id: "verlauf3",
+  regularSameTemplateDossier: { owner: "verlauf3" },
   appCoverFont: {
     owner: "verlauf3", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
