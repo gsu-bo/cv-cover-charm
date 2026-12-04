@@ -199,17 +199,18 @@ export async function captureClassicCvBody(
 export async function capturePlainClassicTextMetrics(
   source: DossierAppSnapshot,
   profile: string,
-  options: { includeFlowScale?: true } = {},
+  options: { includeFlowScale?: true; entriesOnly?: true } = {},
 ): Promise<InteriorTextMetrics | undefined> {
   const classicProfile = registeredAppCvProfile(source.cv.design.template);
   const classicFont = classicProfile?.font ?? "sans";
   const wordFace = classicFont === "times" ? "Times New Roman" : "Arial";
   if (
     (!["brief", "modern"].includes(source.cv.design.template) &&
-      !classicProfile?.measurePlainClassicFlow) ||
+      !classicProfile?.measurePlainClassicFlow &&
+      !(options.entriesOnly && classicProfile?.measureClassicEntriesOnly)) ||
     source.settings.cvLayout !== "classic" ||
     source.cv.design.useElements ||
-    source.cv.design.sectionTitlePill ||
+    (!options.entriesOnly && source.cv.design.sectionTitlePill) ||
     !cvSectionOrder(source.cv.data).every((key) => {
       const layout = cvSectionLayout(source.cv.data, key);
       return layout.width === "full" && layout.positioning === "flow" && layout.packing === "rows";
@@ -242,6 +243,7 @@ export async function capturePlainClassicTextMetrics(
       )) {
         const id = node.dataset.dossierFieldId!;
         if (!/^(cv\.(entry|section)\.|cv\.documentTitle$|cv\.person\.name$)/.test(id)) continue;
+        if (options.entriesOnly && !id.startsWith("cv.entry.")) continue;
         if (seen.has(id)) {
           delete textRoles[id];
           delete plainCvRules[id];

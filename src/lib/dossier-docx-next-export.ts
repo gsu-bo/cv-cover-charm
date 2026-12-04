@@ -510,13 +510,17 @@ export async function createSavedDossierDocxNext(
       : undefined;
     const appPlainText =
       profileCv?.measureClassicBody &&
-      profileCv.measurePlainClassicFlow &&
+      (profileCv.measurePlainClassicFlow || profileCv.measureClassicEntriesOnly) &&
       classicChrome?.headerMode === "compact" &&
       !classicChrome.headerDifferentFirstPage &&
       !source.settings.margins?.cv &&
+      (!profileCv.measureClassicEntriesOnly ||
+        (!Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+          !Object.keys(source.cv.elementStyles ?? {}).length)) &&
       (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free")
-        ? await capturePlainClassicTextMetrics(source, fonts.profile, { includeFlowScale: true })
-            .catch(() => undefined)
+        ? await capturePlainClassicTextMetrics(source, fonts.profile,
+            profileCv.measureClassicEntriesOnly ? { entriesOnly: true } : { includeFlowScale: true },
+          ).catch(() => undefined)
         : undefined;
     const modernPlainText =
       classicCv &&

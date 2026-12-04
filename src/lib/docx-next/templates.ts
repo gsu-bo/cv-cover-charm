@@ -254,6 +254,8 @@ export type TemplateDefinition = {
       measureClassicHeaderGap?: true;
       /** Measure live typography and straight rules for the ordinary Classic flow. */
       measurePlainClassicFlow?: true;
+      /** Match supported native entry typography without replacing review-specific mastheads or rules. */
+      measureClassicEntriesOnly?: true;
       /** Upper bound for native vertical exclusion beneath the automatic portrait. */
       maxVerticalPortraitGapMm?: number;
       /** Additional authored sans role weights on this reviewed profile. */
@@ -619,7 +621,7 @@ export const PRISM: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "prism", label: "Prism",
+      owner: "prism", label: "Prism", measureClassicEntriesOnly: true,
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
         prismMasthead: true,
@@ -950,7 +952,7 @@ export const ORBIT: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "orbit", label: "Orbit",
+      owner: "orbit", label: "Orbit", measureClassicEntriesOnly: true,
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
         orbitMasthead: true,
@@ -2140,7 +2142,7 @@ export const RIBBON: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "ribbon", label: "Ribbon",
+      owner: "ribbon", label: "Ribbon", measureClassicEntriesOnly: true,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true, motifs: [],
@@ -3017,7 +3019,7 @@ export const STUDIO_3: TemplateDefinition = {
     sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "studio3",
-      label: "Studio 3",
+      label: "Studio 3", measureClassicEntriesOnly: true,
       measureClassicBody: true,
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       documentEyebrow: true,
@@ -3306,7 +3308,7 @@ export const WARM_2: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "warm2", label: "Warm 2",
+      owner: "warm2", label: "Warm 2", measureClassicEntriesOnly: true,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
@@ -3429,7 +3431,7 @@ export const WARM_3: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "warm3", label: "Warm 3",
+      owner: "warm3", label: "Warm 3", measureClassicEntriesOnly: true,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
@@ -4456,7 +4458,7 @@ export const COLORFUL: TemplateDefinition = {
     ...BRIEF.cv,
     appClassicFlow: {
       owner: "colorful",
-      label: "Colorful",
+      label: "Colorful", measureClassicEntriesOnly: true,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true,
       measuredHeaderCard: {
