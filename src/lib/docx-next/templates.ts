@@ -3427,6 +3427,7 @@ export const BLOCKIG: TemplateDefinition = {
 export const WELLE: TemplateDefinition = {
   ...BRIEF,
   id: "welle",
+  regularSameTemplateDossier: { owner: "welle" },
   appCoverFont: {
     owner: "welle",
     font: "times",
