@@ -1157,6 +1157,7 @@ export const HORIZON: TemplateDefinition = {
 /** Editorial stationery with native contact text on paper, a cap and one brass rule. */
 export const MONO_LUXE: TemplateDefinition = {
   id: "monoLuxe",
+  regularSameTemplateDossier: { owner: "monoLuxe" },
   appCoverFont: {
     owner: "monoLuxe",
     font: "times",
