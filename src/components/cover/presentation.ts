@@ -97,7 +97,7 @@ export function coverTextPresentationForDocx(
   // These Fresh heroes default to left alignment in CSS; explicit saved
   // element alignment still wins in the editor and native export.
   if (
-    (template === ("monoLuxe" as TemplateId) || template === ("studio3" as TemplateId) || template === ("studio2" as TemplateId) || template === ("ledger" as TemplateId) || template === ("prism" as TemplateId) || template === ("orbit" as TemplateId) || template === ("cove" as TemplateId)) &&
+    (template === ("monoLuxe" as TemplateId) || template === ("studio3" as TemplateId) || template === ("studio2" as TemplateId) || template === ("ledger" as TemplateId) || template === ("prism" as TemplateId) || template === ("orbit" as TemplateId) || template === ("cove" as TemplateId) || template === ("gallery" as TemplateId)) &&
     ["name", "beruf", "lehrbeginn"].includes(block.id) &&
     !hasUserStyle(block, "align")
   )

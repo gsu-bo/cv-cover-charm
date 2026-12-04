@@ -508,6 +508,13 @@ const DIAGONAL_COVER_DEFAULTS: Record<string, Partial<BlockStyle>> = {
   trenner: { hidden: true },
 };
 
+/** Existing Gallery dates need eight more mm of inset from the Plum edge.
+ * This changes only the default position, never an explicitly placed block.
+ */
+const GALLERY_COVER_DEFAULTS: Record<string, Partial<BlockStyle>> = {
+  ortDatum: { x: 112 },
+};
+
 export function applyForestFlowCoverDefaults(
   template: TemplateId,
   block: Block,
@@ -523,7 +530,9 @@ export function applyForestFlowCoverDefaults(
           ? RIBBON_COVER_DEFAULTS[block.id]
           : templateId === "diagonal"
             ? DIAGONAL_COVER_DEFAULTS[block.id]
-            : undefined;
+            : templateId === "gallery"
+              ? GALLERY_COVER_DEFAULTS[block.id]
+              : undefined;
   if (!defaults) return block;
 
   const custom = overrides[block.id] ?? {};

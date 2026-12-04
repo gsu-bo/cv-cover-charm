@@ -5531,6 +5531,29 @@ const GALLERY_COVER_MOTIFS: readonly TemplateMotif[] = [
 export const GALLERY: TemplateDefinition = {
   ...EDGE,
   id: "gallery",
+  appCoverFont: {
+    owner: "gallery", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    photoTransform: { xMm: 62, yMm: -39, scale: 0.78 },
+    textTransforms: {
+      eyebrow: { xMm: 124, yMm: 8, widthMm: 54 },
+      ortDatum: { xMm: 22, yMm: 82, widthMm: 58 },
+      name: { xMm: -2, yMm: -72, widthMm: 102 },
+      beruf: { xMm: -2, yMm: -72, widthMm: 102 },
+      lehrbeginn: { xMm: -2, yMm: -72, widthMm: 102 },
+      kontaktTitel: { xMm: 0, yMm: -1 }, kontakt: { xMm: 0, yMm: -1 },
+      anTitel: { xMm: 0, yMm: -1 }, empfaenger: { xMm: 0, yMm: -1 },
+    },
+    tonedTextBackdrop: {
+      fields: ["ortDatum"], xMm: 138, endXMm: 208, endYMm: 126,
+      slot: "primary", behindSlot: "primary", opacity: 1, whiteTint: 0,
+    },
+    readingBackdrop: {
+      fields: ["kontakt", "empfaenger", "beilagen"], slot: "secondary", opacity: 0.82,
+      bounds: { leftMm: 10, topMm: 250, rightMm: 202, bottomMm: 295 },
+    },
+    structuralMotifs: GALLERY_COVER_MOTIFS,
+  },
   colors: { ink: "2B2429", accent: "A97D6D", paper: "FBF7F2" },
   pagePaintOrder: "layer",
   margins: { top: 28, right: 36, bottom: 27, left: 20 },

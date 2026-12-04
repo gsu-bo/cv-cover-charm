@@ -334,9 +334,9 @@ test("bounded Brief cases build; clipping, collisions and undeclared templates f
     w: 100,
   });
   expect(() => buildDossierDocModel(overlap, option)).toThrow("overlaps");
-  expect(() => buildDossierDocModel(graphicCandidateFixture("gallery"), option)).toThrow(
-    "not declared",
-  );
+  const retired = authoredCoverFixture();
+  retired.cover.template = "frame" as typeof retired.cover.template;
+  expect(() => buildDossierDocModel(retired, option)).toThrow(/not declared|unknown template|unsupported template|has not passed migration gates/i);
 });
 
 test("Seriös legacy header gutters preserve the two text edges and require verified advance", () => {

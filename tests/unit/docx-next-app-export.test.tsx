@@ -71,7 +71,7 @@ test("native title-page descriptors and diagnostic capabilities do not imply Wor
       const approve = () => assertAppDocxNextSource(source, part);
       if (
         id === "modern" ||
-        (["brief", "serioes", "human", "freundlich", "forestFlow", "studio3", "colorful", "blockig", "terracotta", "sonne", "studio", "neon", "aurora", "verlauf", "citrus", "edge", "glow", "horizon", "sunrise", "violetPulse", "studio2", "warm2", "warm3", "verlauf2", "verlauf3", "ledger", "prism", "orbit", "cove", "ribbon", "diagonal"].includes(id) &&
+        (["brief", "serioes", "human", "freundlich", "forestFlow", "studio3", "colorful", "blockig", "terracotta", "sonne", "studio", "neon", "aurora", "verlauf", "citrus", "edge", "glow", "horizon", "sunrise", "violetPulse", "studio2", "warm2", "warm3", "verlauf2", "verlauf3", "ledger", "prism", "orbit", "cove", "ribbon", "diagonal", "gallery"].includes(id) &&
           part === "cover")
       )
         expect(approve).not.toThrow();
@@ -566,7 +566,7 @@ for (const part of ["cover", "letter"] as const) {
 
   test(`${part}-only retains its own unsupported template and typography gates`, () => {
     const { source } = setup();
-    if (part === "cover") source.cover.template = "gallery";
+    if (part === "cover") source.cover.template = "frame" as typeof source.cover.template;
     else source.letter.design.template = "warm";
     expect(() => assertAppDocxNextSource(source, part)).toThrow(/Vorlage/);
     const font = setup().source;
@@ -720,7 +720,8 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           id === "orbit" ||
           id === "cove" ||
           id === "ribbon" ||
-          id === "diagonal"
+          id === "diagonal" ||
+          (id === "gallery" && part === "cover")
         )
           expect(solo).not.toThrow();
         else if (
