@@ -4646,6 +4646,7 @@ export const GALLERY: TemplateDefinition = {
 /** Authored column becomes an editable, growing native contact cell; shared CV flow is unchanged. */
 export const KOLUMNE: TemplateDefinition = {
   id: "terracotta",
+  regularSameTemplateDossier: { owner: "terracotta" },
   appCoverFont: {
     owner: "terracotta",
     font: "sans",
