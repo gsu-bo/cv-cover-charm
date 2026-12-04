@@ -33,3 +33,19 @@ test("the calibrated decoration follows the current palette without changing uns
   ]);
   expect(templateLinearVeilStops(veil, "F4C76A")).not.toEqual(templateLinearVeilStops(veil, "A0B0C0"));
 });
+
+test("a nonsemantic path clip must close and participates in raster cache identity", () => {
+  const shape: DecorativeShape = {
+    id: "artwork.circle", kind: "decorative-shape", semanticText: false, shape: "circle",
+    xMm: 14, yMm: 1, widthMm: 40, heightMm: 40, radiusMm: 0, opacity: 0.4,
+    stroke: { widthMm: 0, color: "000000" }, fill: { color: "3311BB" },
+    clipFrame: { xMm: -5, yMm: -10, widthMm: 110, heightMm: 50,
+      path: "M 0 0 L 100 0 C 100 20 70 90 25 100 L 0 0" },
+  };
+  expect(() => validateDecoration(shape)).not.toThrow();
+  const frame = { xMm: -5, yMm: -10, widthMm: 110, heightMm: 50, path: "M 0 0 L 100 0 L 0 100" };
+  expect(() => validateDecoration({ ...shape, clipFrame: frame })).toThrow(/closed decoration clip/);
+  expect(decorationAssetKey(shape)).not.toBe(decorationAssetKey({
+    ...shape, clipFrame: { ...frame, path: frame.path + " L 0 0" },
+  }));
+});

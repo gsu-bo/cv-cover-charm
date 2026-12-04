@@ -2380,8 +2380,42 @@ const VIOLET_PAGE_MOTIFS: readonly TemplateMotif[] = [
   },
 ];
 /** The same bounded cubic contour and radial primitives configure an independent violet field. */
+const VIOLET_PULSE_COVER_CAP = {
+  xMm: -20, yMm: -15, widthMm: 257, heightMm: 132,
+  path: "M 0.06666 10.25909 L 97.20961 0.34697 L 98.07468 32.48469 C 98.92404 64.03877 71.77746 92.45860 37.44109 95.96215 L 18.01250 97.94458 C 9.42841 98.82047 2.29750 93.13561 2.08515 85.24709 L 0.06666 10.25909",
+};
 export const VIOLET_PULSE: TemplateDefinition = {
   id: "violetPulse",
+  appCoverFont: {
+    owner: "violetPulse", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true,
+    photoTransform: { xMm: 50, yMm: -20, scale: 0.8 },
+    photoPlaceholderFillSlot: "bg",
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+      name: { xMm: 0, yMm: -12 },
+      beruf: { xMm: 0, yMm: -9 },
+      lehrbeginn: { xMm: 0, yMm: -9 },
+    },
+    tonedTextBackdrop: {
+      fields: ["ortDatum"], xMm: 125, endXMm: 205, endYMm: 28,
+      slot: "secondary", behindSlot: "primary", opacity: 0.8, whiteTint: 0.03,
+    },
+    structuralMotifs: [
+      { shape: "path", path: VIOLET_PULSE_COVER_CAP.path,
+        xFraction: -20 / 210, widthFraction: 257 / 210, topMm: -15, heightMm: 132,
+        fillSlot: "primary", angleDeg: 132, paintLayer: 1,
+        linearVeil: { tint: "FFFFFF", stops: [
+          { offsetPct: 0, opacity: 0.02 }, { offsetPct: 50, opacity: 0.18 }, { offsetPct: 100, opacity: 0 },
+        ] } },
+      { shape: "circle", xFraction: 106.28 / 210, widthFraction: 138 / 210,
+        topMm: -35.63, heightMm: 138, fillSlot: "secondary", opacity: 0.8, paintLayer: 2,
+        clipFrame: VIOLET_PULSE_COVER_CAP },
+      { shape: "circle", xFraction: 35.67 / 210, widthFraction: 92 / 210,
+        topMm: 55.33, heightMm: 92, fillSlot: "accent", opacity: 0.38, paintLayer: 3,
+        clipFrame: VIOLET_PULSE_COVER_CAP },
+    ],
+  },
   archetype: "editorial",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "1F1733", accent: "D946EF", paper: "FAF7FF" },

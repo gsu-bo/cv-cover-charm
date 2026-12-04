@@ -495,7 +495,7 @@ export function composeAuthoredCover(
               overlay.endSlot || overlay.gradientStops || overlay.radialFade || overlay.stroke ||
               clip.xMm !== 0 || clip.yMm !== 0 ||
               clip.widthMm !== page.widthMm || clip.heightMm !== cap ||
-              clip.cornerRadiiMm.some((v,i) => v !== (masthead.cornerRadiiMm?.[i] ?? 0)))
+              !clip.cornerRadiiMm || clip.cornerRadiiMm.some((v,i) => v !== (masthead.cornerRadiiMm?.[i] ?? 0)))
               throw Error("DOCX Next: Ungeprüfte geclipte Fläche hinter Titelblatttext: " + id);
             return [{ x, y, width, height: h, opacity: overlay.opacity ?? 1,
               fill: context.color(cover.colors[overlay.fillSlot], layerPaper) }];

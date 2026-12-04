@@ -251,8 +251,10 @@ export type ElementSourceLayout = {
 /** Nonsemantic shape assets. No text, SVG markup or package parts in the model. */
 export type DecorationClipFrame = {
   xMm: number; yMm: number; widthMm: number; heightMm: number;
-  cornerRadiiMm: readonly [number, number, number, number];
-};
+} & (
+  | { cornerRadiiMm: readonly [number, number, number, number]; path?: never }
+  | { path: string; cornerRadiiMm?: never }
+);
 export type DecorativeShape = {
   /** Explicit background stacking independent of global DrawingML identity. */
   paintLayer?: number;
