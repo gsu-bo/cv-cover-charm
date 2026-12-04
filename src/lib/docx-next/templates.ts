@@ -5605,6 +5605,23 @@ export const GALLERY: TemplateDefinition = {
       },
     ],
   },
+  letter: {
+    ...EDGE.letter,
+    appSourceFlow: {
+      owner: "gallery", label: "Gallery",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, transparentDefaultChrome: true },
+      baseMotifs: [
+        { shape: "rect", paintLayer: 1, xFraction: 201 / 210, widthFraction: 9 / 210,
+          topMm: 0, heightMm: 297, fillSlot: "primary" },
+      ],
+      motifs: [
+        // The named letter motif is positioned inside a wrapper at 5 / 18 mm.
+        // Its bottom-aligned 10-mm strip actually prints at y42–52, not at the foot.
+        { shape: "rect", paintLayer: 2, xFraction: 5 / 210, widthFraction: 205 / 210,
+          topMm: 42, heightMm: 10, fillSlot: "secondary", opacity: 0.68, cornerRadiiMm: [8, 0, 0, 0] },
+      ],
+    },
+  },
   chrome: { ...EDGE.chrome, footerSurfaceSlot: "secondary" },
   cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
   pageMotifs: {

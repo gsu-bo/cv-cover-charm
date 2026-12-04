@@ -51,6 +51,7 @@ export type SourceCompactBandPolicy = {
   orbitMasthead?: true;
   coveCompactChrome?: "letter" | "cv";
   cornerCompactChrome?: true;
+  transparentDefaultChrome?: true;
   /** Template gradient stops apply only to the shared default surface. */
   defaultGradient?: { angleDeg: number; middlePct: number };
   citrusChrome?: true;
@@ -170,6 +171,7 @@ export function composeSourceCompactBands(
         heightMm,
         radiusMm: 0,
         opacity,
+        ...(policy.transparentDefaultChrome ? { paintLayer: 3 } : {}),
         ...(policy.headerContinuationOnly && suffix.startsWith("header")
           ? { repeat: "continuation" as const }
           : {}),
@@ -236,12 +238,14 @@ export function composeSourceCompactBands(
   } : undefined;
   if (citrus && (border || headerHeight <= 0.35 || headerHeight > 8 || footerHeight <= 0.35))
     return incompatible("Citrus unterstützt hier nur geprüfte kompakte Leisten ohne Zusatzrahmen.");
-  if (policy.cornerCompactChrome && border && (!options.headerBackgroundColor || !options.footerBackgroundColor))
-    return incompatible("Die diagonalen Eckflächen benötigen Grundfarben ohne zusätzlichen Rahmen.");
+  if ((policy.cornerCompactChrome || policy.transparentDefaultChrome) && border &&
+      (!options.headerBackgroundColor || !options.footerBackgroundColor))
+    return incompatible("Die dekorativen Grundflächen benötigen bei Standardfarben keinen zusätzlichen Rahmen.");
   const headerBorder = defaultGradient ? 0 : border;
   // CSS border-box edges replace the surface in their strip; avoid double alpha.
   if (headerHeight > headerBorder && !(policy.paleCanopy && options.headerBackgroundColor)) {
-    paint("header", 0, headerHeight - headerBorder, color(headerColor, "FFFFFF"), 1);
+    paint("header", 0, headerHeight - headerBorder, color(headerColor, "FFFFFF"),
+      policy.transparentDefaultChrome && !options.headerBackgroundColor ? 0 : 1);
     if (citrus) {
       const shapes = part.headerShapes!;
       const base = shapes.pop()!;
@@ -348,7 +352,8 @@ export function composeSourceCompactBands(
       part.page.heightMm - footerHeight + border,
       footerHeight - border,
       color(footerColor, "FFFFFF"),
-      policy.cornerCompactChrome && !options.footerBackgroundColor ? 0 : policy.footerOpacity,
+      (policy.cornerCompactChrome || policy.transparentDefaultChrome) && !options.footerBackgroundColor
+        ? 0 : policy.footerOpacity,
     );
   if (citrus && !options.footerBackgroundColor) {
     const shapes = part.headerShapes!;
