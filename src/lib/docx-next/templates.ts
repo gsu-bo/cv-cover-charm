@@ -254,6 +254,10 @@ export type TemplateDefinition = {
       measureClassicHeaderGap?: true;
       /** Measure live typography and straight rules for the ordinary Classic flow. */
       measurePlainClassicFlow?: true;
+      /** Upper bound for native vertical exclusion beneath the automatic portrait. */
+      maxVerticalPortraitGapMm?: number;
+      /** Additional authored sans role weights on this reviewed profile. */
+      extraClassicTextWeights?: readonly number[];
       measureRubricPaint?: true;
       /** Reuse the authored section-to-section spacing in native Classic flow. */
       measureRubricLead?: true;
@@ -3123,7 +3127,12 @@ export const STUDIO_2: TemplateDefinition = {
     appClassicFlow: {
       owner: "studio2", label: "Studio 2",
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
-      measureClassicBody: true, documentEyebrow: true, documentNameScale: 1.06,
+      measureClassicBody: true,
+      measureClassicHeaderGap: true,
+      measurePlainClassicFlow: true,
+      maxVerticalPortraitGapMm: 2,
+      extraClassicTextWeights: [750, 760, 780],
+      documentEyebrow: true, documentNameScale: 1.06,
       useResolvedMotifAccent: true, compositeMotifs: true,
       leadingRubricRule: {
         widthMm: 1.1, gapMm: 2.4, fillSlot: "secondary", inkSlot: "primary",

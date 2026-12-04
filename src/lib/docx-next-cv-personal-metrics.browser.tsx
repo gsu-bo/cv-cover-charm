@@ -255,7 +255,9 @@ export async function capturePlainClassicTextMetrics(
         const syntax = css.fontStyle === "italic" ? "italic" : "normal";
         if (
           (![400, 500, 600, 700, 800, 900].includes(weight) &&
-            !(options.includeFlowScale && weight === 650)) ||
+            !(options.includeFlowScale &&
+              (weight === 650 || registeredAppCvProfile(source.cv.design.template)
+                ?.extraClassicTextWeights?.includes(weight)))) ||
           !Number.isFinite(sizePt) ||
           sizePt < 5 ||
           sizePt > 72 ||

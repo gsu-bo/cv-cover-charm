@@ -1156,7 +1156,7 @@ export function buildDossierDocModel(
           ? { verticalWrapGapMm: 1 }
           : measuredPortraitClearance === undefined
             ? {}
-            : { verticalWrapGapMm: Math.min(portraitGapMm, measuredPortraitClearance) }),
+            : { verticalWrapGapMm: Math.min(portraitGapMm, measuredPortraitClearance, appCvProfile?.maxVerticalPortraitGapMm ?? portraitGapMm) }),
         ...(position === "right" && cvClassicBody?.rightPhotoInsetMm
           ? { rightInsetMm: cvClassicBody.rightPhotoInsetMm }
           : {}),
