@@ -550,10 +550,12 @@ export function buildDossierDocModel(
     beforeMm: 0,
     afterMm: 1.5,
     lineHeight:
-      (groupedGalleryCv || warmVariantsGalleryCv || nativePaginationCv) &&
-      id.startsWith("cv.entry.")
-        ? compactGalleryEntryLineHeight
-        : 1.2,
+      id.startsWith("cv.") && appCvProfile?.classicTextLineHeight !== undefined
+        ? appCvProfile.classicTextLineHeight
+        : (groupedGalleryCv || warmVariantsGalleryCv || nativePaginationCv) &&
+            id.startsWith("cv.entry.")
+          ? compactGalleryEntryLineHeight
+          : 1.2,
     keepNext: false,
     keepLines: false,
     ...layout,
@@ -1112,6 +1114,10 @@ export function buildDossierDocModel(
         },
       });
     }
+    const entryFlow =
+      cvFlow.dateRail && appCvProfile?.dateContentGapMm !== undefined
+        ? { ...cvFlow, dateRail: { ...cvFlow.dateRail, contentGapMm: appCvProfile.dateContentGapMm } }
+        : cvFlow;
     const entries = (values: CvEntry[], section: CvLayoutSectionKey): DocBlock[] =>
       values.filter(entryFilled).map((entry) => {
         const id = `cv.entry.${section}:${entry.id}`;
@@ -1140,13 +1146,14 @@ export function buildDossierDocModel(
                   // Keep entry metadata with the start of its description. The final
                   // paragraph still has keepLines=false so long descriptions flow.
                   keepNext: index < fields.length - 1,
-                  afterMm: index === fields.length - 1 ? cvFlow.entryGapMm : 0.5,
+                  afterMm: index === fields.length - 1 ? entryFlow.entryGapMm : 0.5,
+
                 },
               ),
             ),
             readingRows && cvSectionLayout(data, section).width === "half"
-              ? { ...cvFlow, dateRail: { ...cvFlow.dateRail!, textWidthMm: 20 } }
-              : cvFlow,
+              ? { ...entryFlow, dateRail: { ...entryFlow.dateRail!, textWidthMm: 20 } }
+              : entryFlow,
             cvAccent,
           ),
         };
@@ -1444,6 +1451,9 @@ export function buildDossierDocModel(
       ) {
         blocks = Array.from({ length: Math.ceil(blocks.length / 2) }, (_, index) => {
           const pair = blocks.slice(index * 2, index * 2 + 2);
+          // A single reference is a normal full-width flow item on the Web.
+          // A one-cell native table can move an otherwise fitting closing section.
+          if (pair.length === 1 && appCvProfile?.singleReferenceFlow) return pair[0];
           return {
             kind: "table",
             id: `cv.section.referenzen.pair:${pair.map((entry) => entry.id).join("|")}`,

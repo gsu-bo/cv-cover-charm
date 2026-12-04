@@ -207,6 +207,10 @@ export type TemplateDefinition = {
       };
       documentEyebrow?: true;
       documentNameScale?: number;
+      /** Native paragraph line-box compensation for the authored browser text rhythm. */
+      classicTextLineHeight?: number;
+      dateContentGapMm?: number;
+      singleReferenceFlow?: true;
       baseMotifs?: readonly TemplateMotif[];
       motifs: readonly TemplateMotif[];
     };
@@ -4764,6 +4768,23 @@ export const KOLUMNE: TemplateDefinition = {
     sectionSpaceMm: 3.6,
     headingRule: false,
     sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "terracotta",
+      label: "Kolumne",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
+      measureClassicBody: true,
+      documentEyebrow: true,
+      documentNameScale: 1.06,
+      classicTextLineHeight: 1.02,
+      dateContentGapMm: 1.8,
+      singleReferenceFlow: true,
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 70 / 210, topMm: 0, heightMm: 297, fillSlot: "primary" },
+      ],
+      motifs: [
+        { shape: "rect", xFraction: 6 / 210, widthFraction: 0.265 / 210, topMm: 20, heightMm: 38, fillSlot: "secondary", opacity: 0.75 },
+      ],
+    },
   },
   artwork: [],
   interiorPaletteSource: "dossier",
