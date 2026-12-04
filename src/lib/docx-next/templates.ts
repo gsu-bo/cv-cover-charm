@@ -2825,6 +2825,30 @@ export const STUDIO_2: TemplateDefinition = {
       ],
     },
   },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "studio2", label: "Studio 2",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
+      measureClassicBody: true, documentEyebrow: true, documentNameScale: 1.06,
+      useResolvedMotifAccent: true, compositeMotifs: true,
+      leadingRubricRule: {
+        widthMm: 1.1, gapMm: 2.4, fillSlot: "secondary", inkSlot: "primary",
+        trackingEm: 0.075, defaultSizePt: 10.8, fixedFill: "F2C84B", fixedInk: "202A3B",
+      },
+      motifs: [
+        { shape: "rect", xFraction: 57.73 / 210, widthFraction: 152.27 / 210,
+          topMm: 0, heightMm: 33.73, fillSlot: "primary", angleDeg: 108,
+          linearVeil: { tint: "FFFFFF", stops: [
+            { offsetPct: 0, opacity: 0.18 }, { offsetPct: 52, opacity: 0.037 }, { offsetPct: 100, opacity: 0.037 },
+          ] } },
+        { shape: "rect", xFraction: 18.74 / 210, widthFraction: 16 / 210,
+          topMm: 33.73, heightMm: 1.2, fillSlot: "accent" },
+        { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
+          topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.46 },
+      ],
+    },
+  },
   chrome: {
     ...STUDIO_3.chrome,
     band: {
