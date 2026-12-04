@@ -926,6 +926,15 @@ export function buildDossierDocModel(
     const body = { sizePt: template.typography.bodyPt * (cd.bodyScale ?? 1), color: cvInk };
     const rubric = resolveCvRubricOptions(cd, template.cv.headingBadge);
     const headingHasRule = cd.headingRule !== "none" && template.cv.headingRule;
+    const palettePaper = color(cvPalette?.paper, theme.paper);
+    const headingRuleColor =
+      appCvProfile?.quietRubricRuleOpacity === undefined
+        ? cvAccent
+        : compositeTextColor(
+            color(cd.sectionTitleColor, cvAccent),
+            palettePaper,
+            appCvProfile.quietRubricRuleOpacity,
+          );
     const sectionGapMm =
       typeof settings.cvSectionGapMm === "number" && Number.isFinite(settings.cvSectionGapMm)
         ? Math.max(0, Math.min(12, settings.cvSectionGapMm))
@@ -959,18 +968,27 @@ export function buildDossierDocModel(
           ...(compactReadingFlow ? { lineHeight: 1 } : {}),
           keepNext: true,
           keepLines: true,
-          ...(headingHasRule ? { ruleColor: cvAccent } : {}),
+          ...(headingHasRule ? { ruleColor: headingRuleColor } : {}),
         },
       );
+    const documentTitlePt = (cd.docTitleFontSizePx ?? 18) * 0.75;
     if (cd.showDocumentTitle !== false && data.titel?.trim())
       cvPart.blocks.push(
         p(
           "cv.documentTitle",
           data.titel,
           {
-            sizePt: (cd.docTitleFontSizePx ?? 18) * 0.75,
+            sizePt: documentTitlePt,
             bold: cd.docTitleBold ?? true,
-            color: color(cd.docTitleColor, cvAccent),
+            color: color(
+              cd.docTitleColor,
+              appCvProfile?.documentEyebrow
+                ? compositeTextColor(color(cvPalette?.muted, cvInk), palettePaper, 0.85)
+                : cvAccent,
+            ),
+            ...(appCvProfile?.documentEyebrow
+              ? { allCaps: true, trackingPt: documentTitlePt * 0.16 }
+              : {}),
             italic: cd.docTitleItalic ?? false,
             underline: cd.docTitleUnderline ?? false,
           },

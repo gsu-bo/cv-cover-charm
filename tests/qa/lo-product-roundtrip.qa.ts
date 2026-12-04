@@ -1954,7 +1954,34 @@ async function expectWarmCvPaint(
     );
 }
 
-for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] as const) {
+async function expectMonoLuxeCvPaint(path: string, long: boolean) {
+  const probes = [
+    [42, 2],
+    [197, 2],
+    [100, 8],
+    [192, 18],
+    [70, 295],
+    [4, 292],
+  ];
+  const paper = long ? [255, 247, 236] : [248, 246, 241];
+  for (const line of await sampleHumanInteriorPaint(path, long ? 2 : 1, probes))
+    for (const [i, actual] of line.entries())
+      paper.forEach((v, k) =>
+        expect(
+          Math.abs(v - actual[k]),
+          `Mono Luxe CV paper ${i} in ${path}: ${actual}`,
+        ).toBeLessThanOrEqual(5),
+      );
+}
+
+for (const template of [
+  "brief",
+  "serioes",
+  "human",
+  "klassisch",
+  "freundlich",
+  "monoLuxe",
+] as const) {
   const label =
     template === "serioes"
       ? "Seriös"
@@ -1964,7 +1991,9 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
           ? "Editorial"
           : template === "freundlich"
             ? "Warm"
-            : "Brief";
+            : template === "monoLuxe"
+              ? "Mono Luxe"
+              : "Brief";
   for (const variant of [
     "short",
     "long",
@@ -2037,6 +2066,25 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
             footerBackgroundColor: long ? "#764338" : null,
           });
         }
+        if (template === "monoLuxe") {
+          Object.assign(project.cv.design, {
+            colors: {
+              bg: "#f8f6f1",
+              primary: "#171717",
+              secondary: "#b08d57",
+              accent: "#8e6f42",
+              ink: "#171717",
+            },
+            bgOpacity: long ? 0.75 : 1,
+            paperColor: long ? "#fff7ec" : null,
+          });
+          Object.assign(project.chrome.cv, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: long ? "#31596b" : null,
+            footerBackgroundColor: long ? "#764338" : null,
+          });
+        }
         if (template === "freundlich") {
           Object.assign(project.cv.design, {
             colors: { bg: "#fff9ef", primary: "#0f766e", secondary: "#f59e0b", ink: "#0b1f24" },
@@ -2050,7 +2098,8 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
             footerBackgroundColor: long ? "#764338" : null,
           });
         }
-        project.cv.design.font = template === "klassisch" ? "times" : "sans";
+        project.cv.design.font =
+          template === "klassisch" || template === "monoLuxe" ? "times" : "sans";
         project.cv.design.useElements = false;
         Object.assign(project.cv.portableState, { layout: "classic", mirrored: false });
         if (variant === "automatic-right")
@@ -2112,7 +2161,8 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
         (automatic && template === "serioes") ||
         template === "human" ||
         template === "klassisch" ||
-        template === "freundlich"
+        template === "freundlich" ||
+        template === "monoLuxe"
       ) {
         await page.getByRole("button", { name: "Download", exact: true }).click();
         const requestedPdf = page.waitForEvent("download");
@@ -2124,6 +2174,7 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
         await (await requestedPdf).saveAs(web);
         if (template === "klassisch") await expectEditorialInteriorPaint(web, long, true);
         if (template === "freundlich") await expectWarmCvPaint(web, long);
+        if (template === "monoLuxe") await expectMonoLuxeCvPaint(web, long);
         if (template === "human") {
           humanPalette = await sampleHumanInteriorPaint(web, webPages, HUMAN_CV_PAINT_PROBES);
           for (const samples of humanPalette) {
@@ -2164,7 +2215,8 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
       const xml = await readDocxDocument(source);
       const tags = fieldTags(xml);
       expect(tags).toContain("cv.person.name");
-      if (template === "klassisch") expect(xml).toContain('w:ascii="Times New Roman"');
+      if (template === "klassisch" || template === "monoLuxe")
+        expect(xml).toContain('w:ascii="Times New Roman"');
       for (const marker of markers) expect(xml).toContain(marker);
       expect(tags.every((tag) => tag.startsWith("cv."))).toBe(true);
       if (hasPhoto) expect(xml).toContain('name="cv.person.photo"');
@@ -2179,6 +2231,7 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
         if (template === "serioes") await expectSerioesInteriorPaint(first, long, true);
         if (template === "klassisch") await expectEditorialInteriorPaint(first, long, true);
         if (template === "freundlich") await expectWarmCvPaint(first, long);
+        if (template === "monoLuxe") await expectMonoLuxeCvPaint(first, long);
         if (humanPalette)
           await expectHumanInteriorPaint(first, humanPalette, HUMAN_CV_PAINT_PROBES);
         const originalCrop = hasPhoto ? await expectBriefVisibleCrop(first, cropMode) : undefined;
@@ -2202,7 +2255,9 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
             webPdf,
             cropMode,
             1,
-            template === "klassisch" || template === "freundlich" ? 13 : 8,
+            template === "klassisch" || template === "freundlich" || template === "monoLuxe"
+              ? 13
+              : 8,
           );
           if (!webCrop) throw Error("Missing browser PDF portrait bounds");
           originalCrop.forEach((value, index) =>
@@ -2225,6 +2280,7 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
           if (template === "serioes") await expectSerioesInteriorPaint(pdf, long, true);
           if (template === "klassisch") await expectEditorialInteriorPaint(pdf, long, true);
           if (template === "freundlich") await expectWarmCvPaint(pdf, long);
+          if (template === "monoLuxe") await expectMonoLuxeCvPaint(pdf, long);
           if (humanPalette)
             await expectHumanInteriorPaint(pdf, humanPalette, HUMAN_CV_PAINT_PROBES);
           if (cropMode === "left" && webPhoto) await expectLeftPortraitContact(pdf, webPhoto);
@@ -2243,7 +2299,14 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
   }
 }
 
-for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] as const) {
+for (const template of [
+  "brief",
+  "serioes",
+  "human",
+  "klassisch",
+  "freundlich",
+  "monoLuxe",
+] as const) {
   const label =
     template === "serioes"
       ? "Seriös"
@@ -2253,7 +2316,9 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
           ? "Editorial"
           : template === "freundlich"
             ? "Warm"
-            : "Brief";
+            : template === "monoLuxe"
+              ? "Mono Luxe"
+              : "Brief";
   test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {
@@ -2271,6 +2336,26 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
           bgOpacity: 0.7,
         });
         Object.assign(project.chrome.cv, { headerHeightMm: null, footerHeightMm: null });
+      }
+      if (template === "monoLuxe") {
+        Object.assign(project.cv.design, {
+          font: "times",
+          colors: {
+            bg: "#f8f6f1",
+            primary: "#171717",
+            secondary: "#b08d57",
+            accent: "#8e6f42",
+            ink: "#171717",
+          },
+          bgOpacity: 1,
+          paperColor: null,
+        });
+        Object.assign(project.chrome.cv, {
+          headerHeightMm: null,
+          footerHeightMm: null,
+          headerBackgroundColor: null,
+          footerBackgroundColor: null,
+        });
       }
       if (template === "klassisch") {
         Object.assign(project.cv.design, {
@@ -2311,13 +2396,19 @@ for (const template of ["brief", "serioes", "human", "klassisch", "freundlich"] 
     if (template === "serioes") await expectSerioesInteriorPaint(pdf, false, true);
     if (template === "klassisch") await expectEditorialInteriorPaint(pdf, false, true);
     if (template === "freundlich") await expectWarmCvPaint(pdf, false);
+    if (template === "monoLuxe") await expectMonoLuxeCvPaint(pdf, false);
     const readRegularDocx = async () => {
       const pending = page.waitForEvent("download", { timeout: 20_000 });
       await item("DOCX").click();
       return readDocxDocument((await (await pending).path())!);
     };
     let original: string | undefined;
-    if (template === "human" || template === "klassisch" || template === "freundlich") {
+    if (
+      template === "human" ||
+      template === "klassisch" ||
+      template === "freundlich" ||
+      template === "monoLuxe"
+    ) {
       await open();
       original = await readRegularDocx();
     }

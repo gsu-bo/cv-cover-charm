@@ -157,6 +157,8 @@ export type TemplateDefinition = {
       font?: "times";
       chrome?: SourceCompactBandPolicy;
       quietPaperOverlay?: true;
+      quietRubricRuleOpacity?: number;
+      documentEyebrow?: true;
       motifs: readonly TemplateMotif[];
     };
     sectionSpaceMm: number;
@@ -1324,7 +1326,20 @@ export const MONO_LUXE: TemplateDefinition = {
       ],
     },
   },
-  cv: { sectionSpaceMm: 3.2, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.2,
+    headingRule: true,
+    sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "monoLuxe",
+      label: "Mono Luxe",
+      font: "times",
+      quietRubricRuleOpacity: 0.5,
+      documentEyebrow: true,
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
+      motifs: [],
+    },
+  },
   artwork: [],
 };
 /** Editorial index stationery: cover columns and quiet nonsemantic page rails. */
