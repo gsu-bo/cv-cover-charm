@@ -3879,7 +3879,16 @@ export const DIAGONAL: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
-  cv: { sectionSpaceMm: 4, headingRule: false, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 4, headingRule: false, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "diagonal", label: "Diagonal",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, cornerCompactChrome: true },
+      measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
+      singleReferenceFlow: true, compositeMotifs: true,
+      baseMotifs: diagonalCornerMotifs(30, 22, 0.96), motifs: [],
+    },
+  },
   pageMotifs: {
     letter: [
       {
