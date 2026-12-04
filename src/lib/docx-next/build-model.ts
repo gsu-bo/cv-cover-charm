@@ -1075,7 +1075,12 @@ export function buildDossierDocModel(
         return layout.positioning === "flow" && layout.width === "full" && layout.packing === "rows";
       });
     const reviewedRubricLead = useReviewedRhythm ? appCvProfile?.reviewedRubricLeadMm : undefined;
-    const reviewedEntryGaps = useReviewedRhythm ? appCvProfile?.reviewedClassicEntryGapsMm : undefined;
+    const entryGapProfile = appCvProfile?.reviewedClassicEntryGapsMm;
+    const reviewedEntryGaps =
+      useReviewedRhythm &&
+      (!entryGapProfile?.defaultPaletteOnly || (!cd.paperColor && !Object.keys(cd.colors).length))
+        ? entryGapProfile
+        : undefined;
     const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
     // A left square anchor already pushes the glyphs out of the portrait rail.
     // A separate paragraph inset would then add the card's left padding twice.

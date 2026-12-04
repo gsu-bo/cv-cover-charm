@@ -259,7 +259,9 @@ export type TemplateDefinition = {
       /** Use measured compact contact columns when the automatic portrait has room. */
       measureClassicContactWithPortrait?: true;
       /** Native gaps matching the tighter measured default classic entries. */
-      reviewedClassicEntryGapsMm?: { title: number; trailing: number; language: number };
+      reviewedClassicEntryGapsMm?: {
+        title: number; trailing: number; language: number; defaultPaletteOnly?: true;
+      };
       /** Upper bound for native vertical exclusion beneath the automatic portrait. */
       maxVerticalPortraitGapMm?: number;
       /** Additional authored sans role weights on this reviewed profile. */
@@ -4071,6 +4073,7 @@ export const KLASSISCH: TemplateDefinition = {
     appClassicFlow: {
       owner: "klassisch",
       label: "Editorial", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.2, trailing: 0.25, language: 0.35, defaultPaletteOnly: true },
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       motifs: [
@@ -4192,6 +4195,7 @@ export const EDEL: TemplateDefinition = {
     appClassicFlow: {
       owner: "edel",
       label: "Edel", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.2, trailing: 0.25, language: 0.35, defaultPaletteOnly: true },
       font: "times",
       chrome: {
         footerOpacity: 1,
@@ -4726,6 +4730,7 @@ export const WELLE: TemplateDefinition = {
     appClassicFlow: {
       owner: "welle",
       label: "Horizont", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.2, trailing: 0.25, language: 0.35, defaultPaletteOnly: true },
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, horizonBand: true },
       quietRubricRuleOpacity: 0.72,
@@ -4926,6 +4931,7 @@ export const PASTELL: TemplateDefinition = {
     appClassicFlow: {
       owner: "pastell",
       label: "Rahmen", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.2, trailing: 0.25, language: 0.35, defaultPaletteOnly: true },
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
       useResolvedMotifAccent: true,
