@@ -3490,6 +3490,13 @@ export const WELLE: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "welle",
+      label: "Horizont",
+      font: "times",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, horizonBand: true },
+      motifs: [],
+    },
   },
   chrome: {
     footerSurfaceSlot: "primary",

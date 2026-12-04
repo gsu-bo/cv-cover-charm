@@ -9,7 +9,11 @@ import { automaticBorderColor, dossierChromePaletteDefaults } from "@/lib/dossie
 import { cvPalette } from "@/components/cv/palette";
 import type { DocumentPart } from "./model";
 import { color } from "./colors";
-import { paintDefaultCompactMasthead, type CompactMastheadPolicy } from "./compact-masthead";
+import {
+  paintDefaultCompactMasthead,
+  paintHorizonCompactMasthead,
+  type CompactMastheadPolicy,
+} from "./compact-masthead";
 import { applyCvPaintedFooterReserve } from "./cv-painted-footer";
 
 export type SourceCompactBandPolicy = {
@@ -22,6 +26,7 @@ export type SourceCompactBandPolicy = {
   geometryOnly?: true;
   /** Warm-white stationery with a fine accent edge and an outlined central seal. */
   stationerySeal?: true;
+  horizonBand?: true;
   defaultMasthead?: CompactMastheadPolicy;
   /** A distinct first-page template surface replaces the shared compact head. */
   headerContinuationOnly?: true;
@@ -168,7 +173,17 @@ export function composeSourceCompactBands(
   // CSS border-box edges replace the surface in their strip; avoid double alpha.
   if (headerHeight > border) {
     paint("header", 0, headerHeight - border, color(headerColor, "FFFFFF"), 1);
-    if (!options.headerBackgroundColor && policy.defaultMasthead && source) {
+    if (!options.headerBackgroundColor && policy.horizonBand && source) {
+      const shapes = part.headerShapes!;
+      const band = shapes.pop()!;
+      const colors = source.colors;
+      shapes.push(
+        ...paintHorizonCompactMasthead(band, {
+          secondary: colors.secondary ?? defaults?.footer ?? cvPalette(colors).accent,
+          paper: colors.bg ?? cvPalette(colors).paper,
+        }),
+      );
+    } else if (!options.headerBackgroundColor && policy.defaultMasthead && source) {
       const shapes = part.headerShapes!;
       const band = shapes.pop()!;
       const colors = source.colors;

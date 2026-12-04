@@ -239,7 +239,7 @@ export function assertAppDocxNextSource(
       part === "cover"
         ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel» und «Horizont»."
         : part === "letter"
-          ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe» und «Edel»."
+          ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel» und «Horizont»."
           : part === "cv"
             ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe» und «Edel» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
             : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-, «Seriös»-, «Human»-, «Editorial»-, «Warm»-, «Mono-Luxe»- und «Edel»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",

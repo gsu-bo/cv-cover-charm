@@ -106,3 +106,70 @@ export function paintDefaultCompactMasthead(
     }),
   ];
 }
+
+/** The default Horizont chrome has a navy-gradient sheet, copper horizon and a paper glint.
+ * Composite each opaque stop against the underlying local navy gradient.
+ */
+export function paintHorizonCompactMasthead(
+  base: DecorativeShape,
+  palette: { secondary: string; paper: string },
+): DecorativeShape[] {
+  if (!base.fill || base.widthMm <= 36 || base.heightMm < 3.63)
+    throw Error("DOCX Next: Der kompakte Horizont-Kopf braucht mindestens 3,63 mm Höhe.");
+  const { color: primary } = base.fill;
+  const secondary = color(palette.secondary, primary);
+  const paper = color(palette.paper, "FFFFFF");
+  const at = (pct: number) => compositeTextColor(secondary, primary, (pct * 0.12) / 100);
+  const fill = (stops: readonly { color: string; offsetPct: number }[]) => ({
+    color: stops[0].color,
+    angleDeg: 90,
+    stops,
+  });
+  const stripe = (
+    id: string,
+    xMm: number,
+    yMm: number,
+    widthMm: number,
+    heightMm: number,
+    tint: string,
+    points: [number, number][],
+  ): DecorativeShape => ({
+    ...base,
+    id: base.id + ".wash:" + id,
+    xMm,
+    yMm,
+    widthMm,
+    heightMm,
+    fill: fill(
+      points.map(([offsetPct, alpha]) => ({
+        color: compositeTextColor(
+          tint,
+          at((100 * (xMm + (widthMm * offsetPct) / 100)) / base.widthMm),
+          alpha,
+        ),
+        offsetPct,
+      })),
+    ),
+  });
+  return [
+    {
+      ...base,
+      fill: fill([
+        { offsetPct: 0, color: primary },
+        { offsetPct: 100, color: at(100) },
+      ]),
+    },
+    stripe("horizon", 0, base.heightMm - 3.2, base.widthMm, 3.2, secondary, [
+      [0, 0.2],
+      [18, 0.72],
+      [78, 0.72],
+      [100, 0.28],
+    ]),
+    stripe("glint", 18, base.heightMm - 3.63, base.widthMm - 36, 0.38, paper, [
+      [0, 0],
+      [18, 0.64],
+      [82, 0.64],
+      [100, 0],
+    ]),
+  ];
+}
