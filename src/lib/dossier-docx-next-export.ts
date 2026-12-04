@@ -511,6 +511,8 @@ export async function createSavedDossierDocxNext(
     const appPlainText =
       profileCv?.measureClassicBody &&
       (profileCv.measurePlainClassicFlow || profileCv.measureClassicEntriesOnly) &&
+      (!profileCv.measureClassicEntriesDefaultPaletteOnly ||
+        (!source.cv.design.paperColor && !Object.keys(source.cv.design.colors).length)) &&
       classicChrome?.headerMode === "compact" &&
       !classicChrome.headerDifferentFirstPage &&
       !source.settings.margins?.cv &&

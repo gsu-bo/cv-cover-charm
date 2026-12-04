@@ -256,6 +256,8 @@ export type TemplateDefinition = {
       measurePlainClassicFlow?: true;
       /** Match supported native entry typography without replacing review-specific mastheads or rules. */
       measureClassicEntriesOnly?: true;
+      /** This reviewed native entry treatment is enabled only for the default palette. */
+      measureClassicEntriesDefaultPaletteOnly?: true;
       /** Use measured compact contact columns when the automatic portrait has room. */
       measureClassicContactWithPortrait?: true;
       /** Native gaps matching the tighter measured default classic entries. */
@@ -270,7 +272,7 @@ export type TemplateDefinition = {
       /** Reuse the authored section-to-section spacing in native Classic flow. */
       measureRubricLead?: true;
       /** Native line boxes need a small lead correction for reviewed Classic rubrics. */
-      reviewedRubricLeadMm?: Readonly<{ first?: number; following?: number; portraitGapCap?: number }>;
+      reviewedRubricLeadMm?: Readonly<{ first?: number; following?: number; portraitGapCap?: number; defaultPaletteOnly?: true }>;
       /** Native title typography stays inside the authored light paper. */
       measuredTitleOnPaper?: true;
       softGradientRubric?: true;
@@ -2363,6 +2365,9 @@ export const SUNRISE: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "sunrise", label: "Sunrise",
+      measureClassicEntriesOnly: true,
+      measureClassicEntriesDefaultPaletteOnly: true,
+      reviewedRubricLeadMm: { first: -2.8, following: 0.63, portraitGapCap: 2, defaultPaletteOnly: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true,
@@ -3513,6 +3518,9 @@ function verlaufCvProfile(
     owner, label, useResolvedMotifAccent: true,
     chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
     measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
+    measureClassicEntriesOnly: true,
+    measureClassicEntriesDefaultPaletteOnly: true,
+    reviewedRubricLeadMm: { first: -2.8, following: 0.63, portraitGapCap: 2, defaultPaletteOnly: true },
     softSolidRubric: true, singleReferenceFlow: true, compositeMotifs: true,
     // The classic CV omits letter gradients, but keeps its browser-measured
     // inset accent frame, compact chrome and independent editable rubric pills.
@@ -5687,6 +5695,7 @@ export const GALLERY: TemplateDefinition = {
     appClassicFlow: {
       owner: "gallery", label: "Gallery",
       measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -2.8, following: 0.63, portraitGapCap: 2, defaultPaletteOnly: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, transparentDefaultChrome: true },
       measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true,

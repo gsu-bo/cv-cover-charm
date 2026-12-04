@@ -1074,7 +1074,12 @@ export function buildDossierDocModel(
         const layout = cvSectionLayout(data, key);
         return layout.positioning === "flow" && layout.width === "full" && layout.packing === "rows";
       });
-    const reviewedRubricLead = useReviewedRhythm ? appCvProfile?.reviewedRubricLeadMm : undefined;
+    const rubricLeadProfile = appCvProfile?.reviewedRubricLeadMm;
+    const reviewedRubricLead =
+      useReviewedRhythm &&
+      (!rubricLeadProfile?.defaultPaletteOnly || (!cd.paperColor && !Object.keys(cd.colors).length))
+        ? rubricLeadProfile
+        : undefined;
     const entryGapProfile = appCvProfile?.reviewedClassicEntryGapsMm;
     const reviewedEntryGaps =
       useReviewedRhythm &&
