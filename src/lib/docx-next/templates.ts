@@ -2034,12 +2034,26 @@ export const RIBBON: TemplateDefinition = {
       },
     ],
   },
+  interiorPaletteSource: "dossier",
   letter: {
     paragraphSpaceMm: 3,
     lineHeight: 1.2,
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "ribbon", label: "Ribbon",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 8, fillSlot: "primary" },
+      ],
+      // The structural 10.5-mm wrapper precedes the decorative layer;
+      // the signal's CSS top of 8 mm is relative to that layer.
+      motifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 78 / 210, topMm: 18.5, heightMm: 3,
+          cornerRadiiMm: [0, 1.5, 1.5, 0], fillSlot: "secondary" },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
