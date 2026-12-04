@@ -375,6 +375,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "colorful",
+    authoredCoverPresentation: "template-values",
     name: "Colorful",
     description: "Kräftige Farbflächen, fröhlich",
     slots: [
