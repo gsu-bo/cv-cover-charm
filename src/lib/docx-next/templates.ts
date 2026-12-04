@@ -3513,6 +3513,20 @@ export const WELLE: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
+
+  cv: {
+    ...BRIEF.cv,
+    appClassicFlow: {
+      owner: "welle",
+      label: "Horizont",
+      font: "times",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, horizonBand: true },
+      quietRubricRuleOpacity: 0.72,
+      documentEyebrow: true,
+      documentNameScale: 1.06,
+      motifs: [],
+    },
+  },
   pageMotifs: {
     letter: [
       {

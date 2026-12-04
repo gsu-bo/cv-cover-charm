@@ -2435,6 +2435,36 @@ async function expectEdelCvPaint(
   }
 }
 
+async function expectHorizontCvPaint(
+  path: string,
+  long: boolean,
+  range?: { first: number; total: number; custom: boolean },
+) {
+  const probes = [
+    [105, 2],
+    [200, 2],
+    [50, 8],
+    [190, 200],
+    [45, 280],
+    [75, 295],
+  ];
+  const rows = await sampleHumanInteriorPaint(path, long ? 2 : 1, probes, range);
+  const custom = range?.custom ?? long;
+  const paper = custom ? [255, 247, 236] : [251, 248, 244];
+  const top = custom ? [49, 89, 107] : [150, 111, 82];
+  const right = custom ? [49, 89, 107] : [104, 87, 77];
+  const foot = custom ? [118, 67, 56] : [192, 132, 87];
+  for (const line of rows)
+    [top, right, paper, paper, paper, foot].forEach((rgb, i) =>
+      rgb.forEach((v, k) =>
+        expect(
+          Math.abs(v - line[i][k]),
+          `Horizont CV paint ${i} in ${path}: ${line[i]}`,
+        ).toBeLessThanOrEqual(7),
+      ),
+    );
+}
+
 for (const template of [
   "brief",
   "serioes",
@@ -2443,6 +2473,7 @@ for (const template of [
   "freundlich",
   "monoLuxe",
   "edel",
+  "welle",
 ] as const) {
   const label =
     template === "serioes"
@@ -2457,7 +2488,9 @@ for (const template of [
               ? "Mono Luxe"
               : template === "edel"
                 ? "Edel"
-                : "Brief";
+                : template === "welle"
+                  ? "Horizont"
+                  : "Brief";
   for (const variant of [
     "short",
     "long",
@@ -2530,6 +2563,19 @@ for (const template of [
             footerBackgroundColor: long ? "#764338" : null,
           });
         }
+        if (template === "welle") {
+          Object.assign(project.cv.design, {
+            colors: { bg: "#fbf8f4", primary: "#243447", secondary: "#c08457", ink: "#1b232c" },
+            bgOpacity: 1,
+            paperColor: long ? "#fff7ec" : null,
+          });
+          Object.assign(project.chrome.cv, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: long ? "#31596b" : null,
+            footerBackgroundColor: long ? "#764338" : null,
+          });
+        }
         if (template === "edel") {
           Object.assign(project.cv.design, {
             colors: { bg: "#fcfbf8", accent: "#8d6b2d", ink: "#181817" },
@@ -2576,7 +2622,10 @@ for (const template of [
           });
         }
         project.cv.design.font =
-          template === "klassisch" || template === "monoLuxe" || template === "edel"
+          template === "klassisch" ||
+          template === "monoLuxe" ||
+          template === "edel" ||
+          template === "welle"
             ? "times"
             : "sans";
         project.cv.design.useElements = false;
@@ -2642,7 +2691,8 @@ for (const template of [
         template === "klassisch" ||
         template === "freundlich" ||
         template === "monoLuxe" ||
-        template === "edel"
+        template === "edel" ||
+        template === "welle"
       ) {
         await page.getByRole("button", { name: "Download", exact: true }).click();
         const requestedPdf = page.waitForEvent("download");
@@ -2656,6 +2706,7 @@ for (const template of [
         if (template === "freundlich") await expectWarmCvPaint(web, long);
         if (template === "monoLuxe") await expectMonoLuxeCvPaint(web, long);
         if (template === "edel") await expectEdelCvPaint(web, long);
+        if (template === "welle") await expectHorizontCvPaint(web, long);
         if (template === "human") {
           humanPalette = await sampleHumanInteriorPaint(web, webPages, HUMAN_CV_PAINT_PROBES);
           for (const samples of humanPalette) {
@@ -2696,7 +2747,12 @@ for (const template of [
       const xml = await readDocxDocument(source);
       const tags = fieldTags(xml);
       expect(tags).toContain("cv.person.name");
-      if (template === "klassisch" || template === "monoLuxe" || template === "edel")
+      if (
+        template === "klassisch" ||
+        template === "monoLuxe" ||
+        template === "edel" ||
+        template === "welle"
+      )
         expect(xml).toContain('w:ascii="Times New Roman"');
       for (const marker of markers) expect(xml).toContain(marker);
       expect(tags.every((tag) => tag.startsWith("cv."))).toBe(true);
@@ -2714,6 +2770,7 @@ for (const template of [
         if (template === "freundlich") await expectWarmCvPaint(first, long);
         if (template === "monoLuxe") await expectMonoLuxeCvPaint(first, long);
         if (template === "edel") await expectEdelCvPaint(first, long);
+        if (template === "welle") await expectHorizontCvPaint(first, long);
         if (humanPalette)
           await expectHumanInteriorPaint(first, humanPalette, HUMAN_CV_PAINT_PROBES);
         const originalCrop = hasPhoto ? await expectBriefVisibleCrop(first, cropMode) : undefined;
@@ -2740,7 +2797,8 @@ for (const template of [
             template === "klassisch" ||
               template === "freundlich" ||
               template === "monoLuxe" ||
-              template === "edel"
+              template === "edel" ||
+              template === "welle"
               ? 14
               : 8,
           );
@@ -2767,6 +2825,7 @@ for (const template of [
           if (template === "freundlich") await expectWarmCvPaint(pdf, long);
           if (template === "monoLuxe") await expectMonoLuxeCvPaint(pdf, long);
           if (template === "edel") await expectEdelCvPaint(pdf, long);
+          if (template === "welle") await expectHorizontCvPaint(pdf, long);
           if (humanPalette)
             await expectHumanInteriorPaint(pdf, humanPalette, HUMAN_CV_PAINT_PROBES);
           if (cropMode === "left" && webPhoto) await expectLeftPortraitContact(pdf, webPhoto);
@@ -2793,6 +2852,7 @@ for (const template of [
   "freundlich",
   "monoLuxe",
   "edel",
+  "welle",
 ] as const) {
   const label =
     template === "serioes"
@@ -2807,7 +2867,9 @@ for (const template of [
               ? "Mono Luxe"
               : template === "edel"
                 ? "Edel"
-                : "Brief";
+                : template === "welle"
+                  ? "Horizont"
+                  : "Brief";
   test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {
@@ -2825,6 +2887,20 @@ for (const template of [
           bgOpacity: 0.7,
         });
         Object.assign(project.chrome.cv, { headerHeightMm: null, footerHeightMm: null });
+      }
+      if (template === "welle") {
+        Object.assign(project.cv.design, {
+          font: "times",
+          colors: { bg: "#fbf8f4", primary: "#243447", secondary: "#c08457", ink: "#1b232c" },
+          bgOpacity: 1,
+          paperColor: null,
+        });
+        Object.assign(project.chrome.cv, {
+          headerHeightMm: null,
+          footerHeightMm: null,
+          headerBackgroundColor: null,
+          footerBackgroundColor: null,
+        });
       }
       if (template === "edel") {
         Object.assign(project.cv.design, {
@@ -2901,6 +2977,7 @@ for (const template of [
     if (template === "freundlich") await expectWarmCvPaint(pdf, false);
     if (template === "monoLuxe") await expectMonoLuxeCvPaint(pdf, false);
     if (template === "edel") await expectEdelCvPaint(pdf, false);
+    if (template === "welle") await expectHorizontCvPaint(pdf, false);
     const readRegularDocx = async () => {
       const pending = page.waitForEvent("download", { timeout: 20_000 });
       await item("DOCX").click();
@@ -2912,7 +2989,8 @@ for (const template of [
       template === "klassisch" ||
       template === "freundlich" ||
       template === "monoLuxe" ||
-      template === "edel"
+      template === "edel" ||
+      template === "welle"
     ) {
       await open();
       original = await readRegularDocx();
