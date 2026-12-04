@@ -60,6 +60,7 @@ import type {
 const COMPACT_CV_TABLE_BOUNDARIES = new Set([
   "aurora", "cove", "diagonal", "edge", "forestFlow", "gallery", "horizon", "ledger",
   "modern", "monoLuxe", "orbit", "prism", "ribbon", "studio", "sunrise", "verlauf2",
+  "edel", "freundlich", "human", "klassisch", "pastell", "serioes", "welle",
   "verlauf3", "violetPulse", "warm2", "warm3",
 ]);
 

@@ -1451,3 +1451,26 @@ for (const template of ["blockig", "sonne"] as const)
     expect(build("Schulbildung", "cv.person.photo")).toMatchObject({ gapMm: 7, verticalWrapGapMm: 3.2 });
     expect(build("Schulbildung", "cv.person.photo", false)).not.toHaveProperty("verticalWrapGapMm");
   });
+
+test("reviewed Editorial Classic CV uses calibrated native entry leading without changing heading rhythm", () => {
+  const { source, measured } = setup();
+  source.settings.cvLayout = "classic";
+  source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+  source.cv.design.template = "klassisch";
+  source.cv.design.font = "times";
+  source.cv.design.useElements = false;
+  source.cv.design.sectionTitlePill = false;
+  source.cv.data.sectionLayouts = {};
+  source.cv.data.person.foto = null;
+  const model = buildAppDocxNextModel(source, {
+    ...measured,
+    interior: { ...measured.interior, headers: {}, sourceKey: JSON.stringify(source) },
+  }, "cv");
+  const entries = walkBlocks(model.cv.blocks);
+  expect(entries.find((b) => b.kind === "paragraph" && b.id.startsWith("cv.entry.schule")))
+    .toMatchObject({ lineHeight: 0.95 });
+  expect(entries.find((b) => b.kind === "paragraph" && b.id === "cv.section.schule.heading"))
+    .toMatchObject({ lineHeight: 1 });
+  expect(entries.find((b) => b.kind === "table" && b.id.endsWith(".dateRail")))
+    .toMatchObject({ compactReadingBoundaries: "one-twip" });
+});

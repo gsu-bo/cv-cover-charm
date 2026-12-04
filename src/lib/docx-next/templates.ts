@@ -290,6 +290,8 @@ export type TemplateDefinition = {
       baseMotifs?: readonly TemplateMotif[];
       motifs: readonly TemplateMotif[];
     };
+    /** Proportional native leading for reviewed Classic body rows. */
+    classicEntryLeading?: number;
     sectionSpaceMm: number;
     headingRule: boolean;
     sidebarFraction: number;
@@ -462,6 +464,7 @@ export const WARM: TemplateDefinition = {
     },
   },
   cv: {
+    classicEntryLeading: 1,
     sectionSpaceMm: 4,
     headingRule: true,
     sidebarFraction: 0.3,
@@ -745,6 +748,7 @@ export const HUMAN: TemplateDefinition = {
     },
   },
   cv: {
+    classicEntryLeading: 0.95,
     sectionSpaceMm: 3.6,
     headingRule: true,
     sidebarFraction: 0.3,
@@ -4038,6 +4042,7 @@ export const KLASSISCH: TemplateDefinition = {
   },
   cv: {
     ...BRIEF.cv,
+    classicEntryLeading: 0.95,
     appClassicFlow: {
       owner: "klassisch",
       label: "Editorial",
@@ -4158,6 +4163,7 @@ export const EDEL: TemplateDefinition = {
 
   cv: {
     ...KLASSISCH.cv,
+    classicEntryLeading: 1,
     appClassicFlow: {
       owner: "edel",
       label: "Edel",
@@ -4268,6 +4274,7 @@ export const EDEL: TemplateDefinition = {
 /** Restrained navy stationery with native flowing footer separation. */
 export const SERIOES: TemplateDefinition = {
   ...KLASSISCH,
+  cv: { ...KLASSISCH.cv, classicEntryLeading: 254 / 240 },
   id: "serioes",
   archetype: "minimal",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 13, headingPt: 12, heroPt: 25 },
@@ -4690,6 +4697,7 @@ export const WELLE: TemplateDefinition = {
 
   cv: {
     ...BRIEF.cv,
+    classicEntryLeading: 1,
     appClassicFlow: {
       owner: "welle",
       label: "Horizont",
@@ -4889,6 +4897,7 @@ export const PASTELL: TemplateDefinition = {
   },
   cv: {
     ...KLASSISCH.cv,
+    classicEntryLeading: 1,
     appClassicFlow: {
       owner: "pastell",
       label: "Rahmen",
@@ -5346,6 +5355,7 @@ export const EDEL_DARK: TemplateDefinition = {
   },
   cv: {
     ...EDEL.cv,
+    classicEntryLeading: undefined,
     appClassicFlow: {
       owner: "edelDark",
       label: "Edel Dark",

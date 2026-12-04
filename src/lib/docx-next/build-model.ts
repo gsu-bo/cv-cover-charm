@@ -554,6 +554,12 @@ export function buildDossierDocModel(
       color: color(result.color, theme.ink),
     };
   };
+  // These Classic templates use denser CSS baseline spacing for editable body
+  // entries. Calibrate the native font's proportional leading, not font scale
+  // or the height of any paragraph, contact header, or rubric heading.
+  const classicEntryLeading = readingRows && (nativeClassicCv || appCvProfile)
+    ? template.cv.classicEntryLeading
+    : undefined;
   const p = (
     id: string,
     text: string,
@@ -570,7 +576,9 @@ export function buildDossierDocModel(
     lineHeight:
       id.startsWith("cv.") && appCvProfile?.classicTextLineHeight !== undefined
         ? appCvProfile.classicTextLineHeight
-        : (groupedGalleryCv || warmVariantsGalleryCv || nativePaginationCv) &&
+        : classicEntryLeading !== undefined && /^(cv\.(entry\.|line\.|hobbys|staerken))/.test(id)
+          ? classicEntryLeading
+          : (groupedGalleryCv || warmVariantsGalleryCv || nativePaginationCv) &&
             id.startsWith("cv.entry.")
           ? compactGalleryEntryLineHeight
           : 1.2,
