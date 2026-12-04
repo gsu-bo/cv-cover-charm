@@ -270,7 +270,7 @@ export async function captureGalleryDocx(
   let regular:
     | Awaited<ReturnType<typeof documentRecord>>
     | { status: "blocked"; reason: string | undefined };
-  const blockedReason = template === "freundlich" ? /Schrift «Sans»/ : undefined;
+  const blockedReason = template === "freundlich" || template === "neon" ? /Schrift «Sans»/ : undefined;
   if (template === "modern" || (template === "brief" && (await docx.isEnabled()))) {
     await expect(docx, (await designIssue.allTextContents()).join(" ")).toBeEnabled();
     await docx.click();

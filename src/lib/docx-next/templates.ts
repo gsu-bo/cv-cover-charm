@@ -5169,6 +5169,7 @@ const NEON_CLASSIC_CV_SURFACE: readonly TemplateMotif[] = [
 export const NEON: TemplateDefinition = {
   ...CITRUS,
   id: "neon",
+  regularSameTemplateDossier: { owner: "neon" },
   appCoverFont: {
     owner: "neon",
     font: "sans",

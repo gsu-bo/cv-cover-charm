@@ -2383,7 +2383,7 @@ for (const withPhoto of [true, false]) {
   });
 }
 
-async function expectNeonCoverPaint(path: string, photo: boolean, total = 1) {
+async function expectNeonCoverPaint(path: string, photo: boolean, total = 1, distinctPhoto = false) {
   const checks: [number, number, number[]][] = [
     [10, 8, [152, 44, 192]],
     [45, 26, [170, 38, 176]],
@@ -2395,7 +2395,8 @@ async function expectNeonCoverPaint(path: string, photo: boolean, total = 1) {
     [24, 156, [156, 22, 109]],
     ...(photo
       ? ([
-          [143, 44, [201, 72, 56]],
+          [143, 47, [201, 72, 56]],
+          ...(distinctPhoto ? [[147, 39, [128, 50, 131]]] : []),
           [168, 44, [36, 107, 175]],
           [153, 66, [229, 197, 81]],
         ] as [number, number, number[]][])
@@ -5687,6 +5688,8 @@ for (const [template, long] of [
   ["sonne", true],
   ["studio", false],
   ["studio", true],
+  ["neon", false],
+  ["neon", true],
 ] as const) {
   const serioes = template === "serioes";
   const human = template === "human";
@@ -5704,8 +5707,9 @@ for (const [template, long] of [
   const kolumne = template === "terracotta";
   const sonne = template === "sonne";
   const studio = template === "studio";
+  const neon = template === "neon";
   const measuredLeftPhoto =
-    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio;
+    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon;
   const label = serioes
     ? "Seriös"
     : human
@@ -5738,11 +5742,13 @@ for (const [template, long] of [
                                 ? "Sonne"
                                 : studio
                                   ? "Studio"
-                                  : "Brief";
+                                  : neon
+                                    ? "Neon"
+                                    : "Brief";
   test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
-    if ((forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio) && long) test.setTimeout(150_000);
+    if ((forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon) && long) test.setTimeout(150_000);
     const makePhoto = (different: boolean) =>
       page.evaluate((mark) => {
         const canvas = document.createElement("canvas");
@@ -6145,6 +6151,28 @@ for (const [template, long] of [
             headerBackgroundColor: "#31596b", footerBackgroundColor: "#764338",
           });
       }
+      if (neon) {
+        Object.assign(project.cover, { layout: {} });
+        Object.assign(project.cover.data, {
+          ort: long ? "Biel" : "",
+          datum: long ? "04.12.2026" : "",
+          showBetriebOnCover: false,
+        });
+        Object.assign(project.cv.design, {
+          colors: neonLetterColors(), useElements: false,
+          bgOpacity: long ? 0.75 : 1, paperColor: long ? "#f6f9ff" : null,
+        });
+        Object.assign(project.letter.design, {
+          colors: neonLetterColors(), bgOpacity: long ? 0.75 : 1,
+          paperColor: long ? "#fff7ec" : null,
+        });
+        for (const id of ["letter", "cv"] as const)
+          Object.assign(project.chrome[id], { headerHeightMm: null, footerHeightMm: null });
+        if (long)
+          Object.assign(project.chrome.letter, {
+            headerBackgroundColor: "#31596b", footerBackgroundColor: "#764338",
+          });
+      }
       const font = editorial || mono || edel || welle || rahmen || edelDark ? "times" : "sans";
       project.cover.font = project.cv.design.font = project.letter.design.font = font;
       project.letter.design.fontOverride = font;
@@ -6251,7 +6279,7 @@ for (const [template, long] of [
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     if (editorial || mono || edel || welle || rahmen || edelDark) expect(xml).toContain('w:ascii="Times New Roman"');
-    if (colorful || blockig || kolumne || sonne || studio) expect(xml).toContain('w:ascii="Arial"');
+    if (colorful || blockig || kolumne || sonne || studio || neon) expect(xml).toContain('w:ascii="Arial"');
     if (studio3) {
       expect(xml).toContain('w:ascii="Arial"');
       expect(xml).toMatch(/<w:left w:val="single" w:sz="25" w:space="7" w:color="5EC6B6"/);
@@ -6285,18 +6313,18 @@ for (const [template, long] of [
       await writer(source, sourcePdf, "pdf");
       const pages = await readPages(sourcePdf);
       expect(pages).toHaveLength(long ? (measuredLeftPhoto ? 5 : 6) : 3);
-      if (blockig || kolumne || sonne || studio) {
+      if (blockig || kolumne || sonne || studio || neon) {
         const normalize = (v: string) => v.normalize("NFKC").replace(/\s+/g, "").toUpperCase();
         expect(normalize(pages[0])).toContain(normalize(input.cover.data.beruf));
       } else expect(pages[0]).toContain(input.cover.data.beruf);
       expect(pages[1]).toContain(input.letter.data.betreff);
       if (measuredLeftPhoto && long) {
         const placeAndDate =
-          warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio
+          warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon
             ? pages[0].replace(/\s+/g, "").toUpperCase()
             : pages[0].replace(/\s+/g, " ");
         expect(placeAndDate).toContain(
-          forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio
+          forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon
             ? "BIEL,04.12.2026"
             : warm || mono || edel || welle || rahmen
               ? "SOLOTHURN,04.12.2026"
@@ -6475,7 +6503,18 @@ for (const [template, long] of [
       const studioLetterPaint = studio
         ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, studioLetterProbes, letterRange)
         : undefined;
+      const neonDossierLetterProbes = [[20, 2], [100, 2], [175, 2], [205, 2], [5, 52], [5, 90], [5, 165], [208, 234], [17, 16], [150, 239], [100, 295]];
+      const neonDossierLetter = neon
+        ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, neonDossierLetterProbes, letterRange)
+        : undefined;
+      const neonDossierCv = neon ? await readNeonCvPaint(browserPdf, long, cvRange) : undefined;
       const checkPaint = async (pdf: string) => {
+        if (neonDossierLetter && neonDossierCv) {
+          await expectNeonCoverPaint(pdf, true, pages.length, true);
+          await expectNeonInteriorPaint(pdf, neonDossierLetter, neonDossierLetterProbes, !long, letterRange);
+          await expectNeonInteriorPaint(pdf, neonDossierCv, neonCvPaintProbes, true, cvRange);
+          return;
+        }
         if (studioLetterPaint) {
           await expectStudioCoverPaint(pdf, true, pages.length, true);
           await expectHumanInteriorPaint(pdf, studioLetterPaint, studioLetterProbes, letterRange);
@@ -6590,7 +6629,7 @@ for (const [template, long] of [
         const rail = [x0, y0, x1 - x0 + 1, y1 - y0 + 1].map((v) => (v * 25.4) / 96);
         await expectLeftPortraitContact(pdf, rail, cvPage);
       };
-      const scopedPhotoRegion = colorful ? [29, 26, 30, 37.5] : blockig ? [27, 24, 30, 37.5] : kolumne ? [78, 24, 27, 34] : sonne ? [20, 24, 27, 34] : studio ? [80, 24, 27, 34] : undefined;
+      const scopedPhotoRegion = colorful ? [29, 26, 30, 37.5] : blockig ? [27, 24, 30, 37.5] : kolumne ? [78, 24, 27, 34] : sonne ? [20, 24, 27, 34] : studio ? [80, 24, 27, 34] : neon ? [20, 24, 27, 34] : undefined;
       const crop = await expectBriefVisibleCrop(sourcePdf, cvMode, cvPage, 8, scopedPhotoRegion);
       await checkContact(sourcePdf, crop);
       if (measuredLeftPhoto && crop) {
