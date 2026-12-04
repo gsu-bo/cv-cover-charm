@@ -165,6 +165,13 @@ function registeredDocxProfile(id: string) {
   return Object.hasOwn(NEXT_TEMPLATES, id) ? NEXT_TEMPLATES[id] : undefined;
 }
 
+export function reviewedAppCoverFont(template: string) {
+  const profile = registeredDocxProfile(template)?.appCoverFont;
+  // Several legacy definitions spread an Editorial descriptor. A cover gate
+  // is approval for the owning template, never an inherited design default.
+  return profile?.owner === template ? profile.font : undefined;
+}
+
 export function isReviewedSameTemplateDossier(
   source: DossierAppSnapshot,
   part?: DocumentPart["id"],
@@ -199,6 +206,7 @@ export function assertAppDocxNextSource(
   const briefDossier = isBriefDossier(source, part);
   const serioesDossier = isSerioesDossier(source, part);
   const reviewedDossier = isReviewedSameTemplateDossier(source, part);
+  const coverProfile = reviewedAppCoverFont(source.cover.template);
   const briefLetter =
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
   const serioesLetter =
@@ -213,7 +221,10 @@ export function assertAppDocxNextSource(
       !briefDossier &&
       !serioesDossier &&
       !reviewedDossier &&
-      !(part === "cover" && ["brief", "serioes", "human"].includes(source.cover.template))) ||
+      !(
+        part === "cover" &&
+        (coverProfile || ["brief", "serioes", "human"].includes(source.cover.template))
+      )) ||
     (includes("letter") &&
       source.letter.design.template !== "modern" &&
       !briefLetter &&
@@ -227,7 +238,7 @@ export function assertAppDocxNextSource(
   )
     throw new DocxDownloadError(
       part === "cover"
-        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös» und «Human»."
+        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human» und «Editorial»."
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös» und «Human»."
           : part === "cv"
@@ -263,10 +274,12 @@ export function assertAppDocxNextSource(
           source.cover.data.showBeilagenOnCover !== false) &&
         ((block.kind === "text" && block.lines.some((line) => lineText(line).trim())) ||
           (block.kind === "photo" && !source.cover.data.foto)) &&
-        block.style.font !== "sans",
+        block.style.font !== (coverProfile ?? "sans"),
     )
   )
-    throw new DocxDownloadError("Bitte auf dem Titelblatt die Schrift «Sans» wählen.");
+    throw new DocxDownloadError(
+      `Bitte auf dem Titelblatt die Schrift «${coverProfile ? "Times" : "Sans"}» wählen.`,
+    );
   if (
     includes("letter") &&
     letterElementBlocks(source.letter.design).some(

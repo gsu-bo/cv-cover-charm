@@ -327,6 +327,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "klassisch",
+    authoredCoverPresentation: "template-values",
     name: "Editorial",
     description: "Ruhige Serif, feine Rahmenlinien",
     slots: [

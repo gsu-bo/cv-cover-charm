@@ -3,7 +3,7 @@ import { FONT_STACKS, lineText, type Block } from "@/components/cover/types";
 // Closed, bounded profile already exercised by the Brief prototype. The local
 // face and actual Web stack must have matching metrics; family names alone do
 // not certify fonts installed in a different application (Microsoft Word).
-const PROFILES = [
+const SANS_PROFILES = [
   {
     name: "Arial",
     regular: ["Arial", "ArialMT"],
@@ -19,6 +19,23 @@ const PROFILES = [
     boldItalic: ["Liberation Sans Bold Italic", "LiberationSans-BoldItalic"],
   },
 ] as const;
+const TIMES_PROFILES = [
+  {
+    name: "Times New Roman",
+    regular: ["Times New Roman", "TimesNewRomanPSMT"],
+    bold: ["Times New Roman Bold", "TimesNewRomanPS-BoldMT"],
+    italic: ["Times New Roman Italic", "TimesNewRomanPS-ItalicMT"],
+    boldItalic: ["Times New Roman Bold Italic", "TimesNewRomanPS-BoldItalicMT"],
+  },
+  {
+    name: "Liberation Serif",
+    regular: ["Liberation Serif", "LiberationSerif"],
+    bold: ["Liberation Serif Bold", "LiberationSerif-Bold"],
+    italic: ["Liberation Serif Italic", "LiberationSerif-Italic"],
+    boldItalic: ["Liberation Serif Bold Italic", "LiberationSerif-BoldItalic"],
+  },
+] as const;
+
 const PROBE = "MWil 0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz ÄÖÜäöüéèàß";
 // The bounded profile covers western application text, not arbitrary fallback
 // glyphs. A wider script/font policy needs its own Word acceptance evidence.
@@ -47,8 +64,14 @@ export async function fontDeadline<T>(promise: Promise<T>, timeoutMs = 8000): Pr
 export async function prepareBriefFontProfile(
   blocks: Block[],
   allowedWeights = [400, 600, 700],
-  { allowItalic = false } = {},
+  {
+    allowItalic = false,
+    fontKey = "sans",
+  }: { allowItalic?: boolean; fontKey?: "sans" | "times" } = {},
 ) {
+  const profiles = fontKey === "times" ? TIMES_PROFILES : SANS_PROFILES;
+  const wordFace = profiles[0].name;
+  const fontLabel = fontKey === "times" ? "Times New Roman" : "Sans";
   if (typeof document === "undefined" || typeof FontFace === "undefined" || !document.fonts)
     throw new Error("Brief DOCX Next: Schriftmessung benötigt einen unterstützten Browser.");
   const visible = blocks.filter(
@@ -60,7 +83,7 @@ export async function prepareBriefFontProfile(
   for (const b of visible) {
     const text = b.lines.map(lineText).join("\n");
     if (
-      b.style.font !== "sans" ||
+      b.style.font !== fontKey ||
       (b.style.italic && !allowItalic) ||
       !allowedWeights.includes(b.style.weight) ||
       !briefFontTextSupported(text) ||
@@ -71,7 +94,7 @@ export async function prepareBriefFontProfile(
       )
     )
       throw new Error(
-        `Brief DOCX Next: Nicht unterstützte Schrift oder Textformatierung in «${b.id}». Das geprüfte Profil unterstützt Sans und westeuropäische Zeichen.`,
+        `Brief DOCX Next: Nicht unterstützte Schrift oder Textformatierung in «${b.id}». Das geprüfte Profil unterstützt ${fontLabel} und westeuropäische Zeichen.`,
       );
   }
   const canvas = document.createElement("canvas").getContext("2d");
@@ -96,7 +119,7 @@ export async function prepareBriefFontProfile(
     return values;
   };
   let mismatch: unknown;
-  for (const profile of PROFILES) {
+  for (const profile of profiles) {
     const faces = styles.flatMap((style) =>
       [400, 700].map((weight) => {
         const family = "DocxNextBrief" + profile.name.replaceAll(" ", "") + weight + style;
@@ -136,7 +159,7 @@ export async function prepareBriefFontProfile(
               return b.style.uppercase ? text.toUpperCase() : text;
             }),
           ]) {
-            const actual = fingerprint(FONT_STACKS.sans, weight, text, style);
+            const actual = fingerprint(FONT_STACKS[fontKey], weight, text, style);
             // Compare system-family realization with system-family realization.
             // A local() FontFace registered under an alias can use different
             // browser metrics even for the same installed font; its load is an
@@ -149,7 +172,7 @@ export async function prepareBriefFontProfile(
             );
             if (actual.some((n, i) => Math.abs(n - expected[i]) > 0.001))
               throw new Error(
-                "Brief DOCX Next: Die aktuelle Browser-Ersatzschrift passt nicht zum geprüften Arial-/Liberation-Sans-Profil. Bitte Sans mit Arial oder Liberation Sans verwenden.",
+                `DOCX Next: Die aktuelle Browser-Ersatzschrift passt nicht zu «${wordFace}» oder «${profiles[1].name}».`,
               );
           }
         }
@@ -157,7 +180,7 @@ export async function prepareBriefFontProfile(
     try {
       verify();
       return {
-        profile: `brief-sans-v1; browser=${profile.name}; Word=Arial; target-font-identity=unverified`,
+        profile: `brief-${fontKey}-v1; browser=${profile.name}; Word=${wordFace}; target-font-identity=unverified`,
         verify,
         dispose,
       };
@@ -166,9 +189,11 @@ export async function prepareBriefFontProfile(
       mismatch = error;
       // A present Arial face may differ from the actual Web fallback. Try only
       // the other declared profile; never accept an arbitrary fallback font.
-      if (profile === PROFILES[PROFILES.length - 1]) throw error;
+      if (profile === profiles[profiles.length - 1]) throw error;
     }
   }
   if (mismatch) throw mismatch;
-  throw new Error("Brief DOCX Next: Arial oder Liberation Sans ist im Browser nicht verfügbar.");
+  throw new Error(
+    `DOCX Next: «${wordFace}» oder «${profiles[1].name}» ist im Browser nicht verfügbar.`,
+  );
 }

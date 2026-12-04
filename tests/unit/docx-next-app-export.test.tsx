@@ -52,6 +52,7 @@ test("native title-page descriptors and diagnostic capabilities do not imply Wor
       const approve = () => assertAppDocxNextSource(source, part);
       if (id === "modern" || (["brief", "serioes", "human"].includes(id) && part === "cover"))
         expect(approve).not.toThrow();
+      else if (id === "klassisch" && part === "cover") expect(approve).toThrow(/Schrift «Times»/);
       else
         expect(approve, `${id} must not inherit Modern's release`).toThrow(/unterstützt.*Modern/);
     }
@@ -657,6 +658,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           (id === "human" && part !== "cv")
         )
           expect(solo).not.toThrow();
+        else if (id === "klassisch" && part === "cover") expect(solo).toThrow(/Schrift «Times»/);
         else expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);
         expect(dossier, `${id}/${part} in a mixed dossier`).toThrow(/unterstützt.*Modern/);
         for (const other of parts.filter((candidate) => candidate !== part))
@@ -942,4 +944,18 @@ test("Human letter requires explicit Sans, paints its own palette and does not u
       shape.id.includes(".wash:"),
     ),
   ).toBe(false);
+});
+
+test("Editorial cover requires the independently reviewed Times profile", () => {
+  const { source } = setup();
+  source.cover.template = "klassisch";
+  for (const block of source.cover.blocks) block.style.font = "serif";
+  expect(() => assertAppDocxNextSource(source, "cover")).toThrow(/Schrift «Times»/);
+  for (const block of source.cover.blocks) block.style.font = "times";
+  expect(() => assertAppDocxNextSource(source, "cover")).not.toThrow();
+  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+  source.letter.design.template = source.cv.design.template = "klassisch";
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Brief-Word-Download/);
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/CV-Word-Download/);
+  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
 });

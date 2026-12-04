@@ -23,6 +23,7 @@ import {
   isBriefDossier,
   reviewedAppSourceLetter,
   reviewedAppClassicCv,
+  reviewedAppCoverFont,
   type AppDocxNextOptions,
 } from "./docx-next/app-source";
 import { prepareBriefFontProfile } from "./docx-next/brief-fonts.browser";
@@ -243,6 +244,7 @@ export async function createSavedDossierDocxNext(
       ...b,
       style: coverTextPresentationForDocx(b, source.cover.template, source.cover.colors).style,
     }));
+  const coverFontKey = includeCover ? reviewedAppCoverFont(source.cover.template) : undefined;
   const fonts = await prepareBriefFontProfile(
     !includeCover
       ? []
@@ -265,7 +267,10 @@ export async function createSavedDossierDocxNext(
     includeCover && ["serioes", "human"].includes(source.cover.template)
       ? [400, 500, 600, 650, 700, 800]
       : [400, 600, 650, 700, 800],
-    { allowItalic: includeCover && source.cover.template === "human" },
+    {
+      allowItalic: includeCover && (source.cover.template === "human" || coverFontKey === "times"),
+      fontKey: coverFontKey,
+    },
   );
   try {
     unchanged();

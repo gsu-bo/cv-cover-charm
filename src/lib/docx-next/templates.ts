@@ -33,6 +33,8 @@ export type TemplateDefinition = {
   id: string;
   /** Both app interior profiles and a verified authored cover may share one native dossier. */
   regularSameTemplateDossier?: true;
+  /** Optional reviewed regular standalone cover font, distinct from the default Web font. */
+  appCoverFont?: { owner: string; font: "times" };
   archetype: "minimal" | "organic" | "editorial" | "sidebar" | "graphic" | "dark";
   typography: { font: string; bodyPt: number; namePt: number; headingPt: number; heroPt: number };
   colors: { ink: string; accent: string; paper: string };
@@ -2691,6 +2693,7 @@ export const DIAGONAL: TemplateDefinition = {
 export const KLASSISCH: TemplateDefinition = {
   ...BRIEF,
   id: "klassisch",
+  appCoverFont: { owner: "klassisch", font: "times" },
   pagePaintOrder: "layer",
   archetype: "editorial",
   typography: { font: "Georgia", bodyPt: 10.5, namePt: 18, headingPt: 12, heroPt: 24 },
