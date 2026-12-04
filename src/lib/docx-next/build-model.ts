@@ -2307,8 +2307,10 @@ export function buildDossierDocModel(
     const cvProfile = target.id === "cv" ? appCvProfile : undefined;
     const profile = letterProfile ?? cvProfile;
     const designColors = target.id === "cover" ? cover.colors : input[target.id].design.colors;
+    // The authored cover already owns its structural paint. Historical
+    // page motifs remain available to the other cover compositions.
     const policies =
-      serioesCv && target.id === "cv"
+      (target.id === "cover" && structuralCoverMotifs) || (serioesCv && target.id === "cv")
         ? undefined
         : (profile?.motifs ?? template.pageMotifs?.[target.id]);
     const compactForeground =

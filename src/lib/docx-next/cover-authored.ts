@@ -528,6 +528,40 @@ export function composeAuthoredCover(
             throw Error("DOCX Next: Die Farbe hinter diesem Titelbandtext wechselt zu stark: " + id);
           textPaper = local;
         }
+      } else if (gradient?.structuralCircles && art) {
+        const [base, ...overlays] = art.structuralMotifs ?? [];
+        const paper = textPaper ?? "FFFFFF";
+        if (!base || base.shape !== "rect" || !base.fillSlot || !base.gradientStops ||
+            base.angleDeg === undefined || base.topMm !== 0 || base.xFraction !== 0 ||
+            base.widthFraction !== 1 || base.heightMm !== page.heightMm ||
+            base.stroke || base.linearVeil || base.radialFade || base.clipFrame ||
+            base.cornerRadiiMm?.some(Boolean) || (base.opacity ?? 1) !== 1 ||
+            gradient.paperCardMotif !== undefined || overlaps.length || overlays.length > 2 ||
+            !measured?.lines || textLeft < 0 || textRight > page.widthMm ||
+            pos.y < 0 || pos.y + height > page.heightMm) {
+          throw Error("DOCX Next: Transparenter Titelblatttext verlässt die geprüfte Verlaufsfläche: " + id);
+        }
+        const layers = overlays.map((overlay) => {
+          const width = overlay.widthFraction * page.widthMm;
+          const opacity = overlay.opacity ?? 1;
+          if (overlay.shape !== "circle" || !overlay.fillColor || overlay.fillSlot ||
+              !overlay.heightMm || Math.abs(width - overlay.heightMm) > 0.001 ||
+              overlay.clipFrame || overlay.stroke || overlay.gradientStops || overlay.radialFade ||
+              overlay.endSlot || !Number.isFinite(opacity) || opacity < 0 || opacity > 1) {
+            throw Error("DOCX Next: Nicht geprüftes Lichtmotiv hinter Titelblatttext: " + id);
+          }
+          return { x: overlay.xFraction * page.widthMm, y: overlay.topMm, width,
+            height: overlay.heightMm, fill: overlay.fillColor, opacity };
+        });
+        const stops = base.gradientStops.map(({ slot, offsetPct }) => ({
+          offsetPct, color: context.color(cover.colors[slot], paper),
+        }));
+        const background = boundedCoverGradientInkPaper({
+          width: page.widthMm, height: page.heightMm, angle: base.angleDeg,
+          start: stops[0].color, end: stops.at(-1)!.color, stops,
+        }, { left: textLeft, right: textRight, top: pos.y, bottom: pos.y + height }, layers, alpha, true);
+        if (!background) throw Error("DOCX Next: Zu starker Farbwechsel hinter Titelblatttext: " + id);
+        textPaper = background;
       } else if (gradient && art) {
         const motif = art.structuralMotifs?.[0];
         const paperCard = gradient.paperCardMotif === undefined

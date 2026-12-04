@@ -79,6 +79,8 @@ export type TemplateDefinition = {
     gradientTextBackdrop?: {
       decorationIds: readonly string[];
       paperCardMotif?: number;
+      /** Fixed page gradient and flat, clipped stationery circles in paint order. */
+      structuralCircles?: true;
       /** Bounded full-width top field and solid authored overlays only. */
       boundedMasthead?: true;
     };
@@ -3176,6 +3178,29 @@ export const WARM_3: TemplateDefinition = {
 /** White cover ink and readable interior palettes are independent declarative choices. */
 export const VERLAUF_2: TemplateDefinition = {
   id: "verlauf2",
+  appCoverFont: {
+    owner: "verlauf2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    photoTransform: { xMm: 49, yMm: -22, scale: 0.8 },
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+      name: { xMm: 0, yMm: -11 }, beruf: { xMm: 0, yMm: -8 },
+      lehrbeginn: { xMm: 0, yMm: -8 },
+    },
+    gradientTextBackdrop: { decorationIds: [], structuralCircles: true },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297,
+        fillSlot: "primary", angleDeg: 148, paintLayer: 1,
+        // The actual browser PDF clamps the last CSS gradient stop to the page edge.
+        gradientStops: [{ slot: "primary", offsetPct: 2 }, { slot: "secondary", offsetPct: 68 },
+          { slot: "accent", offsetPct: 100 }] },
+      // PDF print flattens the Web filters to translucent circles; use its exact contour.
+      { shape: "circle", xFraction: 116 / 210, widthFraction: 126 / 210,
+        topMm: -22, heightMm: 126, fillColor: "FFFFFF", opacity: 0.22, paintLayer: 2 },
+      { shape: "circle", xFraction: -42 / 210, widthFraction: 142 / 210,
+        topMm: 192, heightMm: 142, fillColor: "FFFFFF", opacity: 0.14, paintLayer: 3 },
+    ],
+  },
   archetype: "graphic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "FFFFFF", accent: "9BE7E5", paper: "F5F9FF" },

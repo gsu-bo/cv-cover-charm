@@ -34,3 +34,15 @@ test("balancing a measured Glow date across the capsule still uses the six-chann
   expect(boundedCoverGradientInkPaper(band, date, [capsule], 0.68, true)).toMatch(/^[0-9A-F]{6}$/);
   expect(boundedCoverGradientInkPaper(band, { ...date, left: 10 }, [capsule], 0.68, true)).toBeUndefined();
 });
+
+
+test("three-stop stationery clamps early offsets and keeps the colour drift bound", () => {
+  const gradient = { ...page, start: "2447B8", end: "9BE7E5", stops: [
+    { offsetPct: 2, color: "2447B8" }, { offsetPct: 68, color: "35B7C8" },
+    { offsetPct: 100, color: "9BE7E5" },
+  ] };
+  expect(boundedCoverGradientInkPaper(gradient, { left: 0, right: 3, top: 20, bottom: 21 }, [], 0.68))
+    .toBe("2447B8");
+  expect(boundedCoverGradientInkPaper(gradient, { left: 47, right: 192, top: 20, bottom: 21 }, [], 0.68, true))
+    .toBeUndefined();
+});

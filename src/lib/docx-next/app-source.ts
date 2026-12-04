@@ -237,7 +237,7 @@ export function assertAppDocxNextSource(
   )
     throw new DocxDownloadError(
       part === "cover"
-        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont», «Rahmen», «Forest Flow», «Edel Dark», «Studio 3», «Colorful», «Blockig», «Kolumne», «Sonne», «Studio», «Neon», «Aurora», «Verlauf», «Citrus», «Edge», «Glow», «Horizon», «Sunrise», «Violet Pulse», «Studio 2», «Warm 2» und «Warm 3»."
+        ? "Der Titelblatt-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont», «Rahmen», «Forest Flow», «Edel Dark», «Studio 3», «Colorful», «Blockig», «Kolumne», «Sonne», «Studio», «Neon», «Aurora», «Verlauf», «Citrus», «Edge», «Glow», «Horizon», «Sunrise», «Violet Pulse», «Studio 2», «Warm 2», «Warm 3» und «Verlauf 2»."
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös», «Human», «Editorial», «Warm», «Mono Luxe», «Edel», «Horizont», «Rahmen», «Forest Flow», «Edel Dark», «Studio 3», «Colorful», «Blockig», «Kolumne», «Sonne», «Studio», «Neon», «Aurora», «Verlauf», «Citrus», «Edge», «Glow», «Horizon», «Sunrise», «Violet Pulse», «Studio 2», «Warm 2» und «Warm 3»."
           : part === "cv"

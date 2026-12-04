@@ -36,6 +36,7 @@ export function boundedCoverGradientInkPaper(
     );
     if (!page.stops) return compositeTextColor(page.end, page.start, fraction);
     const t = 100 * fraction;
+    if (t <= page.stops[0].offsetPct) return page.stops[0].color;
     const right = page.stops.findIndex((stop, i) => i > 0 && stop.offsetPct >= t);
     if (right < 0) return page.stops.at(-1)!.color;
     const a = page.stops[right - 1], b = page.stops[right];
