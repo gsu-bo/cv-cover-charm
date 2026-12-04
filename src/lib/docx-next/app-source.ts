@@ -119,15 +119,19 @@ export function isBriefStandaloneCv(source: DossierAppSnapshot, part?: DocumentP
   return part === "cv" && source.cv.design.template === "brief";
 }
 
-export function briefCvPhotoPosition(source: DossierAppSnapshot) {
+export function isSerioesStandaloneCv(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+  return part === "cv" && source.cv.design.template === "serioes";
+}
+
+export function classicCvPhotoPosition(source: DossierAppSnapshot) {
   return resolveCvPhotoPosition(normalizeCvPhotoPlacement(source.settings.cvPhotoPlacement), {
-    template: "brief",
+    template: source.cv.design.template,
     layout: "classic",
     legacyMirrored: source.settings.sidebarSide === "right",
   });
 }
 
-function supportsBriefClassicRows(source: DossierAppSnapshot) {
+function supportsClassicFullRows(source: DossierAppSnapshot) {
   const { data, design } = source.cv;
   const order = cvSectionOrder(data);
   return (
@@ -155,6 +159,7 @@ export function assertAppDocxNextSource(
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
   const serioesLetter = part === "letter" && source.letter.design.template === "serioes";
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
+  const serioesCv = isSerioesStandaloneCv(source, part);
   if (
     (includes("cover") &&
       source.cover.template !== "modern" &&
@@ -165,8 +170,8 @@ export function assertAppDocxNextSource(
       !briefLetter &&
       !serioesLetter) ||
     (includes("cv") &&
-      (briefCv
-        ? !supportsBriefClassicRows(source)
+      (briefCv || serioesCv
+        ? !supportsClassicFullRows(source)
         : source.cv.design.template !== "modern" ||
           (source.settings.cvLayout !== "sidebar" && !supportsClassicMasonry(source))))
   )
@@ -176,10 +181,10 @@ export function assertAppDocxNextSource(
         : part === "letter"
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief» und «Seriös»."
           : part === "cv"
-            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
+            ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief» und «Seriös» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
             : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
     );
-  if (briefCv && source.cv.data.person.foto && briefCvPhotoPosition(source) === "left")
+  if (briefCv && source.cv.data.person.foto && classicCvPhotoPosition(source) === "left")
     throw new DocxDownloadError(
       "Bei «Brief» das Foto rechts oder frei platzieren, um Word herunterzuladen. Alternativ kannst du das PDF herunterladen.",
     );
@@ -255,11 +260,11 @@ export function assertAppDocxNextSource(
       "Der Word-Download für «Seriös» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",
     );
   if (
-    briefCv &&
+    (briefCv || serioesCv) &&
     (chrome.cv.options.headerMode !== "compact" || chrome.cv.options.headerDifferentFirstPage)
   )
     throw new DocxDownloadError(
-      "Der Word-Download für «Brief» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",
+      "Der Word-Download für dieses CV unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",
     );
   if (
     (part ? [chrome[part]] : [chrome.letter, chrome.cv]).some(

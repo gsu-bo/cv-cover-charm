@@ -13,11 +13,12 @@ import { measureLines } from "./text-fit";
 import { downloadBlob, safeFileName } from "./download";
 import {
   assertAppDocxNextSource,
-  briefCvPhotoPosition,
+  classicCvPhotoPosition,
   captureSavedAppDocxNextSource,
   DocxDownloadError,
   hasExplicitSecondCvPage,
   isBriefStandaloneCv,
+  isSerioesStandaloneCv,
   isBriefDossier,
   type AppDocxNextOptions,
 } from "./docx-next/app-source";
@@ -27,7 +28,7 @@ import {
   captureSerioesCoverHeaderRailAdvances,
 } from "./docx-next/cover-badges.browser";
 import {
-  captureBriefCvAutoPhotoWidth,
+  captureClassicCvAutoPhotoWidth,
   captureCvPersonalHeaderMetrics,
 } from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
@@ -48,7 +49,7 @@ export function buildAppDocxNextModel(
     sidebar?: CvSidebarTextMetrics;
     interior?: InteriorTextMetrics;
     personal?: CvPersonalHeaderMetrics;
-    briefAutoPhotoWidth?: number;
+    classicAutoPhotoWidth?: number;
   },
   part?: DocumentPart["id"],
   options?: AppDocxNextOptions,
@@ -62,19 +63,21 @@ export function buildAppDocxNextModel(
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
   const serioesLetter = part === "letter" && source.letter.design.template === "serioes";
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
+  const serioesCv = isSerioesStandaloneCv(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
   if (includeCover && !measured.cover)
     throw new Error("DOCX Next: Titelblatt-Schriftmesswerte fehlen.");
   if (sidebarCv && !measured.sidebar) throw new Error("DOCX Next: CV-Schriftmesswerte fehlen.");
-  if (classicCv && !briefCv && !measured.interior?.cvMasonryColumns)
+  if (classicCv && !briefCv && !serioesCv && !measured.interior?.cvMasonryColumns)
     throw new Error("DOCX Next: Gemessene Masonry-Spalten fehlen.");
   if (
     (includeLetter || includeCv) &&
     !briefLetter &&
     !serioesLetter &&
     !briefCv &&
+    !serioesCv &&
     !measured.interior
   )
     throw new Error("DOCX Next: Header-Schriftmesswerte fehlen.");
@@ -104,6 +107,12 @@ export function buildAppDocxNextModel(
       ? {
           cvContentComposition: "reading-rows",
           ...(briefCv ? { cvReadingRhythm: "brief-preview" as const } : {}),
+          ...(serioesCv
+            ? {
+                cvReadingRhythm: "serioes-regular" as const,
+                cvAutoPhotoWidthMm: measured.classicAutoPhotoWidth,
+              }
+            : {}),
           cvContactComposition: "compact-grid",
           ...(measured.personal ? { cvPersonalHeaderMetrics: measured.personal } : {}),
         }
@@ -125,9 +134,9 @@ export function buildAppDocxNextModel(
         }
       : {}),
   });
-  if (briefCv && source.cv.data.person.foto && briefCvPhotoPosition(source) === "right") {
+  if (briefCv && source.cv.data.person.foto && classicCvPhotoPosition(source) === "right") {
     const photo = model.cv.blocks.find((block) => block.id === "cv.person.photo");
-    const width = measured.briefAutoPhotoWidth;
+    const width = measured.classicAutoPhotoWidth;
     if (photo?.kind !== "image" || !width || !Number.isFinite(width) || width < 15 || width > 60)
       throw Error("DOCX Next: Gemessene Brief-Fotobreite fehlt.");
     photo.widthMm = width;
@@ -194,6 +203,7 @@ export async function createSavedDossierDocxNext(
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
   const serioesLetter = part === "letter" && source.letter.design.template === "serioes";
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
+  const serioesCv = isSerioesStandaloneCv(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
@@ -267,7 +277,7 @@ export async function createSavedDossierDocxNext(
         );
     }
     const interior =
-      (includeLetter || includeCv) && !briefLetter && !serioesLetter && !briefCv
+      (includeLetter || includeCv) && !briefLetter && !serioesLetter && !briefCv && !serioesCv
         ? await captureInteriorTextMetrics(source, fonts.profile, {
             ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
             ...(part === "cv" || part === "letter" ? { scope: part } : {}),
@@ -279,15 +289,17 @@ export async function createSavedDossierDocxNext(
     const personal = classicCv
       ? await captureCvPersonalHeaderMetrics(source, fonts.profile)
       : undefined;
-    const briefAutoPhotoWidth =
-      briefCv && source.cv.data.person.foto && briefCvPhotoPosition(source) === "right"
-        ? await captureBriefCvAutoPhotoWidth(source)
+    const classicAutoPhotoWidth =
+      source.cv.data.person.foto &&
+      ((briefCv && classicCvPhotoPosition(source) === "right") ||
+        (serioesCv && classicCvPhotoPosition(source) !== "free"))
+        ? await captureClassicCvAutoPhotoWidth(source)
         : undefined;
     unchanged();
     fonts.verify();
     const model = buildAppDocxNextModel(
       source,
-      { cover, interior, sidebar, personal, briefAutoPhotoWidth },
+      { cover, interior, sidebar, personal, classicAutoPhotoWidth },
       part,
       options,
     );
@@ -299,11 +311,13 @@ export async function createSavedDossierDocxNext(
       // Writer uses the bounded original-pixel tile fallback.
       ...(briefCv
         ? { cvPhotoCropFallback: "brief-classic" as const }
-        : classicCv
-          ? { cvPhotoCropFallback: "modern-classic" as const }
-          : sidebarCv
-            ? { cvPhotoCropFallback: true }
-            : {}),
+        : serioesCv
+          ? { cvPhotoCropFallback: "serioes-classic" as const }
+          : classicCv
+            ? { cvPhotoCropFallback: "modern-classic" as const }
+            : sidebarCv
+              ? { cvPhotoCropFallback: true }
+              : {}),
       ...(includeCover ? { appCoverPhotoCropFallback: true } : {}),
       ...(sidebarCv ? { sidebarFreePhotoMarginAnchor: true } : {}),
       onDecorationFailure: () => {

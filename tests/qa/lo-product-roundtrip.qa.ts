@@ -540,12 +540,12 @@ for (const withPhoto of [true, false]) {
   });
 }
 
-async function expectSerioesLetterPaint(path: string, custom: boolean) {
+async function expectSerioesInteriorPaint(path: string, custom: boolean, isCv = false) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
   try {
     const doc = await task.promise;
-    expect(doc.numPages).toBe(custom ? 2 : 1);
+    if (!isCv) expect(doc.numPages).toBe(custom ? 2 : 1);
     for (let number = 1; number <= doc.numPages; number++) {
       const page = await doc.getPage(number);
       const viewport = page.getViewport({ scale: 96 / 72 });
@@ -556,7 +556,7 @@ async function expectSerioesLetterPaint(path: string, custom: boolean) {
       const ctx = canvas.getContext("2d");
       const samples: [number, number[]][] = [
         [2, custom ? [49, 89, 107] : [30, 58, 95]],
-        [5, [30, 58, 95]],
+        [5, isCv ? [255, 255, 255] : [30, 58, 95]],
         [8, [255, 255, 255]],
         [295, custom ? [118, 67, 56] : [148, 163, 184]],
         [291, [255, 255, 255]],
@@ -571,10 +571,11 @@ async function expectSerioesLetterPaint(path: string, custom: boolean) {
         color.forEach((v, i) =>
           expect(
             Math.abs(v - sample[i]),
-            `Seriös letter page ${number} at ${y} mm in ${path}`,
+            `Seriös interior page ${number} at ${y} mm in ${path}`,
           ).toBeLessThanOrEqual(14),
         );
       }
+      if (isCv) continue;
       const rule = ctx.getImageData(
         Math.round((45 * 96) / 25.4),
         Math.floor((21.8 * 96) / 25.4),
@@ -656,7 +657,7 @@ for (const template of ["brief", "serioes"] as const)
           .click();
         const webPdf = info.outputPath("letter-web.pdf");
         await (await pdfRequest).saveAs(webPdf);
-        await expectSerioesLetterPaint(webPdf, length === "long");
+        await expectSerioesInteriorPaint(webPdf, length === "long");
       }
       await page.getByRole("button", { name: "Download", exact: true }).click();
       const menu = page.locator("[data-editor-download-menu]");
@@ -696,7 +697,7 @@ for (const template of ["brief", "serioes"] as const)
         const initial = info.outputPath("source.pdf");
         await writer(source, initial, "pdf");
         const words = await visibleWords(initial);
-        if (template === "serioes") await expectSerioesLetterPaint(initial, length === "long");
+        if (template === "serioes") await expectSerioesInteriorPaint(initial, length === "long");
         expect(words).toHaveLength(length === "short" ? 1 : 2);
         let prior = source;
         for (let index = 1; index <= 2; index++) {
@@ -706,14 +707,18 @@ for (const template of ["brief", "serioes"] as const)
           await writer(saved, pdf, "pdf");
           expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
           expect(await visibleWords(pdf)).toEqual(words);
-          if (template === "serioes") await expectSerioesLetterPaint(pdf, length === "long");
+          if (template === "serioes") await expectSerioesInteriorPaint(pdf, length === "long");
           prior = saved;
         }
       }
     });
   }
 
-async function expectBriefVisibleCrop(path: string, mode: boolean | "cover", pageNumber = 1) {
+async function expectBriefVisibleCrop(
+  path: string,
+  mode: boolean | "cover" | "left",
+  pageNumber = 1,
+) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
   try {
@@ -772,9 +777,8 @@ async function expectBriefVisibleCrop(path: string, mode: boolean | "cover", pag
           }
         }
         expect(count, `expected visible crop swatch in ${path}`).toBeGreaterThan(1_000);
-        expect(x0, "automatic Brief portrait stays on the right").toBeGreaterThan(
-          viewport.width * 0.6,
-        );
+        if (mode === "left") expect(x1).toBeLessThan(viewport.width * 0.36);
+        else expect(x0).toBeGreaterThan(viewport.width * 0.6);
         expect(y1).toBeLessThan(viewport.height * 0.35);
         return [x0, y0, x1, y1];
       });
@@ -800,179 +804,283 @@ async function expectBriefVisibleCrop(path: string, mode: boolean | "cover", pag
   }
 }
 
-for (const variant of ["short", "long", "without-photo", "automatic-photo"] as const) {
-  test(`Brief CV regular DOCX preserves the classic reading flow: ${variant}`, async ({
+async function expectLeftPortraitContact(path: string, photo: number[]) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = getDocument({ data: new Uint8Array(await readFile(path)), disableFontFace: true });
+  try {
+    const page = await (await task.promise).getPage(1);
+    const text = await page.getTextContent();
+    const right = photo[0] + photo[2];
+    const words = text.items.flatMap((item) => ("str" in item && item.str.trim() ? [item] : []));
+    const contact = words.filter(({ str, transform }) => {
+      const y = 297 - (transform[5] * 25.4) / 72;
+      return (
+        y >= photo[1] &&
+        y <= photo[1] + photo[3] &&
+        /\bLea\b|@|strasse|Hubersdorf|079 123/i.test(str)
+      );
+    });
+    expect(contact.length, "the fixture contains visible contact data").toBeGreaterThan(1);
+    for (const item of contact)
+      expect((item.transform[4] * 25.4) / 72, item.str).toBeGreaterThan(right + 4);
+  } finally {
+    await task.destroy();
+  }
+}
+
+for (const template of ["brief", "serioes"] as const) {
+  const label = template === "serioes" ? "Seriös" : "Brief";
+  for (const variant of [
+    "short",
+    "long",
+    "without-photo",
+    "automatic-photo",
+    "automatic-right",
+    "long-automatic",
+  ] as const) {
+    if (template === "brief" && (variant === "automatic-right" || variant === "long-automatic"))
+      continue;
+    test(`${label} CV regular DOCX preserves the classic reading flow: ${variant}`, async ({
+      page,
+    }, info) => {
+      const photo = await page.evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 160;
+        canvas.height = 200;
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = "#c94838";
+        ctx.fillRect(0, 0, 80, 200);
+        ctx.fillStyle = "#246baf";
+        ctx.fillRect(80, 0, 80, 200);
+        ctx.fillStyle = "#e5c551";
+        ctx.fillRect(0, 140, 160, 60);
+        return canvas.toDataURL("image/png");
+      });
+      const automatic =
+        variant === "automatic-photo" ||
+        variant === "automatic-right" ||
+        variant === "long-automatic";
+      const long = variant === "long" || variant === "long-automatic";
+      const cropMode =
+        automatic && template === "serioes" && variant !== "automatic-right" ? "left" : automatic;
+      const hasPhoto = variant !== "without-photo";
+      const markers = Array.from(
+        { length: long ? 17 : 1 },
+        (_, i) => `Praxisstation ${(i + 1).toString().padStart(2, "0")}`,
+      );
+      await importNativeDossier(page, (project) => {
+        project.cv.design.template = template;
+        if (template === "serioes") {
+          Object.assign(project.cv.design, {
+            colors: { bg: "#ffffff", primary: "#1e3a5f", accent: "#94a3b8", ink: "#1f2937" },
+          });
+          Object.assign(project.chrome.cv, { headerHeightMm: 4, footerHeightMm: 4 });
+        }
+        project.cv.design.font = "sans";
+        project.cv.design.useElements = false;
+        Object.assign(project.cv.portableState, { layout: "classic", mirrored: false });
+        if (variant === "automatic-right")
+          Object.assign(project.cv.portableState.photoPlacement, { mode: "right" });
+        if (!automatic) {
+          Object.assign(project.cv.portableState.photoPlacement, {
+            mode: "frei",
+            xMm: 150,
+            yMm: 20,
+          });
+          Object.assign(project.cv.portableState.photoStyle, { shape: "square", zoom: 1.15 });
+        }
+        project.chrome.sync = false;
+        project.chrome.cv.headerMode = "compact";
+        project.chrome.cv.headerDifferentFirstPage = false;
+        project.chrome.cv.footerMode = "compact";
+        if (template === "serioes" && long) {
+          Object.assign(project.chrome.cv, {
+            headerBackgroundColor: "#31596b",
+            footerBackgroundColor: "#764338",
+          });
+        }
+        project.cv.data.person.foto = hasPhoto ? photo : "";
+        project.cv.data.erfahrung = markers.map((titel, index) => ({
+          id: `qa-classic-cv-${index + 1}`,
+          zeit: "2023 – heute",
+          titel,
+          ort: "Beispiel AG",
+          beschreibung: "Support und kleine Automatisierungen für das Team.",
+        }));
+      });
+      await page.goto("http://127.0.0.1:4173/lebenslauf", { waitUntil: "networkidle" });
+      await waitForNativeEditorSaved(page);
+      const currentParts = () =>
+        page.evaluate(() =>
+          ["titelblatt:v3", "lebenslauf:v1", "anschreiben:v1"].map((key) =>
+            localStorage.getItem(key),
+          ),
+        );
+      const before = await currentParts();
+      const webPhoto = automatic
+        ? await page
+            .locator("main [data-cv-page] [data-cv-photo]")
+            .first()
+            .evaluate((node) => {
+              const frame = node.closest("[data-cv-page]")!.getBoundingClientRect();
+              const image = node.getBoundingClientRect();
+              return [
+                ((image.x - frame.x) * 210) / frame.width,
+                ((image.y - frame.y) * 297) / frame.height,
+                (image.width * 210) / frame.width,
+                (image.height * 297) / frame.height,
+              ];
+            })
+        : undefined;
+      if (automatic && template === "serioes") {
+        await page.getByRole("button", { name: "Download", exact: true }).click();
+        const requestedPdf = page.waitForEvent("download");
+        await page
+          .locator("[data-editor-download-menu]")
+          .getByRole("menuitem", { name: "PDF", exact: true })
+          .click();
+        await (await requestedPdf).saveAs(info.outputPath("web-cv.pdf"));
+      }
+      const webPages = long ? (template === "serioes" ? 2 : 3) : 1;
+      await expect(page.locator("main [data-cv-page]")).toHaveCount(webPages);
+      await page.getByRole("button", { name: "Download", exact: true }).click();
+      const menu = page.locator("[data-editor-download-menu]");
+      const docx = menu.getByRole("menuitem", { name: "DOCX", exact: true });
+      await expect(docx).toBeEnabled();
+      await expect(
+        menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true }),
+      ).toBeDisabled();
+      const requested = page.waitForEvent("download", { timeout: 20_000 });
+      await docx.click();
+      const download = await requested.catch(async (error: unknown) => {
+        throw Error(`${label} CV export: ${await menu.textContent()} (${String(error)})`);
+      });
+      expect(download.suggestedFilename()).toMatch(/^Lebenslauf-.*\.docx$/);
+      const source = info.outputPath("classic-cv.docx");
+      await download.saveAs(source);
+      const xml = await readDocxDocument(source);
+      const tags = fieldTags(xml);
+      expect(tags).toContain("cv.person.name");
+      for (const marker of markers) expect(xml).toContain(marker);
+      expect(tags.every((tag) => tag.startsWith("cv."))).toBe(true);
+      if (hasPhoto) expect(xml).toContain('name="cv.person.photo"');
+      expect(await currentParts()).toEqual(before);
+      const fingerprint = await photoPixels(Buffer.from(photo.split(",")[1], "base64"));
+      if (!fingerprint) throw Error("Missing test photo");
+      if (hasPhoto) expect(await originalPhotoPresent(source, fingerprint)).toBe(true);
+      if (testWriter) {
+        const first = info.outputPath("source.pdf");
+        await writer(source, first, "pdf");
+        const words = await visibleWords(first);
+        if (template === "serioes") await expectSerioesInteriorPaint(first, long, true);
+        const originalCrop = hasPhoto ? await expectBriefVisibleCrop(first, cropMode) : undefined;
+        if (webPhoto && originalCrop) {
+          const [x0, y0, , , , , x1, , , , , y1] = originalCrop;
+          const mmPerPixel = 25.4 / 96;
+          const actual = [x0, y0, x1 - x0 + 1, y1 - y0 + 1].map((v) => v * mmPerPixel);
+          actual.forEach((value, index) =>
+            expect(
+              Math.abs(value - webPhoto[index]),
+              "position: " + JSON.stringify({ actual, webPhoto, index }),
+            ).toBeLessThan(1),
+          );
+        }
+        if (automatic && template === "serioes" && originalCrop) {
+          const webPdf = info.outputPath("web-cv.pdf");
+          await expectSerioesInteriorPaint(webPdf, long, true);
+          const webCrop = await expectBriefVisibleCrop(webPdf, cropMode);
+          if (!webCrop) throw Error("Missing browser PDF portrait bounds");
+          originalCrop.forEach((value, index) =>
+            expect(
+              Math.abs(value - webCrop[index]),
+              "DOCX and PDF portrait bounds",
+            ).toBeLessThanOrEqual(3),
+          );
+        }
+        if (cropMode === "left" && webPhoto) await expectLeftPortraitContact(first, webPhoto);
+        expect(words, "Writer A4 page count matches the Web preview").toHaveLength(webPages);
+        let prior = source;
+        for (let i = 1; i <= 2; i++) {
+          const saved = info.outputPath(`save-${i}.docx`);
+          const pdf = info.outputPath(`save-${i}.pdf`);
+          await writer(prior, saved, "docx");
+          await writer(saved, pdf, "pdf");
+          expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
+          expect(await visibleWords(pdf)).toEqual(words);
+          if (template === "serioes") await expectSerioesInteriorPaint(pdf, long, true);
+          if (cropMode === "left" && webPhoto) await expectLeftPortraitContact(pdf, webPhoto);
+          if (hasPhoto) {
+            expect(await originalPhotoPresent(saved, fingerprint)).toBe(true);
+            const savedCrop = await expectBriefVisibleCrop(pdf, cropMode);
+            if (originalCrop && savedCrop)
+              savedCrop.forEach((value, index) =>
+                expect(Math.abs(value - originalCrop[index])).toBeLessThanOrEqual(2),
+              );
+          }
+          prior = saved;
+        }
+      }
+    });
+  }
+}
+
+for (const template of ["brief", "serioes"] as const) {
+  const label = template === "serioes" ? "Seriös" : "Brief";
+  test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {
-    const photo = await page.evaluate(() => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 160;
-      canvas.height = 200;
-      const ctx = canvas.getContext("2d")!;
-      ctx.fillStyle = "#c94838";
-      ctx.fillRect(0, 0, 80, 200);
-      ctx.fillStyle = "#246baf";
-      ctx.fillRect(80, 0, 80, 200);
-      ctx.fillStyle = "#e5c551";
-      ctx.fillRect(0, 140, 160, 60);
-      return canvas.toDataURL("image/png");
-    });
-    const automatic = variant === "automatic-photo";
-    const hasPhoto = variant !== "without-photo";
-    const markers = Array.from(
-      { length: variant === "long" ? 17 : 1 },
-      (_, i) => `Praxisstation ${(i + 1).toString().padStart(2, "0")}`,
-    );
     await importNativeDossier(page, (project) => {
-      project.cv.design.template = "brief";
-      project.cv.design.font = "sans";
-      project.cv.design.useElements = false;
-      Object.assign(project.cv.portableState, { layout: "classic", mirrored: false });
-      if (!automatic) {
-        Object.assign(project.cv.portableState.photoPlacement, { mode: "frei", xMm: 150, yMm: 20 });
-        Object.assign(project.cv.portableState.photoStyle, { shape: "square", zoom: 1.15 });
+      project.cv.design.template = template;
+      if (template === "serioes") {
+        Object.assign(project.cv.design, {
+          colors: { bg: "#ffffff", primary: "#1e3a5f", accent: "#94a3b8", ink: "#1f2937" },
+        });
+        Object.assign(project.chrome.cv, { headerHeightMm: 4, footerHeightMm: 4 });
       }
+      Object.assign(project.cv.portableState, { layout: "classic" });
       project.chrome.sync = false;
       project.chrome.cv.headerMode = "compact";
       project.chrome.cv.headerDifferentFirstPage = false;
       project.chrome.cv.footerMode = "compact";
-      project.cv.data.person.foto = hasPhoto ? photo : "";
-      project.cv.data.erfahrung = markers.map((titel, index) => ({
-        id: `qa-brief-cv-${index + 1}`,
-        zeit: "2023 – heute",
-        titel,
-        ort: "Beispiel AG",
-        beschreibung: "Support und kleine Automatisierungen für das Team.",
-      }));
     });
     await page.goto("http://127.0.0.1:4173/lebenslauf", { waitUntil: "networkidle" });
     await waitForNativeEditorSaved(page);
-    const currentParts = () =>
-      page.evaluate(() =>
-        ["titelblatt:v3", "lebenslauf:v1", "anschreiben:v1"].map((key) =>
-          localStorage.getItem(key),
-        ),
-      );
-    const before = await currentParts();
-    const webPhoto = automatic
-      ? await page
-          .locator("main [data-cv-page] [data-cv-photo]")
-          .first()
-          .evaluate((node) => {
-            const frame = node.closest("[data-cv-page]")!.getBoundingClientRect();
-            const image = node.getBoundingClientRect();
-            return [
-              ((image.x - frame.x) * 210) / frame.width,
-              ((image.y - frame.y) * 297) / frame.height,
-              (image.width * 210) / frame.width,
-              (image.height * 297) / frame.height,
-            ];
-          })
-      : undefined;
-    const webPages = variant === "long" ? 3 : 1;
-    await expect(page.locator("main [data-cv-page]")).toHaveCount(webPages);
-    await page.getByRole("button", { name: "Download", exact: true }).click();
-    const menu = page.locator("[data-editor-download-menu]");
-    const docx = menu.getByRole("menuitem", { name: "DOCX", exact: true });
-    await expect(docx).toBeEnabled();
-    await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeDisabled();
-    const requested = page.waitForEvent("download", { timeout: 20_000 });
-    await docx.click();
-    const download = await requested.catch(async (error: unknown) => {
-      throw Error(`Brief CV export: ${await menu.textContent()} (${String(error)})`);
-    });
-    expect(download.suggestedFilename()).toMatch(/^Lebenslauf-.*\.docx$/);
-    const source = info.outputPath("Brief-cv.docx");
-    await download.saveAs(source);
-    const xml = await readDocxDocument(source);
-    const tags = fieldTags(xml);
-    expect(tags).toContain("cv.person.name");
-    for (const marker of markers) expect(xml).toContain(marker);
-    expect(tags.every((tag) => tag.startsWith("cv."))).toBe(true);
-    if (hasPhoto) expect(xml).toContain('name="cv.person.photo"');
-    expect(await currentParts()).toEqual(before);
-    const fingerprint = await photoPixels(Buffer.from(photo.split(",")[1], "base64"));
-    if (!fingerprint) throw Error("Missing test photo");
-    if (hasPhoto) expect(await originalPhotoPresent(source, fingerprint)).toBe(true);
-    if (testWriter) {
-      const first = info.outputPath("source.pdf");
-      await writer(source, first, "pdf");
-      const words = await visibleWords(first);
-      const originalCrop = hasPhoto ? await expectBriefVisibleCrop(first, automatic) : undefined;
-      if (webPhoto && originalCrop) {
-        const [x0, y0, , , , , x1, , , , , y1] = originalCrop;
-        const mmPerPixel = 25.4 / 96;
-        const actual = [x0, y0, x1 - x0 + 1, y1 - y0 + 1].map((v) => v * mmPerPixel);
-        actual.forEach((value, index) => expect(Math.abs(value - webPhoto[index])).toBeLessThan(1));
-      }
-      expect(words, "Writer A4 page count matches the Web preview").toHaveLength(webPages);
-      let prior = source;
-      for (let i = 1; i <= 2; i++) {
-        const saved = info.outputPath(`save-${i}.docx`);
-        const pdf = info.outputPath(`save-${i}.pdf`);
-        await writer(prior, saved, "docx");
-        await writer(saved, pdf, "pdf");
-        expect(fieldTags(await readDocxDocument(saved))).toEqual(tags);
-        expect(await visibleWords(pdf)).toEqual(words);
-        if (hasPhoto) {
-          expect(await originalPhotoPresent(saved, fingerprint)).toBe(true);
-          const savedCrop = await expectBriefVisibleCrop(pdf, automatic);
-          if (originalCrop && savedCrop)
-            savedCrop.forEach((value, index) =>
-              expect(Math.abs(value - originalCrop[index])).toBeLessThanOrEqual(2),
-            );
-        }
-        prior = saved;
-      }
-    }
+    const open = () => page.getByRole("button", { name: "Download", exact: true }).click();
+    const item = (name: string) =>
+      page.locator("[data-editor-download-menu]").getByRole("menuitem", { name, exact: true });
+    await open();
+    await expect(item("DOCX")).toBeEnabled();
+    await expect(item("Dossier DOCX")).toBeDisabled();
+    const pdfRequest = page.waitForEvent("download", { timeout: 30_000 });
+    await item("PDF").click();
+    const pdf = info.outputPath("cv.pdf");
+    await (await pdfRequest).saveAs(pdf);
+    const pages = await readPages(pdf);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toContain("Lea Müller");
+    if (template === "serioes") await expectSerioesInteriorPaint(pdf, false, true);
+    await open();
+    const jsonRequest = page.waitForEvent("download", { timeout: 20_000 });
+    await item("Dossier JSON").click();
+    const json = info.outputPath("saved-dossier.json");
+    await (await jsonRequest).saveAs(json);
+    const raw = JSON.parse(await readFile(json, "utf8"));
+    expect(raw.cv.design.template).toBe(template);
+    expect(raw.cv.data.person.vorname).toBe("Lea");
+    expect(raw.cv.portableState.layout).toBe("classic");
+    await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("button", { name: "Dossier laden", exact: true })).toBeVisible();
+    page.once("dialog", (dialog) => void dialog.accept());
+    const reloaded = page.waitForEvent("domcontentloaded", { timeout: 20_000 });
+    await page.locator('input[type="file"][accept*="json"]').setInputFiles(json);
+    await reloaded;
+    await page.goto("http://127.0.0.1:4173/lebenslauf", { waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
+    await open();
+    await expect(item("DOCX")).toBeEnabled();
+    await expect(item("Dossier DOCX")).toBeDisabled();
   });
 }
-
-test("Brief CV regular DOCX coexists with PDF and JSON save/reimport", async ({ page }, info) => {
-  await importNativeDossier(page, (project) => {
-    project.cv.design.template = "brief";
-    Object.assign(project.cv.portableState, { layout: "classic" });
-    project.chrome.sync = false;
-    project.chrome.cv.headerMode = "compact";
-    project.chrome.cv.headerDifferentFirstPage = false;
-    project.chrome.cv.footerMode = "compact";
-  });
-  await page.goto("http://127.0.0.1:4173/lebenslauf", { waitUntil: "networkidle" });
-  await waitForNativeEditorSaved(page);
-  const open = () => page.getByRole("button", { name: "Download", exact: true }).click();
-  const item = (name: string) =>
-    page.locator("[data-editor-download-menu]").getByRole("menuitem", { name, exact: true });
-  await open();
-  await expect(item("DOCX")).toBeEnabled();
-  await expect(item("Dossier DOCX")).toBeDisabled();
-  const pdfRequest = page.waitForEvent("download", { timeout: 30_000 });
-  await item("PDF").click();
-  const pdf = info.outputPath("cv.pdf");
-  await (await pdfRequest).saveAs(pdf);
-  const pages = await readPages(pdf);
-  expect(pages).toHaveLength(1);
-  expect(pages[0]).toContain("Lea Müller");
-  await open();
-  const jsonRequest = page.waitForEvent("download", { timeout: 20_000 });
-  await item("Dossier JSON").click();
-  const json = info.outputPath("saved-dossier.json");
-  await (await jsonRequest).saveAs(json);
-  const raw = JSON.parse(await readFile(json, "utf8"));
-  expect(raw.cv.design.template).toBe("brief");
-  expect(raw.cv.data.person.vorname).toBe("Lea");
-  expect(raw.cv.portableState.layout).toBe("classic");
-  await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("button", { name: "Dossier laden", exact: true })).toBeVisible();
-  page.once("dialog", (dialog) => void dialog.accept());
-  const reloaded = page.waitForEvent("domcontentloaded", { timeout: 20_000 });
-  await page.locator('input[type="file"][accept*="json"]').setInputFiles(json);
-  await reloaded;
-  await page.goto("http://127.0.0.1:4173/lebenslauf", { waitUntil: "networkidle" });
-  await waitForNativeEditorSaved(page);
-  await open();
-  await expect(item("DOCX")).toBeEnabled();
-  await expect(item("Dossier DOCX")).toBeDisabled();
-});
 
 for (const long of [false, true]) {
   test(`Brief dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({

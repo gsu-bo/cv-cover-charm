@@ -711,7 +711,7 @@ test("Brief CV's standalone classic rows do not unlock other layouts or the doss
   source.cv.data.person.foto = samplePhoto;
   source.settings.cvPhotoPlacement = { ...source.settings.cvPhotoPlacement!, mode: "right" };
   expect(() => buildAppDocxNextModel(source, {}, "cv")).toThrow(/Brief-Fotobreite/);
-  const withPhoto = buildAppDocxNextModel(source, { briefAutoPhotoWidth: 30 }, "cv");
+  const withPhoto = buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv");
   const photo = withPhoto.cv.blocks.find((block) => block.id === "cv.person.photo");
   expect(photo?.kind === "image" && photo.widthMm).toBe(30);
   source.settings.cvPhotoPlacement.mode = "left";
@@ -724,6 +724,37 @@ test("Brief CV's standalone classic rows do not unlock other layouts or the doss
   expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
   source.cv.data.sectionLayouts.person = { page: 2 };
   expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
+  source.cv.data.sectionLayouts.person = { positioning: "free" };
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
+});
+
+test("Seriös CV measures its automatic left portrait before composing the contact rail", () => {
+  const { source } = setup();
+  source.cv.design.template = "serioes";
+  source.cv.design.personalInfoAligned = true;
+  source.cv.design.sectionTitlePill = false;
+  source.cv.design.useElements = false;
+  source.settings.cvLayout = "classic";
+  source.cv.data.sectionLayouts = {};
+  source.settings.chrome!.sync = false;
+  const chrome = source.settings.chrome!.cv;
+  chrome.headerMode = "compact";
+  chrome.headerDifferentFirstPage = false;
+  chrome.footerMode = "compact";
+  source.settings.cvPhotoPlacement = { ...source.settings.cvPhotoPlacement!, mode: "left" };
+  expect(source.cv.data.person.foto).toBeTruthy();
+  expect(() => buildAppDocxNextModel(source, {}, "cv")).toThrow(/Seriös-Fotobreite/);
+  const model = buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv");
+  expect(model.cv.blocks).toContainEqual(
+    expect.objectContaining({ id: "cv.person.photo", placement: "left", widthMm: 30, gapMm: 7 }),
+  );
+  const contact = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.contact");
+  expect(contact?.kind).toBe("table");
+  expect(contact?.kind === "table" ? contact.indentMm : 0).toBe(37);
+  expect(() => assertAppDocxNextSource(source)).toThrow();
+  chrome.headerDifferentFirstPage = true;
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/kompakten Kopfstreifen/);
+  chrome.headerDifferentFirstPage = false;
   source.cv.data.sectionLayouts.person = { positioning: "free" };
   expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
 });

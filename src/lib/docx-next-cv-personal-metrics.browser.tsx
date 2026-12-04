@@ -106,20 +106,24 @@ export async function captureCvPersonalHeaderMetrics(
 }
 
 /** Automatic Classic portraits use CSS shape dimensions, not the saved free-frame width. */
-export async function captureBriefCvAutoPhotoWidth(source: DossierAppSnapshot): Promise<number> {
+export async function captureClassicCvAutoPhotoWidth(source: DossierAppSnapshot): Promise<number> {
   if (
     !source.settings.chrome ||
-    source.cv.design.template !== "brief" ||
+    !["brief", "serioes"].includes(source.cv.design.template) ||
     source.settings.cvLayout !== "classic"
   )
-    throw Error("DOCX Next: Keine Brief-Messfläche für das automatische Foto.");
+    throw Error("DOCX Next: Keine Classic-CV-Messfläche für das automatische Foto.");
   return withMeasuredClassicCv(source, (host) => {
     const photo = host.querySelector<HTMLElement>(
       '[data-cv-page="0"] [data-cv-photo]:not([data-cv-photo-free])',
     );
-    const width = photo ? mm(parseFloat(getComputedStyle(photo).width)) : NaN;
+    // Sheet-relative rectangles include row-level CSS zoom but cancel
+    // any preview scale applied to the entire A4 sheet.
+    const sheet = photo?.closest("[data-cv-page]")?.getBoundingClientRect();
+    const width =
+      photo && sheet?.width ? (photo.getBoundingClientRect().width * 210) / sheet.width : NaN;
     if (!Number.isFinite(width) || width < 15 || width > 60)
-      throw Error("DOCX Next: Ungültige Brief-Fotobreite.");
+      throw Error("DOCX Next: Ungültige Classic-CV-Fotobreite.");
     return width;
   });
 }

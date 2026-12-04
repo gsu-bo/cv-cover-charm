@@ -109,10 +109,13 @@ export type BuildModelOptions = {
   /** Compact native spacing in explicitly selected QA reading previews only. */
   cvReadingRhythm?:
     | "brief-preview"
+    | "serioes-regular"
     | "graphic-gallery"
     | "grouped-gallery-contact"
     | "warm-variants-gallery"
     | "native-pagination-qa";
+  /** Fresh CSS width for the supported automatic Classic picture. */
+  cvAutoPhotoWidthMm?: number;
   /** Use the Web reserve for an empty painted footer in the explicit CV reading trial. */
   cvFooterComposition?: "painted-compact";
   /** Explicit one-template Word trial; no default serialization change. */
@@ -337,6 +340,7 @@ export function buildDossierDocModel(
   const template = options.coverPagination ? nativeCoverPagination(sourceTemplate) : sourceTemplate;
   const groupedGalleryCv = options.cvReadingRhythm === "grouped-gallery-contact";
   const warmVariantsGalleryCv = options.cvReadingRhythm === "warm-variants-gallery";
+  const serioesCv = options.cvReadingRhythm === "serioes-regular";
   const nativePaginationCv = options.cvReadingRhythm === "native-pagination-qa";
   // Relative Word spacing uses the target font’s full line box. These
   // galleries use denser body rows to match the authored Web baseline spacing,
@@ -344,6 +348,7 @@ export function buildDossierDocModel(
   const compactGalleryEntryLineHeight = 0.88;
   const compactReadingFlow =
     nativePaginationCv ||
+    serioesCv ||
     warmVariantsGalleryCv ||
     groupedGalleryCv ||
     options.cvReadingRhythm === "brief-preview" ||
@@ -351,6 +356,7 @@ export function buildDossierDocModel(
   if (options.cvReadingRhythm !== undefined) {
     const supported =
       (options.cvReadingRhythm === "brief-preview" && template.id === "brief") ||
+      (serioesCv && exportPart === "cv" && template.id === "serioes" && cvVariant === "classic") ||
       (nativePaginationCv && exportPart === "cv" && cv.design.template === template.id) ||
       (warmVariantsGalleryCv &&
         ["warm2", "warm3"].includes(template.id) &&
@@ -551,7 +557,7 @@ export function buildDossierDocModel(
         }).content
       : undefined;
   const nativeCvContentBox =
-    nativePaginationCv && settings.chrome
+    (nativePaginationCv || serioesCv) && settings.chrome
       ? cvContentBox(
           cvFrameFor(cv.design.template),
           0,
@@ -980,18 +986,25 @@ export function buildDossierDocModel(
         layout: cvPart.layout.mode === "sidebar" ? "modern" : "classic",
         legacyMirrored: settings.sidebarSide === "right",
       });
+      const autoWidth = serioesCv && position !== "free" ? options.cvAutoPhotoWidthMm : undefined;
+      if (
+        serioesCv &&
+        position !== "free" &&
+        (autoWidth === undefined || !Number.isFinite(autoWidth) || autoWidth < 15 || autoWidth > 60)
+      )
+        throw Error("DOCX Next: Gemessene Seriös-Fotobreite fehlt.");
       cvPart.blocks.unshift({
         kind: "image",
         id: "cv.person.photo",
         source: person.foto,
         alt: "CV portrait",
-        widthMm: photoPlacement.widthMm,
+        widthMm: autoWidth ?? photoPlacement.widthMm,
         maxHeightMm: cvPart.page.heightMm - cvPart.page.margins.top - cvPart.page.margins.bottom,
         placement: position,
         coordinateOrigin: position === "free" ? "page" : "content",
         xMm: photoPlacement.xMm,
         yMm: position === "free" ? photoPlacement.yMm : 0,
-        gapMm: 3,
+        gapMm: autoWidth === undefined ? 3 : 7,
         frame: {
           heightRatio: dossierPhotoRatio(photoStyle.shape),
           radiusMm: photoStyle.shape === "circle" ? 999 : 1.5,
@@ -2113,7 +2126,9 @@ export function buildDossierDocModel(
     }
   }
   for (const target of activeParts) {
-    const policies = template.pageMotifs?.[target.id];
+    // The Web CV's full-width writing surface covers the old stationery
+    // outside the shared chrome. Do not restore those hidden stripes in Word.
+    const policies = serioesCv && target.id === "cv" ? undefined : template.pageMotifs?.[target.id];
     const compactForeground =
       sourceCompactBands &&
       template.chrome.sourceCompactBands?.motifsBelowBands &&
