@@ -1023,6 +1023,17 @@ export function buildDossierDocModel(
       );
     const headerContentInsetLeft = cvClassicBody?.headerContentInsetLeftMm ?? 0;
     const headerContentInsetRight = cvClassicBody?.headerContentInsetRightMm ?? 0;
+    const photoPlacement = normalizeCvPhotoPlacement(settings.cvPhotoPlacement);
+    const photoPosition = resolveCvPhotoPosition(photoPlacement, {
+      template: template.id,
+      layout: cvPart.layout.mode === "sidebar" ? "modern" : "classic",
+      legacyMirrored: settings.sidebarSide === "right",
+    });
+    const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
+    // A left square anchor already pushes the glyphs out of the portrait rail.
+    // A separate paragraph inset would then add the card's left padding twice.
+    const nameInsetLeft = measuredPortraitCard && person.foto && photoPosition === "left"
+      ? 0 : headerContentInsetLeft;
     const documentTitlePt = (cd.docTitleFontSizePx ?? 18) * 0.75;
     if (cd.showDocumentTitle !== false && data.titel?.trim())
       cvPart.blocks.push(
@@ -1048,7 +1059,7 @@ export function buildDossierDocModel(
             role: "title",
             keepNext: true,
             afterMm: ((cd.docTitleMarginBottomPx ?? 10) * 25.4) / 96,
-            indentMm: cvFlow.indentMm + headerContentInsetLeft,
+            indentMm: cvFlow.indentMm + nameInsetLeft,
             ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
           },
         ),
@@ -1077,7 +1088,7 @@ export function buildDossierDocModel(
           {
             role: "heading",
             keepNext: !!person.untertitel,
-            indentMm: cvFlow.indentMm + headerContentInsetLeft,
+            indentMm: cvFlow.indentMm + nameInsetLeft,
             ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
             afterMm: person.untertitel ? 1.5 : cvFlow.headerGapMm,
           },
@@ -1092,7 +1103,7 @@ export function buildDossierDocModel(
     if (person.untertitel)
       cvPart.blocks.push(
         p("cv.person.subtitle", person.untertitel, body, {
-          indentMm: cvFlow.indentMm + headerContentInsetLeft,
+          indentMm: cvFlow.indentMm + nameInsetLeft,
             ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
           afterMm: cvFlow.headerGapMm,
         }),
@@ -1102,12 +1113,7 @@ export function buildDossierDocModel(
       const photoStyle = normalizeDossierPhotoStyle(
         settings.cvPhotoStyle ?? dossierPhotoStyleFromBlockStyle(coverPhoto?.style),
       );
-      const photoPlacement = normalizeCvPhotoPlacement(settings.cvPhotoPlacement);
-      const position = resolveCvPhotoPosition(photoPlacement, {
-        template: template.id,
-        layout: cvPart.layout.mode === "sidebar" ? "modern" : "classic",
-        legacyMirrored: settings.sidebarSide === "right",
-      });
+      const position = photoPosition;
       const autoWidth =
         (nativeClassicCv || modernClassicMeasuredPhoto) && position !== "free"
           ? options.cvAutoPhotoWidthMm
@@ -1123,7 +1129,7 @@ export function buildDossierDocModel(
       // wider horizontal Word exclusion otherwise indents the first heading
       // without moving its separately painted inline rule.
       const measuredPortraitClearance =
-        measuredPlainClassic && appCvProfile?.measurePlainClassicFlow
+        (measuredPlainClassic && appCvProfile?.measurePlainClassicFlow) || (measuredPortraitCard && position === "left")
           ? cvClassicBody?.headerAfterMm
           : undefined;
       cvPart.blocks.unshift({
@@ -1213,6 +1219,7 @@ export function buildDossierDocModel(
       : undefined;
     if (measuredMasonryColumns)
       cvSections.sort((a, b) => cvSectionLayout(data, a).page - cvSectionLayout(data, b).page);
+    let initialBodyRubric = true;
     for (const key of cvSections) {
       let blocks: DocBlock[] = [],
         title = "";
@@ -1591,6 +1598,14 @@ export function buildDossierDocModel(
             ...run,
             style: { ...measured.style },
           }));
+          // The first body rubric follows the independently measured masthead.
+          // Use the live section-to-section lead for subsequent heading rows.
+          if (
+            appCvProfile?.measureRubricLead && !initialBodyRubric &&
+            settings.cvSectionGapMm == null &&
+            measured.sectionLeadMm !== undefined && Number.isFinite(measured.sectionLeadMm) &&
+            measured.sectionLeadMm >= 0 && measured.sectionLeadMm <= 12
+          ) sectionHeading.beforeMm = measured.sectionLeadMm;
           sectionHeading.minimumLineHeightPt = measured.lineHeightPt;
           sectionHeading.lineHeight = measured.lineHeightPt / measured.style.sizePt;
           sectionHeading.flowSurface = {
@@ -1634,6 +1649,7 @@ export function buildDossierDocModel(
           indentMm: (sectionHeading.indentMm ?? 0) - cvFlow.indentMm - rubric.contentIndentMm,
         });
       }
+      if (key !== "person" && blocks.length) initialBodyRubric = false;
       cvPart.blocks.push({
         kind: "section",
         id: `cv.section.${key}`,

@@ -253,6 +253,8 @@ export type TemplateDefinition = {
       /** Measure live typography and straight rules for the ordinary Classic flow. */
       measurePlainClassicFlow?: true;
       measureRubricPaint?: true;
+      /** Reuse the authored section-to-section spacing in native Classic flow. */
+      measureRubricLead?: true;
       /** Native title typography stays inside the authored light paper. */
       measuredTitleOnPaper?: true;
       softGradientRubric?: true;
@@ -1330,7 +1332,7 @@ export const GLOW: TemplateDefinition = {
         motifsBelowBands: true, emptyNativeFooterAtPageEdge: true,
       },
       measureClassicBody: true,
-      measureRubricPaint: true,
+      measureRubricPaint: true, measureRubricLead: true,
       measuredTitleOnPaper: true,
       singleReferenceFlow: true,
       useResolvedMotifAccent: true,

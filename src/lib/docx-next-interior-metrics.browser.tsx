@@ -531,8 +531,16 @@ export async function captureInteriorTextMetrics(
             { color: paper, offsetPct: 100 },
           ];
         }
+        const section = authoredCv?.measureRubricLead
+          ? el.closest<HTMLElement>("[data-cv-section]:not([data-cv-user-section-margin='true'])")
+          : null;
+        const sectionLeadMm = section
+          ? mm(parseFloat(getComputedStyle(section).marginTop))
+          : undefined;
         result.rubrics![id] = {
           text,
+          ...(sectionLeadMm !== undefined && Number.isFinite(sectionLeadMm) &&
+          sectionLeadMm >= 0 && sectionLeadMm <= 12 ? { sectionLeadMm } : {}),
           style: {
             font: "Arial",
             sizePt,

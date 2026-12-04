@@ -47,6 +47,7 @@ export type InteriorTextMetrics = {
       style: TextStyle;
       lineHeightPt: number;
       surface: NonNullable<Paragraph["flowSurface"]>;
+      sectionLeadMm?: number;
     }
   >;
 };
