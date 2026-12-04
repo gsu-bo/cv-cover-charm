@@ -967,6 +967,7 @@ export const ORBIT: TemplateDefinition = {
 /** Asymmetric rounded masthead and coral bay; semantic content stays in native flow. */
 export const COVE: TemplateDefinition = {
   id: "cove",
+  regularSameTemplateDossier: { owner: "cove" },
   appCoverFont: {
     owner: "cove", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
