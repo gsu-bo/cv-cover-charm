@@ -4548,6 +4548,7 @@ const EDGE_PAGE_MOTIFS: readonly TemplateMotif[] = [
 export const EDGE: TemplateDefinition = {
   ...MONO_LUXE,
   id: "edge",
+  regularSameTemplateDossier: { owner: "edge" },
   appCoverFont: {
     owner: "edge",
     font: "sans",

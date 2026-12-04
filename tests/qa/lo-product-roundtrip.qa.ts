@@ -6548,6 +6548,8 @@ for (const [template, long] of [
   ["verlauf", true],
   ["citrus", false],
   ["citrus", true],
+  ["edge", false],
+  ["edge", true],
 ] as const) {
   const serioes = template === "serioes";
   const human = template === "human";
@@ -6569,8 +6571,9 @@ for (const [template, long] of [
   const aurora = template === "aurora";
   const verlauf = template === "verlauf";
   const citrus = template === "citrus";
+  const edge = template === "edge";
   const measuredLeftPhoto =
-    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus;
+    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge;
   const label = serioes
     ? "Seriös"
     : human
@@ -6605,11 +6608,11 @@ for (const [template, long] of [
                                   ? "Studio"
                                   : neon
                                     ? "Neon"
-                                    : aurora ? "Aurora" : verlauf ? "Verlauf" : citrus ? "Citrus" : "Brief";
+                                    : aurora ? "Aurora" : verlauf ? "Verlauf" : citrus ? "Citrus" : edge ? "Edge" : "Brief";
   test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
-    if ((forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus) && long) test.setTimeout(150_000);
+    if ((forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge) && long) test.setTimeout(150_000);
     const makePhoto = (different: boolean) =>
       page.evaluate((mark) => {
         const canvas = document.createElement("canvas");
@@ -7102,6 +7105,27 @@ for (const [template, long] of [
           headerBackgroundColor: "#31596b", footerBackgroundColor: "#764338",
         });
       }
+      if (edge) {
+        const colors = edgeCvColors();
+        Object.assign(project.cover, {
+          layout: {}, colors: { ...project.cover.colors, edge: colors },
+        });
+        Object.assign(project.cover.data, {
+          ort: long ? "Biel" : "", datum: long ? "04.12.2026" : "", showBetriebOnCover: false,
+        });
+        Object.assign(project.cv.design, {
+          colors, useElements: false, bgOpacity: long ? 0.75 : 1,
+          paperColor: long ? "#fff7ec" : null,
+        });
+        Object.assign(project.letter.design, {
+          colors, bgOpacity: long ? 0.75 : 1, paperColor: long ? "#fff7ec" : null,
+        });
+        for (const id of ["letter", "cv"] as const)
+          Object.assign(project.chrome[id], { headerHeightMm: null, footerHeightMm: null });
+        if (long) Object.assign(project.chrome.letter, {
+          headerBackgroundColor: "#31596b", footerBackgroundColor: "#764338",
+        });
+      }
       const font = editorial || mono || edel || welle || rahmen || edelDark ? "times" : "sans";
       project.cover.font = project.cv.design.font = project.letter.design.font = font;
       project.letter.design.fontOverride = font;
@@ -7208,7 +7232,7 @@ for (const [template, long] of [
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     if (editorial || mono || edel || welle || rahmen || edelDark) expect(xml).toContain('w:ascii="Times New Roman"');
-    if (colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus) expect(xml).toContain('w:ascii="Arial"');
+    if (colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge) expect(xml).toContain('w:ascii="Arial"');
     if (studio3) {
       expect(xml).toContain('w:ascii="Arial"');
       expect(xml).toMatch(/<w:left w:val="single" w:sz="25" w:space="7" w:color="5EC6B6"/);
@@ -7242,18 +7266,18 @@ for (const [template, long] of [
       await writer(source, sourcePdf, "pdf");
       const pages = await readPages(sourcePdf);
       expect(pages).toHaveLength(long ? (measuredLeftPhoto ? 5 : 6) : 3);
-      if (blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus) {
+      if (blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge) {
         const normalize = (v: string) => v.normalize("NFKC").replace(/\s+/g, "").toUpperCase();
         expect(normalize(pages[0])).toContain(normalize(input.cover.data.beruf));
       } else expect(pages[0]).toContain(input.cover.data.beruf);
       expect(pages[1]).toContain(input.letter.data.betreff);
       if (measuredLeftPhoto && long) {
         const placeAndDate =
-          warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus
+          warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge
             ? pages[0].replace(/\s+/g, "").toUpperCase()
             : pages[0].replace(/\s+/g, " ");
         expect(placeAndDate).toContain(
-          forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus
+          forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge
             ? "BIEL,04.12.2026"
             : warm || mono || edel || welle || rahmen
               ? "SOLOTHURN,04.12.2026"
@@ -7487,7 +7511,33 @@ for (const [template, long] of [
         expect(citrusCover[0][4][1]).toBeGreaterThan(241);
         await expectCitrusCoverMarker(browserPdf);
       }
+      const edgeLetterProbes = [[3, 2], [7.6, 12], [25, 28.4], [40, 28.4], [45, 28.4], [110, 2],
+        [200, 120], [110, 295], [3, 295], [7.6, 29.5]];
+      const edgeCoverProbes = [[2, 4], [8, 4], [197, 23], [122, 28], [145, 31], [204, 52],
+        [202, 91], [198, 102], [7, 187], [95, 273], [164, 54], [175, 54], [169, 71]];
+      const edgeCover = edge ? await sampleHumanInteriorPaint(browserPdf, 1, edgeCoverProbes, { first: 1, total: pages.length }) : undefined;
+      const edgeLetter = edge ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, edgeLetterProbes, letterRange) : undefined;
+      const edgeCv = edge ? await readEdgeCvPaint(browserPdf, long, cvRange) : undefined;
+      const edgeCoverMarkerProbes = [158, 160, 162, 164, 166, 168].flatMap((x) => [49, 51, 53, 55, 57].map((y) => [x, y]));
+      const expectEdgeCoverMarker = async (pdf: string) => {
+        const [pixels] = await sampleHumanInteriorPaint(pdf, 1, edgeCoverMarkerProbes, { first: 1, total: pages.length });
+        expect(pixels.some(([r, g, b]) => Math.abs(r - 128) <= 12 &&
+          Math.abs(g - 50) <= 12 && Math.abs(b - 131) <= 12
+        ), `Edge title-page photo mark in ${pdf}`).toBe(true);
+      };
+      if (edgeCover) {
+        expect(edgeCover[0][0][2]).toBeGreaterThan(edgeCover[0][1][2] + 140);
+        expect(edgeCover[0][7][0]).toBeGreaterThan(230);
+        await expectEdgeCoverMarker(browserPdf);
+      }
       const checkPaint = async (pdf: string) => {
+        if (edgeCover && edgeLetter && edgeCv) {
+          await expectHumanInteriorPaint(pdf, edgeCover, edgeCoverProbes, { first: 1, total: pages.length });
+          await expectEdgeCoverMarker(pdf);
+          await expectHumanInteriorPaint(pdf, edgeLetter, edgeLetterProbes, letterRange);
+          await expectEdgeCvPaintParity(pdf, edgeCv, cvRange);
+          return;
+        }
         if (citrusCover && citrusLetter && citrusCv) {
           await expectHumanInteriorPaint(pdf, citrusCover, citrusCoverProbes, { first: 1, total: pages.length });
           await expectCitrusCoverMarker(pdf);
@@ -7630,7 +7680,10 @@ for (const [template, long] of [
         const rail = [x0, y0, x1 - x0 + 1, y1 - y0 + 1].map((v) => (v * 25.4) / 96);
         await expectLeftPortraitContact(pdf, rail, cvPage);
       };
-      const scopedPhotoRegion = colorful ? [29, 26, 30, 37.5] : blockig ? [27, 24, 30, 37.5] : kolumne ? [78, 24, 27, 34] : sonne ? [20, 24, 27, 34] : studio ? [80, 24, 27, 34] : neon ? [20, 24, 27, 34] : undefined;
+      const scopedPhotoRegion = colorful ? [29, 26, 30, 37.5] : blockig ? [27, 24, 30, 37.5] : kolumne ? [78, 24, 27, 34] : sonne ? [20, 24, 27, 34] : studio ? [80, 24, 27, 34] : neon ? [20, 24, 27, 34] :
+        // Edge's thin blue frame can match the synthetic portrait's blue pixels.
+        // The canonical short/long Web portrait is x17.1–46.6, y24–61 mm.
+        edge ? [17, 24, 30, 37.5] : undefined;
       const crop = await expectBriefVisibleCrop(sourcePdf, cvMode, cvPage, 8, scopedPhotoRegion);
       await checkContact(sourcePdf, crop);
       if (measuredLeftPhoto && crop) {
@@ -7682,7 +7735,7 @@ for (const [template, long] of [
         }
         await requirePhotos(saved);
         await checkPaint(pdf);
-        const after = await expectBriefVisibleCrop(pdf, cvMode, cvPage);
+        const after = await expectBriefVisibleCrop(pdf, cvMode, cvPage, 8, edge ? scopedPhotoRegion : undefined);
         await checkContact(pdf, after);
         if (crop && after)
           after.forEach((v, index) => expect(Math.abs(v - crop[index])).toBeLessThanOrEqual(2));
