@@ -62,7 +62,9 @@ export function captureCoverHeaderRailAdvances(
 }
 
 /** Native editable text can approximate opacity only on a proven uniform backdrop. */
-export function captureUnwrappedCoverInkWidths(blocks: Block[], metrics: CoverTextMetrics) {
+export function captureUnwrappedCoverInkWidths(
+  blocks: Block[], metrics: CoverTextMetrics, glyphField?: string,
+) {
   const canvas = document.createElement("canvas").getContext("2d");
   if (!canvas) throw Error("DOCX Next: Schriftmessung ist nicht verfügbar.");
   canvas.fontKerning = "normal";
@@ -101,5 +103,24 @@ export function captureUnwrappedCoverInkWidths(blocks: Block[], metrics: CoverTe
     );
     if (Number.isFinite(width) && width > 0 && width < s.w - 2)
       measured.unwrappedInkWidthMm = width;
+    if (block.id === glyphField && measured.unwrappedInkWidthMm !== undefined && block.lines.length === 1) {
+      const input = lineText(block.lines[0]);
+      const graphemes = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(input)];
+      if (graphemes.length > 120) continue;
+      let prefix = "";
+      const mm = 25.4 / 96, trackingMm = trackingPt * 25.4 / 72;
+      const spans = graphemes.map(({ segment }, i) => {
+        const displayed = s.uppercase ? segment.toUpperCase() : segment;
+        const x = canvas.measureText(prefix).width * mm + i * trackingMm;
+        const box = canvas.measureText(displayed);
+        prefix += displayed;
+        return { text: segment, leftMm: x - box.actualBoundingBoxLeft * mm,
+          rightMm: x + box.actualBoundingBoxRight * mm };
+      });
+      measured.unwrappedGlyphs = {
+        advanceMm: canvas.measureText(prefix).width * mm + spans.length * trackingMm,
+        spans,
+      };
+    }
   }
 }

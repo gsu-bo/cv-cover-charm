@@ -70,6 +70,16 @@ export type TemplateDefinition = {
       opacity: number;
       whiteTint: number;
     };
+    /** Two opaque flat inks separated by a measured straight background edge. */
+    splitTextBackdrop?: {
+      field: string;
+      topMm: number;
+      bottomMm: number;
+      edgeAtTopMm: number;
+      edgeAtBottomMm: number;
+      leftSlot: string;
+      rightSlot: string;
+    };
     /** A measured, near-uniform paint zone (independent of the actual native text). */
     readingBackdrop?: {
       fields: readonly string[];
@@ -445,6 +455,31 @@ export const WARM: TemplateDefinition = {
 /** Geometric stress candidate: native cover columns and declarative diagonal paint. */
 export const PRISM: TemplateDefinition = {
   id: "prism",
+  appCoverFont: {
+    owner: "prism", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    photoTransform: { xMm: 49, yMm: -34, scale: 0.82 },
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+      name: { xMm: -3, yMm: -11, widthMm: 150 },
+      beruf: { xMm: -3, yMm: -11, widthMm: 150 },
+      lehrbeginn: { xMm: -3, yMm: -11, widthMm: 150 },
+    },
+    splitTextBackdrop: {
+      field: "ortDatum", topMm: 0, bottomMm: 30,
+      edgeAtTopMm: 152.28, edgeAtBottomMm: 143.98212766,
+      leftSlot: "primary", rightSlot: "secondary",
+    },
+    structuralMotifs: [
+      { shape: "path", path: "M 0 0 L 100 0 L 100 72 L 0 100 L 0 0",
+        xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 94, fillSlot: "primary", paintLayer: 1 },
+      // CSS nests the blue quadrilateral inside the navy clip. Keep the
+      // measured intersection, rather than painting the unclipped child.
+      { shape: "path", path: "M 26 0 L 100 0 L 100 72 L 13.580247 80.987654 L 0 78 L 26 0",
+        xFraction: 132 / 210, widthFraction: 78 / 210, topMm: 0, heightMm: 94,
+        fillSlot: "secondary", paintLayer: 2 },
+    ],
+  },
   archetype: "graphic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 24 },
   colors: { ink: "18223A", accent: "6F95F2", paper: "F5F7FC" },

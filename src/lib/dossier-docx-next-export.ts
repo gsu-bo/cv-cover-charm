@@ -332,7 +332,7 @@ export async function createSavedDossierDocxNext(
       captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
       captureCoverHeaderRailAdvances(blocks, source.cover.template, cover);
       const measureEffectiveInk = coverProfile?.stackedBackdrop ||
-        coverProfile?.tonedTextBackdrop || coverProfile?.gradientTextBackdrop;
+        coverProfile?.tonedTextBackdrop || coverProfile?.splitTextBackdrop || coverProfile?.gradientTextBackdrop;
       if (source.cover.template === "human" || measureEffectiveInk) {
         const inkBlocks = measureEffectiveInk
           ? blocks.map((block) => {
@@ -350,7 +350,7 @@ export async function createSavedDossierDocxNext(
               };
             })
           : blocks;
-        captureUnwrappedCoverInkWidths(inkBlocks, cover);
+        captureUnwrappedCoverInkWidths(inkBlocks, cover, coverProfile?.splitTextBackdrop?.field);
       }
     }
     for (const block of (cover ? visible : []).filter(

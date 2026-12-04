@@ -15,6 +15,11 @@ export type CoverTextMetrics = {
       badgeAdvanceMm?: number;
       headerRailAdvanceMm?: number;
       unwrappedInkWidthMm?: number;
+      /** Single plain line, for opt-in mixed-backdrop native runs. */
+      unwrappedGlyphs?: {
+        advanceMm: number;
+        spans: { text: string; leftMm: number; rightMm: number }[];
+      };
     }
   >;
 };

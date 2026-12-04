@@ -13,6 +13,7 @@ import { nativeTextHeightMm } from "./layouts";
 import { coverHeaderRails } from "./cover-header-rails";
 import { nextTemplate, registeredAppCoverProfile } from "./templates";
 import { compositeTextColor } from "./colors";
+import { coverSplitTextRuns } from "./cover-split-text";
 import { templateLinearVeilStops } from "./template-motifs";
 import { boundedCoverGradientInkPaper } from "./cover-gradient-backdrop";
 import { coverTextMetricsKey, type CoverTextMetrics } from "@/components/cover/text-metrics";
@@ -401,6 +402,7 @@ export function composeAuthoredCover(
     const alpha = visual.style.opacity * visual.paintOpacity;
     const gradientBacked = !graphicFamilyQa && !!registeredAppCoverProfile(cover.template)?.gradientTextBackdrop;
     let textPaper = context.paper;
+    let splitBackdrop: { edgeMm: number; left: string; right: string } | undefined;
     if (alpha < 1 && !graphicFamilyQa) {
       // Use a conservative ink envelope only for measured nonwrapping text.
       // Leave extra room for native Word font rounding and glyph overhang.
@@ -467,6 +469,24 @@ export function composeAuthoredCover(
             Math.max(pos.y, positions[other.id].y)
         );
       });
+      const split = art?.splitTextBackdrop;
+      if (split?.field === b.id) {
+        if (
+          !measured?.unwrappedGlyphs || measured.lines !== 1 || s.bg || overlaps.length ||
+          b.lines.length !== 1 || typeof b.lines[0] !== "string" ||
+          !["left", "center", "right"].includes(alignment) ||
+          s.x < 0 || s.x + s.w > page.widthMm || pos.y < split.topMm ||
+          pos.y + height > split.bottomMm || split.topMm >= split.bottomMm
+        )
+          throw Error("DOCX Next: Die Datumszeile verlässt das geprüfte zweifarbige Titelband: " + id);
+        const t = (pos.y + height / 2 - split.topMm) / (split.bottomMm - split.topMm);
+        const paper = textPaper ?? "FFFFFF";
+        splitBackdrop = {
+          edgeMm: split.edgeAtTopMm + (split.edgeAtBottomMm - split.edgeAtTopMm) * t,
+          left: context.color(cover.colors[split.leftSlot], paper),
+          right: context.color(cover.colors[split.rightSlot], paper),
+        };
+      }
       const reading = art?.readingBackdrop;
       if (reading?.fields.includes(b.id)) {
         const { leftMm, rightMm, topMm, bottomMm } = reading.bounds;
@@ -772,13 +792,20 @@ export function composeAuthoredCover(
           ...visual.style,
           size: pos.size,
           // CSS group opacity fades text and fill together against the page.
-          opacity: badge ? 1 : visual.style.opacity * visual.paintOpacity,
+          opacity: badge || splitBackdrop ? 1 : visual.style.opacity * visual.paintOpacity,
         },
       },
       id,
       { ...context, fontScale: 1, paper: textPaper },
       { beforeMm: 0, afterMm: 0, keepNext: false, keepLines: true },
     );
+    if (splitBackdrop) {
+      const [paragraph] = paragraphs;
+      if (alignment === "justify" || paragraphs.length !== 1 || !paragraph || paragraph.runs.length !== 1)
+        throw Error("DOCX Next: Eine editierbare Datumszeile wird benötigt: " + id);
+      paragraph.runs = coverSplitTextRuns(paragraph.runs[0], measured!.unwrappedGlyphs!,
+        s.x, s.w, alignment, splitBackdrop.edgeMm, splitBackdrop.left, splitBackdrop.right, alpha);
+    }
     if (badge)
       for (const p of paragraphs)
         for (const run of p.runs)
