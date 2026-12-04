@@ -71,7 +71,7 @@ test("native title-page descriptors and diagnostic capabilities do not imply Wor
       const approve = () => assertAppDocxNextSource(source, part);
       if (
         id === "modern" ||
-        (["brief", "serioes", "human", "freundlich", "forestFlow", "studio3", "colorful", "blockig", "terracotta", "sonne", "studio", "neon", "aurora", "verlauf", "citrus"].includes(id) &&
+        (["brief", "serioes", "human", "freundlich", "forestFlow", "studio3", "colorful", "blockig", "terracotta", "sonne", "studio", "neon", "aurora", "verlauf", "citrus", "edge"].includes(id) &&
           part === "cover")
       )
         expect(approve).not.toThrow();
@@ -566,7 +566,7 @@ for (const part of ["cover", "letter"] as const) {
 
   test(`${part}-only retains its own unsupported template and typography gates`, () => {
     const { source } = setup();
-    if (part === "cover") source.cover.template = "edge";
+    if (part === "cover") source.cover.template = "glow";
     else source.letter.design.template = "warm";
     expect(() => assertAppDocxNextSource(source, part)).toThrow(/Vorlage/);
     const font = setup().source;
@@ -694,7 +694,8 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           (id === "neon" && part !== "cv") ||
           (id === "aurora" && part !== "cv") ||
           (id === "verlauf" && part !== "cv") ||
-          (id === "citrus" && part !== "cv")
+          (id === "citrus" && part !== "cv") ||
+          (id === "edge" && part === "cover")
         )
           expect(solo).not.toThrow();
         else if (
@@ -1181,14 +1182,14 @@ test("Warm letter keeps the native sender in the first header only and preserves
   expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Brief-Einstellungen/);
 });
 
-test("Mono Luxe cover accepts explicit Times without unlocking its inherited Edge or mixed dossier", () => {
+test("Mono Luxe cover accepts explicit Times without unlocking Times on Edge or a mixed dossier", () => {
   const { source } = setup();
   source.cover.template = "monoLuxe" as typeof source.cover.template;
   for (const block of source.cover.blocks) block.style.font = "times";
   expect(() => assertAppDocxNextSource(source, "cover")).not.toThrow();
   expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
   source.cover.template = "edge" as typeof source.cover.template;
-  expect(() => assertAppDocxNextSource(source, "cover")).toThrow(/unterstützt.*Modern/);
+  expect(() => assertAppDocxNextSource(source, "cover")).toThrow(/Sans/);
 });
 
 test("Light Edel owns its native paper and each compact diamond independently", () => {

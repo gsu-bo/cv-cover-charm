@@ -4548,6 +4548,19 @@ const EDGE_PAGE_MOTIFS: readonly TemplateMotif[] = [
 export const EDGE: TemplateDefinition = {
   ...MONO_LUXE,
   id: "edge",
+  appCoverFont: {
+    owner: "edge",
+    font: "sans",
+    inlineTitle: true,
+    inlineTitleMaxLines: 2,
+    measureCssRoles: true,
+    bodyBadge: true,
+    solidTextBackdropMotif: 0,
+    containedText: {
+      eyebrow: { leftMm: 5, topMm: 0, rightMm: 210, bottomMm: 24 },
+      ortDatum: { leftMm: 5, topMm: 0, rightMm: 210, bottomMm: 24 },
+    },
+  },
   typography: { font: "Arial", bodyPt: 10.5, namePt: 26, headingPt: 12, heroPt: 26 },
   colors: { ink: "18202A", accent: "2F7DE1", paper: "F7F7F4" },
   interiorPaletteSource: "dossier",
