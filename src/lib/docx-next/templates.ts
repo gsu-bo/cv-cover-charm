@@ -3487,6 +3487,7 @@ export const SERIOES: TemplateDefinition = {
 export const COLORFUL: TemplateDefinition = {
   ...BRIEF,
   id: "colorful",
+  regularSameTemplateDossier: { owner: "colorful" },
   appCoverFont: { owner: "colorful", font: "sans" },
   archetype: "graphic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 34 },

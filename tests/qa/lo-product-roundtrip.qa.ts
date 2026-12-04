@@ -1544,7 +1544,7 @@ async function expectStudio3NativeHero(path: string) {
   }
 }
 
-async function expectColorfulCoverPaint(path: string, photo: boolean, total = 1) {
+async function expectColorfulCoverPaint(path: string, photo: boolean, total = 1, distinctPhoto = false) {
   const checks: [number, number, number[]][] = [
     [25, 7, [239, 68, 68]],
     [14, 60, [59, 130, 246]],
@@ -1554,7 +1554,8 @@ async function expectColorfulCoverPaint(path: string, photo: boolean, total = 1)
     [10, 294, [59, 130, 246]],
     ...(photo
       ? ([
-          [140, 66, [201, 72, 56]],
+          [136, 66, [201, 72, 56]],
+          ...(distinctPhoto ? [[145, 64, [128, 50, 131]]] : []),
           [169, 66, [36, 107, 175]],
           [160, 91, [229, 197, 81]],
         ] as [number, number, number[]][])
@@ -3666,10 +3667,10 @@ function colorfulCvColors() {
   return { bg: "#fffdf7", primary: "#ef4444", secondary: "#3b82f6", tertiary: "#facc15", ink: "#161616" };
 }
 
-async function expectColorfulCvPaint(path: string, long: boolean) {
+async function expectColorfulCvPaint(path: string, long: boolean, range?: { first: number; total: number }) {
   const first = await sampleHumanInteriorPaint(
     path, 1, [[50, 2], [50, 6], [21.05, 33], [24, 33], [50, 291], [50, 295]],
-    { first: 1, total: long ? 2 : 1 },
+    range ?? { first: 1, total: long ? 2 : 1 },
   );
   for (const paint of first) {
     expect(paint[0][0]).toBeGreaterThan(225);
@@ -4411,6 +4412,8 @@ for (const [template, long] of [
   ["edelDark", true],
   ["studio3", false],
   ["studio3", true],
+  ["colorful", false],
+  ["colorful", true],
 ] as const) {
   const serioes = template === "serioes";
   const human = template === "human";
@@ -4423,8 +4426,9 @@ for (const [template, long] of [
   const forest = template === "forestFlow";
   const edelDark = template === "edelDark";
   const studio3 = template === "studio3";
+  const colorful = template === "colorful";
   const measuredLeftPhoto =
-    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3;
+    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful;
   const label = serioes
     ? "Seriös"
     : human
@@ -4447,11 +4451,13 @@ for (const [template, long] of [
                       ? "Edel Dark"
                       : studio3
                         ? "Studio 3"
-                        : "Brief";
+                        : colorful
+                          ? "Colorful"
+                          : "Brief";
   test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
-    if ((forest || edelDark || studio3) && long) test.setTimeout(150_000);
+    if ((forest || edelDark || studio3 || colorful) && long) test.setTimeout(150_000);
     const makePhoto = (different: boolean) =>
       page.evaluate((mark) => {
         const canvas = document.createElement("canvas");
@@ -4744,6 +4750,28 @@ for (const [template, long] of [
         for (const id of ["letter", "cv"] as const)
           Object.assign(project.chrome[id], { headerHeightMm: null, footerHeightMm: null });
       }
+      if (colorful) {
+        Object.assign(project.cover, { layout: {} });
+        Object.assign(project.cover.data, {
+          ort: long ? "Biel" : "",
+          datum: long ? "04.12.2026" : "",
+          showBetriebOnCover: false,
+        });
+        Object.assign(project.cv.design, {
+          colors: colorfulCvColors(), useElements: false,
+          bgOpacity: long ? 0.75 : 1, paperColor: long ? "#fff7ec" : null,
+        });
+        Object.assign(project.letter.design, {
+          colors: colorfulColors(), bgOpacity: long ? 0.75 : 1,
+          paperColor: long ? "#f6f9ff" : null,
+        });
+        for (const id of ["letter", "cv"] as const)
+          Object.assign(project.chrome[id], { headerHeightMm: null, footerHeightMm: null });
+        if (long)
+          Object.assign(project.chrome.letter, {
+            headerBackgroundColor: "#31596b", footerBackgroundColor: "#764338",
+          });
+      }
       const font = editorial || mono || edel || welle || rahmen || edelDark ? "times" : "sans";
       project.cover.font = project.cv.design.font = project.letter.design.font = font;
       project.letter.design.fontOverride = font;
@@ -4850,6 +4878,7 @@ for (const [template, long] of [
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     if (editorial || mono || edel || welle || rahmen || edelDark) expect(xml).toContain('w:ascii="Times New Roman"');
+    if (colorful) expect(xml).toContain('w:ascii="Arial"');
     if (studio3) {
       expect(xml).toContain('w:ascii="Arial"');
       expect(xml).toMatch(/<w:left w:val="single" w:sz="25" w:space="7" w:color="5EC6B6"/);
@@ -4887,11 +4916,11 @@ for (const [template, long] of [
       expect(pages[1]).toContain(input.letter.data.betreff);
       if (measuredLeftPhoto && long) {
         const placeAndDate =
-          warm || mono || edel || welle || rahmen || forest || edelDark || studio3
+          warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful
             ? pages[0].replace(/\s+/g, "").toUpperCase()
             : pages[0].replace(/\s+/g, " ");
         expect(placeAndDate).toContain(
-          forest || edelDark || studio3
+          forest || edelDark || studio3 || colorful
             ? "BIEL,04.12.2026"
             : warm || mono || edel || welle || rahmen
               ? "SOLOTHURN,04.12.2026"
@@ -5050,7 +5079,17 @@ for (const [template, long] of [
       const studio3LetterPaint = studio3
         ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, studio3LetterProbes, letterRange)
         : undefined;
+      const colorfulLetterProbes = [[32, 2], [175, 10], [175, 14], [120, 295], [120, 292], [10, 216]];
+      const colorfulLetterPaint = colorful
+        ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, colorfulLetterProbes, letterRange)
+        : undefined;
       const checkPaint = async (pdf: string) => {
+        if (colorfulLetterPaint) {
+          await expectColorfulCoverPaint(pdf, true, pages.length, true);
+          await expectHumanInteriorPaint(pdf, colorfulLetterPaint, colorfulLetterProbes, letterRange);
+          await expectColorfulCvPaint(pdf, long, cvRange);
+          return;
+        }
         if (studio3LetterPaint) {
           await expectStudio3CoverPaint(pdf, true, pages.length, true);
           await expectHumanInteriorPaint(pdf, studio3LetterPaint, studio3LetterProbes, letterRange);
@@ -5135,7 +5174,8 @@ for (const [template, long] of [
         const rail = [x0, y0, x1 - x0 + 1, y1 - y0 + 1].map((v) => (v * 25.4) / 96);
         await expectLeftPortraitContact(pdf, rail, cvPage);
       };
-      const crop = await expectBriefVisibleCrop(sourcePdf, cvMode, cvPage);
+      const colorfulPhotoRegion = colorful ? [29, 26, 30, 37.5] : undefined;
+      const crop = await expectBriefVisibleCrop(sourcePdf, cvMode, cvPage, 8, colorfulPhotoRegion);
       await checkContact(sourcePdf, crop);
       if (measuredLeftPhoto && crop) {
         const browserPages = await readPages(browserPdf);
@@ -5146,6 +5186,7 @@ for (const [template, long] of [
           cvMode,
           cvPage,
           forest || edelDark || studio3 ? 15 : edel || welle || rahmen ? 14 : editorial || warm || mono ? 13 : 8,
+          colorfulPhotoRegion,
         );
         if (!browserCrop) throw Error("Missing browser portrait");
         crop.forEach((v, i) =>
