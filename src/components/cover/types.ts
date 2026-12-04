@@ -444,6 +444,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "welle",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Horizont",
     description: "Ruhige Bandaufteilung, viel Weissraum",
     slots: [

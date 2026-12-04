@@ -26,6 +26,15 @@ export function usesAuthoredTemplateValues(template: string): boolean {
   );
 }
 
+/** Compare the same effective cover roles before and after rounding to Word's font sizes. */
+export function authoredCoverMeasurementBlocks(blocks: Block[], cover: DossierCoverSource) {
+  if (!registeredAppCoverProfile(cover.template)?.measureCssRoles) return blocks;
+  return blocks.map((block) => ({
+    ...block,
+    style: coverTextPresentationForDocx(block, cover.template, cover.colors).style,
+  }));
+}
+
 /** Guarded fixed-page composition using existing native paragraphs, images and paint.
  * Conservative native reservations are NOT browser or Word font-metric acceptance.
  */
@@ -48,13 +57,14 @@ export function composeAuthoredCover(
   if (cover.template === "modern" && cover.customFieldIds?.length)
     throw Error("DOCX Next Modern prototype does not yet accept custom cover elements");
   const blocks = normalizedCoverLabels(cover.blocks, cover.data.labelKontakt);
+  const measuredBlocks = graphicFamilyQa ? blocks : authoredCoverMeasurementBlocks(blocks, cover);
   if (
     fontMetrics &&
     (fontMetrics.version !== 1 ||
       typeof fontMetrics.profile !== "string" ||
       !fontMetrics.profile.trim() ||
       !fontMetrics.blocks ||
-      fontMetrics.sourceKey !== coverTextMetricsKey(blocks, cover.fontScale))
+      fontMetrics.sourceKey !== coverTextMetricsKey(measuredBlocks, cover.fontScale))
   )
     throw Error("DOCX Next stale or invalid cover font metrics");
   const aliases: Record<string, string> = { name: "fullName", beruf: "profession", foto: "photo" };
@@ -72,7 +82,7 @@ export function composeAuthoredCover(
       );
   };
   const metrics = new Map<string, { size: number; height: number }>();
-  for (const b of blocks) {
+  for (const b of measuredBlocks) {
     let size =
       b.style.size *
       cover.fontScale *
@@ -384,7 +394,13 @@ export function composeAuthoredCover(
         );
       });
       if (overlaps.length) {
-        const allowsStack = registeredAppCoverProfile(cover.template)?.stackedBackdrop === true;
+        const profile = registeredAppCoverProfile(cover.template);
+        const allowsStack = profile?.stackedBackdrop === true;
+        const coveredIds = profile?.filledBackdropIds ?? [
+          "decor-top-field",
+          "decor-large-circle",
+          "decor-small-circle",
+        ];
         if (measured?.unwrappedInkWidthMm === undefined || (!allowsStack && overlaps.length !== 1))
           throw Error(
             "DOCX Next translucent cover text over artwork needs separate acceptance: " + id,
@@ -412,10 +428,7 @@ export function composeAuthoredCover(
             !o.fill ||
             o.gradFrom ||
             (o.strokeWidth ?? 0) > 0 ||
-            (allowsStack &&
-              !["decor-top-field", "decor-large-circle", "decor-small-circle"].includes(
-                backdrop.id,
-              ))
+            (allowsStack && !coveredIds.includes(backdrop.id))
           )
             throw Error(
               "DOCX Next translucent cover text over artwork needs separate acceptance: " + id,

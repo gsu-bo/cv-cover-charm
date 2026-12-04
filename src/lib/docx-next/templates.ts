@@ -40,6 +40,8 @@ export type TemplateDefinition = {
     inlineTitle?: true;
     inlineTitleMaxLines?: 2;
     stackedBackdrop?: true;
+    filledBackdropIds?: readonly string[];
+    measureCssRoles?: true;
     bodyBadge?: true;
     photoTransform?: { xMm: number; yMm: number; scale: number };
   };
@@ -3425,6 +3427,13 @@ export const BLOCKIG: TemplateDefinition = {
 export const WELLE: TemplateDefinition = {
   ...BRIEF,
   id: "welle",
+  appCoverFont: {
+    owner: "welle",
+    font: "times",
+    stackedBackdrop: true,
+    measureCssRoles: true,
+    filledBackdropIds: ["decor-bottom-field"],
+  },
   archetype: "graphic",
   typography: { font: "Georgia", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 30 },
   colors: { ink: "1B232C", accent: "C08457", paper: "FBF8F4" },

@@ -7,7 +7,9 @@ export type CoverHeaderRail = { id: string; x: number; width: number };
  * unused space; the caller must separately prove each whole line still fits.
  */
 export function coverHeaderRails(template: TemplateId, blocks: Block[]): CoverHeaderRail[] {
-  if (!["serioes", "human", "klassisch", "freundlich", "monoLuxe", "edel"].includes(template))
+  if (
+    !["serioes", "human", "klassisch", "freundlich", "monoLuxe", "edel", "welle"].includes(template)
+  )
     return [];
   const [left, right] = ["eyebrow", "ortDatum"].map((id) =>
     blocks.find(

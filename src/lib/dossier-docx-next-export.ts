@@ -37,6 +37,7 @@ import {
 } from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
 import { captureInteriorTextMetrics } from "./docx-next-interior-metrics.browser";
+import { authoredCoverMeasurementBlocks } from "./docx-next/cover-authored";
 import { registeredAppCoverProfile } from "./docx-next/templates";
 import { buildDossierDocModel } from "./docx-next/build-model";
 import { renderDossierDocx } from "./docx-next/renderer";
@@ -312,7 +313,11 @@ export async function createSavedDossierDocxNext(
       }
     }
     const cover = includeCover
-      ? captureCoverTextMetrics(blocks, source.cover.fontScale, fonts.profile)
+      ? captureCoverTextMetrics(
+          authoredCoverMeasurementBlocks(blocks, source.cover),
+          source.cover.fontScale,
+          fonts.profile,
+        )
       : undefined;
     if (cover) {
       captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
