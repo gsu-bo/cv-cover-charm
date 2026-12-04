@@ -1550,6 +1550,29 @@ export const MONO_LUXE: TemplateDefinition = {
 /** Editorial index stationery: cover columns and quiet nonsemantic page rails. */
 export const LEDGER: TemplateDefinition = {
   id: "ledger",
+  appCoverFont: {
+    owner: "ledger", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    photoTransform: { xMm: -57, yMm: -31, scale: 0.78 },
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+      name: { xMm: 57, yMm: -45, widthMm: 112 },
+      beruf: { xMm: 57, yMm: -45, widthMm: 112 },
+      lehrbeginn: { xMm: 57, yMm: -45, widthMm: 112 },
+      kontaktTitel: { xMm: -3, yMm: 0, widthMm: 42 },
+      kontakt: { xMm: -3, yMm: 0, widthMm: 42 },
+    },
+    tonedTextBackdrop: {
+      fields: ["ortDatum"], xMm: 0, endXMm: 210, endYMm: 26,
+      slot: "primary", behindSlot: "primary", opacity: 1, whiteTint: 0,
+    },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 26,
+        fillSlot: "primary", paintLayer: 1 },
+      { shape: "rect", xFraction: 0, widthFraction: 54 / 210, topMm: 26, heightMm: 271,
+        fillSlot: "secondary", opacity: 0.78, paintLayer: 2 },
+    ],
+  },
   archetype: "editorial",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "20262C", accent: "B56A43", paper: "F7F4EE" },
