@@ -4181,7 +4181,22 @@ export const SONNE: TemplateDefinition = {
       },
     ],
   },
-  letter: { ...BRIEF.letter, fontSource: "dossier", keepTailTogether: true },
+  letter: {
+    ...BRIEF.letter,
+    fontSource: "dossier",
+    keepTailTogether: true,
+    appSourceFlow: {
+      owner: "sonne",
+      label: "Sonne",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 24, fillSlot: "primary" },
+      ],
+      motifs: [
+        { shape: "circle", xFraction: 174 / 210, widthFraction: 24 / 210, topMm: 5, heightMm: 24, fillSlot: "primary", opacity: 0.26 },
+      ],
+    },
+  },
   chrome: {
     headerDistanceMm: 12,
     footerDistanceMm: 12,
