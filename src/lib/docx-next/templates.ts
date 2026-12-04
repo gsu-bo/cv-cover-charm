@@ -3023,6 +3023,7 @@ export const WARM_2: TemplateDefinition = {
 /** Mature organic candidate: independently rounded counter-field and two-tone stationery. */
 export const WARM_3: TemplateDefinition = {
   id: "warm3",
+  regularSameTemplateDossier: { owner: "warm3" },
   appCoverFont: {
     owner: "warm3", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
