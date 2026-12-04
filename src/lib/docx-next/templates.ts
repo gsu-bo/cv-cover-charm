@@ -2990,6 +2990,7 @@ export const KLASSISCH: TemplateDefinition = {
 export const EDEL: TemplateDefinition = {
   ...KLASSISCH,
   id: "edel",
+  appCoverFont: { owner: "edel", font: "times" },
   colors: { ink: "181817", accent: "8D6B2D", paper: "FCFBF8" },
   typography: { font: "Georgia", bodyPt: 10.5, namePt: 12, headingPt: 12, heroPt: 30 },
   margins: { top: 25, right: 27, bottom: 24, left: 27 },

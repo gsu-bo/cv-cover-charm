@@ -364,6 +364,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "edel",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Edel",
     description: "Dunkel, Gold, feine Serif",
     slots: [
