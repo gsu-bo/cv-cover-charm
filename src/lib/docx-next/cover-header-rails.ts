@@ -15,6 +15,7 @@ export function coverHeaderRails(template: TemplateId, blocks: Block[]): CoverHe
       "freundlich",
       "monoLuxe",
       "edel",
+      "edelDark",
       "welle",
       "pastell",
     ].includes(template)

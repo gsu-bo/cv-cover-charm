@@ -27,6 +27,7 @@ const diagonalDefinition: TemplateDefinition = {
  */
 const edelDarkDefinition: TemplateDefinition = {
   id: "edelDark" as TemplateId,
+  authoredCoverPresentation: "template-values",
   name: "Edel Dark",
   description: "Vollflächiges Anthrazit, warmes Weiss und feine Goldlinien",
   slots: [

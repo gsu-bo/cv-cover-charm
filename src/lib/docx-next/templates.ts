@@ -4166,6 +4166,7 @@ export const STUDIO: TemplateDefinition = {
 export const EDEL_DARK: TemplateDefinition = {
   ...EDEL,
   id: "edelDark",
+  appCoverFont: { owner: "edelDark", font: "times" },
   archetype: "dark",
   colors: { ink: "F3EEE5", accent: "C7A35A", paper: "171716" },
 };
