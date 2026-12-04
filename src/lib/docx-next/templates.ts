@@ -5355,6 +5355,7 @@ const VERLAUF_CARD: readonly TemplateMotif[] = [
 export const VERLAUF: TemplateDefinition = {
   ...CITRUS,
   id: "verlauf",
+  regularSameTemplateDossier: { owner: "verlauf" },
   appCoverFont: {
     owner: "verlauf",
     font: "sans",
