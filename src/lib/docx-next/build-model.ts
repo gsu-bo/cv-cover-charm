@@ -654,7 +654,7 @@ export function buildDossierDocModel(
     ...(id === "cover" && structuralCoverMotifs
       ? { paintOrder: "layer" as const }
       : template.pagePaintOrder ? { paintOrder: template.pagePaintOrder } : {}),
-    ...(id === "cover" && structuralCoverMotifs
+    ...((id === "cover" && structuralCoverMotifs) || (id === "cv" && appCvProfile?.compositeMotifs)
       ? { pagePaintComposition: "single-asset" as const }
       : template.pagePaintComposition
         ? { pagePaintComposition: template.pagePaintComposition }
@@ -2443,6 +2443,7 @@ export function buildDossierDocModel(
             widthMm: target.page.widthMm - left - right,
             heightMm: target.page.heightMm - top - bottom,
             radiusMm: 0,
+            ...(cvProfile.quietPaperCornersMm ? { cornerRadiiMm: cvProfile.quietPaperCornersMm } : {}),
             fill: { color: color(cvPalette.paper, theme.paper) },
             opacity: Math.max(0.8, 1 - opacity * 0.5),
             stroke: { color: "000000", widthMm: 0 },

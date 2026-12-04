@@ -742,9 +742,9 @@ test("Brief-specific plain letter flow is fail-closed without the compact profil
   ).toThrow(/Brief\/Sans/);
 });
 
-test("Aurora CV opts in only for its classic native rows", () => {
+test.each(["aurora", "horizon"] as const)("%s CV opts in only for its classic native rows", (template) => {
   const { source } = setup();
-  source.cv.design.template = "aurora";
+  source.cv.design.template = template;
   source.cv.design.useElements = false;
   source.settings.cvLayout = "classic";
   source.cv.data.sectionLayouts = {};

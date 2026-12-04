@@ -206,7 +206,9 @@ export type TemplateDefinition = {
       font?: "times";
       chrome?: SourceCompactBandPolicy;
       useResolvedMotifAccent?: true;
+      compositeMotifs?: true;
       quietPaperOverlay?: true;
+      quietPaperCornersMm?: readonly [number, number, number, number];
       surroundingPaper?: string;
       measureClassicBody?: true;
       measureRubricPaint?: true;
@@ -1323,7 +1325,24 @@ export const HORIZON: TemplateDefinition = {
       ],
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "horizon", label: "Horizon",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
+      useResolvedMotifAccent: true, singleReferenceFlow: true,
+      compositeMotifs: true, quietPaperOverlay: true, quietPaperCornersMm: [0, 0, 7, 7],
+      motifs: [
+        { shape: "circle", xFraction: 100.3 / 210, widthFraction: 132 / 210,
+          topMm: -24.25, heightMm: 132, fillSlot: "primary", endSlot: "secondary", angleDeg: 90, opacity: 0.82 },
+        { shape: "circle", xFraction: 73.7 / 210, widthFraction: 86 / 210,
+          topMm: 245.3, heightMm: 86, fillSlot: "accent", opacity: 0.38 },
+        { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
+          topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.46 },
+      ],
+    },
+  },
   artwork: [],
 };
 /** Editorial stationery with native contact text on paper, a cap and one brass rule. */
