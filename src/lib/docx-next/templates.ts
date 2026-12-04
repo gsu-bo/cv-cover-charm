@@ -2526,7 +2526,20 @@ export const VIOLET_PULSE: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "violetPulse", label: "Violet Pulse",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
+      useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
+      // Classic CV hides the old corner blobs and leaves the writing plane transparent.
+      motifs: [
+        { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
+          topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.46 },
+      ],
+    },
+  },
   pageMotifs: {
     letter: VIOLET_PAGE_MOTIFS,
     cv: VIOLET_PAGE_MOTIFS,
