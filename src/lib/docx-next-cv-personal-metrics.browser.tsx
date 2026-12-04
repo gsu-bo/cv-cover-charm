@@ -111,7 +111,7 @@ export async function captureClassicCvAutoPhotoWidth(source: DossierAppSnapshot)
   if (
     !source.settings.chrome ||
     (!["brief", "serioes"].includes(source.cv.design.template) &&
-      !NEXT_TEMPLATES[source.cv.design.template]?.cv.standaloneClassic) ||
+      !NEXT_TEMPLATES[source.cv.design.template]?.cv.appClassicFlow) ||
     source.settings.cvLayout !== "classic"
   )
     throw Error("DOCX Next: Keine Classic-CV-Messfläche für das automatische Foto.");

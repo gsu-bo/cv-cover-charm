@@ -84,7 +84,7 @@ export function composeSourceLetterFlow(
     // composition could export. Regular downloads stay strict.
     if (requireSupportedFlow) {
       const name =
-        NEXT_TEMPLATES[template]?.letter.standaloneSourceFlow?.label ??
+        NEXT_TEMPLATES[template]?.letter.appSourceFlow?.label ??
         (template === "brief" ? "Brief" : template === "serioes" ? "Seriös" : "Modern");
       throw Error(
         `DOCX Next: Source-Letter-Fluss unterstützt nur einfache ${name}/Sans-Anschreiben.`,
@@ -154,7 +154,7 @@ export function composeSourceLetterFlow(
     return incompatible();
   // In the opted-in template profile the actual Web reserve owns the top.
   // A custom band height is paint plus a minimum, not a second body inset.
-  if (NEXT_TEMPLATES[template]?.letter.standaloneSourceFlow) part.page.margins.top = top;
+  if (NEXT_TEMPLATES[template]?.letter.appSourceFlow) part.page.margins.top = top;
   part.page.margins.left = left;
   part.page.margins.right = right;
   // A painted compact footer already occupies its source band. Empty Word

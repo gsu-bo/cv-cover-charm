@@ -163,9 +163,9 @@ test("unreviewed geometry family profiles stay blocked for Word", async ({ page 
     await expect(exportCard).toBeEnabled();
     await exportCard.click();
 
-    // Seriös has a reviewed Sans profile; this legacy fixture deliberately
+    // These two templates have reviewed Sans profiles; this legacy fixture deliberately
     // does not pick Sans. The format must still be disabled and PDF/JSON usable.
-    if (item.id === "serioes")
+    if (item.id === "serioes" || item.id === "human")
       await expectUnreviewedDocxBlocked(
         page,
         /Bitte in Brief und Lebenslauf die Schrift «Sans» wählen/,

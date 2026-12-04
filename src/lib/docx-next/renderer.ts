@@ -89,7 +89,7 @@ export type RenderOptions = {
     | "brief-preview"
     | "brief-classic"
     | "serioes-classic"
-    | "standalone-template-classic"
+    | "template-app-classic"
     | "modern-classic";
   /** Same compatibility fallback for the supported cover's page-anchored portrait. */
   appCoverPhotoCropFallback?: true;
@@ -122,13 +122,16 @@ export async function renderDossierDocx(
       (model.exportPart !== undefined && model.exportPart !== "cv"))
   )
     throw Error("DOCX Next: Seriös crop fallback requires the Seriös CV.");
-  if (
-    options.cvPhotoCropFallback === "standalone-template-classic" &&
-    (!NEXT_TEMPLATES[model.templateId]?.cv.standaloneClassic ||
-      model.exportPart !== "cv" ||
-      model.cv.layout.mode !== "classic")
-  )
-    throw Error("DOCX Next: Classic crop fallback requires the accepted standalone CV.");
+  if (options.cvPhotoCropFallback === "template-app-classic") {
+    const profile = NEXT_TEMPLATES[model.templateId];
+    if (
+      !profile?.cv.appClassicFlow ||
+      model.cv.layout.mode !== "classic" ||
+      (model.exportPart !== "cv" &&
+        !(model.exportPart === undefined && profile.regularSameTemplateDossier))
+    )
+      throw Error("DOCX Next: Classic crop fallback requires the accepted CV profile.");
+  }
   if (
     options.cvPhotoCropFallback === "modern-classic" &&
     (model.templateId !== "modern" || model.cv.layout.mode !== "classic")
@@ -487,7 +490,7 @@ export async function renderDossierDocx(
           ((options.cvPhotoCropFallback === "modern-classic" ||
             options.cvPhotoCropFallback === "brief-classic" ||
             options.cvPhotoCropFallback === "serioes-classic" ||
-            options.cvPhotoCropFallback === "standalone-template-classic") &&
+            options.cvPhotoCropFallback === "template-app-classic") &&
             value.nativeOwner === undefined) ||
           (options.cvPhotoCropFallback === "brief-preview" && ordinaryPagePhoto))) ||
       (value.id === "cover.photo" && options.appCoverPhotoCropFallback && ordinaryPagePhoto);

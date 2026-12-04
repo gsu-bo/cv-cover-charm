@@ -21,8 +21,8 @@ import {
   isSerioesStandaloneCv,
   isSerioesDossier,
   isBriefDossier,
-  standaloneAppSourceLetter,
-  standaloneAppClassicCv,
+  reviewedAppSourceLetter,
+  reviewedAppClassicCv,
   type AppDocxNextOptions,
 } from "./docx-next/app-source";
 import { prepareBriefFontProfile } from "./docx-next/brief-fonts.browser";
@@ -70,24 +70,24 @@ export function buildAppDocxNextModel(
     serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
-  const standaloneLetter = standaloneAppSourceLetter(source, part);
-  const standaloneCv = standaloneAppClassicCv(source, part);
+  const profileLetter = reviewedAppSourceLetter(source, part);
+  const profileCv = reviewedAppClassicCv(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
   if (includeCover && !measured.cover)
     throw new Error("DOCX Next: Titelblatt-Schriftmesswerte fehlen.");
   if (sidebarCv && !measured.sidebar) throw new Error("DOCX Next: CV-Schriftmesswerte fehlen.");
-  if (classicCv && !briefCv && !serioesCv && !standaloneCv && !measured.interior?.cvMasonryColumns)
+  if (classicCv && !briefCv && !serioesCv && !profileCv && !measured.interior?.cvMasonryColumns)
     throw new Error("DOCX Next: Gemessene Masonry-Spalten fehlen.");
   if (
     (includeLetter || includeCv) &&
     !briefLetter &&
     !serioesLetter &&
-    !standaloneLetter &&
+    !profileLetter &&
     !briefCv &&
     !serioesCv &&
-    !standaloneCv &&
+    !profileCv &&
     !measured.interior
   )
     throw new Error("DOCX Next: Header-Schriftmesswerte fehlen.");
@@ -117,10 +117,10 @@ export function buildAppDocxNextModel(
       ? {
           cvContentComposition: "reading-rows",
           ...(briefCv ? { cvReadingRhythm: "brief-preview" as const } : {}),
-          ...(serioesCv || standaloneCv
+          ...(serioesCv || profileCv
             ? {
-                cvReadingRhythm: standaloneCv
-                  ? ("standalone-template-classic" as const)
+                cvReadingRhythm: profileCv
+                  ? ("template-app-classic" as const)
                   : ("serioes-regular" as const),
                 cvAutoPhotoWidthMm: measured.classicAutoPhotoWidth,
               }
@@ -142,8 +142,8 @@ export function buildAppDocxNextModel(
                 ? "serioes-dossier-source-lines"
                 : serioesLetter
                   ? "serioes-source-lines"
-                  : standaloneLetter
-                    ? "standalone-template-source-lines"
+                  : profileLetter
+                    ? "template-app-source-lines"
                     : part
                       ? "source-lines"
                       : "source-lines-with-recipient-guard",
@@ -222,8 +222,8 @@ export async function createSavedDossierDocxNext(
     serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
-  const standaloneLetter = standaloneAppSourceLetter(source, part);
-  const standaloneCv = standaloneAppClassicCv(source, part);
+  const profileLetter = reviewedAppSourceLetter(source, part);
+  const profileCv = reviewedAppClassicCv(source, part);
   const classicCv = includeCv && source.settings.cvLayout === "classic";
   const sidebarCv = includeCv && !classicCv;
   const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
@@ -302,10 +302,10 @@ export async function createSavedDossierDocxNext(
       (includeLetter || includeCv) &&
       !briefLetter &&
       !serioesLetter &&
-      !standaloneLetter &&
+      !profileLetter &&
       !briefCv &&
       !serioesCv &&
-      !standaloneCv
+      !profileCv
         ? await captureInteriorTextMetrics(source, fonts.profile, {
             ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
             ...(part === "cv" || part === "letter" ? { scope: part } : {}),
@@ -320,7 +320,7 @@ export async function createSavedDossierDocxNext(
     const classicAutoPhotoWidth =
       source.cv.data.person.foto &&
       ((briefCv && classicCvPhotoPosition(source) === "right") ||
-        ((serioesCv || standaloneCv) && classicCvPhotoPosition(source) !== "free"))
+        ((serioesCv || profileCv) && classicCvPhotoPosition(source) !== "free"))
         ? await captureClassicCvAutoPhotoWidth(source)
         : undefined;
     unchanged();
@@ -341,8 +341,8 @@ export async function createSavedDossierDocxNext(
         ? { cvPhotoCropFallback: "brief-classic" as const }
         : serioesCv
           ? { cvPhotoCropFallback: "serioes-classic" as const }
-          : standaloneCv
-            ? { cvPhotoCropFallback: "standalone-template-classic" as const }
+          : profileCv
+            ? { cvPhotoCropFallback: "template-app-classic" as const }
             : classicCv
               ? { cvPhotoCropFallback: "modern-classic" as const }
               : sidebarCv

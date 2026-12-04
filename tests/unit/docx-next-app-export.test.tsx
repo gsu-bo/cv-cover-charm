@@ -797,7 +797,7 @@ for (const [template, label] of [
     expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
   });
 
-for (const template of ["brief", "serioes"] as const) {
+for (const template of ["brief", "serioes", "human"] as const) {
   test(`the ${template} Dossier requires all three eligible parts and never enables a mixed composition`, () => {
     const { source, measured } = setup();
     source.cover.template = source.letter.design.template = source.cv.design.template = template;
@@ -813,6 +813,7 @@ for (const template of ["brief", "serioes"] as const) {
       options.headerDifferentFirstPage = false;
       options.footerMode = "compact";
     }
+    if (template === "human") source.cover.data.showBeilagenOnCover = false;
     expect(() => assertAppDocxNextSource(source)).not.toThrow();
     const model = buildAppDocxNextModel(source, { cover: measured.cover });
     expect(model.templateId).toBe(template);
@@ -823,7 +824,7 @@ for (const template of ["brief", "serioes"] as const) {
       true,
     );
     for (const part of ["cover", "letter", "cv"] as const) {
-      const setTemplate = (next: "brief" | "serioes" | "modern") => {
+      const setTemplate = (next: "brief" | "serioes" | "human" | "modern") => {
         if (part === "cover") source.cover.template = next;
         else source[part].design.template = next;
       };

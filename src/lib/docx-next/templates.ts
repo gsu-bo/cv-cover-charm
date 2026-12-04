@@ -31,6 +31,8 @@ export type TemplateDefinition = {
   /** Compose nonsemantic page geometry into one behind-text asset per header story. */
   pagePaintComposition?: "single-asset";
   id: string;
+  /** Both app interior profiles and a verified authored cover may share one native dossier. */
+  regularSameTemplateDossier?: true;
   archetype: "minimal" | "organic" | "editorial" | "sidebar" | "graphic" | "dark";
   typography: { font: string; bodyPt: number; namePt: number; headingPt: number; heroPt: number };
   colors: { ink: string; accent: string; paper: string };
@@ -95,8 +97,8 @@ export type TemplateDefinition = {
     fontSource?: "standalone" | "dossier";
     compactMasthead?: { heightMm: number; widthMm: number; fillSlot: string };
     keepTailTogether?: boolean;
-    /** Opt-in for a standalone, compact source-flow letter in the ordinary download. */
-    standaloneSourceFlow?: { label: string; motifs: readonly TemplateMotif[] };
+    /** Opt-in for a compact source-flow letter in the ordinary download. */
+    appSourceFlow?: { label: string; motifs: readonly TemplateMotif[] };
   };
   chrome: {
     /** Opt-in native paint for the source's empty compact header/footer bands. */
@@ -131,7 +133,7 @@ export type TemplateDefinition = {
   };
   cv: {
     /** Bounded application profile for native classic flowing rows. */
-    standaloneClassic?: {
+    appClassicFlow?: {
       label: string;
       quietPaperOverlay?: true;
       motifs: readonly TemplateMotif[];
@@ -349,6 +351,7 @@ const ELLIPSE_PATH =
 
 export const HUMAN: TemplateDefinition = {
   id: "human",
+  regularSameTemplateDossier: true,
   archetype: "organic",
   typography: { font: "Trebuchet MS", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "3B2A22", accent: "9C5B3C", paper: "FDF6F0" },
@@ -392,7 +395,7 @@ export const HUMAN: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
-    standaloneSourceFlow: {
+    appSourceFlow: {
       label: "Human",
       // Actual letter browser/PDF: two stacked clipped ellipses in the lower-left.
       // The older diagnostic keeps its separate legacy motif policy.
@@ -470,7 +473,7 @@ export const HUMAN: TemplateDefinition = {
     sectionSpaceMm: 3.6,
     headingRule: true,
     sidebarFraction: 0.3,
-    standaloneClassic: {
+    appClassicFlow: {
       label: "Human",
       quietPaperOverlay: true,
       motifs: [

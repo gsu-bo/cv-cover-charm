@@ -104,7 +104,7 @@ export type BuildModelOptions = {
     | "source-lines-with-recipient-guard"
     | "brief-source-lines"
     | "brief-dossier-source-lines"
-    | "standalone-template-source-lines"
+    | "template-app-source-lines"
     | "serioes-source-lines"
     | "serioes-dossier-source-lines";
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
@@ -113,7 +113,7 @@ export type BuildModelOptions = {
   cvReadingRhythm?:
     | "brief-preview"
     | "serioes-regular"
-    | "standalone-template-classic"
+    | "template-app-classic"
     | "graphic-gallery"
     | "grouped-gallery-contact"
     | "warm-variants-gallery"
@@ -345,16 +345,18 @@ export function buildDossierDocModel(
   const groupedGalleryCv = options.cvReadingRhythm === "grouped-gallery-contact";
   const warmVariantsGalleryCv = options.cvReadingRhythm === "warm-variants-gallery";
   const serioesCv = options.cvReadingRhythm === "serioes-regular";
-  const standaloneCvProfile =
-    options.cvReadingRhythm === "standalone-template-classic" &&
-    exportPart === "cv" &&
-    cvVariant === "classic"
-      ? template.cv.standaloneClassic
-      : undefined;
-  const nativeClassicCv = serioesCv || !!standaloneCvProfile;
   const sameTemplateDossier = (id: string) =>
     exportPart === undefined &&
     [cover.template, letter.design.template, cv.design.template].every((partId) => partId === id);
+  const reviewedTemplateDossier =
+    template.regularSameTemplateDossier && sameTemplateDossier(template.id);
+  const appCvProfile =
+    options.cvReadingRhythm === "template-app-classic" &&
+    (exportPart === "cv" || reviewedTemplateDossier) &&
+    cvVariant === "classic"
+      ? template.cv.appClassicFlow
+      : undefined;
+  const nativeClassicCv = serioesCv || !!appCvProfile;
   const nativePaginationCv = options.cvReadingRhythm === "native-pagination-qa";
   // Relative Word spacing uses the target font’s full line box. These
   // galleries use denser body rows to match the authored Web baseline spacing,
@@ -374,7 +376,7 @@ export function buildDossierDocModel(
         template.id === "serioes" &&
         cvVariant === "classic" &&
         (exportPart === "cv" || sameTemplateDossier("serioes"))) ||
-      !!standaloneCvProfile ||
+      !!appCvProfile ||
       (nativePaginationCv && exportPart === "cv" && cv.design.template === template.id) ||
       (warmVariantsGalleryCv &&
         ["warm2", "warm3"].includes(template.id) &&
@@ -448,17 +450,18 @@ export function buildDossierDocModel(
     accent: color(cover.colors.accent ?? cover.colors.primary, template.colors.accent),
     paper: color(cover.colors.bg, template.colors.paper),
   };
-  const standaloneLetterProfile =
-    exportPart === "letter" && options.letterFlowComposition === "standalone-template-source-lines"
-      ? template.letter.standaloneSourceFlow
+  const appLetterProfile =
+    (exportPart === "letter" || reviewedTemplateDossier) &&
+    options.letterFlowComposition === "template-app-source-lines"
+      ? template.letter.appSourceFlow
       : undefined;
   // These shared app functions consume authored colors only, never browser/PDF geometry.
   const letterPalette =
-    template.interiorPaletteSource === "dossier" || standaloneLetterProfile
+    template.interiorPaletteSource === "dossier" || appLetterProfile
       ? resolveLetterPalette(letter.design)
       : undefined;
   const cvPalette =
-    template.interiorPaletteSource === "dossier" || standaloneCvProfile
+    template.interiorPaletteSource === "dossier" || appCvProfile
       ? resolveCvPalette(cv.design)
       : undefined;
   const letterFont = includeLetter
@@ -609,7 +612,7 @@ export function buildDossierDocModel(
           ? {
               left: nativeCvContentBox.left,
               right: nativeCvContentBox.right,
-              ...(standaloneCvProfile ? { top: nativeCvContentBox.top } : {}),
+              ...(appCvProfile ? { top: nativeCvContentBox.top } : {}),
             }
           : {}),
         ...(id === "letter" && nativeLetterContentBox
@@ -1023,9 +1026,7 @@ export function buildDossierDocModel(
         position !== "free" &&
         (autoWidth === undefined || !Number.isFinite(autoWidth) || autoWidth < 15 || autoWidth > 60)
       )
-        throw Error(
-          `DOCX Next: Gemessene ${standaloneCvProfile?.label ?? "Seriös"}-Fotobreite fehlt.`,
-        );
+        throw Error(`DOCX Next: Gemessene ${appCvProfile?.label ?? "Seriös"}-Fotobreite fehlt.`);
       cvPart.blocks.unshift({
         kind: "image",
         id: "cv.person.photo",
@@ -1932,7 +1933,7 @@ export function buildDossierDocModel(
       target.page.footerDistanceMm = paintedReadingFooter
         ? 0
         : target.page.footerDistanceMm - (options.footerContentOffsetYMm ?? 0);
-      if (headerHeight && !(scope === "cv" && standaloneCvProfile))
+      if (headerHeight && !(scope === "cv" && appCvProfile))
         target.page.margins.top =
           Math.max(target.page.margins.top, target.page.headerDistanceMm) +
           headerHeight +
@@ -1996,9 +1997,7 @@ export function buildDossierDocModel(
       band("footer", footerHeight);
       if (
         bandPolicy &&
-        !(
-          sourceCompactBands && (scope === "letter" ? standaloneLetterProfile : standaloneCvProfile)
-        )
+        !(sourceCompactBands && (scope === "letter" ? appLetterProfile : appCvProfile))
       )
         composeHeaderBands(
           target,
@@ -2065,9 +2064,9 @@ export function buildDossierDocModel(
         composeSourceCompactBands(target, options, content, template.chrome.sourceCompactBands!, {
           template: design.template,
           colors: design.colors,
-          ...(scope === "letter" && standaloneLetterProfile
+          ...(scope === "letter" && appLetterProfile
             ? { motifOpacity: normalizeLetterMotifOpacity(letter.design.bgOpacity) }
-            : scope === "cv" && standaloneCvProfile
+            : scope === "cv" && appCvProfile
               ? { motifOpacity: Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25)) }
               : {}),
         });
@@ -2171,8 +2170,8 @@ export function buildDossierDocModel(
   for (const target of activeParts) {
     // The Web CV's full-width writing surface covers the old stationery
     // outside the shared chrome. Do not restore those hidden stripes in Word.
-    const letterProfile = target.id === "letter" ? standaloneLetterProfile : undefined;
-    const cvProfile = target.id === "cv" ? standaloneCvProfile : undefined;
+    const letterProfile = target.id === "letter" ? appLetterProfile : undefined;
+    const cvProfile = target.id === "cv" ? appCvProfile : undefined;
     const profile = letterProfile ?? cvProfile;
     const designColors = target.id === "cover" ? cover.colors : input[target.id].design.colors;
     const policies =
@@ -2379,8 +2378,8 @@ export function buildDossierDocModel(
         : serioes
           ? template.id !== "serioes" ||
             (serioesDossier ? !sameTemplateDossier("serioes") : exportPart !== "letter")
-          : options.letterFlowComposition === "standalone-template-source-lines"
-            ? !standaloneLetterProfile
+          : options.letterFlowComposition === "template-app-source-lines"
+            ? !appLetterProfile
             : guardRecipient
               ? exportPart !== undefined
               : options.letterFlowComposition !== "source-lines"
@@ -2389,14 +2388,8 @@ export function buildDossierDocModel(
     composeSourceLetterFlow(
       letterPart,
       input,
-      brief
-        ? "brief"
-        : serioes
-          ? "serioes"
-          : standaloneLetterProfile
-            ? letter.design.template
-            : "modern",
-      guardRecipient || brief || serioes || !!standaloneLetterProfile,
+      brief ? "brief" : serioes ? "serioes" : appLetterProfile ? letter.design.template : "modern",
+      guardRecipient || brief || serioes || !!appLetterProfile,
       true,
     );
     issues.push({

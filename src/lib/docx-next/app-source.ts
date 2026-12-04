@@ -161,15 +161,32 @@ function supportsClassicFullRows(source: DossierAppSnapshot) {
   );
 }
 
-export function standaloneAppSourceLetter(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
-  return part === "letter" && Object.hasOwn(NEXT_TEMPLATES, source.letter.design.template)
-    ? NEXT_TEMPLATES[source.letter.design.template].letter.standaloneSourceFlow
+function registeredDocxProfile(id: string) {
+  return Object.hasOwn(NEXT_TEMPLATES, id) ? NEXT_TEMPLATES[id] : undefined;
+}
+
+export function isReviewedSameTemplateDossier(
+  source: DossierAppSnapshot,
+  part?: DocumentPart["id"],
+) {
+  const id = source.cover.template;
+  return (
+    !part &&
+    source.letter.design.template === id &&
+    source.cv.design.template === id &&
+    registeredDocxProfile(id)?.regularSameTemplateDossier === true
+  );
+}
+
+export function reviewedAppSourceLetter(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+  return part === "letter" || isReviewedSameTemplateDossier(source, part)
+    ? registeredDocxProfile(source.letter.design.template)?.letter.appSourceFlow
     : undefined;
 }
 
-export function standaloneAppClassicCv(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
-  return part === "cv" && Object.hasOwn(NEXT_TEMPLATES, source.cv.design.template)
-    ? NEXT_TEMPLATES[source.cv.design.template].cv.standaloneClassic
+export function reviewedAppClassicCv(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+  return part === "cv" || isReviewedSameTemplateDossier(source, part)
+    ? registeredDocxProfile(source.cv.design.template)?.cv.appClassicFlow
     : undefined;
 }
 
@@ -181,27 +198,29 @@ export function assertAppDocxNextSource(
   const includes = (id: DocumentPart["id"]) => !part || part === id;
   const briefDossier = isBriefDossier(source, part);
   const serioesDossier = isSerioesDossier(source, part);
+  const reviewedDossier = isReviewedSameTemplateDossier(source, part);
   const briefLetter =
     briefDossier || (part === "letter" && source.letter.design.template === "brief");
   const serioesLetter =
     serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
   const briefCv = briefDossier || isBriefStandaloneCv(source, part);
   const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
-  const standaloneLetter = standaloneAppSourceLetter(source, part);
-  const standaloneCv = standaloneAppClassicCv(source, part);
+  const profileLetter = reviewedAppSourceLetter(source, part);
+  const profileCv = reviewedAppClassicCv(source, part);
   if (
     (includes("cover") &&
       source.cover.template !== "modern" &&
       !briefDossier &&
       !serioesDossier &&
+      !reviewedDossier &&
       !(part === "cover" && ["brief", "serioes", "human"].includes(source.cover.template))) ||
     (includes("letter") &&
       source.letter.design.template !== "modern" &&
       !briefLetter &&
       !serioesLetter &&
-      !standaloneLetter) ||
+      !profileLetter) ||
     (includes("cv") &&
-      (briefCv || serioesCv || standaloneCv
+      (briefCv || serioesCv || profileCv
         ? !supportsClassicFullRows(source)
         : source.cv.design.template !== "modern" ||
           (source.settings.cvLayout !== "sidebar" && !supportsClassicMasonry(source))))
@@ -213,7 +232,7 @@ export function assertAppDocxNextSource(
           ? "Der Brief-Word-Download unterstützt momentan die Vorlagen «Modern», «Brief», «Seriös» und «Human»."
           : part === "cv"
             ? "Der CV-Word-Download unterstützt «Modern» mit seitlicher Spalte oder Masonry sowie «Brief», «Seriös» und «Human» im klassischen Layout mit durchgehend fliessenden, vollen Rubriken. Bitte verwende sonst den PDF-Download."
-            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»- und «Seriös»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
+            : "Der Word-Download unterstützt «Modern» mit seitlicher Spalte oder fliessenden Masonry-Rubriken sowie vollständige «Brief»-, «Seriös»- und «Human»-Dossiers im klassischen Layout. Für gemischte oder nicht unterstützte Dossiers bitte den PDF-Download verwenden.",
     );
   if (briefCv && source.cv.data.person.foto && classicCvPhotoPosition(source) === "left")
     throw new DocxDownloadError(
@@ -222,7 +241,7 @@ export function assertAppDocxNextSource(
   if (
     (includes("cv") && source.cv.design.font !== "sans") ||
     (includes("letter") &&
-      (standaloneLetter
+      (profileLetter
         ? source.letter.design.fontOverride
         : (source.letter.design.fontOverride ?? source.letter.design.font)) !== "sans")
   )
@@ -234,7 +253,7 @@ export function assertAppDocxNextSource(
           : "Bitte in Brief und Lebenslauf die Schrift «Sans» wählen.",
     );
   if (
-    (part === "cover" || briefDossier || serioesDossier) &&
+    (part === "cover" || briefDossier || serioesDossier || reviewedDossier) &&
     source.cover.blocks.some(
       (block) =>
         !block.style.hidden &&
@@ -266,7 +285,7 @@ export function assertAppDocxNextSource(
           ? "brief"
           : serioesLetter
             ? "serioes"
-            : standaloneLetter
+            : profileLetter
               ? source.letter.design.template
               : "modern",
       )
@@ -291,15 +310,15 @@ export function assertAppDocxNextSource(
       "Der Word-Download für «Brief» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.",
     );
   if (
-    (serioesLetter || standaloneLetter) &&
+    (serioesLetter || profileLetter) &&
     (chrome.letter.options.headerMode !== "compact" ||
       chrome.letter.options.headerDifferentFirstPage)
   )
     throw new DocxDownloadError(
-      `Der Word-Download für «${standaloneLetter?.label ?? "Seriös"}» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.`,
+      `Der Word-Download für «${profileLetter?.label ?? "Seriös"}» unterstützt den kompakten Kopfstreifen ohne abweichende erste Seite. Bitte verwende sonst PDF.`,
     );
   if (
-    (briefCv || serioesCv || standaloneCv) &&
+    (briefCv || serioesCv || profileCv) &&
     (chrome.cv.options.headerMode !== "compact" || chrome.cv.options.headerDifferentFirstPage)
   )
     throw new DocxDownloadError(
