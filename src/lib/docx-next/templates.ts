@@ -4190,6 +4190,7 @@ const EDEL_DARK_INTERIOR_FRAME: readonly TemplateMotif[] = [
 export const EDEL_DARK: TemplateDefinition = {
   ...EDEL,
   id: "edelDark",
+  regularSameTemplateDossier: { owner: "edelDark" },
   appCoverFont: { owner: "edelDark", font: "times" },
   letter: {
     ...EDEL.letter,
