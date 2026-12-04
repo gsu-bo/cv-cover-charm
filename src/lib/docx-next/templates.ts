@@ -4732,6 +4732,15 @@ export const KOLUMNE: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "terracotta",
+      label: "Kolumne",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 17 / 210, topMm: 0, heightMm: 297, fillSlot: "primary" },
+      ],
+      motifs: [],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
