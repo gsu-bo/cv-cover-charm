@@ -548,7 +548,11 @@ export async function createSavedDossierDocxNext(
       ? await captureCvSidebarTextMetrics(source, fonts.profile, twoPageCv)
       : undefined;
     const personal = classicCv
-      ? await captureCvPersonalHeaderMetrics(source, fonts.profile)
+      ? modernBody && source.cv.data.person.foto
+        ? await captureCvPersonalHeaderMetrics(source, fonts.profile, {
+            allowMeasuredAutoPortrait: true,
+          }).catch(() => undefined)
+        : await captureCvPersonalHeaderMetrics(source, fonts.profile)
       : undefined;
     const classicAutoPhotoWidth =
       source.cv.data.person.foto &&

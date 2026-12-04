@@ -24,6 +24,7 @@ const mm = (px: number) => (px * 25.4) / 96;
 export async function captureCvPersonalHeaderMetrics(
   source: DossierAppSnapshot,
   profile: string,
+  options: { allowMeasuredAutoPortrait?: true } = {},
 ): Promise<CvPersonalHeaderMetrics | undefined> {
   const personLayout = cvSectionLayout(source.cv.data, "person");
   if (
@@ -36,7 +37,11 @@ export async function captureCvPersonalHeaderMetrics(
     personLayout.packing !== "rows"
   )
     return;
-  if (source.cv.data.person.foto || source.cv.design.personalInfoAligned === false) return;
+  if (
+    (source.cv.data.person.foto && !options.allowMeasuredAutoPortrait) ||
+    source.cv.design.personalInfoAligned === false
+  )
+    return;
   const fontKey = registeredAppCvProfile(source.cv.design.template)?.font ?? "sans";
   const wordFace = fontKey === "times" ? "Times New Roman" : "Arial";
   if (source.cv.design.font !== fontKey) return;
@@ -53,6 +58,12 @@ export async function captureCvPersonalHeaderMetrics(
     const firstTrackPx = parseFloat(gridCss.gridTemplateColumns);
     const columnGapPx = parseFloat(gridCss.columnGap) || 0;
     if (!Number.isFinite(firstTrackPx) || firstTrackPx <= 0) return;
+    if (options.allowMeasuredAutoPortrait) {
+      const widthPx = parseFloat(gridCss.width);
+      // Keep headroom for the native picture rail and long contact labels.
+      // Optional measurements never replace a flowing fallback in tight space.
+      if (!Number.isFinite(widthPx) || firstTrackPx + columnGapPx > widthPx * 0.6) return;
+    }
     const value = Array.from(
       grid.querySelectorAll<HTMLElement>("[data-cv-contact-value], [data-cv-personal-value]"),
     ).find((el) => el.getBoundingClientRect().left > grid.getBoundingClientRect().left + 1);
