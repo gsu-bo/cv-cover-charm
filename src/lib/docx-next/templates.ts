@@ -2386,6 +2386,7 @@ const VIOLET_PULSE_COVER_CAP = {
 };
 export const VIOLET_PULSE: TemplateDefinition = {
   id: "violetPulse",
+  regularSameTemplateDossier: { owner: "violetPulse" },
   appCoverFont: {
     owner: "violetPulse", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true,
