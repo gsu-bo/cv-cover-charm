@@ -794,6 +794,7 @@ export const HUMAN: TemplateDefinition = {
 /** Offset circular cover field and restrained interior stationery, all semantic content native. */
 export const ORBIT: TemplateDefinition = {
   id: "orbit",
+  regularSameTemplateDossier: { owner: "orbit" },
   appCoverFont: {
     owner: "orbit", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
