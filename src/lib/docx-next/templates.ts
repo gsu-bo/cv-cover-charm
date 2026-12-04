@@ -4211,6 +4211,18 @@ export const SONNE: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
+  cv: {
+    ...BRIEF.cv,
+    appClassicFlow: {
+      owner: "sonne",
+      label: "Sonne",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
+      measureClassicBody: true,
+      documentEyebrow: true,
+      documentNameScale: 1.06,
+      motifs: [],
+    },
+  },
   pageMotifs: {
     letter: [
       {

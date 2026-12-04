@@ -4274,6 +4274,23 @@ function studio3CvDesign(custom: boolean) {
   };
 }
 
+function sonneCvColors() {
+  return { bg: "#333333", primary: "#fbbf24", light: "#f7f5f0", ink: "#141414" };
+}
+
+async function expectSonneCvPaint(path: string, long: boolean, range?: { first: number; total: number }) {
+  const points = [[50, 2], [100, 8], [195, 18], [12, 210], [115, 292], [115, 295]];
+  const pages = await sampleHumanInteriorPaint(path, long ? 2 : 1, points, range);
+  for (const paint of pages) {
+    const paper = long ? [255, 247, 236] : [255, 255, 255];
+    [[251, 191, 36], paper, paper, paper, paper, [117, 89, 17]].forEach((rgb, i) =>
+      rgb.forEach((channel, k) =>
+        expect(Math.abs(channel - paint[i][k]), `Sonne paint ${i}/${k} in ${path}: ${paint[i]}`).toBeLessThanOrEqual(10),
+      ),
+    );
+  }
+}
+
 function kolumneCvColors() {
   return { bg: "#fdfaf6", primary: "#8c3f28", secondary: "#e0bfa3", ink: "#2b211c" };
 }
@@ -4369,6 +4386,7 @@ for (const template of [
   "colorful",
   "blockig",
   "terracotta",
+  "sonne",
 ] as const) {
   const label =
     template === "serioes"
@@ -4399,7 +4417,9 @@ for (const template of [
                               ? "Blockig"
                               : template === "terracotta"
                                 ? "Kolumne"
-                                : "Brief";
+                                : template === "sonne"
+                                  ? "Sonne"
+                                  : "Brief";
   for (const variant of [
     "short",
     "long",
@@ -4490,6 +4510,13 @@ for (const template of [
             headerBackgroundColor: long ? "#31596b" : null,
             footerBackgroundColor: long ? "#764338" : null,
           });
+        }
+        if (template === "sonne") {
+          Object.assign(project.cv.design, {
+            font: "sans", useElements: false, colors: sonneCvColors(),
+            bgOpacity: long ? 0.75 : 1, paperColor: long ? "#fff7ec" : null,
+          });
+          Object.assign(project.chrome.cv, rahmenCvChrome(false));
         }
         if (template === "terracotta") {
           Object.assign(project.cv.design, {
@@ -4652,7 +4679,8 @@ for (const template of [
         template === "studio3" ||
         template === "colorful" ||
         template === "blockig" ||
-        template === "terracotta"
+        template === "terracotta" ||
+        template === "sonne"
       ) {
         await page.getByRole("button", { name: "Download", exact: true }).click();
         const requestedPdf = page.waitForEvent("download");
@@ -4674,6 +4702,7 @@ for (const template of [
         if (template === "colorful") await expectColorfulCvPaint(web, long);
         if (template === "blockig") await expectBlockigCvPaint(web, long);
         if (template === "terracotta") await expectKolumneCvPaint(web, long);
+        if (template === "sonne") await expectSonneCvPaint(web, long);
         if (template === "human") {
           humanPalette = await sampleHumanInteriorPaint(web, webPages, HUMAN_CV_PAINT_PROBES);
           for (const samples of humanPalette) {
@@ -4758,6 +4787,7 @@ for (const template of [
         if (template === "colorful") await expectColorfulCvPaint(first, long);
         if (template === "blockig") await expectBlockigCvPaint(first, long);
         if (template === "terracotta") await expectKolumneCvPaint(first, long);
+        if (template === "sonne") await expectSonneCvPaint(first, long);
         if (humanPalette)
           await expectHumanInteriorPaint(first, humanPalette, HUMAN_CV_PAINT_PROBES);
         const originalCrop = hasPhoto ? await expectBriefVisibleCrop(first, cropMode) : undefined;
@@ -4791,7 +4821,7 @@ for (const template of [
                   template === "pastell"
                 ? 14
                 : 8,
-            template === "colorful" || template === "blockig" || template === "terracotta" ? webPhoto : undefined,
+            template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" ? webPhoto : undefined,
           );
           if (!webCrop) throw Error("Missing browser PDF portrait bounds");
           originalCrop.forEach((value, index) =>
@@ -4824,6 +4854,7 @@ for (const template of [
           if (template === "colorful") await expectColorfulCvPaint(pdf, long);
           if (template === "blockig") await expectBlockigCvPaint(pdf, long);
         if (template === "terracotta") await expectKolumneCvPaint(pdf, long);
+        if (template === "sonne") await expectSonneCvPaint(pdf, long);
           if (humanPalette)
             await expectHumanInteriorPaint(pdf, humanPalette, HUMAN_CV_PAINT_PROBES);
           if ((cropMode === "left" || cropMode === "column-left") && webPhoto) await expectLeftPortraitContact(pdf, webPhoto);
@@ -4858,6 +4889,7 @@ for (const template of [
   "colorful",
   "blockig",
   "terracotta",
+  "sonne",
 ] as const) {
   const label =
     template === "serioes"
@@ -4888,7 +4920,9 @@ for (const template of [
                               ? "Blockig"
                               : template === "terracotta"
                                 ? "Kolumne"
-                                : "Brief";
+                                : template === "sonne"
+                                  ? "Sonne"
+                                  : "Brief";
   test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {
@@ -4920,6 +4954,12 @@ for (const template of [
           headerBackgroundColor: null,
           footerBackgroundColor: null,
         });
+      }
+      if (template === "sonne") {
+        Object.assign(project.cv.design, {
+          font: "sans", useElements: false, colors: sonneCvColors(), bgOpacity: 1, paperColor: null,
+        });
+        Object.assign(project.chrome.cv, rahmenCvChrome(false));
       }
       if (template === "terracotta") {
         Object.assign(project.cv.design, {
@@ -5038,6 +5078,7 @@ for (const template of [
     if (template === "colorful") await expectColorfulCvPaint(pdf, false);
     if (template === "blockig") await expectBlockigCvPaint(pdf, false);
     if (template === "terracotta") await expectKolumneCvPaint(pdf, false);
+    if (template === "sonne") await expectSonneCvPaint(pdf, false);
     const readRegularDocx = async () => {
       const pending = page.waitForEvent("download", { timeout: 20_000 });
       await item("DOCX").click();
@@ -5057,7 +5098,8 @@ for (const template of [
       template === "studio3" ||
       template === "colorful" ||
       template === "blockig" ||
-      template === "terracotta"
+      template === "terracotta" ||
+      template === "sonne"
     ) {
       await open();
       original = await readRegularDocx();
