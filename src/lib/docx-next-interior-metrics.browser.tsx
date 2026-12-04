@@ -22,6 +22,7 @@ import { letterPageGeometry } from "@/components/letter/layout-system";
 import { cvSectionLayout, cvSectionOrder } from "@/components/cv/types";
 import { briefFontTextSupported } from "./docx-next/brief-fonts.browser";
 import { DocxDownloadError } from "./docx-next/download-error";
+import { registeredAppCvProfile } from "./docx-next/templates";
 
 const mm = (px: number) => (px * 25.4) / 96;
 const rgb = (value: string) => {
@@ -39,12 +40,21 @@ const rgb = (value: string) => {
 export async function captureInteriorTextMetrics(
   source: DossierAppSnapshot,
   profile: string,
-  capture: { headersOnly?: true; scope?: "cv" | "letter"; cvMasonry?: true | "whole-pages" } = {},
+  capture: {
+    headersOnly?: true;
+    scope?: "cv" | "letter";
+    cvMasonry?: true | "whole-pages";
+    cvAuthoredRubrics?: true;
+  } = {},
 ): Promise<InteriorTextMetrics> {
+  const authoredRubrics = capture.cvAuthoredRubrics === true;
+  if (authoredRubrics && !registeredAppCvProfile(source.cv.design.template)?.measureRubricPaint)
+    throw Error("DOCX Next: Rubrikmessung braucht ein freigegebenes Classic-Profil.");
   if (
-    (!capture.scope && source.cover.template !== "modern") ||
-    (capture.scope !== "cv" && source.letter.design.template !== "modern") ||
-    (capture.scope !== "letter" && source.cv.design.template !== "modern")
+    !authoredRubrics &&
+    ((!capture.scope && source.cover.template !== "modern") ||
+      (capture.scope !== "cv" && source.letter.design.template !== "modern") ||
+      (capture.scope !== "letter" && source.cv.design.template !== "modern"))
   )
     throw Error("DOCX Next: Dieser Innenlayout-Test ist nur für Modern freigegeben.");
   if (!source.settings.chrome)
@@ -80,7 +90,7 @@ export async function captureInteriorTextMetrics(
   };
   const canvas = document.createElement("canvas").getContext("2d");
   if (!canvas) throw Error("DOCX Next: Header-Schriftmessung nicht verfügbar.");
-  for (const scope of capture.scope ? [capture.scope] : (["letter", "cv"] as const)) {
+  for (const scope of authoredRubrics ? [] : capture.scope ? [capture.scope] : (["letter", "cv"] as const)) {
     const { options, contact, content } = resolved[scope];
     if (options.headerMode !== "contact") continue;
     if (
@@ -388,7 +398,7 @@ export async function captureInteriorTextMetrics(
   }
   if (capture.headersOnly || capture.scope === "letter") return result;
   {
-    const hasPills = resolveCvRubricOptions(source.cv.design).pill;
+    const hasPills = authoredRubrics || resolveCvRubricOptions(source.cv.design).pill;
     const host = document.createElement("div");
     host.style.cssText = "position:fixed;left:-20000px;top:0;width:210mm;pointer-events:none";
     document.body.append(host);
@@ -492,6 +502,12 @@ export async function captureInteriorTextMetrics(
           (Math.ceil((Math.max(mm(r.width), wordWidth + 2 * px) * 1440) / 25.4 + 1) * 25.4) / 1440;
         const linePt = parseFloat(style.lineHeight) * 0.75;
         const ink = rgb(style.color);
+        // Chromium serializes color-mix either as color(srgb … / a) or rgba().
+        const alpha = (color: string) => {
+          const a = color.match(/\/\s*([\d.]+)\s*\)$/) ??
+            color.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/);
+          return a ? Number(a[1]) : 1;
+        };
         const rule = el.parentElement?.querySelector<HTMLElement>("[data-cv-accent='section']"),
           rs = rule ? getComputedStyle(rule) : null;
         result.rubrics![id] = {
@@ -510,11 +526,16 @@ export async function captureInteriorTextMetrics(
           surface: {
             widthMm,
             rowWidthMm: widthMm,
-            heightMm: (linePt * 25.4) / 72 + 2 * py,
-            paddingXMm: px,
-            paddingYMm: py,
+            heightMm: authoredRubrics ? mm(r.height) : (linePt * 25.4) / 72 + 2 * py,
+            paddingXMm: authoredRubrics ? px + mm(parseFloat(style.borderLeftWidth)) : px,
+            paddingYMm: authoredRubrics ? py + mm(parseFloat(style.borderTopWidth)) : py,
             ink,
-            outlineMm: 0.2,
+            outlineMm: authoredRubrics ? mm(parseFloat(style.borderTopWidth)) : 0.2,
+            ...(authoredRubrics ? {
+              radiusMm: mm(parseFloat(style.borderTopLeftRadius)),
+              fillOpacity: alpha(style.backgroundColor),
+              outlineOpacity: alpha(style.borderTopColor),
+            } : {}),
             ...(rs
               ? {
                   rule: {
@@ -542,10 +563,18 @@ export async function captureInteriorTextMetrics(
       for (const el of elements) {
         const id = el.hasAttribute("data-cv-name") ? "cv.person.name" : el.dataset.dossierFieldId;
         if (!id || result.textRoles[id]) continue;
+        if (authoredRubrics && !["cv.documentTitle", "cv.person.name", "cv.person.subtitle"].includes(id))
+          continue;
         const text = (el.textContent ?? "").trim();
         if (!text || !briefFontTextSupported(text)) continue;
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) continue;
+        if (authoredRubrics) {
+          const page = el.closest("[data-cv-page]")?.getBoundingClientRect();
+          const surface = el.closest("[data-cv-page]")?.querySelector("[data-cv-surface]")?.getBoundingClientRect();
+          if (!page || !surface || rect.bottom > surface.top + 0.5)
+            throw Error("DOCX Next: Der CV-Titel passt nicht vollständig auf seine dunkle Fläche.");
+        }
         const css = getComputedStyle(el);
         const sizePx = parseFloat(css.fontSize);
         const linePx = parseFloat(css.lineHeight);

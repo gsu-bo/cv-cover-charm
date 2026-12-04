@@ -193,6 +193,8 @@ export type TemplateDefinition = {
       quietPaperOverlay?: true;
       surroundingPaper?: string;
       measureClassicBody?: true;
+      measureRubricPaint?: true;
+      motifGroupColorSlots?: readonly string[];
       /** First-page header card measured in the classic application canvas. */
       measuredHeaderCard?: {
         ruleSlot: string;
@@ -5137,7 +5139,7 @@ const SOFT_CARD: TemplateMotif = {
   cornerRadiiMm: [6, 6, 6, 6],
   paintLayer: 3,
 };
-const NEON_LETTER_SURROUND: readonly TemplateMotif[] = [
+const NEON_SURROUND: readonly TemplateMotif[] = [
   { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297, fillSlot: "bg", paintLayer: 1 },
   ...[...NEON_SHEET_SPOTS].reverse().map((spot, index): TemplateMotif => {
     const x = 210 * spot.x;
@@ -5154,7 +5156,15 @@ const NEON_LETTER_SURROUND: readonly TemplateMotif[] = [
       paintLayer: index + 2,
     };
   }),
+];
+const NEON_LETTER_SURROUND: readonly TemplateMotif[] = [
+  ...NEON_SURROUND,
   { ...SOFT_CARD, paintLayer: 4 },
+];
+const NEON_CLASSIC_CV_SURFACE: readonly TemplateMotif[] = [
+  ...NEON_SURROUND,
+  { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 56, heightMm: 241, fillSlot: "sheet", paintLayer: 4, repeat: "first" },
+  { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 10, heightMm: 277, fillSlot: "sheet", paintLayer: 4, repeat: "continuation" },
 ];
 export const NEON: TemplateDefinition = {
   ...CITRUS,
@@ -5231,7 +5241,26 @@ export const NEON: TemplateDefinition = {
       motifs: [],
     },
   },
-  cv: { ...CITRUS.cv, headingBadge: undefined },
+  cv: {
+    ...CITRUS.cv,
+    appClassicFlow: {
+      owner: "neon",
+      label: "Neon",
+      chrome: {
+        footerOpacity: 1,
+        useResolvedPaletteDefaults: true,
+        motifsBelowBands: true,
+        neonGlowMasthead: true,
+        emptyNativeFooterAtPageEdge: true,
+      },
+      measureClassicBody: true,
+      measureRubricPaint: true,
+      motifGroupColorSlots: ["bg", "primary", "secondary"],
+      singleReferenceFlow: true,
+      baseMotifs: NEON_CLASSIC_CV_SURFACE,
+      motifs: [],
+    },
+  },
   pageMotifs: {
     letter: [
       {

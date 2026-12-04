@@ -945,6 +945,8 @@ export function buildDossierDocModel(
   if (includeCv) {
     const body = { sizePt: template.typography.bodyPt * (cd.bodyScale ?? 1), color: cvInk };
     const rubric = resolveCvRubricOptions(cd, template.cv.headingBadge);
+    if (appCvProfile?.measureRubricPaint && !capturedInteriorMetrics?.rubrics)
+      throw Error("DOCX Next: Gemessene Classic-Rubriken fehlen.");
     const headingHasRule =
       !appCvProfile?.leadingRubricRule && cd.headingRule !== "none" && template.cv.headingRule;
     const palettePaper = color(cvPalette?.paper, theme.paper);
@@ -1516,7 +1518,7 @@ export function buildDossierDocModel(
           run.style.trackingPt = run.style.sizePt * sideRule.trackingEm;
           run.style.allCaps = false;
         }
-      } else if (rubric.pill && capturedInteriorMetrics?.rubrics) {
+      } else if ((rubric.pill || appCvProfile?.measureRubricPaint) && capturedInteriorMetrics?.rubrics) {
         const measured = capturedInteriorMetrics.rubrics[sectionHeading.id];
         // The generic native CV retains its contact metadata label. The Web
         // personal header is not one of the user's rubric capsules.
@@ -2350,11 +2352,14 @@ export function buildDossierDocModel(
       const baseColors = { ...motifColors };
       // Blending each input colour with the same underlay commutes with
       // composing the gradient group. Keep the opaque writing card outside it.
-      for (const slot of letterProfile?.motifGroupColorSlots ?? []) {
+      const motifGroup = letterProfile?.motifGroupColorSlots ?? cvProfile?.motifGroupColorSlots;
+      for (const slot of motifGroup ?? []) {
         baseColors[slot] = compositeTextColor(
           color(baseColors[slot], theme.accent),
-          color(letter.design.paperColor, "FFFFFF"),
-          normalizeLetterMotifOpacity(letter.design.bgOpacity),
+          color(input[target.id === "cv" ? "cv" : "letter"].design.paperColor, "FFFFFF"),
+          target.id === "cv"
+            ? Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25))
+            : normalizeLetterMotifOpacity(letter.design.bgOpacity),
         );
       }
       composePageMotifs(target, profile.baseMotifs, baseColors, theme.accent, 1, true);

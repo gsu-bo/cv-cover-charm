@@ -67,6 +67,9 @@ export type Paragraph = {
     paddingYMm: number;
     ink: string;
     outlineMm: number;
+    radiusMm?: number;
+    fillOpacity?: number;
+    outlineOpacity?: number;
     rule?: { color: string; gapMm: number; heightMm: number; opacity: number };
   };
 };

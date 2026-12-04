@@ -56,6 +56,7 @@ export function scaleCvReadingFlow(part: DocumentPart, scale: number): DocBlock[
               paddingXMm: surface.paddingXMm * scale,
               paddingYMm: surface.paddingYMm * scale,
               outlineMm: surface.outlineMm * scale,
+              ...(surface.radiusMm === undefined ? {} : { radiusMm: surface.radiusMm * scale }),
               ...(surface.rule
                 ? {
                     rule: {

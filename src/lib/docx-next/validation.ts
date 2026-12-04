@@ -258,6 +258,11 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           s.heightMm <= 2 * s.paddingYMm ||
           Math.min(s.paddingXMm, s.paddingYMm, s.outlineMm) < 0 ||
           s.outlineMm >= s.heightMm ||
+          (s.radiusMm !== undefined &&
+            (!Number.isFinite(s.radiusMm) || s.radiusMm < 0 || s.radiusMm > s.heightMm / 2)) ||
+          [s.fillOpacity, s.outlineOpacity].some(
+            (opacity) => opacity !== undefined && (!Number.isFinite(opacity) || opacity < 0 || opacity > 1),
+          ) ||
           !/^[0-9A-F]{6}$/.test(s.ink) ||
           part.page.margins.left + (block.indentMm ?? 0) < 0 ||
           block.runs.some(

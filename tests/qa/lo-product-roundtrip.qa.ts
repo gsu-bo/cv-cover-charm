@@ -3425,10 +3425,11 @@ async function expectEdelDarkInteriorFrame(
   }
 }
 
-async function expectNeonLetterPaint(
+async function expectNeonInteriorPaint(
   path: string, expected: number[][][], points: number[][], defaultMasthead: boolean,
+  range?: { first: number; total: number },
 ) {
-  const actual = await sampleHumanInteriorPaint(path, expected.length, points);
+  const actual = await sampleHumanInteriorPaint(path, expected.length, points, range);
   for (const [page, row] of actual.entries())
     for (const [point, rgb] of row.entries())
       rgb.forEach((value, channel) => {
@@ -4206,7 +4207,7 @@ for (const template of [
         if (kolumnePalette) await expectHumanInteriorPaint(initial, kolumnePalette, kolumneProbes);
         if (sonnePalette) await expectHumanInteriorPaint(initial, sonnePalette, sonneProbes);
         if (studioPalette) await expectHumanInteriorPaint(initial, studioPalette, studioProbes);
-        if (neonPalette) await expectNeonLetterPaint(initial, neonPalette, neonProbes, length === "short");
+        if (neonPalette) await expectNeonInteriorPaint(initial, neonPalette, neonProbes, length === "short");
         if (monoPalette) await expectHumanInteriorPaint(initial, monoPalette, monoProbes);
         if (humanPalette) await expectHumanInteriorPaint(initial, humanPalette);
         if (template === "klassisch")
@@ -4242,7 +4243,7 @@ for (const template of [
           if (kolumnePalette) await expectHumanInteriorPaint(pdf, kolumnePalette, kolumneProbes);
           if (sonnePalette) await expectHumanInteriorPaint(pdf, sonnePalette, sonneProbes);
           if (studioPalette) await expectHumanInteriorPaint(pdf, studioPalette, studioProbes);
-          if (neonPalette) await expectNeonLetterPaint(pdf, neonPalette, neonProbes, length === "short");
+          if (neonPalette) await expectNeonInteriorPaint(pdf, neonPalette, neonProbes, length === "short");
           if (monoPalette) await expectHumanInteriorPaint(pdf, monoPalette, monoProbes);
           if (humanPalette) await expectHumanInteriorPaint(pdf, humanPalette);
           if (template === "klassisch") await expectEditorialInteriorPaint(pdf, length === "long");
@@ -4716,6 +4717,25 @@ async function expectSonneCvPaint(path: string, long: boolean, range?: { first: 
   }
 }
 
+const neonCvPaintProbes = [[20, 2], [100, 2], [175, 2], [205, 2], [5, 52], [5, 59], [5, 200], [208, 234], [190, 283], [200, 290], [100, 295]];
+
+async function readNeonCvPaint(path: string, long: boolean, range?: { first: number; total: number }) {
+  const paint = await sampleHumanInteriorPaint(path, long ? 2 : 1, neonCvPaintProbes, range);
+  expect(paint[0][4][0]).toBeGreaterThan(paint[0][4][1] + 70);
+  for (const sheet of paint) {
+    expect(sheet[2][2]).toBeGreaterThan(sheet[2][0] + 50);
+    expect(sheet[2][2]).toBeGreaterThan(sheet[0][2] + 95);
+    expect(sheet[6][0]).toBeGreaterThan(235);
+    expect(sheet[7][1]).toBeGreaterThan(235);
+    expect(sheet[10][2]).toBeGreaterThan(sheet[10][0] + 80);
+  }
+  if (long) {
+    expect(paint[1][4][0]).toBeGreaterThan(235);
+    expect(paint[1][9][2]).toBeGreaterThan(paint[1][9][0] + 30);
+  }
+  return paint;
+}
+
 function studioCvColors() {
   return { bg: "#ffffff", primary: "#232b3a", accent: "#f5d547", ink: "#1f2937" };
 }
@@ -4832,6 +4852,7 @@ for (const template of [
   "terracotta",
   "sonne",
   "studio",
+  "neon",
 ] as const) {
   const label =
     template === "serioes"
@@ -4866,7 +4887,9 @@ for (const template of [
                                   ? "Sonne"
                                   : template === "studio"
                                     ? "Studio"
-                                    : "Brief";
+                                    : template === "neon"
+                                      ? "Neon"
+                                      : "Brief";
   for (const variant of [
     "short",
     "long",
@@ -4901,7 +4924,7 @@ for (const template of [
       const cropMode =
         (template === "terracotta" || template === "studio") && automatic && variant !== "automatic-right"
           ? "column-left"
-          : template === "studio3" && variant === "automatic-right"
+          : (template === "studio3" || template === "neon") && variant === "automatic-right"
             ? "inset-right"
           : automatic && template !== "brief" && variant !== "automatic-right"
             ? "left"
@@ -4962,6 +4985,13 @@ for (const template of [
           Object.assign(project.cv.design, {
             font: "sans", useElements: false, colors: sonneCvColors(),
             bgOpacity: long ? 0.75 : 1, paperColor: long ? "#fff7ec" : null,
+          });
+          Object.assign(project.chrome.cv, rahmenCvChrome(false));
+        }
+        if (template === "neon") {
+          Object.assign(project.cv.design, {
+            font: "sans", useElements: false, colors: neonLetterColors(),
+            bgOpacity: long ? 0.75 : 1, paperColor: long ? "#f6f9ff" : null,
           });
           Object.assign(project.chrome.cv, rahmenCvChrome(false));
         }
@@ -5119,6 +5149,7 @@ for (const template of [
       const webPages = long ? (template !== "brief" ? 2 : 3) : 1;
       let rahmenPalette: Awaited<ReturnType<typeof sampleHumanInteriorPaint>> | undefined;
       let humanPalette: number[][][] | undefined;
+      let neonPaint: number[][][] | undefined;
       if (
         (automatic && template === "serioes") ||
         template === "human" ||
@@ -5135,7 +5166,8 @@ for (const template of [
         template === "blockig" ||
         template === "terracotta" ||
         template === "sonne" ||
-        template === "studio"
+        template === "studio" ||
+        template === "neon"
       ) {
         await page.getByRole("button", { name: "Download", exact: true }).click();
         const requestedPdf = page.waitForEvent("download");
@@ -5159,6 +5191,7 @@ for (const template of [
         if (template === "terracotta") await expectKolumneCvPaint(web, long);
         if (template === "sonne") await expectSonneCvPaint(web, long);
         if (template === "studio") await expectStudioCvPaint(web, long);
+        if (template === "neon") neonPaint = await readNeonCvPaint(web, long);
         if (template === "human") {
           humanPalette = await sampleHumanInteriorPaint(web, webPages, HUMAN_CV_PAINT_PROBES);
           for (const samples of humanPalette) {
@@ -5215,6 +5248,11 @@ for (const template of [
         expect(xml).toContain('w:ascii="Times New Roman"');
         if (!long) expect(xml).toContain('w:color w:val="F3EEE5"');
       }
+      if (template === "neon") {
+        expect(xml).toContain('w:ascii="Arial"');
+        expect(xml).toContain('w:color w:val="FFFFFF"');
+        expect(tags).toContain("cv.section.custom:familie.heading");
+      }
       if (template === "studio") {
         expect(xml).toContain('w:ascii="Arial"');
         expect(xml).toMatch(/<w:pgMar[^>]* w:footer="0"/);
@@ -5249,6 +5287,7 @@ for (const template of [
         if (template === "terracotta") await expectKolumneCvPaint(first, long);
         if (template === "sonne") await expectSonneCvPaint(first, long);
         if (template === "studio") await expectStudioCvPaint(first, long);
+        if (neonPaint) await expectNeonInteriorPaint(first, neonPaint, neonCvPaintProbes, true);
         if (humanPalette)
           await expectHumanInteriorPaint(first, humanPalette, HUMAN_CV_PAINT_PROBES);
         const originalCrop = hasPhoto ? await expectBriefVisibleCrop(first, cropMode) : undefined;
@@ -5282,7 +5321,7 @@ for (const template of [
                   template === "pastell"
                 ? 14
                 : 8,
-            template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" ? webPhoto : undefined,
+            template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" ? webPhoto : undefined,
           );
           if (!webCrop) throw Error("Missing browser PDF portrait bounds");
           originalCrop.forEach((value, index) =>
@@ -5317,6 +5356,7 @@ for (const template of [
         if (template === "terracotta") await expectKolumneCvPaint(pdf, long);
         if (template === "sonne") await expectSonneCvPaint(pdf, long);
         if (template === "studio") await expectStudioCvPaint(pdf, long);
+        if (neonPaint) await expectNeonInteriorPaint(pdf, neonPaint, neonCvPaintProbes, true);
           if (humanPalette)
             await expectHumanInteriorPaint(pdf, humanPalette, HUMAN_CV_PAINT_PROBES);
           if ((cropMode === "left" || cropMode === "column-left") && webPhoto) await expectLeftPortraitContact(pdf, webPhoto);
@@ -5353,6 +5393,7 @@ for (const template of [
   "terracotta",
   "sonne",
   "studio",
+  "neon",
 ] as const) {
   const label =
     template === "serioes"
@@ -5387,7 +5428,9 @@ for (const template of [
                                   ? "Sonne"
                                   : template === "studio"
                                     ? "Studio"
-                                    : "Brief";
+                                    : template === "neon"
+                                      ? "Neon"
+                                      : "Brief";
   test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {
@@ -5423,6 +5466,12 @@ for (const template of [
       if (template === "sonne") {
         Object.assign(project.cv.design, {
           font: "sans", useElements: false, colors: sonneCvColors(), bgOpacity: 1, paperColor: null,
+        });
+        Object.assign(project.chrome.cv, rahmenCvChrome(false));
+      }
+      if (template === "neon") {
+        Object.assign(project.cv.design, {
+          font: "sans", useElements: false, colors: neonLetterColors(), bgOpacity: 1, paperColor: null,
         });
         Object.assign(project.chrome.cv, rahmenCvChrome(false));
       }
@@ -5551,6 +5600,7 @@ for (const template of [
     if (template === "terracotta") await expectKolumneCvPaint(pdf, false);
     if (template === "sonne") await expectSonneCvPaint(pdf, false);
     if (template === "studio") await expectStudioCvPaint(pdf, false);
+    if (template === "neon") await readNeonCvPaint(pdf, false);
     const readRegularDocx = async () => {
       const pending = page.waitForEvent("download", { timeout: 20_000 });
       await item("DOCX").click();
@@ -5572,7 +5622,8 @@ for (const template of [
       template === "blockig" ||
       template === "terracotta" ||
       template === "sonne" ||
-      template === "studio"
+      template === "studio" ||
+      template === "neon"
     ) {
       await open();
       original = await readRegularDocx();

@@ -406,14 +406,15 @@ export async function createSavedDossierDocxNext(
           `DOCX Next: Die Word-Schriftgrösse verändert den Umbruch in «${block.id}». Bitte Text oder Breite anpassen.`,
         );
     }
-    const interior =
-      (includeLetter || includeCv) &&
-      !briefLetter &&
-      !serioesLetter &&
-      !profileLetter &&
-      !briefCv &&
-      !serioesCv &&
-      !profileCv
+    const interior = profileCv?.measureRubricPaint
+      ? await captureInteriorTextMetrics(source, fonts.profile, { scope: "cv", cvAuthoredRubrics: true })
+      : (includeLetter || includeCv) &&
+        !briefLetter &&
+        !serioesLetter &&
+        !profileLetter &&
+        !briefCv &&
+        !serioesCv &&
+        !profileCv
         ? await captureInteriorTextMetrics(source, fonts.profile, {
             ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
             ...(part === "cv" || part === "letter" ? { scope: part } : {}),
