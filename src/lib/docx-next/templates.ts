@@ -4112,6 +4112,7 @@ export const PASTELL: TemplateDefinition = {
 export const SONNE: TemplateDefinition = {
   ...BRIEF,
   id: "sonne",
+  regularSameTemplateDossier: { owner: "sonne" },
   appCoverFont: {
     owner: "sonne",
     font: "sans",
