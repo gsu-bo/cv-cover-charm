@@ -625,6 +625,9 @@ export function buildDossierDocModel(
           },
         )
       : undefined;
+  const structuralCoverMotifs = options.coverComposition === "authored-frames"
+    ? registeredAppCoverProfile(cover.template)?.structuralMotifs
+    : undefined;
   const part = (id: DocumentPart["id"]): DocumentPart => ({
     id,
     blocks: [],
@@ -649,9 +652,11 @@ export function buildDossierDocModel(
       footerDistanceMm: template.chrome.footerDistanceMm,
     },
     ...(template.pagePaintOrder ? { paintOrder: template.pagePaintOrder } : {}),
-    ...(template.pagePaintComposition
-      ? { pagePaintComposition: template.pagePaintComposition }
-      : {}),
+    ...(id === "cover" && structuralCoverMotifs
+      ? { pagePaintComposition: "single-asset" as const }
+      : template.pagePaintComposition
+        ? { pagePaintComposition: template.pagePaintComposition }
+        : {}),
     artwork: [],
     header: [],
     footer: [],
@@ -733,10 +738,13 @@ export function buildDossierDocModel(
       );
       ensureFirstHeader(coverPart);
     }
-    if (template.cover.motifs) {
+    const coverMotifs = structuralCoverMotifs ?? template.cover.motifs;
+    if (coverMotifs) {
       coverPart.headerShapes = [
-        ...(coverPart.headerShapes ?? []),
-        ...templateMotifs(coverPart, template.cover.motifs, cover.colors, theme.accent),
+        ...(coverPart.headerShapes ?? []).map((shape, index) => structuralCoverMotifs
+          ? { ...shape, paintLayer: (structuralCoverMotifs.length + 1) + index }
+          : shape),
+        ...templateMotifs(coverPart, coverMotifs, cover.colors, theme.accent),
       ];
       ensureFirstHeader(coverPart);
     }

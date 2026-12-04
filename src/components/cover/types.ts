@@ -518,6 +518,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "aurora",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Aurora",
     description: "Verlaufsband oben, heller Körper darunter",
     slots: [

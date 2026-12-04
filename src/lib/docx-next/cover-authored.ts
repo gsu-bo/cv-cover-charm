@@ -632,13 +632,16 @@ export function composeAuthoredCover(
     const height = measured
       ? (measured.lines * pos.size * visual.style.lineHeight * 25.4) / 72
       : nativeTextHeightMm(paragraphs, s.w);
-    check(
-      id,
-      badge?.x ?? rail?.x ?? s.x,
-      pos.y,
-      badge?.width ?? rail?.width ?? s.w,
-      badge?.height ?? height,
-    );
+    const x = badge?.x ?? rail?.x ?? s.x;
+    const width = badge?.width ?? rail?.width ?? s.w;
+    const boxHeight = badge?.height ?? height;
+    const region = graphicFamilyQa ? undefined : registeredAppCoverProfile(cover.template)?.containedText?.[b.id];
+    if (region && (
+      x < region.leftMm || x + width > region.rightMm ||
+      pos.y < region.topMm || pos.y + boxHeight > region.bottomMm
+    ))
+      throw Error("DOCX Next: Der helle Titel passt nicht vollständig auf seine farbige Fläche: " + id);
+    check(id, x, pos.y, width, boxHeight);
     result.push({
       kind: "paragraph-frame",
       id: id + ".frame",

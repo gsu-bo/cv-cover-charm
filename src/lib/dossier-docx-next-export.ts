@@ -401,10 +401,27 @@ export async function createSavedDossierDocxNext(
         uppercase: block.style.uppercase,
         sizePt,
       };
-      if (measureLines(input) !== measured.lines)
-        throw Error(
-          `DOCX Next: Die Word-Schriftgrösse verändert den Umbruch in «${block.id}». Bitte Text oder Breite anpassen.`,
-        );
+      if (measureLines(input) !== measured.lines) {
+        // A bounded high-contrast text box can use a slightly smaller Word
+        // half-point and fewer lines, but must never grow into its backdrop.
+        const floorPt = Math.floor(measured.sizePt * 2) / 2;
+        const safe = coverProfile?.containedText?.[block.id]
+          ? [floorPt, floorPt - 0.5].map((pt) => ({
+              pt,
+              lines: pt > 0 ? measureLines({
+                ...input,
+                sizePt: pt,
+                tracking: Math.round(block.style.tracking * pt * 20) / 20 / pt,
+              }) : 0,
+            })).find(({ lines }) => lines > 0 && lines <= measured.lines)
+          : undefined;
+        if (!safe)
+          throw Error(
+            `DOCX Next: Die Word-Schriftgrösse verändert den Umbruch in «${block.id}». Bitte Text oder Breite anpassen.`,
+          );
+        measured.sizePt = safe.pt;
+        measured.lines = safe.lines;
+      }
     }
     const interior = profileCv?.measureRubricPaint
       ? await captureInteriorTextMetrics(source, fonts.profile, { scope: "cv", cvAuthoredRubrics: true })

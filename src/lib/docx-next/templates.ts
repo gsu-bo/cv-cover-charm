@@ -63,6 +63,10 @@ export type TemplateDefinition = {
       whiteTint: number;
     };
     measureCssRoles?: true;
+    /** A fixed application backdrop is distinct from historical flowing preview art. */
+    structuralMotifs?: readonly TemplateMotif[];
+    /** Inscribed rectangles that guarantee light editable text stays on dark paint. */
+    containedText?: Readonly<Record<string, { leftMm: number; topMm: number; rightMm: number; bottomMm: number }>>;
     bodyBadge?: true;
     photoTransform?: { xMm: number; yMm: number; scale: number };
     /** CSS presentation offsets after the editor resolves the saved anchoring. */
@@ -5401,6 +5405,29 @@ export const VERLAUF: TemplateDefinition = {
 /** Approved Aurora adaptation: fixed gradient banner, growing native solid hero cells. */
 const AURORA: TemplateDefinition = {
   id: "aurora",
+  appCoverFont: {
+    owner: "aurora",
+    font: "sans",
+    measureCssRoles: true,
+    bodyBadge: true,
+    authoredVisibleDecorationIds: ["decor-accent-line"],
+    structuralMotifs: [{
+      shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 128,
+      fillSlot: "primary", endSlot: "secondary", angleDeg: 115,
+      cornerRadiiMm: [0, 0, 60, 0], repeat: "first", paintLayer: 1,
+    }],
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 79, onlyDefaultGeometry: true },
+      kicker: { xMm: 0, yMm: 0, widthMm: 117, onlyDefaultGeometry: true },
+      beruf: { xMm: 0, yMm: 0, widthMm: 117, onlyDefaultGeometry: true },
+    },
+    containedText: {
+      eyebrow: { leftMm: 0, topMm: 0, rightMm: 210, bottomMm: 68 },
+      ortDatum: { leftMm: 0, topMm: 0, rightMm: 210, bottomMm: 68 },
+      kicker: { leftMm: 0, topMm: 0, rightMm: 149, bottomMm: 127 },
+      beruf: { leftMm: 0, topMm: 0, rightMm: 149, bottomMm: 127 },
+    },
+  },
   archetype: "graphic",
   typography: {
     font: "Arial",
