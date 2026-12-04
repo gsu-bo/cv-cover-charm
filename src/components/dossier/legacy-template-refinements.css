@@ -17,11 +17,12 @@ div[data-cv-template="colorful"][data-dossier-document="cv"] [data-cv-header] {
   border-left: 2.2mm solid var(--cover-secondary);
   isolation: isolate;
   --cv-header-background-content: "";
+  --colorful-cv-header-fade: color-mix(in srgb, var(--cover-tertiary) 7%, white);
   --cv-header-background: linear-gradient(
     100deg,
     color-mix(in srgb, var(--cover-primary) 10%, white),
-    color-mix(in srgb, var(--cover-tertiary) 7%, white) 72%,
-    transparent 100%
+    var(--colorful-cv-header-fade) 72%,
+    rgb(from var(--colorful-cv-header-fade) r g b / 0) 100%
   );
 }
 
