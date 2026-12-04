@@ -2756,6 +2756,7 @@ export const STUDIO_3: TemplateDefinition = {
 export const STUDIO_2: TemplateDefinition = {
   ...STUDIO_3,
   id: "studio2",
+  regularSameTemplateDossier: { owner: "studio2" },
   appCoverFont: {
     owner: "studio2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true,
