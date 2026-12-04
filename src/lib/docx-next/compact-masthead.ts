@@ -93,6 +93,44 @@ export function paintOrbitCompactMasthead(
   ] : [])];
 }
 
+/** Cove's compact letter uses its own rounded coral cap above the sheet motifs. */
+export function paintCoveCompactMasthead(
+  base: DecorativeShape,
+  palette: { primary?: string; secondary?: string },
+): DecorativeShape[] {
+  const primary = color(palette.primary, base.fill?.color ?? "5A244F");
+  const secondary = color(palette.secondary, "E36D5A");
+  const widthMm = Math.min(48, base.widthMm);
+  return [
+    { ...base, fill: { color: primary } },
+    {
+      ...base, id: `${base.id}.wash:coral`, xMm: base.widthMm - widthMm, widthMm, heightMm: 8,
+      cornerRadiiMm: [0, 0, 0, 8], fill: { color: secondary }, opacity: 0.94,
+    },
+  ];
+}
+
+/** Exact hard colour split, with the paper-tinted inset hairline on both sides. */
+export function paintCoveCompactFooter(
+  base: DecorativeShape,
+  palette: { primary?: string; secondary?: string; bg?: string },
+): DecorativeShape[] {
+  const paper = color(palette.bg, "FFF8F5");
+  const x = base.widthMm * 0.76;
+  const rule = Math.min(base.heightMm, 0.35);
+  return [color(palette.primary, "5A244F"), color(palette.secondary, "E36D5A")]
+    .flatMap((fill, i) => {
+      const bounds = { xMm: i ? x : 0, widthMm: i ? base.widthMm - x : x };
+      return [
+        { ...base, ...bounds, id: `${base.id}.wash:slot:${i}`, fill: { color: fill } },
+        {
+          ...base, ...bounds, id: `${base.id}.wash:edge:${i}`,
+          heightMm: rule, fill: { color: compositeTextColor(paper, fill, 0.4) },
+        },
+      ];
+    });
+}
+
 type Point = [number, number];
 type Wash = {
   rightMm: number;

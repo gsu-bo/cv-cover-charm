@@ -1054,12 +1054,24 @@ export const COVE: TemplateDefinition = {
       },
     ],
   },
+  interiorPaletteSource: "dossier",
   letter: {
     paragraphSpaceMm: 3,
     lineHeight: 1.2,
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "cove", label: "Cove",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, coveLetterChrome: true },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 8, fillSlot: "primary" },
+      ],
+      motifs: [
+        { shape: "rect", xFraction: 164 / 210, widthFraction: 46 / 210,
+          topMm: 6, heightMm: 18, cornerRadiiMm: [0, 0, 0, 9], fillSlot: "secondary", opacity: 0.92 },
+      ],
+    },
   },
   chrome: {
     headerDistanceMm: 12,

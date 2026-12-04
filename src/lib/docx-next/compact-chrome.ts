@@ -14,6 +14,8 @@ import {
   paintRuledCompactHeader,
   paintPrismCompactMasthead,
   paintOrbitCompactMasthead,
+  paintCoveCompactMasthead,
+  paintCoveCompactFooter,
   type RuledCompactHeaderPolicy,
   paintHorizonCompactMasthead,
   paintGlowCompactMasthead,
@@ -47,6 +49,7 @@ export type SourceCompactBandPolicy = {
   ruledCompactHeader?: RuledCompactHeaderPolicy;
   prismMasthead?: true;
   orbitMasthead?: true;
+  coveLetterChrome?: true;
   /** Template gradient stops apply only to the shared default surface. */
   defaultGradient?: { angleDeg: number; middlePct: number };
   citrusChrome?: true;
@@ -290,6 +293,9 @@ export function composeSourceCompactBands(
           paper: colors.bg ?? cvPalette(colors).paper,
         }),
       );
+    } else if (!options.headerBackgroundColor && policy.coveLetterChrome && source) {
+      const shapes = part.headerShapes!;
+      shapes.push(...paintCoveCompactMasthead(shapes.pop()!, source.colors));
     } else if (!options.headerBackgroundColor && policy.orbitMasthead && source) {
       const shapes = part.headerShapes!;
       shapes.push(...paintOrbitCompactMasthead(shapes.pop()!, source.colors, palette?.motifOpacity ?? 1));
@@ -331,6 +337,10 @@ export function composeSourceCompactBands(
   if (citrus && !options.footerBackgroundColor) {
     const shapes = part.headerShapes!;
     shapes.push(...paintCitrusCompactFooter(shapes.pop()!, citrus));
+  }
+  if (policy.coveLetterChrome && source && !options.footerBackgroundColor && footerHeight > border) {
+    const shapes = part.headerShapes!;
+    shapes.push(...paintCoveCompactFooter(shapes.pop()!, source.colors));
   }
   if (border) {
     const colors = options.resolvedPalette?.colors ?? {};
