@@ -35,6 +35,7 @@ import {
 import {
   captureClassicCvAutoPhotoWidth,
   captureClassicCvBody,
+  captureBriefClassicTextMetrics,
   captureCvPersonalHeaderMetrics,
 } from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
@@ -463,20 +464,25 @@ export async function createSavedDossierDocxNext(
         measured.lines = safe.lines;
       }
     }
-    const interior = profileCv?.measureRubricPaint
-      ? await captureInteriorTextMetrics(source, fonts.profile, { scope: "cv", cvAuthoredRubrics: true })
-      : (includeLetter || includeCv) &&
-        !briefLetter &&
-        !serioesLetter &&
-        !profileLetter &&
-        !briefCv &&
-        !serioesCv &&
-        !profileCv
+    const interior = briefCv
+      ? await captureBriefClassicTextMetrics(source, fonts.profile)
+      : profileCv?.measureRubricPaint
         ? await captureInteriorTextMetrics(source, fonts.profile, {
-            ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
-            ...(part === "cv" || part === "letter" ? { scope: part } : {}),
+            scope: "cv",
+            cvAuthoredRubrics: true,
           })
-        : undefined;
+        : (includeLetter || includeCv) &&
+            !briefLetter &&
+            !serioesLetter &&
+            !profileLetter &&
+            !briefCv &&
+            !serioesCv &&
+            !profileCv
+          ? await captureInteriorTextMetrics(source, fonts.profile, {
+              ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
+              ...(part === "cv" || part === "letter" ? { scope: part } : {}),
+            })
+          : undefined;
     const sidebar = sidebarCv
       ? await captureCvSidebarTextMetrics(source, fonts.profile, twoPageCv)
       : undefined;

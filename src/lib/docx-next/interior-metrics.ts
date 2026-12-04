@@ -31,8 +31,15 @@ export type InteriorTextMetrics = {
   >;
   textRoles?: Record<
     string,
-    { text: string; style: TextStyle; lineHeightPt: number; afterMm?: number }
+    {
+      text: string;
+      style: TextStyle;
+      lineHeightPt: number;
+      afterMm?: number;
+      relativeLeading?: number;
+    }
   >;
+  plainCvRules?: Record<string, NonNullable<Paragraph["flowSurface"]>>;
   rubrics?: Record<
     string,
     {

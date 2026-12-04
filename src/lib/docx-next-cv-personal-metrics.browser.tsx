@@ -10,7 +10,10 @@ import {
   interiorMetricsKey,
   type ClassicCvBodyMetrics,
   type CvPersonalHeaderMetrics,
+  type InteriorTextMetrics,
 } from "./docx-next/interior-metrics";
+import { cvDocumentZoom } from "./docx-next-cv-zoom.browser";
+import { isolateMeasurementZoom } from "./docx-next-measurement-host.browser";
 import { briefFontTextSupported } from "./docx-next/brief-fonts.browser";
 
 const mm = (px: number) => (px * 25.4) / 96;
@@ -137,7 +140,9 @@ export async function captureClassicCvAutoPhotoWidth(source: DossierAppSnapshot)
 }
 
 /** The live first header can have its own lead and a narrower photo row than the body. */
-export async function captureClassicCvBody(source: DossierAppSnapshot): Promise<ClassicCvBodyMetrics> {
+export async function captureClassicCvBody(
+  source: DossierAppSnapshot,
+): Promise<ClassicCvBodyMetrics> {
   if (!source.settings.chrome || source.settings.cvLayout !== "classic")
     throw Error("DOCX Next: Classic-CV-Messfläche fehlt.");
   return withMeasuredClassicCv(source, (host) => {
@@ -157,8 +162,12 @@ export async function captureClassicCvBody(source: DossierAppSnapshot): Promise<
     return {
       firstTopMm: (heading.top - frame.top) * vertical,
       headerHeightMm: heading.height * vertical,
-      headerContentInsetLeftMm: mm(parseFloat(headerCss.paddingLeft) + parseFloat(headerCss.borderLeftWidth)),
-      headerContentInsetRightMm: mm(parseFloat(headerCss.paddingRight) + parseFloat(headerCss.borderRightWidth)),
+      headerContentInsetLeftMm: mm(
+        parseFloat(headerCss.paddingLeft) + parseFloat(headerCss.borderLeftWidth),
+      ),
+      headerContentInsetRightMm: mm(
+        parseFloat(headerCss.paddingRight) + parseFloat(headerCss.borderRightWidth),
+      ),
       leftMm: (body.left - frame.left) * horizontal,
       rightMm: (frame.right - body.right) * horizontal,
       ...(photo
@@ -173,14 +182,177 @@ export async function captureClassicCvBody(source: DossierAppSnapshot): Promise<
   });
 }
 
+/** Character and baseline metrics from the regular Classic flow. Unsupported
+ * fonts, duplicate fragments and mismatched semantic text keep native defaults. */
+export async function captureBriefClassicTextMetrics(
+  source: DossierAppSnapshot,
+  profile: string,
+): Promise<InteriorTextMetrics | undefined> {
+  if (
+    source.cv.design.template !== "brief" ||
+    source.settings.cvLayout !== "classic" ||
+    source.cv.design.font !== "sans" ||
+    !profile.startsWith("brief-sans-v1;") ||
+    !source.settings.chrome
+  )
+    return;
+  return withMeasuredClassicCv(
+    source,
+    (host) => {
+      const textRoles: NonNullable<InteriorTextMetrics["textRoles"]> = {};
+      const result: InteriorTextMetrics = {
+        version: 1,
+        sourceKey: interiorMetricsKey(source),
+        profile,
+        headers: {},
+        textRoles,
+      };
+      const canvas = document.createElement("canvas").getContext("2d");
+      if (!canvas) return result;
+      const naturalLineHeights = new Map<string, number>();
+      const seen = new Set<string>();
+      const plainCvRules: NonNullable<InteriorTextMetrics["plainCvRules"]> = {};
+      result.plainCvRules = plainCvRules;
+      for (const node of host.querySelectorAll<HTMLElement>(
+        "[data-cv-page] [data-dossier-field-id]",
+      )) {
+        const id = node.dataset.dossierFieldId!;
+        if (!/^(cv\.(entry|section)\.|cv\.documentTitle$|cv\.person\.name$)/.test(id)) continue;
+        if (seen.has(id)) {
+          delete textRoles[id];
+          delete plainCvRules[id];
+          continue;
+        }
+        seen.add(id);
+        const css = getComputedStyle(node);
+        const text = (node.textContent ?? "").trim();
+        if (!text || !briefFontTextSupported(text) || !node.getBoundingClientRect().width) continue;
+        const weight = Number(css.fontWeight);
+        const scale = cvDocumentZoom(node);
+        const sizePt = parseFloat(css.fontSize) * 0.75 * scale;
+        const lineHeightPt = parseFloat(css.lineHeight) * 0.75 * scale;
+        const syntax = css.fontStyle === "italic" ? "italic" : "normal";
+        if (
+          ![400, 500, 600, 700, 800, 900].includes(weight) ||
+          !Number.isFinite(sizePt) ||
+          sizePt < 5 ||
+          sizePt > 72 ||
+          !Number.isFinite(lineHeightPt) ||
+          lineHeightPt <= 0
+        )
+          continue;
+        canvas.font = `${syntax} ${weight} 48px ${css.fontFamily}`;
+        const actual = canvas.measureText(text).width;
+        canvas.font = `${syntax} ${weight >= 600 ? 700 : 400} 48px ${FONT_STACKS.sans}`;
+        if (Math.abs(actual - canvas.measureText(text).width) > 0.01) continue;
+        const channels = css.color.match(/^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\)$/);
+        if (!channels) continue;
+        const fontKey = `${syntax} ${weight} ${css.fontSize} ${css.fontFamily}`;
+        let normalLinePx = naturalLineHeights.get(fontKey);
+        if (normalLinePx === undefined) {
+          // Word's proportional leading is relative to the font's own line box,
+          // not to the point size. Measure native browser leading for this face.
+          const normalLine = document.createElement("span");
+          normalLine.style.cssText =
+            "position:fixed;display:block;white-space:nowrap;line-height:normal";
+          normalLine.style.fontFamily = css.fontFamily;
+          normalLine.style.fontWeight = css.fontWeight;
+          normalLine.style.fontSize = css.fontSize;
+          normalLine.style.fontStyle = syntax;
+          normalLine.textContent = "Äg";
+          host.append(normalLine);
+          normalLinePx = normalLine.getBoundingClientRect().height;
+          normalLine.remove();
+          naturalLineHeights.set(fontKey, normalLinePx);
+        }
+        textRoles[id] = {
+          ...(normalLinePx > 0
+            ? { relativeLeading: parseFloat(css.lineHeight) / normalLinePx }
+            : {}),
+          text,
+          style: {
+            font: "Arial",
+            sizePt,
+            color: channels
+              .slice(1)
+              .map((v) => Number(v).toString(16).padStart(2, "0"))
+              .join("")
+              .toUpperCase(),
+            bold: weight >= 600,
+            italic: syntax === "italic",
+            underline: css.textDecorationLine.includes("underline"),
+            trackingPt: (parseFloat(css.letterSpacing) || 0) * 0.75 * scale,
+            allCaps: css.textTransform === "uppercase",
+          },
+          lineHeightPt,
+        };
+        if (
+          !node.hasAttribute("data-cv-section-title") ||
+          source.cv.design.headingRule === "short" ||
+          source.cv.design.headingRule === "none"
+        )
+          continue;
+        const rule = node.parentElement?.querySelector<HTMLElement>('[data-cv-accent="section"]');
+        const sheet = node.closest("[data-cv-page]")?.getBoundingClientRect();
+        const main = node.closest("[data-cv-main]")?.getBoundingClientRect();
+        if (!rule || !sheet?.width || !sheet.height || !main) continue;
+        const title = node.getBoundingClientRect(),
+          bar = rule.getBoundingClientRect();
+        const rs = getComputedStyle(rule);
+        const fill = rs.backgroundColor.match(/^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\)$/);
+        const opacity = Number(rs.opacity);
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        if (
+          !fill ||
+          !opacity ||
+          !bar.width ||
+          !bar.height ||
+          range.getClientRects().length !== 1 ||
+          Math.abs(node.parentElement!.getBoundingClientRect().left - main.left) > 1 ||
+          Math.abs(bar.right - main.right) > 1
+        )
+          continue;
+        const xMm = 210 / sheet.width,
+          yMm = 297 / sheet.height;
+        const gapMm = Math.max(0, bar.left - title.right) * xMm;
+        plainCvRules[id] = {
+          variant: "rule",
+          widthMm: title.width * xMm,
+          rowWidthMm: (bar.right - title.left) * xMm,
+          heightMm: title.height * yMm,
+          paddingXMm: 0,
+          paddingYMm: 0,
+          outlineMm: 0,
+          ink: textRoles[id].style.color,
+          rule: {
+            color: fill
+              .slice(1)
+              .map((v) => Number(v).toString(16).padStart(2, "0"))
+              .join("")
+              .toUpperCase(),
+            gapMm,
+            heightMm: bar.height * yMm,
+            opacity,
+          },
+        };
+      }
+      return result;
+    },
+    { isolateZoom: true },
+  );
+}
+
 async function withMeasuredClassicCv<T>(
   source: DossierAppSnapshot,
   measure: (host: HTMLElement) => T,
+  options: { isolateZoom?: boolean } = {},
 ): Promise<T> {
   const chrome = resolveDossierChromeSnapshot(source, source.settings.chrome!).cv;
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:-20000px;top:0;width:210mm;pointer-events:none";
   document.body.append(host);
+  if (options.isolateZoom) isolateMeasurementZoom(host);
   const root = createRoot(host);
   try {
     flushSync(() =>

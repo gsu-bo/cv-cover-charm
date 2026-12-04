@@ -2553,7 +2553,12 @@ export function buildDossierDocModel(
   for (const block of walkBlocks(cvPart.blocks)) {
     if (block.kind !== "paragraph" || block.flowSurface || block.role === "contact") continue;
     const role = capturedInteriorMetrics?.textRoles?.[block.id];
-    if (!role || !block.id.startsWith("cv.")) continue;
+    if (
+      !role ||
+      !block.id.startsWith("cv.") ||
+      (options.cvReadingRhythm === "brief-preview" && settings.fieldStyles?.[block.id])
+    )
+      continue;
     const nativeText = block.runs
       .map((run) => run.text)
       .join("")
@@ -2562,9 +2567,34 @@ export function buildDossierDocModel(
     if (block.runs.some((run) => JSON.stringify(run.style) !== JSON.stringify(block.runs[0].style)))
       continue;
     for (const run of block.runs) run.style = { ...role.style };
-    block.minimumLineHeightPt = role.lineHeightPt;
-    block.lineHeight = role.lineHeightPt / role.style.sizePt;
+    if (
+      options.cvReadingRhythm === "brief-preview" &&
+      role.relativeLeading !== undefined &&
+      role.relativeLeading >= 0.75 &&
+      role.relativeLeading <= 1.5
+    ) {
+      delete block.minimumLineHeightPt;
+      block.lineHeight = role.relativeLeading;
+    } else {
+      block.minimumLineHeightPt = role.lineHeightPt;
+      block.lineHeight = role.lineHeightPt / role.style.sizePt;
+    }
     if (role.afterMm !== undefined) block.afterMm = role.afterMm;
+    const plainRule = capturedInteriorMetrics?.plainCvRules?.[block.id];
+    const flowWidthMm =
+      cvPart.page.widthMm - cvPart.page.margins.left - cvPart.page.margins.right -
+      (block.indentMm ?? 0);
+    if (
+      options.cvReadingRhythm === "brief-preview" &&
+      cvVariant === "classic" &&
+      plainRule &&
+      block.ruleColor &&
+      block.align === "left" &&
+      Math.abs(plainRule.rowWidthMm - flowWidthMm) < 0.6
+    ) {
+      block.flowSurface = plainRule;
+      delete block.ruleColor;
+    }
   }
   if (readingRows && capturedInteriorMetrics?.cvFlowScale !== undefined)
     cvPart.blocks = scaleCvReadingFlow(cvPart, capturedInteriorMetrics.cvFlowScale);
