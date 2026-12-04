@@ -5719,6 +5719,44 @@ async function expectEdgeCvPaintParity(
   });
 }
 
+const GLOW_CV_PAINT_PROBES = [
+  [5, 2.5], [150, 2.5], [188, 2.5], [208, 2.5], [110, 6], [194, 14],
+  [208, 40], [110, 295], [12, 272], [205, 272], [204, 150],
+  ...[9.55, 9.8, 10.05, 10.3].map(x => [x, 150]),
+  ...[199.75, 200, 200.25, 200.5].map(x => [x, 150]),
+  ...[174, 176, 178, 180].flatMap(x => [1.05, 1.3, 1.55].map(y => [x, y])),
+];
+function glowCvColors() {
+  return { bg: "#f7f9ff", primary: "#6d5dfb", secondary: "#7dd3fc", accent: "#4f46e5", ink: "#172033" };
+}
+async function readGlowCvPaint(path: string, long: boolean, range?: { first: number; total: number }) {
+  const pages = await sampleHumanInteriorPaint(path, long ? 2 : 1, GLOW_CV_PAINT_PROBES, range);
+  for (const p of pages) {
+    expect(p[4][0]).toBeGreaterThan(240);
+    expect(p[6][0]).toBeLessThan(p[4][0] - 12);
+    expect(p[8][0]).toBeLessThan(p[9][0] - 12);
+    expect(p[7][0]).toBeGreaterThan(240);
+    for (const frame of [p.slice(11, 15), p.slice(15, 19)])
+      expect(Math.min(...frame.map(rgb => rgb[1])), `Glow fine frame in ${path}`).toBeLessThan(p[10][1] - 12);
+    const peak = Math.max(...p.slice(19).map(rgb => rgb[1]));
+    if (long) expect(peak).toBeLessThan(p[2][1] + 8);
+    else {
+      expect(peak).toBeGreaterThan(p[2][1] + 30);
+      expect(p[3][1]).toBeGreaterThan(p[0][1] + 24);
+    }
+  }
+  return pages;
+}
+async function expectGlowCvPaintParity(
+  path: string, expected: number[][][], long: boolean, range?: { first: number; total: number },
+) {
+  const pages = await readGlowCvPaint(path, long, range);
+  pages.forEach((p, page) => p.slice(0, 11).forEach((rgb, point) => rgb.forEach((v, channel) =>
+    expect(Math.abs(v - expected[page][point][channel]), `Glow paint ${point} in ${path}`)
+      .toBeLessThanOrEqual(point === 1 || point === 2 ? 9 : 5),
+  )));
+}
+
 for (const template of [
   "brief",
   "serioes",
@@ -5742,6 +5780,7 @@ for (const template of [
   "verlauf",
   "citrus",
   "edge",
+  "glow",
 ] as const) {
   const label =
     template === "serioes"
@@ -5778,7 +5817,7 @@ for (const template of [
                                     ? "Studio"
                                     : template === "neon"
                                       ? "Neon"
-                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : "Brief";
+                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : "Brief";
   for (const variant of [
     "short",
     "long",
@@ -5876,6 +5915,13 @@ for (const template of [
             bgOpacity: long ? 0.75 : 1, paperColor: long ? "#fff7ec" : null,
           });
           Object.assign(project.chrome.cv, rahmenCvChrome(false));
+        }
+        if (template === "glow") {
+          Object.assign(project.cv.design, {
+            font: "sans", useElements: false, colors: glowCvColors(),
+            bgOpacity: long ? 0.75 : 1, paperColor: long ? "#fff7ec" : null,
+          });
+          Object.assign(project.chrome.cv, rahmenCvChrome(long));
         }
         if (template === "edge") {
           Object.assign(project.cv.design, {
@@ -6071,6 +6117,7 @@ for (const template of [
       let verlaufPaint: number[][][] | undefined;
       let citrusPaint: number[][][] | undefined;
       let edgePaint: number[][][] | undefined;
+      let glowPaint: number[][][] | undefined;
       if (
         (automatic && template === "serioes") ||
         template === "human" ||
@@ -6092,7 +6139,8 @@ for (const template of [
         template === "aurora" ||
         template === "verlauf" ||
         template === "citrus" ||
-        template === "edge"
+        template === "edge" ||
+        template === "glow"
       ) {
         await page.getByRole("button", { name: "Download", exact: true }).click();
         const requestedPdf = page.waitForEvent("download");
@@ -6117,6 +6165,7 @@ for (const template of [
         if (template === "sonne") await expectSonneCvPaint(web, long);
         if (template === "studio") await expectStudioCvPaint(web, long);
         if (template === "neon") neonPaint = await readNeonCvPaint(web, long);
+        if (template === "glow") glowPaint = await readGlowCvPaint(web, long);
         if (template === "edge") edgePaint = await readEdgeCvPaint(web, long);
         if (template === "citrus") {
           citrusPaint = await readCitrusCvPaint(web, long);
@@ -6183,7 +6232,7 @@ for (const template of [
         expect(xml).toContain('w:ascii="Times New Roman"');
         if (!long) expect(xml).toContain('w:color w:val="F3EEE5"');
       }
-      if (template === "aurora" || template === "verlauf" || template === "citrus" || template === "edge") {
+      if (template === "aurora" || template === "verlauf" || template === "citrus" || template === "edge" || template === "glow") {
         expect(xml).toContain('w:ascii="Arial"');
         expect(tags).toContain("cv.section.custom:familie.heading");
       }
@@ -6228,6 +6277,7 @@ for (const template of [
         if (template === "studio") await expectStudioCvPaint(first, long);
         if (neonPaint) await expectNeonInteriorPaint(first, neonPaint, neonCvPaintProbes, true);
         if (edgePaint) await expectEdgeCvPaintParity(first, edgePaint);
+        if (glowPaint) await expectGlowCvPaintParity(first, glowPaint, long);
         if (citrusPaint) {
           await expectCitrusCvPaintParity(first, citrusPaint);
           if (variant === "without-photo") await expectCitrusCvRubricTint(first, webPages);
@@ -6270,7 +6320,7 @@ for (const template of [
                   template === "pastell"
                 ? 14
                 : 8,
-            template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "citrus" || template === "edge" ? webPhoto : undefined,
+            template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "citrus" || template === "edge" || template === "glow" ? webPhoto : undefined,
           );
           if (!webCrop) throw Error("Missing browser PDF portrait bounds");
           originalCrop.forEach((value, index) =>
@@ -6307,6 +6357,7 @@ for (const template of [
         if (template === "studio") await expectStudioCvPaint(pdf, long);
         if (neonPaint) await expectNeonInteriorPaint(pdf, neonPaint, neonCvPaintProbes, true);
           if (edgePaint) await expectEdgeCvPaintParity(pdf, edgePaint);
+          if (glowPaint) await expectGlowCvPaintParity(pdf, glowPaint, long);
           if (citrusPaint) {
             await expectCitrusCvPaintParity(pdf, citrusPaint);
             if (variant === "without-photo") await expectCitrusCvRubricTint(pdf, webPages);
@@ -6357,6 +6408,7 @@ for (const template of [
   "verlauf",
   "citrus",
   "edge",
+  "glow",
 ] as const) {
   const label =
     template === "serioes"
@@ -6393,7 +6445,7 @@ for (const template of [
                                     ? "Studio"
                                     : template === "neon"
                                       ? "Neon"
-                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : "Brief";
+                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : "Brief";
   test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {
@@ -6429,6 +6481,12 @@ for (const template of [
       if (template === "sonne") {
         Object.assign(project.cv.design, {
           font: "sans", useElements: false, colors: sonneCvColors(), bgOpacity: 1, paperColor: null,
+        });
+        Object.assign(project.chrome.cv, rahmenCvChrome(false));
+      }
+      if (template === "glow") {
+        Object.assign(project.cv.design, {
+          font: "sans", useElements: false, colors: glowCvColors(), bgOpacity: 1, paperColor: null,
         });
         Object.assign(project.chrome.cv, rahmenCvChrome(false));
       }
@@ -6592,6 +6650,7 @@ for (const template of [
     if (template === "verlauf") await readVerlaufCvPaint(pdf, false);
     if (template === "citrus") await readCitrusCvPaint(pdf, false);
     if (template === "edge") await readEdgeCvPaint(pdf, false);
+    if (template === "glow") await readGlowCvPaint(pdf, false);
     const readRegularDocx = async () => {
       const pending = page.waitForEvent("download", { timeout: 20_000 });
       await item("DOCX").click();
@@ -6618,7 +6677,8 @@ for (const template of [
       template === "aurora" ||
       template === "verlauf" ||
       template === "citrus" ||
-      template === "edge"
+      template === "edge" ||
+      template === "glow"
     ) {
       await open();
       original = await readRegularDocx();

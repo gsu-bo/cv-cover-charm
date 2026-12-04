@@ -1128,7 +1128,31 @@ export const GLOW: TemplateDefinition = {
       ],
     },
   },
-  cv: { sectionSpaceMm: 2.8, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 2.8, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "glow", label: "Glow",
+      chrome: {
+        footerOpacity: 0, useResolvedPaletteDefaults: true, glowMasthead: true,
+        motifsBelowBands: true, emptyNativeFooterAtPageEdge: true,
+      },
+      measureClassicBody: true,
+      measureRubricPaint: true,
+      measuredTitleOnPaper: true,
+      singleReferenceFlow: true,
+      useResolvedMotifAccent: true,
+      // The CV still carries the two clipped quiet blooms and the fine frame;
+      // the browser hides its old horizontal motif when compact chrome is active.
+      motifs: [
+        { shape: "circle", xFraction: 156.25 / 210, widthFraction: 72 / 210,
+          topMm: -18.25, heightMm: 72, fillSlot: "primary", opacity: 0.1536 },
+        { shape: "circle", xFraction: -20.25 / 210, widthFraction: 66 / 210,
+          topMm: 255.25, heightMm: 66, fillSlot: "secondary", opacity: 0.1632 },
+        { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
+          topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.4416 },
+      ],
+    },
+  },
   artwork: [],
 };
 /** Horizontal navy-to-blue stationery reuses the same corner/gradient/photo primitives. */
