@@ -675,7 +675,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
       }
       if (part === "cv") {
         source.cv.design.template = template;
-        if (id === "ledger" || id === "prism") {
+        if (id === "ledger" || id === "prism" || id === "orbit") {
           source.settings.cvLayout = "classic";
           source.cv.data.sectionLayouts = {};
           source.cv.design.useElements = false;
@@ -717,7 +717,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           (id === "verlauf3" && part !== "cv") ||
           id === "ledger" ||
           id === "prism" ||
-          (id === "orbit" && part !== "cv")
+          id === "orbit"
         )
           expect(solo).not.toThrow();
         else if (
@@ -762,7 +762,7 @@ test("Brief-specific plain letter flow is fail-closed without the compact profil
   ).toThrow(/Brief\/Sans/);
 });
 
-test.each(["aurora", "horizon", "sunrise", "violetPulse", "studio2", "warm2", "warm3", "verlauf2", "verlauf3", "ledger", "prism"] as const)("%s CV opts in only for its classic native rows", (template) => {
+test.each(["aurora", "horizon", "sunrise", "violetPulse", "studio2", "warm2", "warm3", "verlauf2", "verlauf3", "ledger", "prism", "orbit"] as const)("%s CV opts in only for its classic native rows", (template) => {
   const { source } = setup();
   source.cv.design.template = template;
   source.cv.design.useElements = false;

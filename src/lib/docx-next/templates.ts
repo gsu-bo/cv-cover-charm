@@ -915,7 +915,19 @@ export const ORBIT: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
+    appClassicFlow: {
+      owner: "orbit", label: "Orbit",
+      chrome: {
+        footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
+        orbitMasthead: true,
+      },
+      measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
+      singleReferenceFlow: true, compositeMotifs: true,
+      motifs: [],
+    },
+  },
   pageMotifs: {
     letter: [
       { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 7, fillSlot: "primary" },

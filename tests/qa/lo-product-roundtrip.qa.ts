@@ -7439,6 +7439,7 @@ for (const template of [
   "verlauf3",
   "ledger",
   "prism",
+  "orbit",
 ] as const) {
   const label =
     template === "serioes"
@@ -7475,7 +7476,7 @@ for (const template of [
                                     ? "Studio"
                                     : template === "neon"
                                       ? "Neon"
-                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : template === "prism" ? "Prism" : "Brief";
+                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : template === "prism" ? "Prism" : template === "orbit" ? "Orbit" : "Brief";
   for (const variant of [
     "short",
     "long",
@@ -7604,13 +7605,15 @@ for (const template of [
           });
           Object.assign(project.chrome.cv, rahmenCvChrome(long));
         }
-        if (template === "ledger" || template === "prism") {
+        if (template === "ledger" || template === "prism" || template === "orbit") {
           Object.assign(project.cv.design, {
             colors: long
               ? { bg: "#fbf7ef", primary: "#284353", secondary: "#c49c79", accent: "#936237", ink: "#28323a" }
               : template === "prism"
                 ? { bg: "#f5f7fc", primary: "#172554", secondary: "#2f66e6", accent: "#6f95f2", ink: "#18223a" }
-                : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
+                : template === "orbit"
+                  ? { bg: "#f7f8fc", primary: "#24204f", secondary: "#625fe8", accent: "#8d8af0", ink: "#19182d" }
+                  : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
             bgOpacity: long ? 0.76 : 1, paperColor: long ? "#fbf7ef" : null,
           });
           Object.assign(project.chrome.cv, rahmenCvChrome(long));
@@ -7846,6 +7849,9 @@ for (const template of [
       let violetPulsePaint: number[][][] | undefined;
       let studio2Paint: number[][][] | undefined;
       let warm2Paint: number[][][] | undefined;
+      let orbitCvPaint: number[][][] | undefined;
+      const orbitCvProbes = [[4, 1], [205, 1], [4, 5], [56, 6], [4, 60], [13, 60],
+        [4, 278], [190, 278], [160, 295]];
       let prismCvPaint: number[][][] | undefined;
       const prismCvProbes = [[4, 1], [205, 1], [4, 5], [56, 6], [4, 60], [13, 60],
         [4, 278], [190, 278], [160, 295]];
@@ -7876,7 +7882,7 @@ for (const template of [
         template === "verlauf" ||
         template === "citrus" ||
         template === "edge" ||
-        template === "ledger" || template === "prism" ||
+        template === "ledger" || template === "prism" || template === "orbit" ||
         template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2" || template === "warm3" || template === "verlauf2" || template === "verlauf3"
       ) {
         await page.getByRole("button", { name: "Download", exact: true }).click();
@@ -7909,6 +7915,13 @@ for (const template of [
         if (template === "studio2") studio2Paint = await readStudio2CvPaint(web, long);
         if (template === "warm2") warm2Paint = await readWarm2CvPaint(web, long);
         if (template === "warm3") warm3Paint = await readWarm3CvPaint(web, long);
+        if (template === "orbit") {
+          orbitCvPaint = await sampleHumanInteriorPaint(web, webPages, orbitCvProbes);
+          for (const paint of orbitCvPaint) {
+            expect(paint[2][0] - paint[0][0]).toBeGreaterThan(175);
+            if (!long) expect(paint[1][2] - paint[0][2]).toBeGreaterThan(18);
+          }
+        }
         if (template === "prism") {
           prismCvPaint = await sampleHumanInteriorPaint(web, webPages, prismCvProbes);
           for (const paint of prismCvPaint) {
@@ -8043,6 +8056,7 @@ for (const template of [
         if (studio2Paint) await expectStudio2CvPaintParity(first, studio2Paint);
         if (warm2Paint) await expectWarm2CvPaintParity(first, warm2Paint);
         if (warm3Paint) await expectWarm3CvPaintParity(first, warm3Paint);
+        if (orbitCvPaint) await expectHumanInteriorPaint(first, orbitCvPaint, orbitCvProbes);
         if (prismCvPaint) await expectHumanInteriorPaint(first, prismCvPaint, prismCvProbes);
         if (ledgerCvPaint) await expectHumanInteriorPaint(first, ledgerCvPaint, ledgerCvProbes);
         if (ownVerlaufCvPaint) {
@@ -8138,6 +8152,7 @@ for (const template of [
           if (studio2Paint) await expectStudio2CvPaintParity(pdf, studio2Paint);
           if (warm2Paint) await expectWarm2CvPaintParity(pdf, warm2Paint);
           if (warm3Paint) await expectWarm3CvPaintParity(pdf, warm3Paint);
+          if (orbitCvPaint) await expectHumanInteriorPaint(pdf, orbitCvPaint, orbitCvProbes);
           if (prismCvPaint) await expectHumanInteriorPaint(pdf, prismCvPaint, prismCvProbes);
           if (ledgerCvPaint) await expectHumanInteriorPaint(pdf, ledgerCvPaint, ledgerCvProbes);
           if (ownVerlaufCvPaint) {
@@ -8205,6 +8220,7 @@ for (const template of [
   "verlauf3",
   "ledger",
   "prism",
+  "orbit",
 ] as const) {
   const label =
     template === "serioes"
@@ -8241,18 +8257,20 @@ for (const template of [
                                     ? "Studio"
                                     : template === "neon"
                                       ? "Neon"
-                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : template === "prism" ? "Prism" : "Brief";
+                                      : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : template === "prism" ? "Prism" : template === "orbit" ? "Orbit" : "Brief";
   test(`${label} CV regular DOCX coexists with PDF and JSON save/reimport`, async ({
     page,
   }, info) => {
     await importNativeDossier(page, (project) => {
       project.cv.design.template = template;
-      if (template === "ledger" || template === "prism") {
+      if (template === "ledger" || template === "prism" || template === "orbit") {
         Object.assign(project.cv.design, {
           font: "sans", useElements: false, bgOpacity: 1, paperColor: null,
           colors: template === "prism"
                 ? { bg: "#f5f7fc", primary: "#172554", secondary: "#2f66e6", accent: "#6f95f2", ink: "#18223a" }
-                : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
+                : template === "orbit"
+                  ? { bg: "#f7f8fc", primary: "#24204f", secondary: "#625fe8", accent: "#8d8af0", ink: "#19182d" }
+                  : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
         });
         Object.assign(project.chrome.cv, rahmenCvChrome(false));
       }
@@ -8518,7 +8536,7 @@ for (const template of [
       template === "verlauf" ||
       template === "citrus" ||
       template === "edge" ||
-      template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2" || template === "ledger" || template === "prism"
+      template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2" || template === "ledger" || template === "prism" || template === "orbit"
     ) {
       await open();
       original = await readRegularDocx();
