@@ -402,6 +402,22 @@ export function composeAuthoredCover(
     const alpha = visual.style.opacity * visual.paintOpacity;
     const gradientBacked = !graphicFamilyQa && !!registeredAppCoverProfile(cover.template)?.gradientTextBackdrop;
     let textPaper = context.paper;
+    const planeSlot = graphicFamilyQa ? undefined : authoredProfile?.authoredTextPlanes?.[b.id];
+    if (planeSlot) {
+      const planeHeight = ((measured?.lines ?? 0) * pos.size * visual.style.lineHeight * 25.4) / 72;
+      if (s.bg || !Number.isFinite(planeHeight) || planeHeight <= 0 ||
+          s.x < 0 || pos.y < 0 || s.x + s.w > page.widthMm || pos.y + planeHeight > page.heightMm)
+        throw Error("DOCX Next: Die Textfläche ist nicht vollständig vermessen: " + id);
+      const fill = context.color(cover.colors[planeSlot], textPaper ?? "FFFFFF");
+      textPaper = fill;
+      // The frame and semantic text are still independently owned by the editor.
+      result.push({
+        kind: "decorative-shape", id: id + ".text-plane", semanticText: false, shape: "rect",
+        xMm: s.x, yMm: pos.y, widthMm: s.w, heightMm: planeHeight, radiusMm: 0,
+        opacity: 1, fill: { color: fill }, stroke: { color: "000000", widthMm: 0 },
+      });
+    }
+
     let splitBackdrop: { edgeMm: number; left: string; right: string } | undefined;
     if (alpha < 1 && !graphicFamilyQa) {
       // Use a conservative ink envelope only for measured nonwrapping text.

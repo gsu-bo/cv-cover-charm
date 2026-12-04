@@ -52,7 +52,8 @@ export type TemplateDefinition = {
     owner: string;
     font: "times" | "sans";
     inlineTitle?: true;
-    inlineTitleMaxLines?: 2;
+    inlineTitleMaxLines?: 2 | 3;
+    inlineTitleAllowWrapping?: true;
     stackedBackdrop?: true;
     filledBackdropIds?: readonly string[];
     authoredVisibleDecorationIds?: readonly string[];
@@ -96,6 +97,8 @@ export type TemplateDefinition = {
       /** Bounded full-width top field and solid authored overlays only. */
       boundedMasthead?: true;
     };
+    /** Solid CSS surface behind the full editable text frame, not its text ink width. */
+    authoredTextPlanes?: Readonly<Record<string, string>>;
     measureCssRoles?: true;
     /** A fixed application backdrop is distinct from historical flowing preview art. */
     structuralMotifs?: readonly TemplateMotif[];
@@ -1930,6 +1933,24 @@ export const LEDGER: TemplateDefinition = {
 /** Forest rail and growing native gold hero; quiet interior chrome reuses shared motifs. */
 export const RIBBON: TemplateDefinition = {
   id: "ribbon",
+  appCoverFont: {
+    owner: "ribbon", font: "sans", inlineTitle: true, inlineTitleMaxLines: 3,
+    inlineTitleAllowWrapping: true,
+    stackedBackdrop: true,
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    authoredTextPlanes: { eyebrow: "ink" },
+    textTransforms: { eyebrow: { xMm: 0, yMm: 0, widthMm: 44 } },
+    readingBackdrop: {
+      fields: ["kontakt", "ortDatum"], slot: "primary", opacity: 1,
+      bounds: { leftMm: 0, topMm: 90, rightMm: 48, bottomMm: 297 },
+    },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 48 / 210,
+        topMm: 0, heightMm: 297, fillSlot: "primary", paintLayer: 1 },
+      { shape: "rect", xFraction: 48 / 210, widthFraction: 146 / 210,
+        topMm: 28, heightMm: 58, cornerRadiiMm: [0, 29, 29, 0], fillSlot: "secondary", paintLayer: 2 },
+    ],
+  },
   archetype: "editorial",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "1A302A", accent: "A57A2D", paper: "FAFBF7" },

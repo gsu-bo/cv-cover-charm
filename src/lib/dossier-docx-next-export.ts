@@ -1,3 +1,4 @@
+import { measuredInlineCoverLines } from "./docx-next/cover-inline-wrap";
 import { resolveDossierChromeSnapshot } from "./dossier-resolved-chrome";
 import {
   DEFAULT_DOSSIER_CHROME_STATE,
@@ -365,18 +366,30 @@ export async function createSavedDossierDocxNext(
       ) {
         const canvas = document.createElement("canvas").getContext("2d");
         const maxLines = coverProfile.inlineTitleMaxLines ?? 1;
-        if (!canvas || block.lines.length > maxLines || measured.lines !== block.lines.length)
-          throw new DocxDownloadError(
-            maxLines === 1
-              ? "Der Berufstitel darf für dieses Word-Profil nur eine Zeile beanspruchen."
-              : "Die beiden Zeilen des Berufstitels dürfen für dieses Word-Profil nicht umbrechen.",
-          );
         const style = coverTextPresentationForDocx(
           block,
           source.cover.template,
           source.cover.colors,
         ).style;
-        for (const line of block.lines) {
+        if (!canvas || block.lines.length > maxLines || measured.lines > maxLines ||
+            (!coverProfile.inlineTitleAllowWrapping && measured.lines !== block.lines.length))
+          throw new DocxDownloadError(
+            maxLines === 1
+              ? "Der Berufstitel darf für dieses Word-Profil nur eine Zeile beanspruchen."
+              : "Der Berufstitel überschreitet den geprüften Zeilenrahmen.",
+          );
+        if (coverProfile.inlineTitleAllowWrapping) {
+          const pointTracking = Math.round(style.tracking * measured.sizePt * 20) / 20;
+          const advance = (text: string, weight?: number) => {
+            canvas.font = `${style.italic ? "italic " : ""}${(weight ?? style.weight) >= 600 ? 700 : 400} ${(sizePt * 96) / 72}px ${FONT_STACKS[style.font]}`;
+            const value = style.uppercase ? text.toUpperCase() : text;
+            return (canvas.measureText(value).width * 25.4) / 96 +
+              (Math.max(0, pointTracking) * value.length * 25.4) / 72;
+          };
+          if (measuredInlineCoverLines(block.lines, block.style.w, advance) !== measured.lines ||
+              measuredInlineCoverLines(block.lines, block.style.w - 3, advance) !== measured.lines)
+            throw new DocxDownloadError("Der Umbruch des Berufstitels ist in Word nicht eindeutig vermessen.");
+        } else for (const line of block.lines) {
           const runs = typeof line === "string" ? [{ t: line, weight: style.weight }] : line;
           const inkWidth = runs.reduce((sum, run) => {
             canvas.font = `${style.italic ? "italic " : ""}${run.weight ?? style.weight} ${(sizePt * 96) / 72}px ${FONT_STACKS[style.font]}`;
