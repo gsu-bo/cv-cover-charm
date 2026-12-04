@@ -1,7 +1,17 @@
+import { NEON_SHEET_FADE, NEON_SHEET_SPOTS } from "./neon-sheet-background";
+
 const JPEG_DATA_URL = /^data:image\/jpe?g(?:;|,)/i;
 const JPEG_HEADER_SCAN_BYTES = 64 * 1024;
 const ICC_MARKER = "ICC_PROFILE";
 const normalizedJpegCache = new Map<string, string>();
+const clonedJpegSources = new WeakMap<HTMLImageElement, { input: string; output: string }>();
+
+/** The raster checks can accept only a compatibility conversion actually made to this image. */
+export function authoredRasterImageSource(image: HTMLImageElement): string | null {
+  const src = image.getAttribute("src");
+  const conversion = clonedJpegSources.get(image);
+  return conversion && conversion.output === src ? conversion.input : src;
+}
 
 export const PDF_RASTER_CANVAS_EVENT = "cv-cover-charm:pdf-raster-canvas";
 
@@ -92,6 +102,7 @@ export function normalizeDataUrlJpegsForHtml2Canvas(root: HTMLElement) {
 
     const cached = normalizedJpegCache.get(src);
     if (cached) {
+      clonedJpegSources.set(image, { input: src, output: cached });
       image.src = cached;
       continue;
     }
@@ -120,6 +131,7 @@ export function normalizeDataUrlJpegsForHtml2Canvas(root: HTMLElement) {
       if (!normalized || normalized === "data:,") continue;
 
       normalizedJpegCache.set(src, normalized);
+      clonedJpegSources.set(image, { input: src, output: normalized });
       image.src = normalized;
     } catch {
       // PDF-Export nie wegen eines optionalen Kompatibilitäts-Guards stoppen.
@@ -277,10 +289,11 @@ export function normalizeCssBackgroundsForHtml2Canvas(root: HTMLElement) {
 function snapshotZoomedLines(roots: HTMLElement[], view: Window) {
   const lines: {
     span: HTMLElement;
-    runs: { ink: HTMLElement; width: number; top: number; whitespace: boolean }[];
+    runs: { ink: HTMLElement; width: number; top: number; whitespace: boolean; zoom: number }[];
   }[] = [];
   const replacements: { element: HTMLElement; fragment: DocumentFragment; height: string }[] = [];
   const seen = new Set<HTMLElement>();
+  const zoomedRoots = new Set(roots);
   for (const root of roots) {
     for (const element of [root, ...root.querySelectorAll<HTMLElement>("*")]) {
       if (seen.has(element)) continue;
@@ -346,6 +359,16 @@ function snapshotZoomedLines(roots: HTMLElement[], view: Window) {
           if (value) span.style.setProperty(property, value, "important");
         }
       };
+      let zoom = 1;
+      for (
+        let ancestor: HTMLElement | null = element;
+        ancestor;
+        ancestor = ancestor.parentElement
+      ) {
+        if (!zoomedRoots.has(ancestor)) continue;
+        const value = Number.parseFloat(view.getComputedStyle(ancestor).zoom);
+        if (value > 0 && Number.isFinite(value)) zoom *= value;
+      }
       const fragment = element.ownerDocument.createDocumentFragment();
       let lineOffset = 0;
       for (const [index, part] of parts.entries()) {
@@ -379,7 +402,17 @@ function snapshotZoomedLines(roots: HTMLElement[], view: Window) {
             ink.style.whiteSpace = "normal";
             ink.style.height = "0px";
           }
-          return { ink, width, top: token.rect.top, whitespace: token.whitespace };
+          // CSS zoom shapes glyphs at the used font size. A transform alone
+          // shapes at the original size, then stretches a different glyph run.
+          // Retain that used size and cancel only the removed zoom below.
+          if (!token.whitespace && Math.abs(zoom - 1) > 0.0001) {
+            for (const property of ["font-size", "letter-spacing", "word-spacing"]) {
+              const value = Number.parseFloat(style.getPropertyValue(property));
+              if (Number.isFinite(value))
+                ink.style.setProperty(property, `${value * zoom}px`, "important");
+            }
+          }
+          return { ink, width, top: token.rect.top, whitespace: token.whitespace, zoom };
         });
         fragment.append(span);
         lines.push({ span, runs });
@@ -397,6 +430,99 @@ function snapshotZoomedLines(roots: HTMLElement[], view: Window) {
   return lines;
 }
 
+/** html2canvas omits box shadows. Paint the cover's zero-blur photo rings as borders. */
+function normalizeCoverImageFramesForHtml2Canvas(root: HTMLElement, view: Window) {
+  for (const image of root.querySelectorAll<HTMLElement>("[data-cover-image-frame]")) {
+    const style = view.getComputedStyle(image);
+    if (style.boxShadow === "none") continue;
+    const shadows = style.boxShadow.split(/,(?![^(]*\))/).map((shadow) => {
+      const parts = shadow.trim().match(/rgba?\([^)]*\)|-?[\d.]+px/g) ?? [];
+      const [color, x, y, blur, spread] = parts;
+      return {
+        color,
+        x: parseFloat(x),
+        y: parseFloat(y),
+        blur: parseFloat(blur),
+        spread: parseFloat(spread),
+      };
+    });
+    if (
+      shadows.some(
+        ({ color, x, y, blur, spread }) =>
+          !color || x !== 0 || y !== 0 || blur !== 0 || !Number.isFinite(spread) || spread <= 0,
+      )
+    )
+      continue;
+    for (const { color, spread } of shadows.reverse()) {
+      const ring = image.ownerDocument.createElement("div");
+      ring.dataset.pdfImageFrame = "true";
+      Object.assign(ring.style, {
+        position: "absolute",
+        pointerEvents: "none",
+        opacity: style.opacity,
+        inset: `-${spread}px`,
+        boxSizing: "border-box",
+        border: `${spread}px solid ${color}`,
+        borderRadius: `${parseFloat(style.borderTopLeftRadius) + spread}px`,
+      });
+      image.parentElement?.append(ring);
+    }
+    image.style.boxShadow = "none";
+  }
+}
+
+/**
+ * CSS composites Neon's complete motif before applying its group opacity.
+ * html2canvas instead applies that opacity to each background paint, darkening
+ * the base and both radial layers separately. Precompose just this marked
+ * background, retaining its original box and all ancestor opacity settings.
+ */
+function normalizeNeonBackgroundsForHtml2Canvas(root: HTMLElement, view: Window) {
+  for (const element of root.querySelectorAll<HTMLElement>("[data-dossier-neon-background]")) {
+    const style = view.getComputedStyle(element);
+    const width = parseFloat(style.width),
+      height = parseFloat(style.height);
+    const colors = [element.dataset.neonPrimary, element.dataset.neonSecondary];
+    if (!(width > 0 && height > 0) || colors.some((color) => !color)) continue;
+    const canvas = element.ownerDocument.createElement("canvas");
+    canvas.width = Math.ceil(width * 2);
+    canvas.height = Math.ceil(height * 2);
+    const context = canvas.getContext("2d");
+    if (!context) continue;
+    context.scale(2, 2);
+    // Canvas gradients interpolate unpremultiplied colour. Fade each stop to
+    // its own transparent RGB, matching CSS's premultiplied interpolation.
+    const transparentColors = colors.map((color) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color!;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+      return `rgba(${r}, ${g}, ${b}, 0)`;
+    });
+    context.clearRect(0, 0, width, height);
+    context.fillStyle = style.backgroundColor;
+    context.fillRect(0, 0, width, height);
+    for (let index = NEON_SHEET_SPOTS.length - 1; index >= 0; index--) {
+      const x = NEON_SHEET_SPOTS[index].x * width;
+      const y = NEON_SHEET_SPOTS[index].y * height;
+      const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * NEON_SHEET_FADE;
+      const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
+      gradient.addColorStop(0, colors[index]!);
+      gradient.addColorStop(1, transparentColors[index]);
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+    }
+    element.style.setProperty(
+      "background-image",
+      `url(${canvas.toDataURL("image/png")})`,
+      "important",
+    );
+    element.style.setProperty("background-color", "transparent", "important");
+    element.style.setProperty("background-size", "100% 100%", "important");
+    element.style.setProperty("background-repeat", "no-repeat", "important");
+  }
+}
+
 export function normalizeCssZoomForHtml2Canvas(root: HTMLElement) {
   // Every PDF path already runs this hook on html2canvas' cloned document.
   // Resolve the document-local template there before any computed-style reads,
@@ -408,6 +534,8 @@ export function normalizeCssZoomForHtml2Canvas(root: HTMLElement) {
 
   const view = root.ownerDocument.defaultView;
   if (!view) return;
+  normalizeNeonBackgroundsForHtml2Canvas(root, view);
+  normalizeCoverImageFramesForHtml2Canvas(root, view);
 
   // Snapshot every zoomed box before changing an ancestor. CSS zoom contributes
   // to used width and normal-flow height; transforms only affect painting.
@@ -479,13 +607,21 @@ export function normalizeCssZoomForHtml2Canvas(root: HTMLElement) {
       return { ...run, scale, rect: range.getBoundingClientRect() };
     });
   });
-  for (const { ink, width, top, scale, rect, whitespace } of adjustments) {
+  for (const { ink, width, scale, rect, whitespace, zoom } of adjustments) {
     if (whitespace) ink.style.width = `${width / scale}px`;
     else if (rect.width > 0) {
       ink.style.marginRight = `${(width - rect.width) / scale}px`;
-      ink.style.transform = `scaleX(${width / rect.width})`;
+      ink.style.transform = `scale(${width / rect.width}, ${1 / zoom})`;
       ink.style.position = "relative";
-      ink.style.top = `${(top - rect.top) / scale}px`;
+    }
+  }
+  // Read vertical positions after counter-scaling the glyphs; their text
+  // ranges no longer have the original inline block's ascent.
+  for (const { ink, top, scale, whitespace } of adjustments) {
+    if (!whitespace) {
+      const range = ink.ownerDocument.createRange();
+      range.selectNodeContents(ink);
+      ink.style.top = `${(top - range.getBoundingClientRect().top) / scale}px`;
     }
   }
 }

@@ -1,6 +1,15 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import {
+  CV_LAYOUT_PICKER_OPTIONS,
+  type CvLayoutPickerOption,
+} from "../../src/components/cv/layout";
 import { parityStorage, SELECTION_TARGETS } from "./support/cv-parity-fixture";
+import {
+  expectPdfPhotoCrop,
+  expectPreviewPhotoCrop,
+  usePhotoCropFixture,
+} from "./support/cv-pdf-photo-crop";
 import { pdfSelectionBoxes } from "./support/pdf-selection-boxes";
 const BASE = "http://127.0.0.1:4173";
 
@@ -133,7 +142,7 @@ async function textPages(path: string) {
   }
 }
 
-for (const template of [
+const defaultParityTemplates = [
   "studio3",
   "studio2",
   "ledger",
@@ -142,16 +151,39 @@ for (const template of [
   "prism",
   "neon",
   "citrus",
+];
+const layoutParityCases = ["terracotta", "studio3"].flatMap((template) =>
+  CV_LAYOUT_PICKER_OPTIONS.map((option) => ({ template, option })),
+);
+
+function useLayoutOption(storage: Record<string, string>, option: CvLayoutPickerOption) {
+  storage["lebenslauf:layout:v1"] = option.layout;
+  storage["lebenslauf:info-position:v1"] = option.infoPosition ?? "standard";
+  storage["lebenslauf:photo-place:v1"] = JSON.stringify({ mode: "auto" });
+}
+
+async function expectLayoutOption(cv: Locator, option: CvLayoutPickerOption) {
+  await expect(cv).toHaveAttribute("data-cv-variant", option.layout);
+  await expect(cv).toHaveAttribute("data-cv-info-position", option.infoPosition ?? "standard");
+  await expect(cv.locator('[data-cv-page="0"] [data-cv-photo] img')).toHaveCount(1);
+}
+
+for (const { template, option } of [
+  ...defaultParityTemplates.map((template) => ({ template, option: undefined })),
+  ...layoutParityCases,
 ]) {
-  test(`cold combined dossier matches visible and standalone CV; PDF selection follows raster: ${template}`, async ({
+  const label = option ? `${template} / ${option.name}` : template;
+  test(`cold combined dossier matches visible and standalone CV; PDF selection follows raster: ${label}`, async ({
     page,
     browser,
   }) => {
     test.setTimeout(150_000);
     const storage = parityStorage(template);
+    if (option) useLayoutOption(storage, option);
     await seed(page, storage);
     const { cv, dialog } = await openCombined(page);
     await expect(cv).toHaveAttribute("data-cv-template", template);
+    if (option) await expectLayoutOption(cv, option);
     await settled(page, cv);
     const canonical = await geometry(cv);
     const expectedBoxes = await ranges(cv.locator('[data-cv-page="0"]'), SELECTION_TARGETS);
@@ -206,23 +238,33 @@ for (const template of [
   });
 }
 
-for (const sidebar of [false, true]) {
-  test(`long CV preserves page and marker distribution in preview, standalone and combined PDF; sidebar=${sidebar}`, async ({
+for (const { template, sidebar, option } of [
+  ...[false, true].map((sidebar) => ({ template: "gallery", sidebar, option: undefined })),
+  ...layoutParityCases.map((item) => ({ ...item, sidebar: false })),
+]) {
+  const label = option ? `${template} / ${option.name}` : `sidebar=${sidebar}`;
+  test(`long CV preserves page and marker distribution in preview, standalone and combined PDF; ${label}`, async ({
     page,
     browser,
   }) => {
     test.setTimeout(180_000);
-    const storage = parityStorage("gallery", true, sidebar);
-    if (sidebar) {
-      // Mirroring moves the free photo over the identity at y=24 mm. This
-      // parity fixture needs a fitting photo; the original overlap has its own
-      // hard-block regression in pdf-preflight-safety.qa.ts.
+    const storage = parityStorage(template, true, sidebar);
+    if (option) {
+      useLayoutOption(storage, option);
+      usePhotoCropFixture(storage);
+    } else if (sidebar) {
+      // Keep the free photo inside the otherwise empty lower Sidebar. The old
+      // x=150/y=4 placement overlapped the title after mirroring. That unsafe
+      // case is checked separately below and must stay blocked.
       const photo = JSON.parse(storage["lebenslauf:photo-place:v1"]);
-      photo.yMm = 4;
+      photo.xMm = 6;
+      photo.yMm = 220;
       storage["lebenslauf:photo-place:v1"] = JSON.stringify(photo);
     }
     await seed(page, storage);
     const { cv, dialog } = await openCombined(page);
+    await expect(cv).toHaveAttribute("data-cv-template", template);
+    if (option) await expectLayoutOption(cv, option);
     await settled(page, cv);
     const canonical = await geometry(cv);
     expect(canonical.length).toBeGreaterThan(1);
@@ -234,7 +276,7 @@ for (const sidebar of [false, true]) {
     const distribution = (pages: string[]) =>
       targets.map((target) => ({
         target,
-        pages: pages.flatMap((text, i) => (text.includes(target) ? [i] : [])),
+        pages: pages.flatMap((text, i) => Array<number>(text.split(target).length - 1).fill(i)),
       }));
     const domDistribution = distribution(canonical.map((p) => p.text ?? ""));
     for (const item of domDistribution)
@@ -243,6 +285,7 @@ for (const sidebar of [false, true]) {
     expect(domDistribution.some((item) => item.pages[0] > 0)).toBe(true);
     const context = await browser.newContext();
     let standaloneText: string[];
+    let photoPoints: number[][] | undefined;
     try {
       const preview = await context.newPage();
       await seed(preview, storage);
@@ -251,17 +294,28 @@ for (const sidebar of [false, true]) {
         .locator('[data-dossier-document="cv"][data-export-mode="false"]')
         .first();
       await settled(preview, visible);
-      expect(await geometry(visible)).toEqual(canonical);
+      // Scaling the preview can round a position to a different Chromium subpixel.
+      // Compare its box coordinates to within 0.05 mm.
+      const expectedPreview = canonical.map((page) => ({
+        ...page,
+        nodes: page.nodes.map((node) => ({
+          ...node,
+          box: node.box.map((coordinate) => expect.closeTo(coordinate, 1)),
+        })),
+      }));
+      expect(await geometry(visible)).toEqual(expectedPreview);
       expect(
         await geometry(
           preview.locator('[data-dossier-document="cv"][data-export-mode="true"]').first(),
         ),
       ).toEqual(canonical);
+      if (option) photoPoints = await expectPreviewPhotoCrop(visible.locator('[data-cv-page="0"]'));
       await preview.getByRole("button", { name: "Download", exact: true }).click();
       const promise = preview.waitForEvent("download", { timeout: 120_000 });
       await preview.getByRole("menuitem", { name: "PDF", exact: true }).click();
       const path = await (await promise).path();
       standaloneText = await textPages(path!);
+      if (photoPoints) await expectPdfPhotoCrop(path!, 1, photoPoints);
     } finally {
       await context.close();
     }
@@ -269,10 +323,36 @@ for (const sidebar of [false, true]) {
     await dialog.getByRole("button", { name: "PDF herunterladen", exact: true }).click();
     const path = await (await promise).path();
     const combined = (await textPages(path!)).slice(2);
+    if (photoPoints) await expectPdfPhotoCrop(path!, 3, photoPoints);
     expect(combined).toHaveLength(canonical.length);
     expect(standaloneText!).toHaveLength(canonical.length);
     expect(distribution(combined)).toEqual(domDistribution);
     expect(distribution(standaloneText!)).toEqual(domDistribution);
-    for (const target of targets) expect(combined.join(" ").split(target)).toHaveLength(2);
   });
 }
+
+test("a CV collision blocks PDF and identifies the CV instead of blaming the letter", async ({
+  page,
+}) => {
+  const storage = parityStorage("gallery", true, true);
+  const photo = JSON.parse(storage["lebenslauf:photo-place:v1"]);
+  photo.yMm = 4;
+  storage["lebenslauf:photo-place:v1"] = JSON.stringify(photo);
+  await seed(page, storage);
+  await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
+  await expect(dialog.locator('[data-dossier-pdf-blocked-document="cv"]')).toHaveCount(1);
+  await expect(dialog.getByRole("radio", { name: /Fertiges Dossier/ })).toContainText(
+    "Lebenslauf prüfen",
+  );
+  await dialog.locator("[data-dossier-export-check] summary").click();
+  await expect(dialog.locator('[data-dossier-pdf-blocked-document="cv"]')).toContainText(
+    "Lebenslauf kann nicht sicher exportiert werden.",
+  );
+  await expect(dialog.locator("[data-dossier-letter-overflow]")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "PDF herunterladen", exact: true }),
+  ).toBeDisabled();
+  await expect(dialog.getByRole("radio", { name: /Projektdatei/ })).toBeEnabled();
+});

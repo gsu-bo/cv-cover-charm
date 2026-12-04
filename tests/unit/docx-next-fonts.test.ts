@@ -113,3 +113,25 @@ describe("DOCX Next explicit font policy", () => {
     }
   });
 });
+
+test("Cabin choice distinguishes the default Word hint from an explicitly selected fallback", async () => {
+  const fixture = briefFixture("no-photo");
+  fixture.cv.design.font = "freundlich";
+  fixture.cv.data.person.untertitel = "Käse, Öl, frühe Grüsse – déjà vu.";
+  const request = buildDossierDocModel(fixture, { exportPart: "cv" });
+  const defaultPackage = await parts(request);
+  expect(request.fonts.availability).toBe("target-application");
+  expect(defaultPackage.get("word/document.xml")).toContain('w:ascii="Trebuchet MS"');
+  expect(defaultPackage.get("word/fontTable.xml")).toContain(
+    '<w:font w:name="Trebuchet MS"><w:altName w:val="Liberation Sans"/>',
+  );
+  expect(defaultPackage.get("word/fontTable.xml")).not.toContain("w:embed");
+
+  fixture.settings.fontPolicy = { availableFonts: ["Liberation Sans"] };
+  const portable = buildDossierDocModel(fixture, { exportPart: "cv" });
+  const fallbackPackage = await parts(portable);
+  expect(portable.fonts.availability).toBe("supplied");
+  expect(fallbackPackage.get("word/document.xml")).toContain('w:ascii="Liberation Sans"');
+  expect(fallbackPackage.get("word/document.xml")).not.toContain('w:ascii="Trebuchet MS"');
+  expect(fallbackPackage.get("word/document.xml")).toContain(fixture.cv.data.person.untertitel);
+});

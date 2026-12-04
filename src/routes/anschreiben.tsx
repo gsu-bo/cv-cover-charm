@@ -1,4 +1,13 @@
+import { CoverElementImport } from "@/components/dossier/CoverElementImport";
+import { copyCoverElements } from "@/components/dossier/cover-element-copy";
+import { useLetterElementTools } from "@/components/letter/LetterElementTools";
+import { EMPTY_LETTER_ELEMENTS, type LetterElements } from "@/components/letter/free-elements";
+import {
+  completeLetterEditorValue,
+  usesCompleteLetterEditor,
+} from "@/components/letter/complete-body";
 import { importDossierProjectSafely } from "@/lib/dossier-import";
+import { confirmDossierProjectImport, parseDossierProjectText } from "@/lib/dossier-project-file";
 import { useDossierChromePalette } from "@/lib/dossier-chrome-palette.browser";
 import { LETTER_FIELD_IDS } from "@/lib/dossier-semantic-fields";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -59,7 +68,6 @@ import {
   COVER_STORAGE_KEY,
   CV_STORAGE_KEY,
   createDossierProject,
-  parseDossierProject,
   readStoredDossierPart,
 } from "@/lib/dossier-project";
 import { readPhoto } from "@/lib/image";
@@ -242,7 +250,12 @@ function MillimeterField({
 }
 
 function Anschreiben() {
-  const [data, setData] = useState<LetterData>(EMPTY_LETTER);
+  const [data, setData] = useState<LetterData>({
+    ...EMPTY_LETTER,
+    anrede: "",
+    gruss: "",
+    bodyMode: "unified-v1",
+  });
   const [design, setDesign] = useState<LetterDesign>(emptyLetterDesign);
   const chromeState = useSyncExternalStore(
     subscribeDossierChrome,
@@ -272,6 +285,15 @@ function Anschreiben() {
     pageCount: 1,
     issue: null,
   });
+  const letterElements = useLetterElementTools(
+    design,
+    (update: (state: LetterElements) => LetterElements) =>
+      setDesign((current) => {
+        const next = update(current.freeElements ?? EMPTY_LETTER_ELEMENTS);
+        return { ...current, freeElements: next.items.length ? next : undefined };
+      }),
+    Math.max(1, letterPagination.pageCount),
+  );
   const [pdfDownloading, setPdfDownloading] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [pdfPreflight, setPdfPreflight] = useState<PdfPreflightResult | null>(null);
@@ -342,7 +364,7 @@ function Anschreiben() {
   useEffect(() => {
     const dossier = refreshSource();
     setHistory(readHistory(HISTORY_KEYS.letter));
-    let nextData: LetterData = { ...EMPTY_LETTER };
+    let nextData: LetterData = { ...EMPTY_LETTER, anrede: "", gruss: "", bodyMode: "unified-v1" };
     let nextDesign: LetterDesign = emptyLetterDesign();
     let savedDataLoaded = false;
 
@@ -546,6 +568,8 @@ function Anschreiben() {
           : "Motivationsschreiben wird noch vorbereitet.";
 
   const patch = (value: Partial<LetterData>) => setData((current) => ({ ...current, ...value }));
+  const completeBody = usesCompleteLetterEditor(data);
+  const editorBody = useMemo(() => completeLetterEditorValue(data), [data]);
 
   const addLetterImage = async (file?: File) => {
     if (!file) return;
@@ -678,8 +702,12 @@ function Anschreiben() {
   const importDossierProject = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const project = parseDossierProject(JSON.parse(await file.text()) as unknown);
-      if (!project) throw new Error("Keine gültige Dossier-Datei.");
+      const project = parseDossierProjectText(await file.text());
+      if (!project) {
+        setTransferNote({ kind: "error", text: "Diese JSON-Datei enthält kein gültiges Dossier." });
+        return;
+      }
+      if (!confirmDossierProjectImport(project)) return;
       await importDossierProjectSafely(project);
       window.location.reload();
     } catch (error) {
@@ -753,6 +781,7 @@ function Anschreiben() {
     keepSnapshot("Vor den Beispieldaten", true);
     setData({
       ...DEMO_LETTER,
+      bodyMode: "imported-unified-v1",
       beilagen: [...(DEMO_LETTER.beilagen ?? DEFAULT_LETTER_BEILAGEN)],
     });
     setMenuOpen(false);
@@ -764,6 +793,9 @@ function Anschreiben() {
     keepSnapshot("Vor dem Zurücksetzen", true);
     setData({
       ...EMPTY_LETTER,
+      anrede: "",
+      gruss: "",
+      bodyMode: "unified-v1",
       images: [],
       beilagen: [...DEFAULT_LETTER_BEILAGEN],
     });
@@ -1110,6 +1142,34 @@ function Anschreiben() {
                   Alles übernehmen
                 </button>
 
+                <CoverElementImport
+                  target="Anschreiben"
+                  onImport={(source, ids) => {
+                    const copies = copyCoverElements(source, ids, design.freeElements?.items ?? []);
+                    if (!copies.length) return;
+                    setDesign((current) => ({
+                      ...current,
+                      freeElements: {
+                        items: [
+                          ...(current.freeElements?.items ?? []),
+                          ...copies.map(({ field }) => ({ ...field, page: 1 })),
+                        ],
+                        styles: {
+                          ...current.freeElements?.styles,
+                          ...Object.fromEntries(
+                            copies.map(({ field, style }) => [field.id, style]),
+                          ),
+                        },
+                      },
+                    }));
+                    letterElements.editor.onSelect(copies[0].field.id);
+                    setTransferNote({
+                      kind: "ok",
+                      text: `${copies.length} vom Titelblatt kopiert`,
+                    });
+                  }}
+                />
+
                 <div className="grid gap-1 text-[11px] text-muted-foreground">
                   <span>
                     Persönliche Angaben: {source?.personalSource ?? "noch nicht verfügbar"}
@@ -1261,18 +1321,22 @@ function Anschreiben() {
                       }))
                     }
                   />
-                  <LetterFontSizeControl
-                    label="Anrede"
-                    value={design.salutationFontSizePt}
-                    font={design.salutationFont}
-                    fallbackSize={10.5}
-                    onChange={(salutationFontSizePt) =>
-                      setDesign((current) => ({ ...current, salutationFontSizePt }))
-                    }
-                    onFontChange={(salutationFont) =>
-                      setDesign((current) => ({ ...current, salutationFont }))
-                    }
-                  />
+                  {!completeBody && (
+                    <>
+                      <LetterFontSizeControl
+                        label="Anrede"
+                        value={design.salutationFontSizePt}
+                        font={design.salutationFont}
+                        fallbackSize={10.5}
+                        onChange={(salutationFontSizePt) =>
+                          setDesign((current) => ({ ...current, salutationFontSizePt }))
+                        }
+                        onFontChange={(salutationFont) =>
+                          setDesign((current) => ({ ...current, salutationFont }))
+                        }
+                      />
+                    </>
+                  )}
                   <LetterFontSizeControl
                     label="Fliesstext"
                     value={design.bodyFontSizePt}
@@ -1283,30 +1347,34 @@ function Anschreiben() {
                     }
                     onFontChange={(bodyFont) => setDesign((current) => ({ ...current, bodyFont }))}
                   />
-                  <LetterFontSizeControl
-                    label="Grussformel"
-                    value={design.closingFontSizePt}
-                    font={design.closingFont}
-                    fallbackSize={10.5}
-                    onChange={(closingFontSizePt) =>
-                      setDesign((current) => ({ ...current, closingFontSizePt }))
-                    }
-                    onFontChange={(closingFont) =>
-                      setDesign((current) => ({ ...current, closingFont }))
-                    }
-                  />
-                  <LetterFontSizeControl
-                    label="Unterschrift / Name"
-                    value={design.signatureFontSizePt}
-                    font={design.signatureFont}
-                    fallbackSize={10.5}
-                    onChange={(signatureFontSizePt) =>
-                      setDesign((current) => ({ ...current, signatureFontSizePt }))
-                    }
-                    onFontChange={(signatureFont) =>
-                      setDesign((current) => ({ ...current, signatureFont }))
-                    }
-                  />
+                  {!completeBody && (
+                    <>
+                      <LetterFontSizeControl
+                        label="Grussformel"
+                        value={design.closingFontSizePt}
+                        font={design.closingFont}
+                        fallbackSize={10.5}
+                        onChange={(closingFontSizePt) =>
+                          setDesign((current) => ({ ...current, closingFontSizePt }))
+                        }
+                        onFontChange={(closingFont) =>
+                          setDesign((current) => ({ ...current, closingFont }))
+                        }
+                      />
+                      <LetterFontSizeControl
+                        label="Unterschrift / Name"
+                        value={design.signatureFontSizePt}
+                        font={design.signatureFont}
+                        fallbackSize={10.5}
+                        onChange={(signatureFontSizePt) =>
+                          setDesign((current) => ({ ...current, signatureFontSizePt }))
+                        }
+                        onFontChange={(signatureFont) =>
+                          setDesign((current) => ({ ...current, signatureFont }))
+                        }
+                      />
+                    </>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Field
@@ -1330,16 +1398,45 @@ function Anschreiben() {
                   onChange={(value) => patch({ betreff: value })}
                   placeholder="Bewerbung um eine Lehrstelle als …"
                 />
-                <Field
-                  label="Anrede"
-                  fieldId={LETTER_FIELD_IDS.anrede}
-                  value={data.anrede}
-                  onChange={(value) => patch({ anrede: value })}
-                />
+                {data.bodyMode === "legacy-import-v1" && (
+                  <p className="text-sm text-muted-foreground" role="status">
+                    Dieser importierte Brief bleibt wegen individueller Formatierung, Abstände oder
+                    platzierter Bilder im bisherigen Modus. So bleibt sein Layout erhalten.
+                  </p>
+                )}
+                {completeBody ? (
+                  <p className="text-sm font-medium">Brieftext (inkl. Anrede und Gruss)</p>
+                ) : (
+                  <Field
+                    label="Anrede"
+                    fieldId={LETTER_FIELD_IDS.anrede}
+                    value={data.anrede}
+                    onChange={(value) => patch({ anrede: value })}
+                  />
+                )}
                 <LetterRichTextEditor
-                  text={data.text}
-                  richTextHtml={data.richTextHtml}
-                  onChange={({ text, richTextHtml }) => patch({ text, richTextHtml })}
+                  {...editorBody}
+                  completeBody={completeBody}
+                  onChange={({ text, richTextHtml }) => {
+                    if (
+                      text === editorBody.text &&
+                      richTextHtml === (editorBody.richTextHtml ?? "")
+                    )
+                      return;
+                    patch({
+                      text,
+                      richTextHtml,
+                      ...(completeBody
+                        ? {
+                            bodyMode: "unified-v1",
+                            importedBody: undefined,
+                            anrede: "",
+                            gruss: "",
+                            unterschrift: "",
+                          }
+                        : {}),
+                    });
+                  }}
                 />
                 <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed p-2.5">
                   <label className="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-xs font-medium hover:bg-accent">
@@ -1359,32 +1456,36 @@ function Anschreiben() {
                     aus.
                   </span>
                 </div>
-                <Field
-                  label="Grussformel"
-                  fieldId={LETTER_FIELD_IDS.gruss}
-                  value={data.gruss}
-                  onChange={(value) => patch({ gruss: value })}
-                />
-                <Field
-                  label="Name unter der Unterschrift"
-                  fieldId={LETTER_FIELD_IDS.unterschrift}
-                  value={data.unterschrift}
-                  onChange={(value) => patch({ unterschrift: value })}
-                />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <MillimeterField
-                    label="Abstand vor Gruss"
-                    value={data.grussAbstandMm}
-                    fallback={DEFAULT_LETTER_CLOSING_GAP_MM}
-                    onChange={(value) => patch({ grussAbstandMm: value })}
-                  />
-                  <MillimeterField
-                    label="Platz für Unterschrift"
-                    value={data.unterschriftAbstandMm}
-                    fallback={DEFAULT_LETTER_SIGNATURE_GAP_MM}
-                    onChange={(value) => patch({ unterschriftAbstandMm: value })}
-                  />
-                </div>
+                {!completeBody && (
+                  <>
+                    <Field
+                      label="Grussformel"
+                      fieldId={LETTER_FIELD_IDS.gruss}
+                      value={data.gruss}
+                      onChange={(value) => patch({ gruss: value })}
+                    />
+                    <Field
+                      label="Name unter der Unterschrift"
+                      fieldId={LETTER_FIELD_IDS.unterschrift}
+                      value={data.unterschrift}
+                      onChange={(value) => patch({ unterschrift: value })}
+                    />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <MillimeterField
+                        label="Abstand vor Gruss"
+                        value={data.grussAbstandMm}
+                        fallback={DEFAULT_LETTER_CLOSING_GAP_MM}
+                        onChange={(value) => patch({ grussAbstandMm: value })}
+                      />
+                      <MillimeterField
+                        label="Platz für Unterschrift"
+                        value={data.unterschriftAbstandMm}
+                        fallback={DEFAULT_LETTER_SIGNATURE_GAP_MM}
+                        onChange={(value) => patch({ unterschriftAbstandMm: value })}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </Section>
 
@@ -1682,19 +1783,23 @@ function Anschreiben() {
           </div>
         </ResizableEditorPanel>
 
-        <main className="min-w-0 flex-1 overflow-auto bg-muted/40 p-3 sm:p-6">
-          <div className="mx-auto w-full max-w-[980px] py-2 sm:py-4">
-            <LetterDocument
-              data={data}
-              design={design}
-              chromeOptions={chromeOptions}
-              chromeContact={chromeContact}
-              onPaginationChange={setLetterPagination}
-              onImageChange={patchLetterImage}
-              onImageRemove={removeLetterImage}
-              scaledPreview
-            />
+        <main className="flex min-w-0 flex-1 flex-col bg-muted/40">
+          <div className="min-h-0 flex-1 overflow-auto p-3 sm:p-6">
+            <div className="mx-auto w-full max-w-[980px] py-2 sm:py-4">
+              <LetterDocument
+                data={data}
+                design={design}
+                chromeOptions={chromeOptions}
+                chromeContact={chromeContact}
+                onPaginationChange={setLetterPagination}
+                onImageChange={patchLetterImage}
+                onImageRemove={removeLetterImage}
+                elementEditor={letterElements.editor}
+                scaledPreview
+              />
+            </div>
           </div>
+          <div className="shrink-0 px-2 pb-3 pt-2 lg:px-6">{letterElements.toolbar}</div>
         </main>
 
         {nativePrint.error ? (

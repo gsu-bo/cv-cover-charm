@@ -1,17 +1,29 @@
-name: Dossier Visual Parity x39
+name: Dossier Visual Parity
 
-# Same-SHA visual truth across all active dossier templates:
-#   visible Website preview -> PNG
-#   exported PDF            -> PNG
-#   exported DOCX -> LibreOffice PDF -> PNG
-# The report compares 39 templates x cover/letter/CV = 117 page triplets.
-# Similarity is observational QA: malformed/missing outputs fail the workflow,
-# while low SSIM is reported and ranked without blocking release by itself.
+# Same-SHA Web/PDF comparison for 39 templates. The gallery records the
+# product DOCX decision and compares Writer renders for available sources.
 on:
   workflow_dispatch:
+    inputs:
+      qa_suite:
+        description: 'Bounded Modern smoke/full, or x39 gallery with DOCX availability'
+        type: choice
+        default: smoke
+        options: [smoke, full, gallery]
   push:
     branches:
       - render
+      - dev
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/dossier-visual-parity.yml'
+
+env:
+  QA_MODE: ${{ (github.ref_name == 'render' || inputs.qa_suite == 'gallery') && 'gallery' || inputs.qa_suite || 'smoke' }}
 
 permissions:
   contents: read
@@ -29,12 +41,14 @@ jobs:
       fail-fast: false
       max-parallel: 10
       matrix:
-        batch: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        batch: ${{ fromJSON((github.ref_name == 'render' || inputs.qa_suite == 'gallery') && '[0,1,2,3,4,5,6,7,8,9]' || '[0]') }}
 
     steps:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
 
       - uses: actions/setup-node@v4
         with:
@@ -44,12 +58,24 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install Playwright runner
-        run: npm install --no-save --no-package-lock @playwright/test@1.55.0
+        env:
+          PLAYWRIGHT_VERSION: ${{ env.QA_MODE == 'gallery' && '1.56.1' || '1.55.0' }}
+        run: |
+          npm install --prefix .qa-tools --no-package-lock --no-audit --no-fund "@playwright/test@$PLAYWRIGHT_VERSION"
+          ln -s ../.qa-tools/node_modules/@playwright node_modules/@playwright
+          ln -s ../../.qa-tools/node_modules/.bin/playwright node_modules/.bin/playwright
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Verify native cover family gates on dev
+        if: github.ref_name == 'dev' && env.QA_MODE == 'smoke'
+        env:
+          DOSSIER_VISUAL_PARITY_DIR: artifacts/parity-source/cover-family-review
+        run: npx playwright test --config tests/qa/playwright.web-pdf-gallery.config.ts -g ' (modern|freundlich|neon|verlauf)$'
+
       - name: Start application
+        if: env.QA_MODE != 'gallery'
         shell: bash
         run: |
           bun run dev -- --host 127.0.0.1 --port 4173 > /tmp/cv-cover-charm.log 2>&1 &
@@ -61,12 +87,24 @@ jobs:
           cat /tmp/cv-cover-charm.log
           exit 1
 
-      - name: Generate same-SHA Web/PDF/DOCX source batch
-        shell: bash
-        run: |
-          bash scripts/run_dossier_gallery_batch.sh web  "${{ matrix.batch }}" artifacts/parity-source/web
-          bash scripts/run_dossier_gallery_batch.sh pdf  "${{ matrix.batch }}" artifacts/parity-source/pdf
-          bash scripts/run_dossier_gallery_batch.sh docx "${{ matrix.batch }}" artifacts/parity-source/docx
+      - name: Capture Web, PDF and DOCX availability for the same fixtures
+        if: env.QA_MODE == 'gallery'
+        env:
+          DOSSIER_VISUAL_PARITY_DIR: artifacts/parity-source/gallery
+          DOSSIER_VISUAL_PARITY_NATIVE_MATRIX: "1"
+          DOSSIER_VISUAL_PARITY_BATCH_INDEX: ${{ matrix.batch }}
+        run: npx playwright test --config tests/qa/playwright.web-pdf-gallery.config.ts
+
+      - name: Download synthetic Modern sources through the product UI
+        if: env.QA_MODE != 'gallery'
+        env:
+          SEMANTIC_PARITY_DIR: artifacts/parity-source/modern
+          DOSSIER_QA_SUITE: ${{ env.QA_MODE }}
+        run: npx playwright test tests/e2e/dossier-semantic-parity.spec.ts --workers=1 --reporter=line
+
+      - name: Generate bounded Word/body-story diagnostics and verify normal export hashes
+        if: env.QA_MODE != 'gallery'
+        run: bun scripts/docx-next-word-consolidation-probe.ts artifacts/parity-source/word-smoke
 
       - name: Upload same-SHA source batch
         uses: actions/upload-artifact@v4
@@ -87,7 +125,7 @@ jobs:
           if [ -f /tmp/cv-cover-charm.pid ]; then kill "$(cat /tmp/cv-cover-charm.pid)" || true; fi
 
   compare:
-    name: Compare Website vs PDF vs DOCX — 39 templates
+    name: Compare native outputs
     needs:
       - source-batch
     runs-on: ubuntu-24.04
@@ -102,52 +140,10 @@ jobs:
           pattern: dossier-visual-parity-source-*
           path: artifacts/parity-batches
 
-      - name: Assemble exact 39-template source packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts/parity-source/{web,pdf,docx}
-
-          while IFS= read -r -d '' file; do
-            base="$(basename "$file")"
-            test ! -e "artifacts/parity-source/web/$base"
-            cp "$file" "artifacts/parity-source/web/$base"
-          done < <(find artifacts/parity-batches -path '*/web/*.png' -print0)
-
-          while IFS= read -r -d '' file; do
-            base="$(basename "$file")"
-            test ! -e "artifacts/parity-source/pdf/$base"
-            cp "$file" "artifacts/parity-source/pdf/$base"
-          done < <(find artifacts/parity-batches -path '*/pdf/*.pdf' -print0)
-
-          while IFS= read -r -d '' file; do
-            base="$(basename "$file")"
-            test ! -e "artifacts/parity-source/docx/$base"
-            cp "$file" "artifacts/parity-source/docx/$base"
-          done < <(find artifacts/parity-batches -path '*/docx/*.docx' -print0)
-
-          {
-            echo "Bewerbungsdossier Vorlagen – 39 Web-Sets / 117 PNG"
-            echo "Format: template-key | label | cover | letter | cv"
-            echo
-            while IFS= read -r part; do cat "$part"; done < <(find artifacts/parity-batches -path '*/web/MANIFEST.part-*.txt' | sort)
-          } > artifacts/parity-source/web/MANIFEST.txt
-
-          web_count="$(find artifacts/parity-source/web -maxdepth 1 -type f -name '*.png' | wc -l | tr -d ' ')"
-          pdf_count="$(find artifacts/parity-source/pdf -maxdepth 1 -type f -name '*.pdf' | wc -l | tr -d ' ')"
-          docx_count="$(find artifacts/parity-source/docx -maxdepth 1 -type f -name '*.docx' | wc -l | tr -d ' ')"
-          manifest_rows="$(grep -c ' | .*--cover.png | .*--letter.png | .*--cv.png' artifacts/parity-source/web/MANIFEST.txt)"
-
-          echo "Exact source set: Web=$web_count PNG, PDF=$pdf_count, DOCX=$docx_count, templates=$manifest_rows"
-          test "$web_count" -eq 117
-          test "$pdf_count" -eq 39
-          test "$docx_count" -eq 39
-          test "$manifest_rows" -eq 39
-
       - name: Install parity renderer dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-cabin fontconfig python3-venv
+          sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-cabin fonts-liberation fontconfig python3-venv tesseract-ocr time
           libreoffice --version
           fc-match Cabin
           python3 -m venv .parity-venv
@@ -155,22 +151,82 @@ jobs:
             pillow==11.3.0 \
             numpy==2.2.6 \
             scikit-image==0.25.2 \
-            pymupdf==1.26.4
+            pymupdf==1.26.4 \
+            lxml==6.1.1
+
+      - name: Verify candidate preservation and negative controls
+        if: env.QA_MODE != 'gallery'
+        run: |
+          .parity-venv/bin/python -m unittest discover -s tests -p test_dossier_qa.py -v
+          .parity-venv/bin/python scripts/docx-next-sidebar-body-test.py
+          .parity-venv/bin/python scripts/docx-next-sidebar-body-media-test.py
+          .parity-venv/bin/python scripts/docx-next-picture-owner-contract-test.py
+          .parity-venv/bin/python scripts/docx-next-picture-word-return-test.py
+          .parity-venv/bin/python scripts/docx-next-sidebar-save-geometry-test.py
+          .parity-venv/bin/python scripts/docx-next-native-import-test.py
+          .parity-venv/bin/python scripts/docx-next-word-consolidation-test.py
+
+      - name: Run bounded same-SHA native QA
+        if: env.QA_MODE != 'gallery'
+        env:
+          DOSSIER_QA_SUITE: ${{ env.QA_MODE }}
+        run: |
+          .parity-venv/bin/python scripts/dossier_qa.py \
+            --source-dir artifacts/parity-batches/dossier-visual-parity-source-0/modern \
+            --suite "$DOSSIER_QA_SUITE" --out-dir artifacts/dossier-modern-qa
+
+      - name: Cache the existing hash-pinned Word/body engine assets
+        if: env.QA_MODE != 'gallery'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/docx-next-stable-assets
+          key: docx-next-stable-assets-${{ runner.os }}-${{ hashFiles('docs/docx-next/stable-lo-packages.json', 'docs/docx-next/stable-sidebar-fonts.json') }}
+
+      - name: Prepare the historical Word/body contract engine
+        if: env.QA_MODE != 'gallery'
+        run: .parity-venv/bin/python scripts/docx-next-stable-sidebar-setup.py /tmp/word-consolidation/setup --assets /tmp/docx-next-stable-assets
+
+      - name: Verify long detached candidates through two native saves
+        if: env.QA_MODE != 'gallery'
+        run: |
+          .parity-venv/bin/python scripts/docx-next-word-consolidation-qa.py \
+            --source-dir artifacts/parity-batches/dossier-visual-parity-source-0/word-smoke \
+            --out-dir artifacts/dossier-modern-qa/word-consolidation \
+            --engine /tmp/word-consolidation/setup/runtime
+
+      - name: Publish bounded QA summary
+        if: always() && env.QA_MODE != 'gallery'
+        run: |
+          cat artifacts/dossier-modern-qa/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f artifacts/dossier-modern-qa/word-consolidation/SUMMARY.md ]; then
+            cat artifacts/dossier-modern-qa/word-consolidation/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Retain bounded QA evidence including failures
+        if: always() && env.QA_MODE != 'gallery'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dossier-modern-qa
+          path: artifacts/dossier-modern-qa
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Render and measure visual parity
+        if: env.QA_MODE == 'gallery'
         run: |
           .parity-venv/bin/python scripts/dossier_visual_parity.py \
-            --web-dir artifacts/parity-source/web \
-            --pdf-dir artifacts/parity-source/pdf \
-            --docx-dir artifacts/parity-source/docx \
+            --batch-dir artifacts/parity-batches/dossier-visual-parity-source-*/gallery \
+            --sha "$GITHUB_SHA" --require-native-matrix --require-short-pagination \
             --out-dir artifacts/dossier-visual-parity-39
 
       - name: Publish parity summary
+        if: env.QA_MODE == 'gallery'
         shell: bash
         run: |
           cat artifacts/dossier-visual-parity-39/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep report compact
+        if: env.QA_MODE == 'gallery'
         shell: bash
         run: |
           rm -rf \
@@ -178,6 +234,7 @@ jobs:
             artifacts/dossier-visual-parity-39/docx-pdf
 
       - name: Upload x39 visual parity report
+        if: always() && env.QA_MODE == 'gallery'
         uses: actions/upload-artifact@v4
         with:
           name: dossier-visual-parity-39

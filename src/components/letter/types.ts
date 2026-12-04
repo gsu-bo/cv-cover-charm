@@ -1,9 +1,11 @@
+import { normalizeLetterElements, type LetterElements } from "./free-elements";
 import { defaultHeaderModeForTemplate, defaultFooterModeForTemplate } from "@/lib/template-chrome";
 import { FONT_LABELS, TEMPLATES, type FontKey, type TemplateId } from "@/components/cover/types";
 import { FRESH_TEMPLATE_REGISTRY } from "@/components/cover/fresh-template-registry";
 import { normalizeActiveTemplateId } from "@/components/cover/fresh-templates";
 import { LETTER_STORAGE_KEY } from "@/lib/dossier-project";
 import { CANONICAL_DOSSIER_PRESENTATION } from "@/lib/dossier-default-presentation";
+import { DEFAULT_LETTER_MOTIF_OPACITY, normalizeLetterMotifOpacity } from "./motif-opacity";
 import { DEFAULT_LETTER_BEILAGEN } from "./attachments";
 import {
   DOSSIER_LETTER_BODY_PT,
@@ -60,6 +62,9 @@ export type LetterFlowImage = {
 };
 
 export type LetterData = {
+  bodyMode?: import("./complete-body").LetterBodyMode;
+  /** Merged editor content migrated on import; old roles remain as layout reference until editing. */
+  importedBody?: { text: string; richTextHtml?: string };
   /** Stable identities travel with the existing attachment strings through JSON saves. */
   attachmentIds?: string[];
   absenderName: string;
@@ -92,6 +97,7 @@ export type LetterData = {
 };
 
 export type LetterDesign = {
+  freeElements?: LetterElements;
   /** Page-2+ content start: number = authored; null = shared default after Reset;
    * missing = preserve legacy page margins, then use the shared default. */
   continuationTopMarginMm?: number | null;
@@ -187,14 +193,7 @@ export { DEFAULT_LETTER_BEILAGEN, letterAttachmentValues } from "./attachments";
 export const DEFAULT_LETTER_CLOSING_GAP_MM = 4;
 export const DEFAULT_LETTER_SIGNATURE_GAP_MM = 1;
 export const MAX_LETTER_SIGNATURE_SPACING_MM = 50;
-export const DEFAULT_LETTER_MOTIF_OPACITY = 0.25;
-
-/** Ein gemeinsamer 0..1-Vertrag für Preview, Pagination, Persistenz und Export. */
-export function normalizeLetterMotifOpacity(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value)
-    ? Math.min(1, Math.max(0, value))
-    : DEFAULT_LETTER_MOTIF_OPACITY;
-}
+export { DEFAULT_LETTER_MOTIF_OPACITY, normalizeLetterMotifOpacity } from "./motif-opacity";
 
 /** Hält frei eingegebene Briefabstände in einem druckbaren Bereich. */
 export function normalizeLetterSpacingMm(
@@ -443,7 +442,9 @@ export function normalizeLetterDesign(value: unknown): LetterDesign {
     incoming.footerMode === "compact"
       ? incoming.footerMode
       : (defaultFooterModeForTemplate(template) as LetterFooterMode);
+  const freeElements = normalizeLetterElements(incoming.freeElements);
   return {
+    ...(freeElements ? { freeElements } : {}),
     template,
     colors,
     continuationTopMarginMm:

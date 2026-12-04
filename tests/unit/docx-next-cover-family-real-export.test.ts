@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { buildFullCoverFamilyQaModel } from "../../src/lib/cover-family-docx-next-export";
-import { walkBlocks } from "../../src/lib/docx-next/model";
+import { walkBlocks, type Paragraph } from "../../src/lib/docx-next/model";
 import { renderDossierDocx } from "../../src/lib/docx-next/renderer";
 import { readZipEntries } from "../../src/lib/docx-next/zip";
 import { paintPng } from "../../src/lib/docx-next/artwork";
 import { graphicCandidateFixture } from "../fixtures/docx-next/graphic-candidate";
+import { DEFAULT_DOSSIER_CHROME_STATE } from "../../src/lib/dossier-chrome";
 
 describe("full saved-family native DOCX QA model", () => {
   for (const family of ["verlauf", "neon", "freundlich"] as const) {
@@ -173,4 +174,151 @@ describe("full saved-family native DOCX QA model", () => {
     snapshot.letter.design.template = "neon";
     expect(() => buildFullCoverFamilyQaModel(snapshot)).toThrow("dieselbe geprüfte Vorlage");
   });
+});
+
+test("graphic gallery compacts only eligible CVs and keeps both other documents and authored text", () => {
+  const options = { cvProfile: "compact-gallery" } as const;
+  for (const family of ["neon", "verlauf"] as const) {
+    const source = graphicCandidateFixture(family);
+    const before = structuredClone(source);
+    const baseline = buildFullCoverFamilyQaModel(source);
+    const compact = buildFullCoverFamilyQaModel(source, options);
+    const cvText = (part: typeof compact.cv) =>
+      walkBlocks(part.blocks)
+        .flatMap((block) =>
+          block.kind === "paragraph" && block.id !== "cv.section.person.heading"
+            ? block.runs.map(({ fieldId, text }) => [fieldId, text])
+            : [],
+        )
+        .map((entry) => JSON.stringify(entry))
+        .sort();
+    expect(cvText(compact.cv)).toEqual(cvText(baseline.cv));
+    expect(compact.cover).toEqual(baseline.cover);
+    expect(compact.letter).toEqual(baseline.letter);
+    expect(compact.cv).not.toEqual(baseline.cv);
+    expect(source).toEqual(before);
+
+    source.cv.data.labels.kontakt = "Individuelle Überschrift";
+    expect(() => buildFullCoverFamilyQaModel(source, options)).toThrow("Standardrubriken");
+    delete source.cv.data.labels.kontakt;
+    source.cv.data.sectionLayouts = { schule: { page: 2 } };
+    expect(() => buildFullCoverFamilyQaModel(source, options)).toThrow("Standardrubriken");
+  }
+  const unsupported = graphicCandidateFixture("freundlich");
+  unsupported.cv.design.useElements = true;
+  expect(() => buildFullCoverFamilyQaModel(unsupported, options)).toThrow("Standardrubriken");
+});
+
+test("graphic gallery reserves the left portrait rail only in the compact contact table", () => {
+  const snapshot = graphicCandidateFixture("neon");
+  const contact = (options: Parameters<typeof buildFullCoverFamilyQaModel>[1]) => {
+    const cv = buildFullCoverFamilyQaModel(snapshot, options).cv;
+    const table = walkBlocks(cv.blocks).find((block) => block.id === "cv.person.contact");
+    if (table?.kind !== "table") throw Error("Missing contact table");
+    return table;
+  };
+  const compact = { cvProfile: "compact-gallery" } as const;
+  const withoutPhoto = contact(compact);
+  expect(withoutPhoto.indentMm).toBeUndefined();
+
+  snapshot.cv.data.person.foto = "synthetic-photo-data";
+  snapshot.settings.cvPhotoPlacement = {
+    mode: "left",
+    xMm: 22,
+    yMm: 21,
+    widthMm: 34,
+    frameColor: null,
+  };
+  const withPhoto = contact(compact);
+  expect(withPhoto.indentMm).toBeGreaterThanOrEqual(37);
+  expect(withPhoto.rows).toEqual(withoutPhoto.rows);
+  expect(
+    walkBlocks(buildFullCoverFamilyQaModel(snapshot).cv.blocks).some(
+      (block) => block.kind === "table" && block.id === "cv.person.contact" && !!block.indentMm,
+    ),
+  ).toBe(false);
+
+  snapshot.settings.cvPhotoPlacement.mode = "right";
+  expect(contact(compact).indentMm).toBeUndefined();
+});
+
+test("Warm gallery keeps source contact groups and gold band, shortening only CV entry rhythm", async () => {
+  const snapshot = graphicCandidateFixture("freundlich");
+  snapshot.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+  snapshot.settings.chrome.shared.headerMode = "contact";
+  snapshot.settings.chrome.shared.headerTextLayout = "stacked";
+  snapshot.settings.chrome.shared.headerHeightMm = 32;
+  const before = structuredClone(snapshot);
+  const regular = buildFullCoverFamilyQaModel(snapshot);
+  const gallery = buildFullCoverFamilyQaModel(snapshot, { cvProfile: "compact-gallery" });
+  expect(gallery.cover).toEqual(regular.cover);
+  expect(gallery.letter).toEqual(regular.letter);
+  expect(gallery.cv.artwork.find((art) => art.id === "cv.artwork.band.first")?.heightMm).toBe(32);
+  expect(
+    gallery.cv.headerShapes?.filter((shape) => shape.id.startsWith("cv.artwork.circle")),
+  ).toHaveLength(2);
+  const fields = (part: typeof gallery.cv) =>
+    (part.firstHeader ?? part.header).flatMap((paragraph) =>
+      paragraph.runs.flatMap((run) => (run.fieldId ? [run.text] : [])),
+    );
+  expect(fields(gallery.cv)).toEqual(fields(regular.cv));
+  expect(gallery.cv.firstHeader ?? gallery.cv.header).toHaveLength(3);
+  expect(gallery.cv.page.headerDistanceMm).toBeLessThan(regular.cv.page.headerDistanceMm);
+  snapshot.settings.chrome.shared.headerContentOffsetYMm = 2;
+  const shifted = buildFullCoverFamilyQaModel(snapshot, { cvProfile: "compact-gallery" });
+  expect(shifted.cv.page.headerDistanceMm).toBeCloseTo(gallery.cv.page.headerDistanceMm + 2);
+  snapshot.settings.chrome.shared.headerContentOffsetYMm =
+    before.settings.chrome!.shared.headerContentOffsetYMm;
+  const headerTags = async (model: typeof gallery) => {
+    const blob = await renderDossierDocx(model, {
+      allowUnacceptedModelIssues: true,
+      rasterizeDecoration: async () => ({
+        bytes: paintPng({ color: "AABBCC" }),
+        widthPx: 2,
+        heightPx: 2,
+        extension: "png",
+        contentType: "image/png",
+      }),
+    });
+    const paths = readZipEntries(new Uint8Array(await blob.arrayBuffer()));
+    const header = new TextDecoder().decode(
+      paths.find((entry) => entry.name === "word/cv-header-first.xml")!.bytes,
+    );
+    return [...header.matchAll(/<w:tag w:val="([^"]+)"/g)].map((found) => found[1]);
+  };
+  const expectedTags = await headerTags(regular);
+  expect(expectedTags).toHaveLength(5);
+  expect(await headerTags(gallery)).toEqual(expectedTags);
+  const visit = (part: typeof gallery.cv) =>
+    walkBlocks(part.blocks).find(
+      (block) =>
+        block.kind === "paragraph" &&
+        block.id.endsWith(".title") &&
+        block.id.startsWith("cv.entry."),
+    );
+  expect(visit(regular.cv)).toMatchObject({ lineHeight: 1.2 });
+  expect(visit(gallery.cv)).toMatchObject({ lineHeight: 0.88 });
+  expect(
+    walkBlocks(gallery.cv.blocks).find((block) => block.id === "cv.section.schule.heading"),
+  ).toMatchObject({ lineHeight: 1 });
+  const editableRows = walkBlocks(gallery.cv.blocks).filter(
+    (block): block is Paragraph => block.kind === "paragraph" && block.id.startsWith("cv.entry."),
+  );
+  expect(editableRows.length).toBeGreaterThan(0);
+  expect(editableRows.every((row) => row.lineHeight === 0.88)).toBe(true);
+  const originalEntry = visit(regular.cv);
+  const compactEntry = visit(gallery.cv);
+  if (originalEntry?.kind !== "paragraph" || compactEntry?.kind !== "paragraph")
+    throw Error("Expected the same editable entry paragraph in both models.");
+  expect(compactEntry.runs).toEqual(originalEntry.runs);
+  expect(snapshot).toEqual(before);
+
+  snapshot.cv.design.chromeContent = { headerTitleEnabled: true, headerTitle: "Eigener Kopf" };
+  const authored = buildFullCoverFamilyQaModel(snapshot, { cvProfile: "compact-gallery" });
+  expect(
+    authored.cv.firstHeader?.some((paragraph) => paragraph.controlPlacement === "field-runs"),
+  ).toBe(false);
+  expect(
+    authored.cv.firstHeader?.flatMap((paragraph) => paragraph.runs).map((run) => run.text),
+  ).toContain("Eigener Kopf");
 });

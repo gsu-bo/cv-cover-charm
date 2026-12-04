@@ -1,4 +1,8 @@
-import type { CvSidebarTextMetrics } from "./cv-sidebar-text-metrics";
+import {
+  canMeasureCabinSidebar,
+  type CvSidebarOpeningMetrics,
+  type CvSidebarTextMetrics,
+} from "./cv-sidebar-text-metrics";
 import type { DocBlock, DocumentPart, Paragraph, TableBlock } from "./model";
 import type { DossierAppSnapshot } from "./source";
 import { cvPersonalInfoRows } from "@/lib/cv-personal-info";
@@ -6,10 +10,14 @@ import { datedEntryBlocks, tableColumnWidths, nativeTextHeightMm } from "./layou
 import { interiorMetricsKey } from "./interior-metrics";
 import { resolveDossierChromeSnapshot } from "@/lib/dossier-resolved-chrome";
 import { resolveCvRubricOptions } from "@/components/cv/citrus-rubric";
+import { FONT_STACKS } from "@/components/cover/types";
+import { effectiveDossierFont } from "@/lib/dossier-theme";
 import { cvFrameFor, cvSurface } from "@/components/cv/archetype";
 import { MODERN_SHEET_CIRCLE } from "@/components/dossier/sheet-geometry";
 import { datedFlowAfterMm, NATIVE_BOUNDARY_HEIGHT_MM } from "./flow-boundaries";
 import { compositeTextColor } from "./colors";
+import { CV_MAIN_RUBRIC_COLUMN_GAP_MM } from "./cv-half-width-row";
+import { imageZoneExtent } from "./image-zone";
 import {
   DEFAULT_DOSSIER_CHROME_STATE,
   effectiveDossierHeaderModeForOptions,
@@ -34,15 +42,22 @@ export function applyCvSidebarTypography(
     source.settings.chrome ?? DEFAULT_DOSSIER_CHROME_STATE,
   ).cv;
   const contactHeaders = metrics.contactHeaders === true;
+  const cabin = metrics.cabin === true && !!metrics.opening && canMeasureCabinSidebar(source);
+  const supportsFont = (font: string) => font === "Arial" || (cabin && font === "Cabin");
   const rubric = resolveCvRubricOptions(source.cv.design);
   if (rubric.pill || rubric.horizontalMm !== 0 || rubric.contentIndentMm !== 0)
     throw Error(
       "DOCX Next: Sidebar-Schriftwerte unterstützen nur unverrückte Rubriken ohne Pills.",
     );
   if (
-    source.cv.design.font !== "sans" ||
+    (metrics.cabin && (!cabin || contactHeaders)) ||
+    (!cabin &&
+      source.cv.design.font !== "sans" &&
+      (!metrics.opening ||
+        effectiveDossierFont(source.cv.design.template, source.cv.design.font) !==
+          FONT_STACKS.sans)) ||
     resolved.options.headerMode !== (contactHeaders ? "contact" : "compact") ||
-    effectiveDossierHeaderModeForOptions(resolved.options, 1) !== resolved.options.headerMode ||
+    (!contactHeaders && effectiveDossierHeaderModeForOptions(resolved.options, 1) !== "compact") ||
     resolved.options.footerMode !== "compact" ||
     Object.values(resolved.content).some((v) => v?.trim()) ||
     resolved.options.headerGradientColor ||
@@ -62,6 +77,26 @@ export function applyCvSidebarTypography(
   const fail = (id: string): never => {
     throw Error(`DOCX Next: Ungültige oder unvollständige Sidebar-Schriftwerte (${id}).`);
   };
+  if (metrics.opening?.sidebarText && part.layout.side === "right") {
+    const { leftMm, widthMm } = metrics.opening.sidebarText;
+    const [main, gap, rail] = tableColumnWidths(
+      body,
+      part.page.widthMm - part.page.margins.left - part.page.margins.right,
+    );
+    const padding = body.rows[0].cellDecorations?.[2];
+    const left = leftMm - (part.page.margins.left + main + gap);
+    const right = rail - left - widthMm;
+    // CSS uses subpixel sheet widths; allow that rounding at the native cell edges.
+    if (
+      !padding ||
+      ![left, right, widthMm].every(Number.isFinite) ||
+      Math.min(left, right) < -0.1 ||
+      widthMm < 10
+    )
+      fail("sidebarText");
+    padding!.paddingLeftMm = Math.max(0, left);
+    padding!.paddingRightMm = Math.max(0, right);
+  }
   const seen = new Set<string>();
   const paragraphWidths = new Map<Paragraph, number>();
   const dateHeights = new Map<TableBlock, number>();
@@ -70,7 +105,7 @@ export function applyCvSidebarTypography(
     if (
       !id.startsWith("cv.") ||
       !field.text.trim() ||
-      s.font !== "Arial" ||
+      !supportsFont(s.font) ||
       ![
         s.sizePt,
         s.trackingPt ?? 0,
@@ -130,7 +165,7 @@ export function applyCvSidebarTypography(
     });
     p.beforeMm = field.beforeMm;
     p.afterMm = field.afterMm;
-    if (p.runs.some((r) => r.style.font !== "Arial")) fail(p.id);
+    if (p.runs.some((r) => !supportsFont(r.style.font))) fail(p.id);
     // CSS specifies baseline advance in font-size units. Native "multiple"
     // uses the font's normal line, including its intrinsic leading. Convert
     // between those bases without exact line boxes or smaller text.
@@ -168,6 +203,10 @@ export function applyCvSidebarTypography(
     if (heading) {
       if (![heading.beforeMm, heading.afterMm].every((n) => Number.isFinite(n) && n >= 0))
         fail(p.id);
+      const inset = heading.textInsetMm ?? 0;
+      if (!Number.isFinite(inset) || inset < 0 || inset >= widthMm) fail(p.id);
+      if (inset) p.indentMm = (p.indentMm ?? 0) + inset;
+      widthMm -= inset;
       p.beforeMm += heading.beforeMm;
       p.afterMm += heading.afterMm;
       if (heading.rule) {
@@ -220,6 +259,8 @@ export function applyCvSidebarTypography(
   function visit(block: DocBlock, widthMm: number): void {
     if (block.kind === "paragraph") paragraph(block, widthMm);
     else if (block.kind === "section") {
+      if (metrics.fieldPages && block.placement === "main" && block.width === "half")
+        widthMm = (widthMm - CV_MAIN_RUBRIC_COLUMN_GAP_MM) / 2;
       if (block.heading) paragraph(block.heading, widthMm);
       block.blocks.forEach((b) => visit(b, widthMm - (block.contentIndentMm ?? 0)));
     } else if (block.kind === "entry" || block.kind === "group") {
@@ -533,7 +574,9 @@ export function applyCvSidebarTypography(
   // App compact bands span both tracks and paint above the Sidebar surface.
   part.artwork.push(...paint);
   part.artwork.forEach((a) => {
-    if (a.paintLayer === undefined) a.paintLayer = 40;
+    // The full-page paper must sit below the motif, reading plane and rail.
+    if (a.id === "cv.artwork.paper") a.paintLayer = 0;
+    else a.paintLayer ??= 40;
   });
   part.footer = [];
   if (part.firstFooter) part.firstFooter = [];
@@ -541,6 +584,58 @@ export function applyCvSidebarTypography(
   part.chrome.borderColor = undefined;
   part.pagePaintComposition = "single-asset";
   part.pagePaintCoverage = "native-grid";
+  if (metrics.opening) applySidebarOpening(part, body, header, metrics.opening);
+}
+
+function applySidebarOpening(
+  part: DocumentPart,
+  body: TableBlock,
+  header: Paragraph,
+  opening: CvSidebarOpeningMetrics,
+) {
+  const lead = body.bodyBoundaryLeadByCellMm;
+  if (
+    part.layout.mode !== "sidebar" ||
+    part.layout.side !== "right" ||
+    body.bodyBoundary !== "section-start" ||
+    body.rows.length !== 1 ||
+    !lead ||
+    ![opening.headerInsetMm, opening.headerReserveMm].every(
+      (mm) => Number.isFinite(mm) && mm >= 0 && mm < part.page.heightMm,
+    )
+  )
+    throw Error("DOCX Next ungültige Sidebar-Kopfmessung.");
+
+  lead[0] += opening.headerInsetMm;
+  header.afterMm += opening.headerReserveMm;
+  if (!opening.photo) return;
+
+  const picture = part.blocks.find(
+    (block) => block.kind === "image" && block.id === "cv.person.photo",
+  );
+  const { xMm, yMm, widthMm, gapAfterMm } = opening.photo;
+  if (
+    picture?.kind !== "image" ||
+    picture.nativeOwner !== "page-picture" ||
+    picture.verticalOrigin !== "paragraph" ||
+    picture.wrapMode !== "none" ||
+    !picture.sourceLayout ||
+    !picture.frame ||
+    ![xMm, yMm, widthMm, gapAfterMm].every((mm) => Number.isFinite(mm) && mm >= 0) ||
+    widthMm <= 0
+  )
+    throw Error("DOCX Next ungültige Sidebar-Fotomessung.");
+  const old = imageZoneExtent(picture);
+  const heightMm = widthMm * picture.frame.heightRatio;
+  const oldPhotoEndMm = picture.sourceLayout.yMm + old.heightMm + 2 * old.borderOutsetMm + 3;
+  const measuredPhotoEndMm = yMm + heightMm + gapAfterMm;
+  lead[2] += measuredPhotoEndMm - oldPhotoEndMm;
+  picture.xMm = xMm;
+  picture.yMm = yMm;
+  picture.widthMm = widthMm;
+  picture.verticalOrigin = undefined;
+  picture.measuredPageAnchor = true;
+  picture.sourceLayout = { xMm, yMm, widthMm, minimumHeightMm: heightMm };
 }
 
 function findParagraph(blocks: DocBlock[], id: string): Paragraph | undefined {

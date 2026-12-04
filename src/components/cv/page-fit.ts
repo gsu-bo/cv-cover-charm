@@ -2,6 +2,7 @@ import { reportDossierStorageWriteFailure } from "@/lib/dossier-storage-write";
 import { referenceHasContent } from "@/lib/dossier-semantic-fields";
 import {
   cvSectionOrder,
+  cvSectionLayout,
   customSectionForKey,
   entryFilled,
   isCustomSectionKey,
@@ -201,7 +202,8 @@ export function measureCvPageFitSectionHeights(
   let key: CvLayoutSectionKey = "person";
   for (const row of rows) {
     const id = row.dataset.cvContentRow;
-    if (id?.startsWith("h-")) key = id.slice(2) as CvLayoutSectionKey;
+    if (id === "h-kontakt" || id === "kontakt-main") key = "person";
+    else if (id?.startsWith("h-")) key = id.slice(2) as CvLayoutSectionKey;
     else if (id?.startsWith("layout-")) key = id.slice("layout-".length) as CvLayoutSectionKey;
     else if (id === "kopf" || id === "kopf-modern" || id === "person-layout") key = "person";
     const height = row.getBoundingClientRect().height;
@@ -226,6 +228,8 @@ export function chooseCvSmartPageFitMode(
   options: {
     mainSectionKeys?: readonly CvLayoutSectionKey[];
     sidebarFitsFirstPage?: boolean;
+    /** Complete paginator demand for an unchanged compact classic layout. */
+    measuredFlowDemand?: number | null;
   } = {},
 ): "one" | "two" {
   let active = cvSectionOrder(data).filter(
@@ -246,6 +250,12 @@ export function chooseCvSmartPageFitMode(
     active = active.filter((key) => mainSectionKeys.includes(key));
   }
   if (!active.length) return "one";
+  if (options.measuredFlowDemand !== undefined) {
+    const demand = options.measuredFlowDemand;
+    return typeof demand === "number" && Number.isFinite(demand) && demand > 0 && demand <= 0.9
+      ? "one"
+      : "two";
+  }
   if (!measured || !Number.isFinite(usableFirstPagePx) || (usableFirstPagePx ?? 0) <= 0)
     return "two";
   let sum = 0;
@@ -308,7 +318,7 @@ export function measureCvPageFitSidebarFits(canvas: HTMLElement | null): boolean
 }
 
 /** Exact one-page trial: use the paginator's own measured height, including
- * grouped/Masonry rows, plus the actual first-page Sidebar. No text estimates
+ * grouped/Masonry rows, plus the unsplit first-page Sidebar. No text estimates
  * or zoom-dependent pixel budgets participate in this decision. */
 export function measureCvOnePageDemand(canvas: HTMLElement | null): number | null {
   const main = canvas?.querySelector<HTMLElement>("[data-cv-measure-page] [data-cv-main]");
@@ -316,7 +326,9 @@ export function measureCvOnePageDemand(canvas: HTMLElement | null): number | nul
   const capacity = Number(main?.dataset.cvFlowCapacityPx);
   if (!Number.isFinite(used) || !Number.isFinite(capacity) || used < 0 || capacity <= 0)
     return null;
-  const rail = canvas?.querySelector<HTMLElement>('[data-cv-page="0"] [data-cv-sidebar]');
+  const rail =
+    canvas?.querySelector<HTMLElement>('[data-cv-sidebar-flow-measure="0"] [data-cv-sidebar]') ??
+    canvas?.querySelector<HTMLElement>('[data-cv-page="0"] [data-cv-sidebar]');
   const content = rail?.querySelector<HTMLElement>("[data-cv-sidebar-content]");
   if (!rail) return used / capacity;
   if (!content) return null;
@@ -336,6 +348,205 @@ export function measureCvOnePageDemand(canvas: HTMLElement | null): number | nul
     return null;
   return Math.max(used / capacity, sidebarUsed / sidebarCapacity);
 }
+
+export type CvTwoPageMeasurement = {
+  main: Partial<Record<CvLayoutSectionKey, number>>;
+  sidebar: Partial<Record<CvLayoutSectionKey, number>>;
+  mainCapacity: [number, number];
+  sidebarCapacity: [number, number];
+  sidebarFixed: [number, number];
+};
+
+/** Read the normalized full-width trial, in the paginator's document pixels. */
+export function measureCvTwoPageFit(canvas: HTMLElement | null): CvTwoPageMeasurement | null {
+  const box = canvas?.querySelector<HTMLElement>("[data-cv-measure-page] [data-cv-main]");
+  if (!canvas || !box) return null;
+  const scale = box.getBoundingClientRect().width / box.offsetWidth;
+  const capacity: [number, number] = [
+    Number(box.dataset.cvFlowCapacityPx),
+    Number(box.dataset.cvFlowNextCapacityPx),
+  ];
+  const measured = measureCvPageFitSectionHeights(canvas);
+  if (
+    !measured ||
+    !Number.isFinite(scale) ||
+    scale <= 0 ||
+    capacity.some((n) => !Number.isFinite(n) || n <= 0)
+  )
+    return null;
+  const result: CvTwoPageMeasurement = {
+    main: Object.fromEntries(
+      Object.entries(measured).map(([key, height]) => [key, height! / scale]),
+    ),
+    sidebar: {},
+    mainCapacity: capacity,
+    sidebarCapacity: [1, 1],
+    sidebarFixed: [0, 0],
+  };
+  for (const index of [0, 1] as const) {
+    const rail = canvas.querySelector<HTMLElement>(
+      `[data-cv-measure-sidebar-page="${index}"] [data-cv-sidebar]`,
+    );
+    if (!rail) continue;
+    const content = rail.querySelector<HTMLElement>("[data-cv-sidebar-content]");
+    if (!content) return null;
+    const zoom = rail.getBoundingClientRect().height / rail.offsetHeight;
+    const style = getComputedStyle(rail);
+    result.sidebarCapacity[index] =
+      rail.getBoundingClientRect().height / zoom -
+      parseFloat(style.paddingTop) -
+      parseFloat(style.paddingBottom) -
+      2;
+    let flowing = 0;
+    for (const node of content.querySelectorAll<HTMLElement>("[data-cv-fit-section]")) {
+      const key = node.dataset.cvFitSection as CvLayoutSectionKey;
+      const height = node.getBoundingClientRect().height / zoom;
+      if (index === 0) result.sidebar[key] = height;
+      flowing += height;
+    }
+    result.sidebarFixed[index] = Math.max(
+      0,
+      content.getBoundingClientRect().height / zoom - flowing,
+    );
+    if (
+      !Number.isFinite(result.sidebarCapacity[index]) ||
+      result.sidebarCapacity[index] <= 0 ||
+      !Number.isFinite(result.sidebarFixed[index])
+    )
+      return null;
+  }
+  return result;
+}
+
+/** Both columns get their own split and actual first/continuation capacity.
+ * A global text-weight split cannot balance simultaneous Sidebar/main flow. */
+export function planCvMeasuredTwoPages(
+  data: CvData,
+  measurement: CvTwoPageMeasurement,
+  sidebarKeys: readonly CvLayoutSectionKey[] = [],
+): Partial<Record<CvLayoutSectionKey, 1 | 2>> | null {
+  const order = cvSectionOrder(data);
+  const active = order.filter(
+    (key) =>
+      key !== "person" &&
+      cvSectionLayout(data, key).positioning === "flow" &&
+      cvPageFitSectionWeight(data, key) > 0,
+  );
+  const sideSet = new Set(sidebarKeys);
+  const main = active.filter((key) => !sideSet.has(key));
+  const side = active.filter((key) => sideSet.has(key));
+  if (
+    [...measurement.mainCapacity, ...measurement.sidebarCapacity].some(
+      (n) => !Number.isFinite(n) || n <= 0,
+    ) ||
+    [measurement.main.person ?? 0, ...measurement.sidebarFixed].some(
+      (n) => !Number.isFinite(n) || n < 0,
+    ) ||
+    main.some((key) => !Number.isFinite(measurement.main[key]) || !(measurement.main[key]! > 0)) ||
+    side.some(
+      (key) => !Number.isFinite(measurement.sidebar[key]) || !(measurement.sidebar[key]! > 0),
+    )
+  )
+    return null;
+  const hasFixedSecondPage = order.some(
+    (key) =>
+      cvSectionLayout(data, key).positioning === "free" && cvSectionLayout(data, key).page === 2,
+  );
+  // A rubric that is taller than a complete continuation page must start on
+  // page one and let the existing row paginator continue it. Treating it as one
+  // indivisible page-two block would unnecessarily require a third page.
+  const mainContinues = main.some((key) => measurement.main[key]! > measurement.mainCapacity[1]);
+  const sideContinues = side.some(
+    (key) =>
+      measurement.sidebar[key]! > measurement.sidebarCapacity[1] - measurement.sidebarFixed[1],
+  );
+  const naturalSecondPage =
+    (mainContinues &&
+      (measurement.main.person ?? 0) + main.reduce((sum, key) => sum + measurement.main[key]!, 0) >
+        measurement.mainCapacity[0]) ||
+    (sideContinues &&
+      measurement.sidebarFixed[0] + side.reduce((sum, key) => sum + measurement.sidebar[key]!, 0) >
+        measurement.sidebarCapacity[0]);
+  const demands = (
+    keys: CvLayoutSectionKey[],
+    heights: Partial<Record<CvLayoutSectionKey, number>>,
+    split: number,
+    fixed: [number, number],
+    capacity: [number, number],
+    continues: boolean,
+  ) => {
+    const one = fixed[0] + keys.slice(0, split).reduce((sum, key) => sum + heights[key]!, 0);
+    const two = fixed[1] + keys.slice(split).reduce((sum, key) => sum + heights[key]!, 0);
+    const spill = continues ? Math.max(0, one - capacity[0]) : 0;
+    const fills = [
+      continues ? Math.min(1, one / capacity[0]) : one / capacity[0],
+      (two + spill) / capacity[1],
+    ];
+    const fixedOverflow = continues ? Math.max(0, fixed[0] / capacity[0] - 1) : 0;
+    return (
+      1000 * (fixedOverflow + fills.reduce((sum, fill) => sum + Math.max(0, fill - 1), 0)) +
+      Math.abs(0.45 * fills[0] - 0.55 * fills[1])
+    );
+  };
+  let best: [number, number] = [main.length, side.length];
+  let cost = Infinity;
+  for (let a = 0; a <= main.length; a++)
+    for (let b = 0; b <= side.length; b++) {
+      if (
+        active.length &&
+        !hasFixedSecondPage &&
+        !naturalSecondPage &&
+        a === main.length &&
+        b === side.length
+      )
+        continue;
+      const next =
+        demands(
+          main,
+          measurement.main,
+          a,
+          [measurement.main.person ?? 0, 0],
+          measurement.mainCapacity,
+          mainContinues,
+        ) +
+        (side.length
+          ? demands(
+              side,
+              measurement.sidebar,
+              b,
+              measurement.sidebarFixed,
+              measurement.sidebarCapacity,
+              sideContinues,
+            )
+          : 0);
+      if (next < cost) {
+        cost = next;
+        best = [a, b];
+      }
+    }
+  return Object.fromEntries([
+    ...order
+      .filter((key) => cvSectionLayout(data, key).positioning === "flow")
+      .map((key) => [key, 1]),
+    ...main.map((key, index) => [key, index < best[0] ? 1 : 2]),
+    ...side.map((key, index) => [key, index < best[1] ? 1 : 2]),
+  ]);
+}
+
+/** Validate the rendered trial, rather than trusting an estimated section split. */
+function cvPageFitTrialFits(canvas: HTMLElement | null, maximumPages: 1 | 2): boolean {
+  const pages = canvas?.querySelectorAll<HTMLElement>("[data-cv-page]");
+  if (!pages?.length || pages.length > maximumPages) return false;
+  for (const page of pages) {
+    for (const node of page.querySelectorAll<HTMLElement>("[data-cv-main], [data-cv-sidebar]")) {
+      if (node.scrollHeight > node.clientHeight + 2) return false;
+    }
+  }
+  return true;
+}
+
+export const cvOnePageTrialFits = (canvas: HTMLElement | null) => cvPageFitTrialFits(canvas, 1);
+export const cvTwoPageTrialFits = (canvas: HTMLElement | null) => cvPageFitTrialFits(canvas, 2);
 
 function twoPageScale(weight: number) {
   if (weight <= 20) return 1.07;
@@ -415,6 +626,54 @@ function onePageCompactLayout(
   flush();
 
   return { widthBySection, packingBySection, effectiveWeight };
+}
+
+/** Try the fewest changed rubrics first. Existing authored layouts stay intact;
+ * the browser must still measure every candidate before any state is saved. */
+export function buildCvOnePageCompactTrials(data: CvData): CvData[] {
+  const order = cvSectionOrder(data);
+  const runs: CvLayoutSectionKey[][] = [];
+  let run: CvLayoutSectionKey[] = [];
+  const flush = () => {
+    if (run.length > 1) runs.push(run);
+    run = [];
+  };
+  for (const key of order) {
+    const weight = cvPageFitSectionWeight(data, key);
+    if (weight <= 0) continue;
+    if (cvSectionLayout(data, key).positioning === "flow" && canCompactToHalf(data, key, weight))
+      run.push(key);
+    else flush();
+  }
+  flush();
+  const groups = [
+    ...runs.flatMap((keys) => keys.slice(1).map((key, i) => [keys[i], key])),
+    ...runs,
+    runs.flat(),
+  ];
+  const seen = new Set<string>();
+  const candidates: { data: CvData; changes: number }[] = [];
+  for (const keys of groups) {
+    const sectionLayouts = { ...data.sectionLayouts };
+    let changes = 0;
+    for (const key of keys) {
+      const layout = cvSectionLayout(data, key);
+      if (layout.width === "half" && layout.packing === "masonry") continue;
+      sectionLayouts[key] = { ...layout, width: "half", packing: "masonry" };
+      changes++;
+    }
+    if (!changes) continue;
+    const signature = JSON.stringify(sectionLayouts);
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+    candidates.push({ data: { ...data, sectionLayouts }, changes });
+  }
+  const full = candidates.at(-1);
+  candidates.sort((a, b) => a.changes - b.changes);
+  // Bound live layout passes even for projects with many custom rubrics.
+  const selected = candidates.slice(0, 15);
+  if (full && !selected.includes(full)) selected.push(full);
+  return selected.map((candidate) => candidate.data);
 }
 
 /**

@@ -444,6 +444,11 @@ export function composeCover(
           ? { align: template.cover.fieldAlignments[block.id] }
           : {}),
         role: block.id === "beruf" ? "title" : block.id === "name" ? "heading" : "body",
+        ...(template.cover.metadataLineHeightCap !== undefined &&
+        ["kontakt", "beilagen", "empfaenger"].includes(block.id) &&
+        !hasUserStyle(block, "lineHeight")
+          ? { lineHeight: Math.min(block.style.lineHeight, template.cover.metadataLineHeightCap) }
+          : {}),
         beforeMm:
           template.cover.fieldSpaceBeforeMm?.[block.id] ??
           (block.id === "kicker" ? template.cover.heroSpaceMm : 0),

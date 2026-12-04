@@ -9,6 +9,7 @@ import { validateDossierDocModel } from "../../src/lib/docx-next/validation";
 import { walkBlocks, type Paragraph, type TableBlock } from "../../src/lib/docx-next/model";
 import type { DossierAppSnapshot } from "../../src/lib/docx-next/source";
 import type { BuildModelOptions } from "../../src/lib/docx-next/build-model";
+import { DEFAULT_DOSSIER_CHROME_STATE } from "../../src/lib/dossier-chrome";
 import {
   datedFlowAfterMm,
   NATIVE_BOUNDARY_HEIGHT_MM,
@@ -61,6 +62,8 @@ test("source flow is opt-in and does not mutate saved input or adjacent parts", 
   assert.equal(field(candidate, "letter.body.paragraph:0").afterMm, 0);
   assert.equal(candidate.letter.page.margins.left, 24);
   assert.equal(candidate.letter.page.margins.right, 23);
+  assert.equal(candidate.letter.page.margins.bottom, 5);
+  assert.equal(candidate.letter.page.footerDistanceMm, 0);
   assert.deepEqual(buildDossierDocModel(input, options), baseline);
   validateDossierDocModel(candidate);
 });
@@ -136,6 +139,24 @@ test("a short final paragraph can accompany the existing letter tail without fix
   assert.equal(field(m, "letter.body.paragraph:2").keepNext, false);
 });
 
+test("native pagination keeps short middle paragraphs together and lets a long one split", () => {
+  const { input, options } = setup();
+  input.letter.data.text = [
+    "Erster Absatz.",
+    "Kurzer mittlerer Absatz zum Projekt. ".repeat(4).trim(),
+    "Langer synthetischer Testtext. ".repeat(150).trim(),
+    "Abschliessender Absatz.",
+  ].join("\n\n");
+  options.interiorTextMetrics!.sourceKey = options.cvSidebarTextMetrics!.sourceKey =
+    JSON.stringify(input);
+  const m = buildDossierDocModel(input, { ...options, letterFlowComposition: "source-lines" });
+  for (const [index, keepLines] of [false, false, true, false, false, false, false].entries()) {
+    const p = field(m, `letter.body.paragraph:${index}`);
+    assert.equal(p.keepLines, keepLines);
+    assert.ok(paragraph(p).includes(`<w:keepLines w:val="${Number(keepLines)}"/>`));
+  }
+});
+
 test("trailing blank lines stay with a bounded conclusion", () => {
   const { input, options } = setup();
   input.letter.data.text += "\n\n";
@@ -199,6 +220,43 @@ test("unsupported rich text, user typography, images and custom spacing fail clo
     assert.throws(() => composeSourceLetterFlow(part, input), /Source-Letter/);
     assert.deepEqual(part, old);
   }
+});
+
+test("compact chrome retains native sender fields in the body with the Web recipient gap", () => {
+  const { input } = setup();
+  input.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+  input.settings.chrome.shared.footerHeightMm = 8;
+  const before = structuredClone(input);
+  const model = buildDossierDocModel(input, {
+    exportPart: "letter",
+    coverComposition: "authored-frames",
+    compactChromeComposition: "source-bands",
+    letterFlowComposition: "source-lines",
+    chromeFirstPageIdentity: "distinct-stories",
+  });
+  const sender = walkBlocks(model.letter.blocks).filter(
+    (b): b is Paragraph => b.kind === "paragraph" && b.id.startsWith("letter.sender."),
+  );
+  assert.deepEqual(
+    sender.map((p) => p.runs.map((r) => r.text).join("")),
+    [
+      input.letter.data.absenderName,
+      input.letter.data.absenderAdresse,
+      input.letter.data.absenderPlzOrt,
+      input.letter.data.absenderTelefon,
+      input.letter.data.absenderEmail,
+    ].filter((value) => value.trim()),
+  );
+  assert.ok(sender.every((p) => p.runs.every((r) => r.style.sizePt === 9.5)));
+  assert.ok(sender.every((p) => p.afterMm === 0));
+  const gap = model.letter.blocks.find((b) => b.id === "letter.recipient.gap");
+  assert.equal(gap?.kind === "spacer" && gap.heightMm, 6);
+  assert.ok(model.letter.header.every((p) => p.runs.every((r) => !r.text.trim())));
+  assert.deepEqual(model.letter.footer, []);
+  assert.equal(model.letter.page.margins.bottom, 9);
+  assert.equal(model.letter.page.footerDistanceMm, 0);
+  assert.deepEqual(input, before);
+  validateDossierDocModel(model);
 });
 
 test("unknown paragraphs and recipient hard breaks do not get partially rewritten", () => {

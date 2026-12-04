@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "bun:test";
+import { buildDossierDocModel } from "../../src/lib/docx-next/build-model";
+import { briefFixture } from "../fixtures/docx-next/brief";
 import { pictureControl } from "../../src/lib/docx-next/native-text";
 import { renderDossierDocx } from "../../src/lib/docx-next/renderer";
 import { readZipEntries } from "../../src/lib/docx-next/zip";
@@ -113,4 +115,52 @@ test("no-photo exports keep their settings and diagnostic Sidebar guards", async
 test("invalid Word picture instance IDs reject instead of emitting ambiguous controls", () => {
   for (const id of [0, -1, 1.5, NaN, Infinity, 2147483648])
     assert.throws(() => pictureControl("photo", "<w:r/>", id), /picture control identity/);
+});
+
+test("internal Brief crop fallback keeps a native page anchor and the same source image", async () => {
+  const source = briefFixture("no-photo");
+  source.cv.data.person.foto = "source-pixels";
+  source.settings.cvPhotoStyle = { shape: "square", zoom: 1, x: 50, y: 50, borderWidth: 0.3 };
+  const model = buildDossierDocModel(source);
+  const renderOptions = {
+    ...options,
+    normalizeImage: async () => ({
+      ...(await options.normalizeImage()),
+      widthPx: 160,
+      heightPx: 200,
+    }),
+  };
+  await assert.rejects(
+    renderDossierDocx(model, {
+      ...renderOptions,
+      allowUnacceptedModelIssues: false,
+      cvPhotoCropFallback: "brief-preview",
+    }),
+    /requires the internal preview/,
+  );
+  const pkg = async (preview: boolean) =>
+    readZipEntries(
+      new Uint8Array(
+        await (
+          await renderDossierDocx(model, {
+            ...renderOptions,
+            ...(preview ? { cvPhotoCropFallback: "brief-preview" as const } : {}),
+          })
+        ).arrayBuffer(),
+      ),
+    );
+  const regular = await pkg(false);
+  const fallback = await pkg(true);
+  const document = text(fallback, "word/document.xml");
+  assert.doesNotMatch(text(regular, "word/document.xml"), /<mc:AlternateContent/);
+  assert.match(
+    document,
+    /name="cv.person.photo"[^>]*\/>[\s\S]*?<mc:Choice Requires="a14"><a:graphic>[\s\S]*?<a:srcRect l="0" t="10000" r="0" b="10000"\/>/,
+  );
+  assert.match(document, /<mc:Fallback>[\s\S]*?<a:blip r:embed="image1"\/>[\s\S]*?<a:tile[ >]/);
+  assert.equal((document.match(/name="cv.person.photo"/g) ?? []).length, 2);
+  assert.deepEqual(
+    fallback.filter((entry) => entry.name.startsWith("word/media/")),
+    regular.filter((entry) => entry.name.startsWith("word/media/")),
+  );
 });

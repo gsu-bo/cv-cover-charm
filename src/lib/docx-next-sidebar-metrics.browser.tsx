@@ -8,17 +8,22 @@ import { normalizeCvPhotoPlacement } from "@/components/cv/photo-place";
 import { normalizeDossierPhotoStyle } from "./dossier-photo";
 import { resolveCvPalette } from "@/components/cv/cv-paper";
 import { resolveDossierChromeSnapshot } from "./dossier-resolved-chrome";
+import { effectiveDossierFont } from "./dossier-theme";
 import {
   DEFAULT_DOSSIER_CHROME_STATE,
   effectiveDossierHeaderModeForOptions,
 } from "./dossier-chrome";
 import { cvDocumentZoom } from "./docx-next-cv-zoom.browser";
 import { isolateMeasurementZoom } from "./docx-next-measurement-host.browser";
-import { briefFontTextSupported } from "./docx-next/brief-fonts.browser";
+import { briefFontTextSupported, fontDeadline } from "./docx-next/brief-fonts.browser";
 import { interiorMetricsKey } from "./docx-next/interior-metrics";
 import { compositeTextColor } from "./docx-next/colors";
 import { cvWordLayout } from "./docx-next/layouts";
-import type { CvSidebarTextMetrics } from "./docx-next/cv-sidebar-text-metrics";
+import { CV_TWO_PAGE_EXPORT_ERROR, DocxDownloadError } from "./docx-next/download-error";
+import {
+  canMeasureCabinSidebar,
+  type CvSidebarTextMetrics,
+} from "./docx-next/cv-sidebar-text-metrics";
 import type { DossierAppSnapshot } from "./docx-next/source";
 
 const mm = (px: number) => (px * 25.4) / 96;
@@ -38,6 +43,7 @@ function solidSurface(el: HTMLElement) {
   const css = getComputedStyle(el);
   if (css.backgroundImage !== "none" || css.mixBlendMode !== "normal" || css.filter !== "none")
     throw Error("DOCX Next: Sidebar-Fläche benötigt eine geprüfte Vollfarbe.");
+  if (css.backgroundColor === "rgba(0, 0, 0, 0)") return { color: "FFFFFF", opacity: 0 };
   return { color: rgb(css.backgroundColor), opacity: Number(css.opacity) };
 }
 
@@ -66,23 +72,32 @@ function sidebarColor(el: HTMLElement): string {
   return compositeTextColor(color, base.color, (rgba[3] ?? 1) * Number(s.opacity));
 }
 
-/** Measure effective authored text styles, never positions, page counts or fragments. */
+/** Measure authored styles and, on request, the page containing each semantic field. */
 export async function captureCvSidebarTextMetrics(
   source: DossierAppSnapshot,
   profile: string,
+  captureTwoPages = false,
+  captureOpening = false,
 ): Promise<CvSidebarTextMetrics> {
+  const cabin = captureOpening && !captureTwoPages && canMeasureCabinSidebar(source);
   if (
     cvWordLayout(source.settings.cvLayout) !== "sidebar" ||
-    source.cv.design.font !== "sans" ||
+    (!cabin &&
+      source.cv.design.font !== "sans" &&
+      (!captureOpening ||
+        effectiveDossierFont(source.cv.design.template, source.cv.design.font) !==
+          FONT_STACKS.sans)) ||
     !profile.startsWith("brief-sans-v1;")
   )
-    throw Error("DOCX Next: Sidebar-Schriftprüfung benötigt einen gespeicherten Sans-Entwurf.");
+    throw Error("DOCX Next: Sidebar-Schriftprüfung benötigt das geprüfte Sans-Profil.");
   const resolved = resolveDossierChromeSnapshot(
     source,
     source.settings.chrome ?? DEFAULT_DOSSIER_CHROME_STATE,
   );
   const { options, contact, content } = resolved.cv;
   const contactHeaders = options.headerMode === "contact";
+  if (cabin && contactHeaders)
+    throw Error("DOCX Next: Die Cabin-Prüfung benötigt einen kompakten Kopf.");
   const rubric = resolveCvRubricOptions(source.cv.design);
   if (rubric.pill || rubric.horizontalMm !== 0 || rubric.contentIndentMm !== 0)
     throw Error(
@@ -93,7 +108,7 @@ export async function captureCvSidebarTextMetrics(
     throw Error("DOCX Next: Sidebar-Schriftprüfung unterstützt linksbündigen Text und Blocksatz.");
   if (
     !["compact", "contact"].includes(options.headerMode) ||
-    effectiveDossierHeaderModeForOptions(options, 1) !== options.headerMode ||
+    (!contactHeaders && effectiveDossierHeaderModeForOptions(options, 1) !== "compact") ||
     options.footerMode !== "compact" ||
     Object.values(content).some((v) => v?.trim()) ||
     options.headerGradientColor ||
@@ -106,6 +121,7 @@ export async function captureCvSidebarTextMetrics(
     version: 3,
     sourceKey: interiorMetricsKey(source),
     profile,
+    ...(cabin ? { cabin: true as const } : {}),
     ...(contactHeaders ? { contactHeaders: true as const } : {}),
     fields: {},
     headings: {},
@@ -152,6 +168,17 @@ export async function captureCvSidebarTextMetrics(
         />,
       ),
     );
+    if (cabin) {
+      const faces = await fontDeadline(
+        Promise.all(
+          ["400", "700", "italic 400", "italic 700"].map((style) =>
+            document.fonts.load(`${style} 16px "Cabin"`),
+          ),
+        ),
+      );
+      if (faces.some((matches) => !matches.length))
+        throw Error("DOCX Next: Die Cabin-Schriften fehlen für die Sidebar-Messung.");
+    }
     await document.fonts.ready;
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
@@ -160,8 +187,8 @@ export async function captureCvSidebarTextMetrics(
     if (!canvas) throw Error("DOCX Next: Sidebar-Schriftmessung nicht verfügbar.");
     const paper = resolveCvPalette(source.cv.design).paper.replace("#", "").toUpperCase();
     const normalFactors = new Map<string, number>();
-    const normalFactor = (css: CSSStyleDeclaration, weight: number) => {
-      const font = `${css.fontStyle} ${weight >= 600 ? 700 : 400} 2048px ${FONT_STACKS.sans}`;
+    const normalFactor = (css: CSSStyleDeclaration, weight: number, stack: string) => {
+      const font = `${css.fontStyle} ${weight >= 600 ? 700 : 400} 2048px ${stack}`;
       if (!normalFactors.has(font)) {
         const probe = document.createElement("span");
         probe.style.cssText =
@@ -178,16 +205,29 @@ export async function captureCvSidebarTextMetrics(
       }
       return normalFactors.get(font)!;
     };
+    // Read the unbroken sidebar field when the Web layout split it.
+    const splitSidebarFields = new Set(
+      Array.from(
+        host.querySelectorAll<HTMLElement>("[data-cv-page] [data-cv-sidebar-fragment]"),
+        (field) => field.dataset.dossierFieldId,
+      ),
+    );
     // Original complete measurement rows take precedence over visible page fragments.
     const fields = [
       ...host.querySelectorAll<HTMLElement>(
         "[data-cv-measure-page] [data-cv-name], [data-cv-measure-page] [data-dossier-field-id], [data-cv-page] [data-cv-name], [data-cv-page] [data-dossier-field-id]",
       ),
-    ].sort(
-      (a, b) =>
-        Number(!!b.closest("[data-cv-measure-page]")) -
-        Number(!!a.closest("[data-cv-measure-page]")),
-    );
+    ]
+      .filter(
+        (field) =>
+          !field.closest("[data-cv-sidebar-flow-measure]") ||
+          splitSidebarFields.has(field.dataset.dossierFieldId),
+      )
+      .sort(
+        (a, b) =>
+          Number(!!b.closest("[data-cv-measure-page]")) -
+          Number(!!a.closest("[data-cv-measure-page]")),
+      );
     for (const el of fields) {
       if (!el.closest("[data-cv-main], [data-cv-sidebar]")) continue;
       const id = el.hasAttribute("data-cv-name") ? "cv.person.name" : el.dataset.dossierFieldId!;
@@ -207,9 +247,11 @@ export async function captureCvSidebarTextMetrics(
       )
         throw Error(`DOCX Next: Nicht unterstützte Sidebar-Typografie (${id}).`);
       const shown = css.textTransform === "uppercase" ? text.toUpperCase() : text;
+      const useCabin = cabin && /^["']?Cabin["']?(?:,|$)/i.test(css.fontFamily);
+      const stack = useCabin ? '"Cabin"' : FONT_STACKS.sans;
       canvas.font = `${css.fontStyle} ${weight} 48px ${css.fontFamily}`;
       const sourceWidth = canvas.measureText(shown).width;
-      canvas.font = `${css.fontStyle} ${weight >= 600 ? 700 : 400} 48px ${FONT_STACKS.sans}`;
+      canvas.font = `${css.fontStyle} ${weight >= 600 ? 700 : 400} 48px ${stack}`;
       if (Math.abs(sourceWidth - canvas.measureText(shown).width) > 0.01)
         throw Error(`DOCX Next: Sidebar-Ersatzschrift ist nicht geprüft (${id}).`);
       let opacity = 1;
@@ -220,7 +262,7 @@ export async function captureCvSidebarTextMetrics(
       )
         opacity *= Number(getComputedStyle(node).opacity);
       const style = {
-        font: "Arial",
+        font: useCabin ? "Cabin" : "Arial",
         sizePt: sizePx * 0.75 * zoom,
         color: compositeTextColor(rgb(css.color), paper, opacity),
         bold: weight >= 600,
@@ -247,7 +289,7 @@ export async function captureCvSidebarTextMetrics(
         style,
         documentScale: zoom,
         lineHeightPt: linePx * 0.75 * zoom,
-        normalLineHeightFactor: normalFactor(css, weight),
+        normalLineHeightFactor: normalFactor(css, weight, stack),
         beforeMm,
         afterMm: mm(number(css.marginBottom)) * zoom,
       };
@@ -277,10 +319,12 @@ export async function captureCvSidebarTextMetrics(
           rowCss.flexWrap === "wrap" &&
           ruleCss !== null &&
           number(ruleCss.width) >= number(rowCss.width) - 0.5;
-        canvas.font = `${css.fontStyle} ${weight >= 600 ? 700 : 400} ${sizePx}px ${FONT_STACKS.sans}`;
         result.headings[id] = {
           beforeMm: mm(number(s.marginTop)) * zoom,
           afterMm: mm(number(s.marginBottom)) * zoom,
+          ...(captureOpening && el.closest("[data-cv-sidebar-content]")
+            ? { textInsetMm: mm(number(css.borderLeftWidth) + number(css.paddingLeft)) * zoom }
+            : {}),
           ...(ruleCss && ruleCss.display !== "none"
             ? {
                 rule: {
@@ -329,6 +373,62 @@ export async function captureCvSidebarTextMetrics(
       result.referenceGapMm =
         mm(number(getComputedStyle(references).columnGap)) * cvDocumentZoom(references);
     const pages = host.querySelectorAll<HTMLElement>("[data-cv-page]");
+    if (captureOpening) {
+      const page = pages[0];
+      const main = page?.querySelector("[data-cv-main]")?.getBoundingClientRect();
+      const header = page?.querySelector("[data-cv-main] [data-cv-header]");
+      const end =
+        header?.querySelector("[data-cv-subtitle]") ?? header?.querySelector("[data-cv-name]");
+      if (!main || !header || !end)
+        throw Error("DOCX Next Sidebar-Kopf konnte nicht gemessen werden.");
+      const box = header.getBoundingClientRect();
+      const sidebarPhoto = page.querySelector<HTMLElement>(
+        "[data-cv-sidebar-content] > [data-cv-photo]",
+      );
+      const sheet = page.getBoundingClientRect();
+      const sidebar = page.querySelector("[data-cv-sidebar-content]")?.getBoundingClientRect();
+      result.opening = {
+        headerInsetMm: mm(Math.max(0, box.top - main.top)),
+        headerReserveMm: mm(Math.max(0, box.bottom - end.getBoundingClientRect().bottom)),
+        ...(sidebar
+          ? { sidebarText: { leftMm: mm(sidebar.left - sheet.left), widthMm: mm(sidebar.width) } }
+          : {}),
+      };
+      if (sidebarPhoto) {
+        const photo = sidebarPhoto.getBoundingClientRect();
+        result.opening.photo = {
+          xMm: mm(photo.left - sheet.left),
+          yMm: mm(photo.top - sheet.top),
+          widthMm: mm(photo.width),
+          gapAfterMm:
+            mm(number(getComputedStyle(sidebarPhoto).marginBottom)) * cvDocumentZoom(sidebarPhoto),
+        };
+      }
+    }
+    if (captureTwoPages && pages.length !== 2)
+      throw new DocxDownloadError(CV_TWO_PAGE_EXPORT_ERROR);
+    if (captureTwoPages || (!captureOpening && pages.length > 2)) {
+      const membership: NonNullable<CvSidebarTextMetrics["fieldPages"]> = Object.create(null);
+      const fieldStarts: Record<string, number> = Object.create(null);
+      pages.forEach((page, index) => {
+        const number = index === 0 ? 1 : 2;
+        for (const field of page.querySelectorAll<HTMLElement>(
+          "[data-cv-name], [data-dossier-field-id]",
+        )) {
+          if (!field.closest("[data-cv-main], [data-cv-sidebar]") || !field.textContent?.trim())
+            continue;
+          const id = field.hasAttribute("data-cv-name")
+            ? "cv.person.name"
+            : field.dataset.dossierFieldId!;
+          if (captureTwoPages) {
+            const previous = membership[id];
+            membership[id] = previous === undefined || previous === number ? number : "ambiguous";
+          } else fieldStarts[id] ??= index + 1;
+        }
+      });
+      if (captureTwoPages) result.fieldPages = membership;
+      else result.longFlow = { pageCount: pages.length, fieldStarts };
+    }
     for (const [index, repeat] of ["first", "continuation"].entries()) {
       const page = pages[Math.min(index, pages.length - 1)];
       const rail = page?.querySelector<HTMLElement>("[data-cv-sidebar]");
@@ -349,11 +449,25 @@ export async function captureCvSidebarTextMetrics(
       );
       if (!el) throw Error("DOCX Next: Kompakte Sidebar-Zone fehlt.");
       const css = getComputedStyle(el);
-      const border = zone === "header" ? css.borderBottomWidth : css.borderTopWidth;
+      const borderMm = mm(number(zone === "header" ? css.borderBottomWidth : css.borderTopWidth));
+      if (
+        css.opacity === "0" ||
+        (css.backgroundColor === "rgba(0, 0, 0, 0)" &&
+          css.backgroundImage === "none" &&
+          borderMm === 0)
+      ) {
+        result.compactChrome[zone] = {
+          heightMm: 0,
+          color: "FFFFFF",
+          borderMm: 0,
+          borderColor: "FFFFFF",
+        };
+        continue;
+      }
       result.compactChrome[zone] = {
         heightMm: mm(number(css.height)),
         color: rgb(css.backgroundColor),
-        borderMm: mm(number(border)),
+        borderMm,
         borderColor: rgb(zone === "header" ? css.borderBottomColor : css.borderTopColor),
       };
     }

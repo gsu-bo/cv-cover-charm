@@ -190,6 +190,13 @@ export function validateDecoration(shape: DecorationPaint): void {
       fill.radialFade.innerPct >= fill.radialFade.outerPct)
   )
     throw new Error(`DOCX Next invalid radial fade ${shape.id}`);
+  const radialPlacement = fill?.radialFade?.placement;
+  if (radialPlacement && (
+    ![radialPlacement.xMm, radialPlacement.yMm, radialPlacement.radiusMm].every(Number.isFinite) ||
+    radialPlacement.xMm < 0 || radialPlacement.xMm > shape.widthMm ||
+    radialPlacement.yMm < 0 || radialPlacement.yMm > shape.heightMm ||
+    radialPlacement.radiusMm <= 0 || radialPlacement.radiusMm > 300
+  )) throw Error("DOCX Next invalid radial motif placement");
   if (
     shape.cornerRadiiMm &&
     (shape.shape !== "rect" ||
@@ -226,6 +233,29 @@ export function validateDecoration(shape: DecorationPaint): void {
         (fill.startPct ?? 0) > (fill.endPct ?? 100)))
   )
     throw new Error(`DOCX Next invalid decoration ${shape.id}`);
+  const frame = shape.clipFrame;
+  const boundedClipPaint =
+    (shape.shape === "circle" && Math.abs(shape.widthMm - shape.heightMm) <= 0.001 &&
+      !fill?.endColor && !fill?.stops) ||
+    (shape.shape === "rect" && !!shape.cornerRadiiMm);
+  const boundedRingStroke = shape.shape === "circle" &&
+    Math.abs(shape.widthMm - shape.heightMm) <= 0.001 && !!shape.stroke.widthMm &&
+    !fill && !frame?.path && frame?.cornerRadiiMm?.length === 4 &&
+    frame.cornerRadiiMm.every((radius) => radius === 0);
+  if (frame && ((!boundedClipPaint || shape.stroke.widthMm || !fill || fill.radialFade) &&
+      !boundedRingStroke ||
+    ![frame.xMm, frame.yMm, frame.widthMm, frame.heightMm].every(Number.isFinite) ||
+    Math.min(frame.widthMm, frame.heightMm) <= 0 || Math.max(frame.widthMm, frame.heightMm) > 300 ||
+    (!!frame.path === !!frame.cornerRadiiMm) ||
+    (frame.cornerRadiiMm && (frame.cornerRadiiMm.length !== 4 || frame.cornerRadiiMm.some(r =>
+      !Number.isFinite(r) || r < 0 || r > Math.min(frame.widthMm, frame.heightMm))))))
+    throw new Error(`DOCX Next invalid rounded decoration clip ${shape.id}`);
+  if (frame?.path) {
+    const segments = decorationPathSegments(frame.path);
+    const first = segments[0].coordinates, last = segments[segments.length - 1].coordinates.slice(-2);
+    if (first[0] !== last[0] || first[1] !== last[1])
+      throw new Error(`DOCX Next invalid closed decoration clip ${shape.id}`);
+  }
   const viewport = shape.viewport;
   if (
     viewport &&
@@ -263,6 +293,15 @@ export const rasterizeDecoration: DecorationRasterizer = async (shape) => {
   context.translate(-viewport.leftMm, -viewport.topMm);
   for (const layer of shape.layers ?? [shape]) {
     context.save();
+    if (layer.clipFrame) {
+      if (!shape.layers) throw Error("DOCX Next a clipped layer requires a composite page.");
+      const frame = layer.clipFrame;
+      context.beginPath();
+      if (frame.path)
+        traceDecorationContour(context, frame.path, frame.widthMm, frame.heightMm, 0, frame.xMm, frame.yMm);
+      else context.roundRect(frame.xMm, frame.yMm, frame.widthMm, frame.heightMm, [...frame.cornerRadiiMm!]);
+      context.clip();
+    }
     if (shape.layers) context.translate(layer.xMm, layer.yMm);
     drawDecoration(context, layer);
     context.restore();
@@ -276,20 +315,37 @@ export const rasterizeDecoration: DecorationRasterizer = async (shape) => {
     contentType: "image/png",
   };
 };
+function traceDecorationContour(
+  context: CanvasRenderingContext2D,
+  path: string,
+  width: number,
+  height: number,
+  inset: number,
+  x = 0,
+  y = 0,
+) {
+  for (const segment of decorationPathSegments(path)) {
+    const v = segment.coordinates.map((value, index) => {
+      const vertical = index % 2;
+      const extent = vertical ? height : width;
+      return (vertical ? y : x) + Math.max(inset, Math.min(extent - inset, (value * extent) / 100));
+    });
+    if (segment.command === "C") context.bezierCurveTo(v[0], v[1], v[2], v[3], v[4], v[5]);
+    else if (segment.command === "L") context.lineTo(v[0], v[1]);
+    else context.moveTo(v[0], v[1]);
+  }
+}
 function drawDecoration(context: CanvasRenderingContext2D, shape: DecorativeShape): void {
   context.globalAlpha = shape.opacity;
   let paint: string | CanvasGradient = "transparent";
   if (shape.fill) {
     paint = `#${shape.fill.color}`;
     if (shape.fill.radialFade) {
-      const gradient = context.createRadialGradient(
-        shape.widthMm / 2,
-        shape.heightMm / 2,
-        0,
-        shape.widthMm / 2,
-        shape.heightMm / 2,
-        Math.min(shape.widthMm, shape.heightMm) / 2,
-      );
+      const { xMm, yMm, radiusMm } = shape.fill.radialFade.placement ?? {
+        xMm: shape.widthMm / 2, yMm: shape.heightMm / 2,
+        radiusMm: Math.min(shape.widthMm, shape.heightMm) / 2,
+      };
+      const gradient = context.createRadialGradient(xMm, yMm, 0, xMm, yMm, radiusMm);
       gradient.addColorStop(shape.fill.radialFade.innerPct / 100, `#${shape.fill.color}`);
       gradient.addColorStop(shape.fill.radialFade.outerPct / 100, `#${shape.fill.color}00`);
       paint = gradient;
@@ -361,23 +417,7 @@ function drawDecoration(context: CanvasRenderingContext2D, shape: DecorativeShap
             ),
       );
     else {
-      decorationPathSegments(shape.path!).forEach((segment) => {
-        const coordinates = segment.coordinates.map((value, index) => {
-          const extent = index % 2 ? shape.heightMm : shape.widthMm;
-          return Math.max(inset, Math.min(extent - inset, (value * extent) / 100));
-        });
-        if (segment.command === "C")
-          context.bezierCurveTo(
-            coordinates[0],
-            coordinates[1],
-            coordinates[2],
-            coordinates[3],
-            coordinates[4],
-            coordinates[5],
-          );
-        else if (segment.command === "L") context.lineTo(coordinates[0], coordinates[1]);
-        else context.moveTo(coordinates[0], coordinates[1]);
-      });
+      traceDecorationContour(context, shape.path!, shape.widthMm, shape.heightMm, inset);
       context.lineCap = "round";
       context.lineJoin = "round";
     }

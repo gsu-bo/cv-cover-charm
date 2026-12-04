@@ -1,0 +1,5 @@
+# Light Edel: regular standalone letter
+
+The ordinary **Download → DOCX** on `dev` supports plain light Edel letters in explicitly selected Times with compatible compact chrome. Text stays editable. The Word page preserves the warm-white sheet, double gold frame, coloured or default compact bands, and the small centred diamond seals. The first-page seals share the compact band drawing, so they remain above the band rather than getting partly hidden. Native continuation pages repeat the paper and chrome independently.
+
+Two genuine browser cases cover an ordinary one-page letter, and a two-page unified letter with separately set paper and band colours. The tests inspect dimensions, frame and both seal positions, actual colours, native Word fields and visible words, including two Writer save/reopen cycles in each pinned build. The long case also checks a lossless JSON restore. The CV and combined light Edel dossier are not enabled by this change; Edel Dark remains distinct. No new Word Desktop verification is claimed.

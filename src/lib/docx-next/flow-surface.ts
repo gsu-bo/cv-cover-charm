@@ -24,9 +24,12 @@ export function flowSurfacePaint(p: Paragraph): DecorationPaint {
             ...base,
             id: base.id + ".fill",
             widthMm: s.widthMm,
-            radiusMm: s.heightMm / 2,
-            fill: { color: s.ink },
-            opacity: 0.14,
+            radiusMm: s.radiusMm ?? s.heightMm / 2,
+            fill: s.gradientFill
+              ? { color: s.gradientFill[0].color, angleDeg: 90, stops: s.gradientFill }
+              : { color: s.fillColor ?? s.ink },
+            ...(s.gradientFill ? { cornerRadiiMm: [s.radiusMm ?? 0, 0, 0, s.radiusMm ?? 0] as const } : {}),
+            opacity: s.gradientFill ? 1 : (s.fillOpacity ?? 0.14),
           },
           {
             ...base,
@@ -35,9 +38,9 @@ export function flowSurfacePaint(p: Paragraph): DecorationPaint {
             yMm: s.outlineMm / 2,
             widthMm: s.widthMm - s.outlineMm,
             heightMm: s.heightMm - s.outlineMm,
-            radiusMm: (s.heightMm - s.outlineMm) / 2,
+            radiusMm: s.radiusMm !== undefined ? Math.max(0, s.radiusMm - s.outlineMm / 2) : (s.heightMm - s.outlineMm) / 2,
             stroke: { color: s.ink, widthMm: s.outlineMm },
-            opacity: 0.3,
+            opacity: s.outlineOpacity ?? 0.3,
           },
         ];
   if (s.rule && s.rowWidthMm > s.widthMm + s.rule.gapMm)

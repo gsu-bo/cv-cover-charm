@@ -1,0 +1,90 @@
+name: CV template and layout fixtures
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "src/**"
+      - "tests/qa/cv-layout-fixture-matrix.qa.ts"
+      - "tests/qa/cv-layout-orthogonality.qa.ts"
+      - "tests/qa/docx-writer.ts"
+      - "tests/qa/playwright.cv-layout-fixture-matrix.config.ts"
+      - "tests/qa/playwright.cv-layout-orthogonality.config.ts"
+      - "tests/qa/playwright.pagination.config.ts"
+      - "tests/qa/pagination-*.ts"
+      - "tests/e2e/support/**"
+      - "scripts/cv_layout_fixture_matrix_report.py"
+      - "scripts/qa-browser-setup.sh"
+      - ".github/workflows/cv-layout-fixture-matrix.yml"
+      - "package.json"
+      - "bun.lock"
+  pull_request:
+    branches: [dev]
+    paths:
+      - "src/**"
+      - "tests/qa/cv-layout-fixture-matrix.qa.ts"
+      - "tests/qa/cv-layout-orthogonality.qa.ts"
+      - "tests/qa/docx-writer.ts"
+      - "tests/qa/playwright*.config.ts"
+      - "tests/qa/pagination-*.ts"
+      - "tests/e2e/support/**"
+      - "scripts/cv_layout_fixture_matrix_report.py"
+      - "scripts/qa-browser-setup.sh"
+      - ".github/workflows/cv-layout-fixture-matrix.yml"
+      - "package.json"
+      - "bun.lock"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cv-layout-fixtures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PAGINATION_QA_DIR: artifacts/cv-layout-fixture-matrix
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Locked application and browser tools
+        run: |
+          bun install --frozen-lockfile
+          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-package-lock --no-audit --no-fund @playwright/test@1.56.1
+          ln -s "$RUNNER_TEMP/browser-tools/node_modules/@playwright" node_modules/@playwright
+          ln -s "$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" node_modules/.bin/playwright
+          bash scripts/qa-browser-setup.sh
+      - name: Check QA types, formatting and lint
+        run: |
+          npx tsc --noEmit -p tests/qa/tsconfig.json
+          npx prettier --check tests/qa/cv-layout-fixture-matrix.qa.ts tests/qa/playwright.cv-layout-fixture-matrix.config.ts tests/qa/cv-layout-orthogonality.qa.ts tests/qa/playwright.cv-layout-orthogonality.config.ts .github/workflows/cv-layout-fixture-matrix.yml
+          npx eslint tests/qa/cv-layout-fixture-matrix.qa.ts tests/qa/playwright.cv-layout-fixture-matrix.config.ts tests/qa/cv-layout-orthogonality.qa.ts tests/qa/playwright.cv-layout-orthogonality.config.ts
+      - name: Download all 16 CVs through the normal editor
+        run: npx playwright test --config tests/qa/playwright.cv-layout-fixture-matrix.config.ts
+      - name: Require complete coverage and visual photo preservation
+        run: |
+          python3 -m venv .cv-layout-venv
+          .cv-layout-venv/bin/pip install pillow==11.3.0 pymupdf==1.26.4
+          .cv-layout-venv/bin/python scripts/cv_layout_fixture_matrix_report.py
+          cat artifacts/cv-layout-fixture-matrix/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify separate template and layout choices and native export boundaries
+        run: npx playwright test --config tests/qa/playwright.cv-layout-orthogonality.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cv-layout-fixtures-${{ github.sha }}
+          path: |
+            artifacts/cv-layout-fixture-matrix
+            test-results/cv-layout-fixture-matrix
+            artifacts/cv-layout-orthogonality
+            test-results/cv-layout-orthogonality
+          retention-days: 14

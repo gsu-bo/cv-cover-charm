@@ -6,6 +6,7 @@
  */
 export const CANONICAL_DOSSIER_PRESENTATION = {
   template: "brief",
+  sideMarginMm: 20,
   letter: {
     headerMode: "compact",
     headerFontSizePt: 14,

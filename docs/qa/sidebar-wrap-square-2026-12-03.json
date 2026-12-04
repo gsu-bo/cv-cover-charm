@@ -1,0 +1,317 @@
+{
+  "scope": "internal Brief ordinary-picture proof; Word Desktop not exercised in this run",
+  "source_checkout": "26c10ec8886c634575df6e8941d5a653628779f1",
+  "source_image_sha256": "77aa2ffea44e66b004db2ce62dd50607cdf506f97202772528b74148893e9e42",
+  "writer_builds": {
+    "tdf": "25.8.7.3 30742500f2d3eb4366ac312fa33d3dcabdb3eba5",
+    "ubuntu": "25.8.7.3 580(Build:3)"
+  },
+  "pairs": [
+    {
+      "fixture": "photo-right",
+      "source_sha256": {
+        "front": "89caedd9980f292ca82a4a8b8483028cdecb143fb6b61aef50d2e6e4d73db369",
+        "square-wrap": "5e11f545d4bbd08d833f604c31ad568152459323ca1d2ce186b087daa2c9bad1"
+      },
+      "engines": {
+        "tdf": {
+          "front": {
+            "source": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [155.57, 182.92],
+              "visible_photo_marker_pixels": 18671,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": true,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save1": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [155.57, 182.92],
+              "visible_photo_marker_pixels": 18671,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save2": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [155.57, 182.92],
+              "visible_photo_marker_pixels": 18671,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            }
+          },
+          "square-wrap": {
+            "source": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [111.12, 138.64],
+              "visible_photo_marker_pixels": 18666,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": true,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save1": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [111.12, 138.64],
+              "visible_photo_marker_pixels": 18666,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save2": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [111.12, 138.64],
+              "visible_photo_marker_pixels": 18666,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            }
+          }
+        },
+        "ubuntu": {
+          "front": {
+            "source": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [155.57, 182.92],
+              "visible_photo_marker_pixels": 18671,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": true,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save1": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [155.57, 182.92],
+              "visible_photo_marker_pixels": 18671,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save2": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [155.57, 182.92],
+              "visible_photo_marker_pixels": 18671,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            }
+          },
+          "square-wrap": {
+            "source": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [111.12, 138.64],
+              "visible_photo_marker_pixels": 18666,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": true,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save1": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [111.12, 138.64],
+              "visible_photo_marker_pixels": 18666,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save2": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [111.12, 138.64],
+              "visible_photo_marker_pixels": 18666,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "fixture": "photo-free-mirrored-side",
+      "source_sha256": {
+        "front": "08e93ce045b1e1498e19412c982a797d6bb6f827e5040b197835f6fa904268cc",
+        "square-wrap": "32275882018942fe18f9b6f07fcfafbaff15e0e2ca57d4162349c520bb1912f4"
+      },
+      "engines": {
+        "tdf": {
+          "front": {
+            "source": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [171.27, 204.61],
+              "visible_photo_marker_pixels": 27657,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": true,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save1": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [171.27, 204.61],
+              "visible_photo_marker_pixels": 27657,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save2": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [171.27, 204.61],
+              "visible_photo_marker_pixels": 27657,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            }
+          },
+          "square-wrap": {
+            "source": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [105.13, 138.64],
+              "visible_photo_marker_pixels": 27649,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": true,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save1": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [105.13, 138.64],
+              "visible_photo_marker_pixels": 27649,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save2": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [105.13, 138.64],
+              "visible_photo_marker_pixels": 27461,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            }
+          }
+        },
+        "ubuntu": {
+          "front": {
+            "source": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [171.27, 204.61],
+              "visible_photo_marker_pixels": 27657,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": true,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save1": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [171.27, 204.61],
+              "visible_photo_marker_pixels": 27657,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save2": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [171.27, 204.61],
+              "visible_photo_marker_pixels": 27657,
+              "wrapping": ["wrapNone"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            }
+          },
+          "square-wrap": {
+            "source": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [105.13, 138.64],
+              "visible_photo_marker_pixels": 27649,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": true,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save1": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [105.13, 138.64],
+              "visible_photo_marker_pixels": 27649,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            },
+            "save2": {
+              "pdf_pages": 3,
+              "visible_photo_x_mm": [105.13, 138.64],
+              "visible_photo_marker_pixels": 27461,
+              "wrapping": ["wrapSquare"],
+              "ordinary_picture_markup_present": false,
+              "shape_markup_present": true,
+              "original_pixels_in_package": true,
+              "body_tag_set_matches_source": true,
+              "words_per_page_match_source": true
+            }
+          }
+        }
+      }
+    }
+  ]
+}

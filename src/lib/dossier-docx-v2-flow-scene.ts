@@ -1,3 +1,4 @@
+import { usesCompleteLetterFlow } from "@/components/letter/complete-body";
 import type { FontKey } from "@/components/cover/types";
 import {
   CV_DOC_TITLE_DEFAULTS,
@@ -584,7 +585,7 @@ export function buildDossierDocxV2LetterFlowScene(
     );
     if (design.ruleAfterSubject) blocks.push({ kind: "spacer", mm: 5 });
   }
-  if (data.anrede) {
+  if (!usesCompleteLetterFlow(data) && data.anrede) {
     blocks.push(
       paragraph(data.anrede, bodyStyle, {
         id: "salutation",
@@ -602,7 +603,7 @@ export function buildDossierDocxV2LetterFlowScene(
     data.unterschriftAbstandMm,
     DEFAULT_LETTER_SIGNATURE_GAP_MM,
   );
-  if (data.gruss) {
+  if (!usesCompleteLetterFlow(data) && data.gruss) {
     blocks.push(
       paragraph(data.gruss, bodyStyle, {
         id: "closing",
@@ -612,7 +613,7 @@ export function buildDossierDocxV2LetterFlowScene(
       }),
     );
   }
-  const signature = data.unterschrift || data.absenderName;
+  const signature = usesCompleteLetterFlow(data) ? "" : data.unterschrift || data.absenderName;
   if (signature) {
     blocks.push(
       paragraph(signature, { ...bodyStyle, bold: true }, { id: "signature", afterMm: 0 }),

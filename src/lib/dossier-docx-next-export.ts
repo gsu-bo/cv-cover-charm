@@ -1,50 +1,199 @@
-import { normalizedCoverLabels, coverTextPresentation } from "@/components/cover/presentation";
+import { coverInlinePrefixMetrics, measuredInlineCoverLines } from "./docx-next/cover-inline-wrap";
+import { resolveDossierChromeSnapshot } from "./dossier-resolved-chrome";
+import {
+  DEFAULT_DOSSIER_CHROME_STATE,
+  effectiveDossierHeaderModeForOptions,
+} from "./dossier-chrome";
+import {
+  normalizedCoverLabels,
+  coverTextPresentationForDocx,
+} from "@/components/cover/presentation";
 import { captureCoverTextMetrics } from "@/components/cover/resolve";
 import { FONT_STACKS, lineText } from "@/components/cover/types";
 import { measureLines } from "./text-fit";
 import { downloadBlob, safeFileName } from "./download";
 import {
   assertAppDocxNextSource,
+  classicCvPhotoPosition,
   captureSavedAppDocxNextSource,
   DocxDownloadError,
+  hasExplicitSecondCvPage,
+  isBriefStandaloneCv,
+  isSerioesStandaloneCv,
+  isSerioesDossier,
+  isBriefDossier,
+  reviewedAppSourceLetter,
+  reviewedAppClassicCv,
+  type AppDocxNextOptions,
 } from "./docx-next/app-source";
 import { prepareBriefFontProfile } from "./docx-next/brief-fonts.browser";
-import { captureCoverBadgeAdvances } from "./docx-next/cover-badges.browser";
+import {
+  captureCoverBadgeAdvances,
+  captureCoverHeaderRailAdvances,
+  captureUnwrappedCoverInkWidths,
+} from "./docx-next/cover-badges.browser";
+import {
+  captureClassicCvAutoPhotoWidth,
+  captureClassicCvBody,
+  captureCvPersonalHeaderMetrics,
+} from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
 import { captureInteriorTextMetrics } from "./docx-next-interior-metrics.browser";
+import { authoredCoverMeasurementBlocks } from "./docx-next/cover-authored";
+import { registeredAppCoverProfile } from "./docx-next/templates";
 import { buildDossierDocModel } from "./docx-next/build-model";
 import { renderDossierDocx } from "./docx-next/renderer";
 import { walkBlocks, type DossierDocModel, type DocumentPart } from "./docx-next/model";
 import type { DossierAppSnapshot } from "./docx-next/source";
 import type { CoverTextMetrics } from "@/components/cover/text-metrics";
 import type { CvSidebarTextMetrics } from "./docx-next/cv-sidebar-text-metrics";
-import type { InteriorTextMetrics } from "./docx-next/interior-metrics";
+import { composeLongCvSidebar } from "./docx-next/cv-sidebar-continuation";
+import type {
+  ClassicCvBodyMetrics,
+  CvPersonalHeaderMetrics,
+  InteriorTextMetrics,
+} from "./docx-next/interior-metrics";
 
 export function buildAppDocxNextModel(
   source: DossierAppSnapshot,
   measured: {
-    cover: CoverTextMetrics;
-    sidebar: CvSidebarTextMetrics;
-    interior: InteriorTextMetrics;
+    cover?: CoverTextMetrics;
+    sidebar?: CvSidebarTextMetrics;
+    interior?: InteriorTextMetrics;
+    personal?: CvPersonalHeaderMetrics;
+    classicAutoPhotoWidth?: number;
+    classicCvBody?: ClassicCvBodyMetrics;
   },
+  part?: DocumentPart["id"],
+  options?: AppDocxNextOptions,
 ): DossierDocModel {
-  assertAppDocxNextSource(source);
+  const includeCover = !part || part === "cover",
+    includeLetter = !part || part === "letter",
+    includeCv = !part || part === "cv";
+  assertAppDocxNextSource(source, part);
+  const briefDossier = isBriefDossier(source, part);
+  const serioesDossier = isSerioesDossier(source, part);
+  const briefLetter =
+    briefDossier || (part === "letter" && source.letter.design.template === "brief");
+  const serioesLetter =
+    serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
+  const briefCv = briefDossier || isBriefStandaloneCv(source, part);
+  const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
+  const profileLetter = reviewedAppSourceLetter(source, part);
+  const profileCv = reviewedAppClassicCv(source, part);
+  const classicCv = includeCv && source.settings.cvLayout === "classic";
+  const sidebarCv = includeCv && !classicCv;
+  const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
+  if (includeCover && !measured.cover)
+    throw new Error("DOCX Next: Titelblatt-Schriftmesswerte fehlen.");
+  if (sidebarCv && !measured.sidebar) throw new Error("DOCX Next: CV-Schriftmesswerte fehlen.");
+  if (classicCv && !briefCv && !serioesCv && !profileCv && !measured.interior?.cvMasonryColumns)
+    throw new Error("DOCX Next: Gemessene Masonry-Spalten fehlen.");
+  if (
+    (includeLetter || includeCv) &&
+    !briefLetter &&
+    !serioesLetter &&
+    !profileLetter &&
+    !briefCv &&
+    !serioesCv &&
+    !profileCv &&
+    !measured.interior
+  )
+    throw new Error("DOCX Next: Header-Schriftmesswerte fehlen.");
+  const chrome =
+    includeLetter || includeCv
+      ? resolveDossierChromeSnapshot(source, source.settings.chrome ?? DEFAULT_DOSSIER_CHROME_STATE)
+      : undefined;
+  const compactChrome = chrome?.[includeLetter ? "letter" : "cv"].options.headerMode === "compact";
   const model = buildDossierDocModel(source, {
+    ...(part ? { exportPart: part } : {}),
     coverComposition: "authored-frames",
-    coverTextMetrics: measured.cover,
-    coverBadgePlacement: "body",
-    cvSidebarComposition: "shared-body-stories",
-    cvSidebarTextMetrics: measured.sidebar,
-    interiorTextMetrics: measured.interior,
+    ...(includeCover
+      ? {
+          coverTextMetrics: measured.cover,
+          ...(source.cover.template === "modern" ||
+          registeredAppCoverProfile(source.cover.template)?.bodyBadge
+            ? { coverBadgePlacement: "body" as const }
+            : {}),
+        }
+      : {}),
+    ...(sidebarCv
+      ? {
+          cvSidebarComposition: "shared-body-stories",
+          cvSidebarTextMetrics: measured.sidebar,
+          cvPhotoComposition: "ordinary-picture",
+          ...(twoPageCv ? { cvTwoPage: true } : {}),
+        }
+      : {}),
+    ...(classicCv
+      ? {
+          cvContentComposition: "reading-rows",
+          ...(briefCv ? { cvReadingRhythm: "brief-preview" as const } : {}),
+          ...(serioesCv || profileCv
+            ? {
+                cvReadingRhythm: profileCv
+                  ? ("template-app-classic" as const)
+                  : ("serioes-regular" as const),
+                cvAutoPhotoWidthMm: measured.classicAutoPhotoWidth,
+                cvClassicBodyMetrics: measured.classicCvBody,
+              }
+            : {}),
+          cvContactComposition: "compact-grid",
+          ...(measured.personal ? { cvPersonalHeaderMetrics: measured.personal } : {}),
+        }
+      : {}),
+    ...(includeLetter || includeCv ? { interiorTextMetrics: measured.interior } : {}),
+    ...(compactChrome ? { compactChromeComposition: "source-bands" } : {}),
     chromeFirstPageIdentity: "distinct-stories",
-    letterFlowComposition: "source-lines",
-    cvPhotoComposition: "ordinary-picture",
+    ...(includeLetter
+      ? {
+          letterFlowComposition: briefDossier
+            ? "brief-dossier-source-lines"
+            : briefLetter
+              ? "brief-source-lines"
+              : serioesDossier
+                ? "serioes-dossier-source-lines"
+                : serioesLetter
+                  ? "serioes-source-lines"
+                  : profileLetter
+                    ? "template-app-source-lines"
+                    : part
+                      ? "source-lines"
+                      : "source-lines-with-recipient-guard",
+        }
+      : {}),
   });
+  if (briefCv && source.cv.data.person.foto && classicCvPhotoPosition(source) === "right") {
+    const photo = model.cv.blocks.find((block) => block.id === "cv.person.photo");
+    const width = measured.classicAutoPhotoWidth;
+    if (photo?.kind !== "image" || !width || !Number.isFinite(width) || width < 15 || width > 60)
+      throw Error("DOCX Next: Gemessene Brief-Fotobreite fehlt.");
+    photo.widthMm = width;
+  }
+  if (chrome && sidebarCv && measured.sidebar?.longFlow && !twoPageCv) {
+    const composed = composeLongCvSidebar(model.cv, measured.sidebar.longFlow);
+    if (
+      !composed &&
+      measured.sidebar.contactHeaders &&
+      effectiveDossierHeaderModeForOptions(chrome.cv.options, 1) !== "contact"
+    )
+      throw new DocxDownloadError(
+        "Dieser Lebenslauf kann mit der gewählten Folgekopfzeile derzeit nicht zuverlässig als Word-Datei exportiert werden. Bitte verwende den PDF-Download.",
+      );
+  }
+  // The accepted compact bands are ordinary body-owned drawings. Keep the
+  // header-owned bands in the two-page CV composition and the development fallback.
+  if (compactChrome && !options?.devCompactChromeInHeader) {
+    if (includeLetter && !profileLetter?.senderMasthead && !profileLetter?.chrome?.geometryOnly)
+      model.letter.firstPageChromePaintOwner = "body";
+    if (sidebarCv && !twoPageCv) model.cv.firstPageChromePaintOwner = "body";
+  }
   // The renderer's diagnostic switch also covers unrelated experiments. This
   // application entry admits exactly the composition above, never all issues.
   if (
-    model.issues.length !== 1 ||
-    model.issues[0].code !== "letter-source-flow-unaccepted" ||
+    (includeLetter
+      ? model.issues.length !== 1 || model.issues[0].code !== "letter-source-flow-unaccepted"
+      : model.issues.length !== 0) ||
     model.floatingTableTextFlow !== undefined ||
     [model.cover, model.letter, model.cv].some((part) =>
       walkBlocks(part.blocks).some(
@@ -64,17 +213,38 @@ export function buildAppDocxNextModel(
 }
 
 /** Fresh saved inputs and actual browser measurements; no fixture or frozen asset replay. */
-export async function createSavedDossierDocxNext(part?: DocumentPart["id"]) {
-  const source = captureSavedAppDocxNextSource();
+export async function createSavedDossierDocxNext(
+  part?: DocumentPart["id"],
+  options?: AppDocxNextOptions,
+) {
+  const source = captureSavedAppDocxNextSource(part);
   const key = JSON.stringify(source);
   const unchanged = () => {
-    if (JSON.stringify(captureSavedAppDocxNextSource()) !== key)
+    if (JSON.stringify(captureSavedAppDocxNextSource(part)) !== key)
       throw new DocxDownloadError(
         "Der Entwurf wurde während des Exports geändert. Bitte erneut herunterladen.",
       );
   };
-  const blocks = normalizedCoverLabels(source.cover.blocks, source.cover.data.labelKontakt);
-  const visible = blocks
+  const includeCover = !part || part === "cover",
+    includeLetter = !part || part === "letter",
+    includeCv = !part || part === "cv";
+  const briefDossier = isBriefDossier(source, part);
+  const serioesDossier = isSerioesDossier(source, part);
+  const briefLetter =
+    briefDossier || (part === "letter" && source.letter.design.template === "brief");
+  const serioesLetter =
+    serioesDossier || (part === "letter" && source.letter.design.template === "serioes");
+  const briefCv = briefDossier || isBriefStandaloneCv(source, part);
+  const serioesCv = serioesDossier || isSerioesStandaloneCv(source, part);
+  const profileLetter = reviewedAppSourceLetter(source, part);
+  const profileCv = reviewedAppClassicCv(source, part);
+  const classicCv = includeCv && source.settings.cvLayout === "classic";
+  const sidebarCv = includeCv && !classicCv;
+  const twoPageCv = sidebarCv && hasExplicitSecondCvPage(source.cv);
+  const blocks = includeCover
+    ? normalizedCoverLabels(source.cover.blocks, source.cover.data.labelKontakt)
+    : [];
+  const visibleBlocks = blocks
     .filter(
       (b) =>
         !b.style.hidden &&
@@ -82,40 +252,181 @@ export async function createSavedDossierDocxNext(part?: DocumentPart["id"]) {
           source.cover.data.showBetriebOnCover !== false) &&
         (!["beilagen", "beilagenTitel"].includes(b.id) ||
           source.cover.data.showBeilagenOnCover !== false),
-    )
-    .map((b) => ({
-      ...b,
-      style: coverTextPresentation(b, source.cover.template, source.cover.colors).style,
-    }));
+    );
+  const coverProfile = includeCover ? registeredAppCoverProfile(source.cover.template) : undefined;
+  const visible = coverProfile?.textTransforms
+    ? authoredCoverMeasurementBlocks(visibleBlocks, source.cover)
+    : visibleBlocks.map((b) => ({
+        ...b,
+        style: coverTextPresentationForDocx(b, source.cover.template, source.cover.colors).style,
+      }));
+  const coverFontKey = coverProfile?.font;
   const fonts = await prepareBriefFontProfile(
-    visible.flatMap((b) => {
-      if (b.kind === "text") return [b];
-      if (b.kind !== "photo" || source.cover.data.foto) return [];
-      return [
-        {
-          ...b,
-          lines: [
-            [source.cover.data.vorname, source.cover.data.nachname]
-              .map((name) => name?.[0])
-              .filter(Boolean)
-              .join("")
-              .toUpperCase(),
-          ],
-        },
-      ];
-    }),
-    [400, 600, 650, 700, 800],
+    !includeCover
+      ? []
+      : visible.flatMap((b) => {
+          if (b.kind === "text") return [b];
+          if (b.kind !== "photo" || source.cover.data.foto) return [];
+          return [
+            {
+              ...b,
+              lines: [
+                [source.cover.data.vorname, source.cover.data.nachname]
+                  .map((name) => name?.[0])
+                  .filter(Boolean)
+                  .join("")
+                  .toUpperCase(),
+              ],
+            },
+          ];
+        }),
+    includeCover &&
+      (["serioes", "human"].includes(source.cover.template) || coverProfile?.inlineTitle)
+      ? [400, 500, 600, 650, 700, 800]
+      : [400, 600, 650, 700, 800],
+    {
+      allowItalic: includeCover && (source.cover.template === "human" || coverFontKey === "times"),
+      fontKey: coverFontKey ?? profileLetter?.font ?? profileCv?.font,
+      allowInlineTitle: coverProfile?.inlineTitle,
+    },
   );
   try {
     unchanged();
     fonts.verify();
-    const cover = captureCoverTextMetrics(blocks, source.cover.fontScale, fonts.profile);
-    captureCoverBadgeAdvances(blocks, "modern", source.cover.colors, cover);
-    for (const block of visible.filter(
+    if (includeLetter && profileLetter?.senderMasthead) {
+      const { absenderName, absenderAdresse, absenderPlzOrt, absenderTelefon, absenderEmail } =
+        source.letter.data;
+      const widths = [
+        absenderName,
+        absenderAdresse,
+        absenderPlzOrt,
+        absenderTelefon,
+        absenderEmail,
+      ];
+      for (const [index, text] of widths.entries()) {
+        if (!text.trim()) continue;
+        if (
+          measureLines({
+            text,
+            widthPx: ((profileLetter.senderMasthead.widthMm - 2) * 96) / 25.4,
+            fontFamily: FONT_STACKS.sans,
+            sizePt: index === 0 ? 11 : 9.3,
+            weight: index === 0 ? 700 : 400,
+            tracking: 0,
+            uppercase: false,
+            italic: false,
+          }) !== 1
+        )
+          throw new DocxDownloadError(
+            "Der Absender braucht im Kopfstreifen pro Angabe höchstens eine Zeile.",
+          );
+      }
+    }
+    const cover = includeCover
+      ? captureCoverTextMetrics(
+          authoredCoverMeasurementBlocks(blocks, source.cover),
+          source.cover.fontScale,
+          fonts.profile,
+        )
+      : undefined;
+    if (cover) {
+      captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
+      captureCoverHeaderRailAdvances(blocks, source.cover.template, cover);
+      const measureEffectiveInk = coverProfile?.stackedBackdrop ||
+        coverProfile?.tonedTextBackdrop || coverProfile?.splitTextBackdrop || coverProfile?.gradientTextBackdrop;
+      if (source.cover.template === "human" || measureEffectiveInk) {
+        const inkBlocks = measureEffectiveInk
+          ? blocks.map((block) => {
+              const presentation = coverTextPresentationForDocx(
+                block,
+                source.cover.template,
+                source.cover.colors,
+              );
+              return {
+                ...block,
+                style: {
+                  ...presentation.style,
+                  opacity: presentation.style.opacity * presentation.paintOpacity,
+                },
+              };
+            })
+          : blocks;
+        captureUnwrappedCoverInkWidths(inkBlocks, cover, coverProfile?.splitTextBackdrop?.field);
+      }
+    }
+    for (const block of (cover ? visible : []).filter(
       (b) => b.kind === "text" && b.lines.some((l) => lineText(l).trim()),
     )) {
-      const measured = cover.blocks[block.id];
+      const measured = cover!.blocks[block.id];
       const sizePt = Math.round(measured.sizePt * 2) / 2;
+      if (
+        coverProfile?.inlineTitle &&
+        block.id === "beruf" &&
+        block.lines.some((line) => typeof line !== "string")
+      ) {
+        const canvas = document.createElement("canvas").getContext("2d");
+        const maxLines = coverProfile.inlineTitleMaxLines ?? 1;
+        const style = coverTextPresentationForDocx(
+          block,
+          source.cover.template,
+          source.cover.colors,
+        ).style;
+        const prefixFormat = coverProfile.inlineTitlePrefix;
+        if (prefixFormat) {
+          if (!canvas || block.lines.length !== 2 || block.lines.some((line) => !lineText(line).trim()))
+            throw new DocxDownloadError("Der Berufstitel braucht eine eigene Vorzeile und eine Berufszeile.");
+          const prefix = coverInlinePrefixMetrics(sizePt, prefixFormat);
+          const width = block.style.w - 3;
+          const fits = (index: number, pt: number, trackingPt: number, uppercase: boolean) =>
+            measuredInlineCoverLines([block.lines[index]], width, (text, weight) => {
+              canvas.font = `${style.italic ? "italic " : ""}${(weight ?? style.weight) >= 600 ? 700 : 400} ${(pt * 96) / 72}px ${FONT_STACKS[style.font]}`;
+              const value = uppercase ? text.toUpperCase() : text;
+              return (canvas.measureText(value).width * 25.4) / 96 +
+                (Math.max(0, trackingPt) * value.length * 25.4) / 72;
+            }) === 1;
+          if (!fits(0, prefix.sizePt, prefix.trackingPt, true) ||
+              !fits(1, sizePt, Math.round(style.tracking * sizePt * 20) / 20, style.uppercase))
+            throw new DocxDownloadError("Vorzeile oder Berufstitel passt nicht in die vermessene Word-Zeile.");
+          // The default resolver uses one base font for all source lines. CSS
+          // instead renders the first paragraph with the declared smaller font.
+          measured.lines = 2;
+          continue;
+        }
+        if (!canvas || block.lines.length > maxLines || measured.lines > maxLines ||
+            (!coverProfile.inlineTitleAllowWrapping && measured.lines !== block.lines.length))
+          throw new DocxDownloadError(
+            maxLines === 1
+              ? "Der Berufstitel darf für dieses Word-Profil nur eine Zeile beanspruchen."
+              : "Der Berufstitel überschreitet den geprüften Zeilenrahmen.",
+          );
+        if (coverProfile.inlineTitleAllowWrapping) {
+          const pointTracking = Math.round(style.tracking * measured.sizePt * 20) / 20;
+          const advance = (text: string, weight?: number) => {
+            canvas.font = `${style.italic ? "italic " : ""}${(weight ?? style.weight) >= 600 ? 700 : 400} ${(sizePt * 96) / 72}px ${FONT_STACKS[style.font]}`;
+            const value = style.uppercase ? text.toUpperCase() : text;
+            return (canvas.measureText(value).width * 25.4) / 96 +
+              (Math.max(0, pointTracking) * value.length * 25.4) / 72;
+          };
+          if (measuredInlineCoverLines(block.lines, block.style.w, advance) !== measured.lines ||
+              measuredInlineCoverLines(block.lines, block.style.w - 3, advance) !== measured.lines)
+            throw new DocxDownloadError("Der Umbruch des Berufstitels ist in Word nicht eindeutig vermessen.");
+        } else for (const line of block.lines) {
+          const runs = typeof line === "string" ? [{ t: line, weight: style.weight }] : line;
+          const inkWidth = runs.reduce((sum, run) => {
+            canvas.font = `${style.italic ? "italic " : ""}${run.weight ?? style.weight} ${(sizePt * 96) / 72}px ${FONT_STACKS[style.font]}`;
+            const value = style.uppercase ? run.t.toUpperCase() : run.t;
+            return (
+              sum +
+              (canvas.measureText(value).width * 25.4) / 96 +
+              (Math.max(0, style.tracking) * value.length * sizePt * 25.4) / 72
+            );
+          }, 0);
+          if (!Number.isFinite(inkWidth) || inkWidth > block.style.w - 3)
+            throw new DocxDownloadError(
+              "Der Berufstitel ist für eine sicher passende Word-Zeile zu breit.",
+            );
+        }
+      }
       const input = {
         text: block.lines.map(lineText).join("\n"),
         widthPx: (block.style.w * 96) / 25.4,
@@ -126,19 +437,84 @@ export async function createSavedDossierDocxNext(part?: DocumentPart["id"]) {
         uppercase: block.style.uppercase,
         sizePt,
       };
-      if (measureLines(input) !== measured.lines)
-        throw Error(
-          `DOCX Next: Die Word-Schriftgrösse verändert den Umbruch in «${block.id}». Bitte Text oder Breite anpassen.`,
-        );
+      if (measureLines(input) !== measured.lines) {
+        // A bounded high-contrast text box can use a slightly smaller Word
+        // half-point and fewer lines, but must never grow into its backdrop.
+        const floorPt = Math.floor(measured.sizePt * 2) / 2;
+        const safe = coverProfile?.containedText?.[block.id]
+          ? [floorPt, floorPt - 0.5].map((pt) => ({
+              pt,
+              lines: pt > 0 ? measureLines({
+                ...input,
+                sizePt: pt,
+                tracking: Math.round(block.style.tracking * pt * 20) / 20 / pt,
+              }) : 0,
+            })).find(({ lines }) => lines > 0 && lines <= measured.lines)
+          : undefined;
+        if (!safe)
+          throw Error(
+            `DOCX Next: Die Word-Schriftgrösse verändert den Umbruch in «${block.id}». Bitte Text oder Breite anpassen.`,
+          );
+        measured.sizePt = safe.pt;
+        measured.lines = safe.lines;
+      }
     }
-    const interior = await captureInteriorTextMetrics(source, fonts.profile, { headersOnly: true });
-    const sidebar = await captureCvSidebarTextMetrics(source, fonts.profile);
+    const interior = profileCv?.measureRubricPaint
+      ? await captureInteriorTextMetrics(source, fonts.profile, { scope: "cv", cvAuthoredRubrics: true })
+      : (includeLetter || includeCv) &&
+        !briefLetter &&
+        !serioesLetter &&
+        !profileLetter &&
+        !briefCv &&
+        !serioesCv &&
+        !profileCv
+        ? await captureInteriorTextMetrics(source, fonts.profile, {
+            ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
+            ...(part === "cv" || part === "letter" ? { scope: part } : {}),
+          })
+        : undefined;
+    const sidebar = sidebarCv
+      ? await captureCvSidebarTextMetrics(source, fonts.profile, twoPageCv)
+      : undefined;
+    const personal = classicCv
+      ? await captureCvPersonalHeaderMetrics(source, fonts.profile)
+      : undefined;
+    const classicAutoPhotoWidth =
+      source.cv.data.person.foto &&
+      ((briefCv && classicCvPhotoPosition(source) === "right") ||
+        ((serioesCv || profileCv) && classicCvPhotoPosition(source) !== "free"))
+        ? await captureClassicCvAutoPhotoWidth(source)
+        : undefined;
+    const classicCvBody = profileCv?.measureClassicBody
+      ? await captureClassicCvBody(source)
+      : undefined;
     unchanged();
     fonts.verify();
-    const model = buildAppDocxNextModel(source, { cover, interior, sidebar });
+    const model = buildAppDocxNextModel(
+      source,
+      { cover, interior, sidebar, personal, classicAutoPhotoWidth, classicCvBody },
+      part,
+      options,
+    );
     const blob = await renderDossierDocx(model, {
       part,
       allowUnacceptedModelIssues: true,
+      // A cropped rounded picture saved as a Writer stretch-fill can lose
+      // its source pixels and distort on re-open. Word keeps the native picture;
+      // Writer uses the bounded original-pixel tile fallback.
+      ...(briefCv
+        ? { cvPhotoCropFallback: "brief-classic" as const }
+        : serioesCv
+          ? { cvPhotoCropFallback: "serioes-classic" as const }
+          : profileCv
+            ? { cvPhotoCropFallback: "template-app-classic" as const }
+            : classicCv
+              ? { cvPhotoCropFallback: "modern-classic" as const }
+              : sidebarCv
+                ? { cvPhotoCropFallback: true }
+                : {}),
+      ...(includeCover ? { appCoverPhotoCropFallback: true } : {}),
+      ...(sidebarCv ? { sidebarFreePhotoMarginAnchor: true } : {}),
       onDecorationFailure: () => {
         throw new DocxDownloadError(
           `Ein Gestaltungselement konnte nicht erstellt werden. Bitte versuche den Download erneut.`,
@@ -153,9 +529,18 @@ export async function createSavedDossierDocxNext(part?: DocumentPart["id"]) {
   }
 }
 
-export async function downloadSavedDossierDocxNext(part?: DocumentPart["id"]) {
-  const { blob, source } = await createSavedDossierDocxNext(part);
-  const name = [source.cover.data.vorname, source.cover.data.nachname].filter(Boolean).join(" ");
+export async function downloadSavedDossierDocxNext(
+  part?: DocumentPart["id"],
+  options?: AppDocxNextOptions,
+) {
+  const { blob, source } = await createSavedDossierDocxNext(part, options);
+  const person = part === "cv" ? source.cv.data.person : source.cover.data;
+  const name =
+    part === "letter"
+      ? source.letter.data.absenderName ||
+        resolveDossierChromeSnapshot(source, source.settings.chrome ?? DEFAULT_DOSSIER_CHROME_STATE)
+          .letter.contact.name
+      : [person.vorname, person.nachname].filter(Boolean).join(" ");
   const label = part
     ? { cover: "Titelblatt", letter: "Motivationsschreiben", cv: "Lebenslauf" }[part]
     : "Bewerbungsdossier";

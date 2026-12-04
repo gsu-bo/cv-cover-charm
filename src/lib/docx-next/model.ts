@@ -43,10 +43,12 @@ export type Paragraph = {
   ruleColor?: string;
   /** Full-width native paragraph border following a wrapped Sidebar heading. */
   bottomRule?: { color: string; heightMm: number; gapMm: number };
+  /** Native side accent of a flowing heading. */
+  leadingRule?: { color: string; widthMm: number; gapMm: number };
   indentMm?: number;
   rightIndentMm?: number;
-  /** Unaccepted native run-level control placement; the whole paragraph remains intact. */
-  controlPlacement?: "inline";
+  /** QA-only native placement: row identity, or independent fields in a header row. */
+  controlPlacement?: "inline" | "field-runs";
   /** Authored native tab stops within one measured line; no spacer paragraphs. */
   tabStopsMm?: number[];
   /** Native inline controls retain each source field inside an authored row. */
@@ -65,10 +67,20 @@ export type Paragraph = {
     paddingYMm: number;
     ink: string;
     outlineMm: number;
+    radiusMm?: number;
+    fillOpacity?: number;
+    fillColor?: string;
+    /** Reviewed solid-on-paper stops for a non-semantic leading rubric wash. */
+    gradientFill?: readonly { color: string; offsetPct: number }[];
+    outlineOpacity?: number;
     rule?: { color: string; gapMm: number; heightMm: number; opacity: number };
   };
 };
 export type ImageBlock = {
+  /** Measured inset of a right-aligned portrait from the right content edge. */
+  rightInsetMm?: number;
+  leftInsetMm?: number;
+  contentYOffsetMm?: number;
   /** Authored alpha is retained; anything except full opacity currently blocks export. */
   opacity?: number;
   kind: "image";
@@ -95,9 +107,11 @@ export type ImageBlock = {
   coordinateOrigin?: "content" | "page";
   /** Sidebar page image: legacy picture frame, or ordinary unwrapped body picture. */
   nativeOwner?: "page-frame" | "page-picture";
-  /** Automatic ordinary photo follows the opening flow paragraph, without a page-Y offset. */
-  verticalOrigin?: "paragraph";
-  /** Explicitly opted-in QA page picture: no Word text wrap. */
+  /** Ordinary photos can follow the opening paragraph or the section's top margin. */
+  verticalOrigin?: "paragraph" | "margin";
+  /** Project measured page coordinates onto native page or section-relative anchors. */
+  measuredPageAnchor?: true;
+  /** The body flow reserves space for the picture independently of text wrap. */
   wrapMode?: "none";
   sourceLayout?: ElementSourceLayout;
 };
@@ -171,9 +185,11 @@ export type TableBlock = {
   indentMm?: number;
   /** Spacing after the existing native table-ending paragraph; no new paragraph. */
   afterMm?: number;
+  /** A one-twip untagged paragraph before content in the first cell. */
+  firstCellStartParagraph?: "one-twip";
   /** Guarded body start: legacy preceding paragraph or a table directly at section start. */
   bodyBoundary?: "paragraph" | "section-start";
-  /** Guarded native attachment of the real boundary paragraph to the following table. */
+  /** Guarded preceding-paragraph attachment; false detaches section-start cell anchors. */
   bodyBoundaryKeepNext?: boolean;
   /** First-page inset on the body paragraph or the first cell-start paragraphs. */
   bodyBoundaryLeadMm?: number;
@@ -233,11 +249,19 @@ export type ElementSourceLayout = {
   minimumHeightMm?: number;
 };
 /** Nonsemantic shape assets. No text, SVG markup or package parts in the model. */
+export type DecorationClipFrame = {
+  xMm: number; yMm: number; widthMm: number; heightMm: number;
+} & (
+  | { cornerRadiiMm: readonly [number, number, number, number]; path?: never }
+  | { path: string; cornerRadiiMm?: never }
+);
 export type DecorativeShape = {
   /** Explicit background stacking independent of global DrawingML identity. */
   paintLayer?: number;
   /** Explicit page intersection; only visible nonsemantic paint is rasterized. */
   clipToPage?: boolean;
+  /** Bounded opaque or translucent plane paint inside the authored cover mask. */
+  clipFrame?: DecorationClipFrame;
   repeat?: "first" | "continuation";
   kind: "decorative-shape";
   id: string;
@@ -261,7 +285,7 @@ export type DecorativeShape = {
     /** Ordered nonsemantic stops; authored percentages may extend beyond the painted box. */
     stops?: readonly { color: string; offsetPct: number }[];
     /** Circular, nonsemantic color-to-transparency bloom. */
-    radialFade?: { innerPct: number; outerPct: number };
+    radialFade?: { innerPct: number; outerPct: number; placement?: { xMm: number; yMm: number; radiusMm: number } };
   };
   stroke: { color: string; widthMm: number };
 };
@@ -290,7 +314,7 @@ export type DocBlock =
       keepNext: boolean;
       indentMm?: number;
     }
-  | { kind: "page-break"; id: string };
+  | { kind: "page-break"; id: string; pageBreakBefore?: true };
 export type PageMargins = { top: number; right: number; bottom: number; left: number };
 /** Nonsemantic paint only. Geometry is page-relative; user text never enters an asset. */
 export type DecorativeArtwork = {
@@ -313,6 +337,9 @@ export type DocumentPart = {
   /** Controlled chrome trial: cover the serialized native page plus one twip
    * of rounding allowance at its right/bottom edges. Semantic content is unchanged. */
   pagePaintCoverage?: "native-grid";
+  /** Only the first page's compact bands are
+   * anchored in the body. Backgrounds and continuation paint retain their header. */
+  firstPageChromePaintOwner?: "body";
   id: "cover" | "letter" | "cv";
   blocks: DocBlock[];
   page: {
@@ -353,6 +380,8 @@ export type DocumentPart = {
 };
 export type ModelIssue = { code: string; fieldId?: string; message: string };
 export type DossierDocModel = {
+  /** A partial model can export only the document that was built. */
+  exportPart?: DocumentPart["id"];
   version: 1;
   /** Unaccepted document-wide native floating-table continuation policy; diagnostic only. */
   floatingTableTextFlow?: "all-pages";

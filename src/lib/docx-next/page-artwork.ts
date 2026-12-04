@@ -14,6 +14,24 @@ export function nativePagePaintGeometry(page: DocumentPart["page"]) {
     heightMm: ((twips(page.heightMm) + 1) * 25.4) / 1440,
   };
 }
+/** Map a bounded piece of the same decorative canvas onto its native page grid.
+ * The drawing keeps the piece's real extent; transparent page-sized hit areas
+ * must never be used for body-owned bands. */
+export function nativePagePaintFragmentGeometry(
+  shape: DecorativeShape,
+  page: DocumentPart["page"],
+) {
+  const bounds = decorationPageGeometry(shape, page),
+    native = nativePagePaintGeometry(page);
+  const scaleX = native.widthMm / page.widthMm,
+    scaleY = native.heightMm / page.heightMm;
+  return {
+    xMm: bounds.xMm * scaleX,
+    yMm: bounds.yMm * scaleY,
+    widthMm: bounds.widthMm * scaleX,
+    heightMm: bounds.heightMm * scaleY,
+  };
+}
 export function artworkApplies(value: Pick<DecorativeArtwork, "repeat">, first: boolean): boolean {
   return value.repeat === undefined || value.repeat === (first ? "first" : "continuation");
 }
@@ -53,7 +71,13 @@ export function ensureFirstHeader(part: DocumentPart): void {
   part.firstHeader = part.header.map((p) => ({
     ...p,
     id: `${p.id}.first`,
-    runs: p.runs.map((run) => ({ ...run, id: `${run.id}.first` })),
+    runs: p.runs.map((run) => ({
+      ...run,
+      id: `${run.id}.first`,
+      ...(p.controlPlacement === "field-runs" && run.fieldId
+        ? { fieldId: `${run.fieldId}.first` }
+        : {}),
+    })),
   }));
 }
 
@@ -118,5 +142,61 @@ export function compositePagePaint(
     opacity: 1,
     stroke: { color: "000000", widthMm: 0 },
     layers,
+  };
+}
+
+/** Two tightly bounded source-owned bands. A transparent middle would still
+ * create a page-sized selectable object in Word, so no body asset spans it. */
+export function firstPageChromePaint(part: DocumentPart): {
+  header?: DecorationPaint;
+  body: DecorationPaint[];
+} {
+  const zoneFor = (id: string) => {
+    for (const zone of ["header", "footer"] as const)
+      for (const owner of ["compact", "artwork"]) {
+        const base = `${part.id}.${owner}.${zone}`;
+        if (
+          id === base ||
+          id === `${base}-edge` ||
+          (owner === "compact" && id === `${base}-seal`) ||
+          (owner === "compact" && id.startsWith(`${base}.wash:`))
+        )
+          return zone;
+      }
+    return undefined;
+  };
+  const select = (bands: boolean) => ({
+    ...part,
+    artwork: part.artwork.filter((value) => !!zoneFor(value.id) === bands),
+    headerShapes: (part.headerShapes ?? []).filter((value) => !!zoneFor(value.id) === bands),
+  });
+  const body = compositePagePaint(select(true), true);
+  if (!body) throw Error("DOCX Next compact body paint has no source-owned bands");
+  return {
+    header: compositePagePaint(select(false), true),
+    body: ["header", "footer"].map((zone) => {
+      const layers = body.layers!.filter((layer) => zoneFor(layer.id) === zone);
+      if (!layers.length) throw Error(`DOCX Next compact body paint is missing ${zone}`);
+      // A clipped ornament does not enlarge the physical chrome sticker.
+      const top = Math.min(...layers.map((layer) =>
+        Math.max(layer.yMm, layer.clipFrame?.yMm ?? layer.yMm)));
+      const bottom = Math.max(...layers.map((layer) =>
+        Math.min(layer.yMm + layer.heightMm,
+          layer.clipFrame ? layer.clipFrame.yMm + layer.clipFrame.heightMm : layer.yMm + layer.heightMm)));
+      if (!(bottom > top) || bottom - top > part.page.heightMm / 4)
+        throw Error(`DOCX Next compact body paint has invalid ${zone} bounds`);
+      return {
+        ...body,
+        id: `${part.id}.chrome-paint.first.${zone}`,
+        yMm: top,
+        heightMm: bottom - top,
+        layers: layers.map((layer) => ({
+          ...layer, yMm: layer.yMm - top,
+          ...(layer.clipFrame ? {
+            clipFrame: { ...layer.clipFrame, yMm: layer.clipFrame.yMm - top },
+          } : {}),
+        })),
+      };
+    }),
   };
 }

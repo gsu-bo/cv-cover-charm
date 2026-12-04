@@ -9,6 +9,7 @@ import { FRESH_TEMPLATE_REGISTRY } from "./fresh-template-registry";
 const diagonalDefinition: TemplateDefinition = {
   id: "diagonal" as TemplateId,
   name: "Diagonal",
+  authoredCoverPresentation: "template-values-with-css-roles",
   description: "Klare blaue Diagonalen, modern und editorial",
   slots: [
     { key: "bg", label: "Papier", default: "#f8fafc" },
@@ -27,6 +28,7 @@ const diagonalDefinition: TemplateDefinition = {
  */
 const edelDarkDefinition: TemplateDefinition = {
   id: "edelDark" as TemplateId,
+  authoredCoverPresentation: "template-values",
   name: "Edel Dark",
   description: "Vollflächiges Anthrazit, warmes Weiss und feine Goldlinien",
   slots: [

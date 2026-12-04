@@ -89,7 +89,8 @@ export function nextLabel(existing: CustomField[], base: string): string {
  */
 export type NewElement = { field: CustomField; style?: Partial<BlockStyle> };
 
-const freshId = () => `custom-${Date.now()}`;
+let nextElementId = 0;
+const freshId = () => `custom-${Date.now()}-${nextElementId++}`;
 
 export function newTextElement(existing: CustomField[], pillSlot?: string): NewElement {
   const field: CustomField = {

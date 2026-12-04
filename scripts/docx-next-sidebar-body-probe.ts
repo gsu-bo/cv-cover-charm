@@ -12,6 +12,7 @@ import { readZipEntries } from "../src/lib/docx-next/zip";
 import type { NormalizedImage } from "../src/lib/docx-next/images";
 import { sidebarFixture, type SidebarFixture } from "../tests/fixtures/docx-next/sidebar";
 import { paragraphSignature } from "../tests/fixtures/docx-next/sidebar-floating";
+import { assertSameStoryPart } from "./docx-next-story-part-contract";
 
 export const APP_BODY_CASES: { kind: SidebarFixture; side?: "left" | "right" }[] = [
   { kind: "both-long" },
@@ -38,10 +39,26 @@ export const APP_BODY_CASES: { kind: SidebarFixture; side?: "left" | "right" }[]
   { kind: "chrome-leading" },
 ];
 const directory = process.argv[2];
-const cacheDirectory = process.argv[3] === "--normalized-cache" ? process.argv[4] : undefined;
-if (!directory || !(process.argv.length === 3 || (cacheDirectory && process.argv.length === 5)))
+const args = process.argv.slice(3);
+const variantArgs = args.filter((value) => value.startsWith("--direct-picture-variant="));
+const directPictureVariant = variantArgs[0]?.split("=")[1];
+assert(
+  variantArgs.length === 0 ||
+    (variantArgs.length === 1 &&
+      (directPictureVariant === "picture" ||
+        directPictureVariant === "rich-text" ||
+        directPictureVariant === "rich-text-tile")),
+  "Expected a single supported direct picture variant",
+);
+if (variantArgs.length) args.splice(args.indexOf(variantArgs[0]), 1);
+const directPictureOwnership =
+  args.includes("--direct-picture-ownership") || directPictureVariant !== undefined;
+if (args.includes("--direct-picture-ownership"))
+  args.splice(args.indexOf("--direct-picture-ownership"), 1);
+const cacheDirectory = args[0] === "--normalized-cache" ? args[1] : undefined;
+if (!directory || !(args.length === 0 || (cacheDirectory && args.length === 2)))
   throw Error(
-    "Usage: bun scripts/docx-next-sidebar-body-probe.ts DIRECTORY [--normalized-cache VERIFIED_BROWSER_FIXTURES]",
+    "Usage: bun scripts/docx-next-sidebar-body-probe.ts DIRECTORY [--normalized-cache VERIFIED_BROWSER_FIXTURES] [--direct-picture-ownership | --direct-picture-variant=picture|rich-text|rich-text-tile]",
   );
 await mkdir(directory, { recursive: true });
 const hash = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
@@ -121,6 +138,8 @@ if (cacheDirectory) {
 try {
   const options: RenderOptions = {
     allowUnacceptedModelIssues: true,
+    directPictureOwnership,
+    directPictureVariant,
     normalizeImage: async (source) => {
       const asset = normalized.get(source);
       assert(asset, "Unknown real image source");
@@ -184,22 +203,34 @@ try {
     const addedFirstHeaderStories = [model.cover, model.letter, model.cv]
       .filter((part) => part.firstHeader && !original[part.id].firstHeader)
       .map((part) => `word/${part.id}-header-first.xml`);
+    const addedStories = [...addedFirstFooterStories, ...addedFirstHeaderStories];
+    const addedStoryRelationships = addedStories
+      .filter((name) =>
+        /r:(?:embed|id|link)="/.test(
+          new TextDecoder().decode(candidate.find((part) => part.name === name)!.bytes),
+        ),
+      )
+      .map((name) => `word/_rels/${path.basename(name)}.rels`);
     assert.deepEqual(
       candidate
         .filter((part) => !baseline.some((old) => old.name === part.name))
         .map((part) => part.name)
         .sort(),
-      [...addedFirstFooterStories, ...addedFirstHeaderStories].sort(),
+      [...addedStories, ...addedStoryRelationships].sort(),
     );
     const changed = new Set([
       "word/document.xml",
-      ...(addedFirstFooterStories.length
+      ...(addedFirstFooterStories.length || addedFirstHeaderStories.length
         ? ["[Content_Types].xml", "word/_rels/document.xml.rels"]
         : []),
     ]);
     for (const old of baseline)
-      if (!changed.has(old.name))
-        assert.deepEqual(candidate.find((part) => part.name === old.name)!.bytes, old.bytes);
+      if (!changed.has(old.name)) {
+        const current = candidate.find((part) => part.name === old.name)!;
+        if (/^word\/.+-(?:header|footer)(?:-first)?\.xml$/.test(old.name))
+          assertSameStoryPart(old.bytes, current.bytes, old.name);
+        else assert.deepEqual(current.bytes, old.bytes, old.name);
+      }
     const table = model.cv.blocks.find((block) => block.kind === "table") as TableBlock;
     assert(table?.id === "cv.sidebar" && table.rows.length === 1);
     const indexes = model.cv.layout.side === "left" ? { side: 0, main: 2 } : { main: 0, side: 2 };
@@ -229,6 +260,7 @@ try {
         .filter((block) => block.kind === "image")
         .map((image) => ({
           id: image.id,
+          placement: image.placement,
           story,
           widthMm: image.widthMm,
           heightMm: image.widthMm * (image.frame?.heightRatio ?? 1.5),
@@ -239,13 +271,16 @@ try {
       fixture: name,
       sourceSha256: hash(bytes),
       sharedSnapshotExport: true,
+      directPictureOwnership,
+      ...(directPictureVariant ? { directPictureVariant } : {}),
       sourceColumnRounding: table.columnRounding,
-      bodyBoundaryKeepNext: true,
+      bodyBoundaryKeepNext: table.bodyBoundaryKeepNext ?? true,
       bodyBoundaryLeadMm: table.bodyBoundaryLeadMm ?? 0,
       paragraphPoliciesUnchanged: true,
       existingStoryPartsUnchanged: true,
       addedFirstFooterStories,
       addedFirstHeaderStories,
+      addedStoryRelationships,
       sourceImageNormalizer: cacheDirectory ? "verified-browser-output-replay" : "fresh-browser",
       margins: model.cv.page.margins,
       page: model.cv.page,

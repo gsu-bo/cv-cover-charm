@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useLayoutEffect, useState } from "react";
 import type { Block, BlockStyle, ColorSlot, CustomField, FontKey, ListStyle } from "./types";
 import { FONT_LABELS, FONT_STACKS, LIST_STYLES } from "./types";
@@ -17,6 +18,8 @@ type Props = {
   onCustomChange?: (patch: Partial<CustomField>) => void;
   /** Im Lebenslauf dürfen freie Elemente unabhängig Seite 1 oder 2 zugewiesen werden. */
   allowPagePlacement?: boolean;
+  addMenu?: ReactNode;
+  pagePlacement?: { page: number; pages: number; onChange: (page: number) => void };
   onDelete?: () => void;
   /** Ist ein Foto hochgeladen? Steuert die Zuschnitt-Regler. */
   hasPhoto?: boolean;
@@ -190,6 +193,8 @@ export function ElementBar({
   dossierFieldId,
   onCustomChange,
   allowPagePlacement = false,
+  addMenu,
+  pagePlacement,
   onDelete,
   hasPhoto = false,
   onPickImage,
@@ -314,7 +319,8 @@ export function ElementBar({
           ))}
         </div>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          {addMenu}
           <button
             type="button"
             onClick={onReset}
@@ -871,7 +877,29 @@ export function ElementBar({
 
         {tab === "position" && (
           <>
-            {custom && allowPagePlacement && onCustomChange ? (
+            {pagePlacement ? (
+              <Ctl label="Seite">
+                <select
+                  value={pagePlacement.page}
+                  onChange={(event) => pagePlacement.onChange(Number(event.target.value))}
+                  className={inputCls}
+                  aria-label={`${block.label}: Seite`}
+                >
+                  {Array.from({ length: pagePlacement.pages }, (_, index) => index + 1).map(
+                    (page) => (
+                      <option value={page} key={page}>
+                        Seite {page}
+                      </option>
+                    ),
+                  )}
+                  {pagePlacement.page > pagePlacement.pages && (
+                    <option value={pagePlacement.page} disabled>
+                      Seite {pagePlacement.page} (fehlt)
+                    </option>
+                  )}
+                </select>
+              </Ctl>
+            ) : custom && allowPagePlacement && onCustomChange ? (
               <Ctl label="Seite">
                 <select
                   value={custom.page === 2 ? 2 : 1}

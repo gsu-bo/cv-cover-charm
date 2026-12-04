@@ -1,3 +1,5 @@
+import { pdfVisualContract } from "@/lib/pdf-visual-contract";
+import { cvPdfTextContract } from "@/lib/cv-pdf-text-contract";
 import {
   CV_PERSON_FIELD_IDS,
   cvLineFieldId,
@@ -18,7 +20,13 @@ import {
   type CustomField,
 } from "@/components/cover/types";
 import { resolveCvPlacement } from "./placement";
-import { cvSidebarGeometry, cvSidebarPhotoWidthMm } from "./sidebar-geometry";
+import {
+  CV_SIDEBAR_SECTION_COLUMN_GAP_MM,
+  cvSidebarGeometry,
+  cvSidebarPhotoWidthMm,
+} from "./sidebar-geometry";
+import { cvSidebarOverflowMessage, cvSidebarTextClips } from "./sidebar-overflow";
+import { paginateCvSidebar, type CvSidebarPage, type CvSidebarRange } from "./sidebar-pagination";
 import type { CvPresentation } from "./presentation";
 import { cvSectionTitleFontSizePx } from "./reading-defaults";
 import { alphaHex, cvVisualPolicy, sidebarPlan, smartNameSize } from "./intelligence";
@@ -138,6 +146,7 @@ type Props = {
   exportMode?: boolean;
   /** One-shot first-page Sidebar measurement for the smart-fit action. */
   measurePageFitSidebar?: boolean;
+  measurePageFitSecondSidebar?: boolean;
   /** Abweichungen vom Vorgabestil je Element – Position, Farbe, Grösse. */
   elementStyles?: StyleOverrides;
   /** Bedienung der Elemente. Fehlt sie, wird nur gezeichnet. */
@@ -169,6 +178,7 @@ export function CvCanvas({
   chromeDocumentContent,
   exportMode = false,
   measurePageFitSidebar = false,
+  measurePageFitSecondSidebar = false,
   elementStyles = {},
   selected = null,
   onSelect,
@@ -221,6 +231,9 @@ export function CvCanvas({
     Partial<Record<CvLayoutSectionKey, FreeSectionLiveBox>>
   >({});
   const canvasRef = useRef<HTMLDivElement>(null);
+  const [masonryHeights, setMasonryHeights] = useState<Partial<Record<CvLayoutSectionKey, number>>>(
+    {},
+  );
 
   /** Vom Nutzer einstellbare Typografie und Spaltenbreite. */
   const headingRule = design.headingRule ?? CV_TYPE_DEFAULTS.headingRule;
@@ -307,17 +320,6 @@ export function CvCanvas({
 
   const p = cvBodyData(data, chromeOptions).person;
   const name = [p.vorname, p.nachname].filter(Boolean).join(" ");
-  const nameContent = [
-    [CV_PERSON_FIELD_IDS.vorname, p.vorname],
-    [CV_PERSON_FIELD_IDS.nachname, p.nachname],
-  ]
-    .filter(([, text]) => text)
-    .map(([fieldId, text], index) => (
-      <Fragment key={fieldId}>
-        {index ? " " : ""}
-        <span data-dossier-field-id={fieldId}>{text}</span>
-      </Fragment>
-    ));
   const contactPairs = [
     { key: "address", left: p.adresse, right: p.plzOrt },
     { key: "contact", left: p.telefon, right: p.email },
@@ -1117,6 +1119,7 @@ export function CvCanvas({
             {docTitle(pal.muted)}
             <div
               data-cv-name
+              data-dossier-field-id="cv.person.name"
               style={{
                 fontSize: `${nameSize}pt`,
                 fontWeight: 750,
@@ -1196,8 +1199,9 @@ export function CvCanvas({
 
   /**
    * Flow-Packing keeps ordinary half-width sections in safe rows. Consecutive
-   * Masonry sections instead form two independent vertical columns; each next
-   * section is assigned to the currently shorter estimated column.
+   * Masonry sections form two independent vertical columns. Row counts provide
+   * an initial assignment. With measured heights, a contiguous split can reduce
+   * the taller column without moving sections across page boundaries.
    */
   const packSectionUnits = (units: SectionUnit[]): Row[] => {
     const packed: Row[] = [];
@@ -1259,10 +1263,16 @@ export function CvCanvas({
         masonry = [];
         return;
       }
-      const columns = cvFlowColumns(masonry, (item) => item.rows.length);
+      const measured = masonry.every((item) => (masonryHeights[item.key] ?? 0) > 0);
+      const columns = cvFlowColumns(
+        masonry,
+        (item) => (measured ? masonryHeights[item.key]! : item.rows.length),
+        { balanceMeasuredHeights: measured },
+      );
       const render = (parts: Row[][]) => (
         <div
           data-cv-section-masonry
+          data-cv-masonry-measured={measured ? "true" : "false"}
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
@@ -1353,6 +1363,7 @@ export function CvCanvas({
             {withName && (
               <div
                 data-cv-name
+                data-dossier-field-id="cv.person.name"
                 style={{
                   fontSize: `${nameSize}pt`,
                   fontWeight: 750,
@@ -1424,6 +1435,7 @@ export function CvCanvas({
               {docTitle(pal.muted)}
               <div
                 data-cv-name
+                data-dossier-field-id="cv.person.name"
                 style={{
                   fontSize: `${nameSize}pt`,
                   fontWeight: 760,
@@ -1535,7 +1547,21 @@ export function CvCanvas({
   }
 
   const measureRef = useRef<HTMLDivElement>(null);
-  const [pages, setPages] = useState<Row[][]>([rows]);
+  const [mainPages, setPages] = useState<Row[][]>([rows]);
+  const [sidebarPages, setSidebarPages] = useState<CvSidebarPage[] | null>(null);
+  const sidebarFlow =
+    layout === "modern" &&
+    contentSectionKeys.some(
+      (key) =>
+        resolveCvPlacement(placements, key) === "side" &&
+        cvSectionLayout(data, key).positioning === "flow",
+    );
+  const pages = useMemo(() => {
+    const sideCount = sidebarFlow ? (sidebarPages?.length ?? 0) : 0;
+    return sideCount > mainPages.length
+      ? [...mainPages, ...Array.from({ length: sideCount - mainPages.length }, () => [])]
+      : mainPages;
+  }, [mainPages, sidebarFlow, sidebarPages]);
   useLayoutEffect(() => {
     onPageCount?.(pages.length);
   }, [onPageCount, pages.length]);
@@ -1551,6 +1577,38 @@ export function CvCanvas({
     .join("|");
   const chromeShape = `${chromeOptions.headerMode}|${chromeOptions.footerMode}|${chromeOptions.headerShowName ? 1 : 0}|${chromeOptions.headerShowAddress ? 1 : 0}|${chromeOptions.headerShowPhone ? 1 : 0}|${chromeOptions.headerShowEmail ? 1 : 0}`;
   const shape = `${JSON.stringify(presentation)}|${chromeShape}|photo:${photoPosition}|info:${infoPosition}|${layoutChoice}|${layout}|${frame.id}|${design.font ?? "template"}|${placementShape}|${sectionLayoutShape}|${rows.map((row) => `${row.id}:${row.minPage ?? "auto"}`).join("|")}`;
+
+  useLayoutEffect(() => {
+    if (!sidebarFlow) {
+      setSidebarPages(null);
+      return;
+    }
+    const rails = canvasRef.current?.querySelectorAll<HTMLElement>(
+      "[data-cv-sidebar-flow-measure] > [data-cv-sidebar]",
+    );
+    if (!rails || rails.length !== 2) return;
+    let active = true;
+    const measure = () => {
+      if (!active) return;
+      const next = paginateCvSidebar(rails[0], rails[1]);
+      setSidebarPages((current) =>
+        JSON.stringify(current) === JSON.stringify(next) ? current : next,
+      );
+    };
+    const observer =
+      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    for (const rail of rails) {
+      observer?.observe(rail);
+      const story = rail.querySelector("[data-cv-sidebar-content]");
+      if (story) observer?.observe(story);
+    }
+    measure();
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => {
+      active = false;
+      observer?.disconnect();
+    };
+  }, [sidebarFlow, shape, data, design, chromeOptions]);
 
   useLayoutEffect(() => {
     const root = canvasRef.current;
@@ -1594,23 +1652,51 @@ export function CvCanvas({
   useLayoutEffect(() => {
     const box = measureRef.current;
     if (!box || typeof ResizeObserver === "undefined") return;
+    let active = true;
+    const rubrics = Array.from(
+      box.querySelectorAll<HTMLElement>("[data-cv-section-masonry] [data-cv-rubric]"),
+    );
     const total = () =>
       Array.from(box.children).reduce(
         (sum, child) => sum + (child as HTMLElement).getBoundingClientRect().height,
         0,
       );
     const check = () => {
+      if (!active) return;
       const now = total();
-      if (Math.abs(now - lastTotal.current) < 0.5) return;
+      const scale = box.getBoundingClientRect().width / (box.offsetWidth || 1) || 1;
+      const heights: Partial<Record<CvLayoutSectionKey, number>> = {};
+      for (const rubric of rubrics) {
+        const key = rubric.dataset.cvRubric as CvLayoutSectionKey;
+        const height = rubric.getBoundingClientRect().height / scale;
+        if (Number.isFinite(height) && height > 0) heights[key] = height;
+      }
+      const keys = new Set([...Object.keys(masonryHeights), ...Object.keys(heights)]);
+      const changed = Array.from(keys).some(
+        (key) =>
+          Math.abs(
+            (masonryHeights[key as CvLayoutSectionKey] ?? 0) -
+              (heights[key as CvLayoutSectionKey] ?? 0),
+          ) >= 0.5,
+      );
+      if (!changed && Math.abs(now - lastTotal.current) < 0.5) return;
+      if (changed) setMasonryHeights(heights);
       lastTotal.current = now;
       setMeasuredAt((n) => n + 1);
     };
     const observer = new ResizeObserver(check);
     observer.observe(box);
     for (const child of Array.from(box.children)) observer.observe(child);
+    // Rebind when measured packing moves a rubric to another column: its old
+    // DOM node may be detached even though the section/row shape is unchanged.
+    for (const rubric of rubrics) observer.observe(rubric);
+    check();
     document.fonts?.ready.then(check).catch(() => {});
-    return () => observer.disconnect();
-  }, [shape]);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [shape, masonryHeights]);
 
   useLayoutEffect(() => {
     const box = measureRef.current;
@@ -1636,6 +1722,7 @@ export function CvCanvas({
     // per-section map cannot represent grouped/Masonry rows reliably.
     box.dataset.cvFlowHeightPx = String(rows.reduce((sum, row) => sum + measure(row), 0));
     box.dataset.cvFlowCapacityPx = String(heightFor(0));
+    box.dataset.cvFlowNextCapacityPx = String(heightFor(1));
     setPages(paginateCvFlow(rows, heightFor, measure, requiredPages));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -1676,15 +1763,27 @@ export function CvCanvas({
     );
   }, [design.template, design.font, elements, elementStyles, slots]);
 
+  const elementsByPage = useMemo(() => {
+    if (!design.useElements) return [[], []];
+    return [0, 1].map((page) => {
+      const ids = new Set(
+        elements
+          .filter((element) => (element.page === 2 ? 1 : 0) === page)
+          .map((element) => element.id),
+      );
+      return elementBlocks.filter((block) => ids.has(block.id));
+    });
+  }, [design.useElements, elements, elementBlocks]);
+  const visualContract = useMemo(
+    () =>
+      exportMode
+        ? pdfVisualContract({ kind: "cv", pages: elementsByPage, photo: p.foto })
+        : undefined,
+    [exportMode, elementsByPage, p.foto],
+  );
+
   const elementLayer = (pageIndex: number) => {
-    const idsOnPage = new Set(
-      elements
-        .filter((element) => (element.page === 2 ? 1 : 0) === pageIndex)
-        .map((element) => element.id),
-    );
-    const shown = design.useElements
-      ? elementBlocks.filter((block) => idsOnPage.has(block.id))
-      : [];
+    const shown = elementsByPage[pageIndex] ?? [];
     if (shown.length === 0 && !drawing) return null;
     const editable = !exportMode && !!onMoveElement;
     return (
@@ -1694,20 +1793,13 @@ export function CvCanvas({
           position: "absolute",
           inset: 0,
           zIndex: 5,
-          pointerEvents: editable ? undefined : "none",
+          pointerEvents: editable && drawing ? "auto" : "none",
         }}
-        onPointerDown={
-          editable
-            ? (e) => {
-                if (drawing) return;
-                if (!(e.target as HTMLElement).closest("[data-block-id]")) onSelect?.(null);
-              }
-            : undefined
-        }
       >
         <BlockLayer
           blocks={shown}
           semanticScope="cv"
+          passThrough
           colors={design.colors}
           selected={exportMode ? null : selected}
           onSelect={onSelect ?? (() => {})}
@@ -1789,13 +1881,13 @@ export function CvCanvas({
     );
   };
 
-  const sidePresence = (pageIndex: number, measureAll = false) => {
+  const sidePresence = (pageIndex: number, measureAll = false, ranges?: CvSidebarPage) => {
     const onPage = (key: Exclude<CvPlacementKey, "kontakt">) => {
       const sectionLayout = cvSectionLayout(data, key);
       return (
         resolveCvPlacement(placements, key) === "side" &&
         sectionLayout.positioning === "flow" &&
-        (measureAll || sectionLayout.page - 1 === pageIndex)
+        (ranges ? !!ranges[key] : measureAll || sectionLayout.page - 1 === pageIndex)
       );
     };
     const fixedOnPage = (key: CvSectionKey) => onPage(key) && !data.hidden[key];
@@ -1826,21 +1918,6 @@ export function CvCanvas({
     const firstSideKey = contentSectionKeys.find(
       (key) => onPage(key) && sectionRows(key).length > 0,
     );
-    const firstSide = hasContact
-      ? "contact"
-      : firstSideKey === "schule"
-        ? "school"
-        : firstSideKey === "erfahrung"
-          ? "experience"
-          : firstSideKey === "sprachen"
-            ? "languages"
-            : firstSideKey === "staerken"
-              ? "strengths"
-              : firstSideKey === "hobbys"
-                ? "hobbies"
-                : firstSideKey === "referenzen"
-                  ? "references"
-                  : "custom";
     return {
       hasContact,
       hasSchool,
@@ -1851,19 +1928,8 @@ export function CvCanvas({
       hasReferences,
       customSideKeys,
       firstSideKey,
-      firstSide,
     };
   };
-
-  const sideSectionStyle = (
-    key: Exclude<CvLayoutSectionKey, "person">,
-    measureAll = false,
-  ): React.CSSProperties => ({
-    gridColumn: !measureAll && cvSectionLayout(data, key).width === "half" ? "span 1" : "1 / -1",
-    order: contentSectionKeys.indexOf(key) + 10,
-    minWidth: 0,
-    overflowWrap: "anywhere",
-  });
 
   const sideHeading = (key: CvLayoutSectionKey, text: string, first = false) => (
     <div
@@ -1964,9 +2030,37 @@ export function CvCanvas({
     (sidePlan.veryCompact ? 8.2 : sidePlan.compact ? 8.6 : 9.1) * TYPE_BASE * bodyScale;
   const sideLine = sidePlan.veryCompact ? 1.3 : sidePlan.compact ? 1.4 : 1.5;
 
-  const sideEntries = (key: "schule" | "erfahrung") => (
+  const sidebarTextForPage = (text: string, index: number, range?: CvSidebarRange) => {
+    const fragment = range?.fragments?.[range.start + index];
+    return fragment
+      ? { text: text.slice(...fragment), fragmentOffset: fragment[0] }
+      : { text, fragmentOffset: undefined };
+  };
+
+  const sidebarEntriesForPage = (entries: CvData["schule"], range?: CvSidebarRange) =>
+    entries
+      .filter(entryFilled)
+      .slice(range?.start, range?.end)
+      .map((entry, index) => {
+        const { text, fragmentOffset } = sidebarTextForPage(entry.beschreibung, index, range);
+        if (fragmentOffset === undefined) return { entry, fragmentOffset };
+        return {
+          entry: {
+            ...entry,
+            ...(fragmentOffset > 0 ? { zeit: "", titel: "", ort: "" } : {}),
+            beschreibung: text,
+          },
+          fragmentOffset,
+        };
+      });
+
+  const sideEntries = (
+    key: CvLayoutSectionKey,
+    entries: CvData["schule"],
+    range?: CvSidebarRange,
+  ) => (
     <>
-      {data[key].filter(entryFilled).map((e) => (
+      {sidebarEntriesForPage(entries, range).map(({ entry: e, fragmentOffset }) => (
         <div
           data-cv-entry
           key={`side-${e.id}`}
@@ -1975,6 +2069,7 @@ export function CvCanvas({
           {e.zeit && (
             <div
               data-dossier-field-id={`cv.entry.${key}:${e.id}.date`}
+              data-cv-flow-lead="remove"
               data-cv-date
               data-cv-muted
               style={{ fontSize: `${sideSmall}pt`, color: side.muted, lineHeight: 1.25 }}
@@ -1985,6 +2080,7 @@ export function CvCanvas({
           {e.titel && (
             <div
               data-dossier-field-id={`cv.entry.${key}:${e.id}.title`}
+              data-cv-flow-lead="remove"
               data-cv-entry-title
               style={{
                 marginTop: "0.25mm",
@@ -2000,6 +2096,7 @@ export function CvCanvas({
           {e.ort && (
             <div
               data-dossier-field-id={`cv.entry.${key}:${e.id}.place`}
+              data-cv-flow-lead="remove"
               data-cv-muted
               style={{
                 marginTop: "0.2mm",
@@ -2014,6 +2111,8 @@ export function CvCanvas({
           {e.beschreibung && (
             <div
               data-dossier-field-id={`cv.entry.${key}:${e.id}.description`}
+              data-cv-flow-text
+              data-cv-sidebar-fragment={fragmentOffset}
               data-cv-body
               style={{
                 marginTop: "0.35mm",
@@ -2029,15 +2128,14 @@ export function CvCanvas({
       ))}
     </>
   );
-
-  const sideCustomEntries = (key: CvLayoutSectionKey) => {
+  const sideCustomEntries = (key: CvLayoutSectionKey, range?: CvSidebarRange) => {
     const custom = customSectionForKey(data, key);
     if (!custom) return null;
     if (custom.preset === "familie") {
       const rowLayout = normalizeCvStructuredRowLayout(custom.rowLayout);
       const aligned = rowLayout.aligned !== false;
       const showColons = rowLayout.showColons !== false;
-      return custom.entries.filter(entryFilled).map((entry) => (
+      return sidebarEntriesForPage(custom.entries, range).map(({ entry, fragmentOffset }) => (
         <div
           data-cv-entry
           data-cv-family-entry
@@ -2055,6 +2153,7 @@ export function CvCanvas({
           {entry.titel ? (
             <div
               data-dossier-field-id={`cv.entry.${key}:${entry.id}.title`}
+              data-cv-flow-lead="remove"
               data-cv-entry-title
               style={{ minWidth: 0, fontSize: `${sideBody}pt`, fontWeight: 700, color: side.ink }}
             >
@@ -2065,6 +2164,7 @@ export function CvCanvas({
           {entry.ort ? (
             <div
               data-dossier-field-id={`cv.entry.${key}:${entry.id}.place`}
+              data-cv-flow-lead="remove"
               style={{
                 minWidth: 0,
                 gridColumn: entry.titel ? undefined : "1 / -1",
@@ -2078,6 +2178,8 @@ export function CvCanvas({
           {entry.beschreibung ? (
             <div
               data-dossier-field-id={`cv.entry.${key}:${entry.id}.description`}
+              data-cv-flow-text
+              data-cv-sidebar-fragment={fragmentOffset}
               data-cv-muted
               style={{
                 gridColumn: "1 / -1",
@@ -2093,67 +2195,7 @@ export function CvCanvas({
         </div>
       ));
     }
-    return custom.entries.filter(entryFilled).map((entry) => (
-      <div
-        data-cv-entry
-        key={`side-${entry.id}`}
-        style={{ marginBottom: sidePlan.compact ? "1.7mm" : "2.2mm" }}
-      >
-        {entry.zeit ? (
-          <div
-            data-dossier-field-id={`cv.entry.${key}:${entry.id}.date`}
-            data-cv-date
-            data-cv-muted
-            style={{ fontSize: `${sideSmall}pt`, color: side.muted, lineHeight: 1.25 }}
-          >
-            {entry.zeit}
-          </div>
-        ) : null}
-        {entry.titel ? (
-          <div
-            data-dossier-field-id={`cv.entry.${key}:${entry.id}.title`}
-            data-cv-entry-title
-            style={{
-              marginTop: "0.25mm",
-              fontSize: `${sideBody}pt`,
-              fontWeight: 700,
-              color: side.ink,
-              lineHeight: 1.28,
-            }}
-          >
-            {entry.titel}
-          </div>
-        ) : null}
-        {entry.ort ? (
-          <div
-            data-dossier-field-id={`cv.entry.${key}:${entry.id}.place`}
-            data-cv-muted
-            style={{
-              marginTop: "0.2mm",
-              fontSize: `${sideSmall}pt`,
-              color: side.muted,
-              lineHeight: 1.28,
-            }}
-          >
-            {entry.ort}
-          </div>
-        ) : null}
-        {entry.beschreibung ? (
-          <div
-            data-dossier-field-id={`cv.entry.${key}:${entry.id}.description`}
-            data-cv-body
-            style={{
-              marginTop: "0.35mm",
-              fontSize: `${sideSmall}pt`,
-              color: side.ink,
-              lineHeight: 1.3,
-            }}
-          >
-            {entry.beschreibung}
-          </div>
-        ) : null}
-      </div>
-    ));
+    return sideEntries(key, custom.entries, range);
   };
 
   const onColumn = frame.id === "column";
@@ -2510,6 +2552,11 @@ export function CvCanvas({
             id: `main-clipped:${pageIndex}`,
             message: `Auf Seite ${pageIndex + 1} ragt Inhalt aus dem druckbaren Bereich und könnte im PDF abgeschnitten werden.`,
           });
+        if (!exportMode && cvSidebarTextClips(page))
+          add({
+            id: `sidebar-clipped:${pageIndex}`,
+            message: cvSidebarOverflowMessage(pageIndex + 1),
+          });
       }
       const freeSectionsFound = Array.from(
         root.querySelectorAll<HTMLElement>("[data-cv-free-section]"),
@@ -2595,7 +2642,7 @@ export function CvCanvas({
     const observer = new ResizeObserver(scheduleReport);
     observer.observe(root);
     for (const node of root.querySelectorAll<HTMLElement>(
-      "[data-cv-page], [data-cv-main], [data-cv-free-section], [data-block-id]",
+      "[data-cv-page], [data-cv-main], [data-cv-sidebar-content], [data-cv-free-section], [data-block-id]",
     ))
       observer.observe(node);
     return () => {
@@ -2604,7 +2651,10 @@ export function CvCanvas({
     };
   }, [elementBlocks, elements, exportMode, onLayoutWarnings, pages, shape]);
 
-  const modernSidebar = (pageIndex: number, measureAll = false) => {
+  const modernSidebar = (pageIndex: number, measurement?: "fit" | "flow") => {
+    const measureAll = measurement === "fit";
+    const ranges =
+      !measurement && sidebarFlow && sidebarPages ? (sidebarPages[pageIndex] ?? {}) : undefined;
     const sidebarPhoto = pageIndex === 0 && automaticPhotoInSidebar;
     const { rail } = cvSidebarGeometry(
       frame,
@@ -2616,6 +2666,7 @@ export function CvCanvas({
       sidebarPhoto,
       personLayoutCustomized,
     );
+    const presence = sidePresence(pageIndex, measureAll, ranges);
     const {
       hasContact,
       hasSchool,
@@ -2625,9 +2676,43 @@ export function CvCanvas({
       hasHobbies,
       hasReferences,
       customSideKeys,
-      firstSideKey,
-      firstSide,
-    } = sidePresence(pageIndex, measureAll);
+    } = presence;
+    const sectionOrder: readonly string[] = ranges ? Object.keys(ranges) : contentSectionKeys;
+    const originalPresence = ranges ? [sidePresence(0), sidePresence(1)] : undefined;
+    const sectionStyle = (key: Exclude<CvLayoutSectionKey, "person">): React.CSSProperties => ({
+      gridColumn:
+        ranges?.[key]?.column ??
+        (!measureAll && cvSectionLayout(data, key).width === "half" ? "span 1" : "1 / -1"),
+      order: sectionOrder.indexOf(key) + 10,
+      minWidth: 0,
+      overflowWrap: "anywhere",
+    });
+    const sectionHeading = (key: Exclude<CvLayoutSectionKey, "person">, title: string) => {
+      const range = ranges?.[key];
+      if (range && (range.start > 0 || (range.fragments?.[range.start]?.[0] ?? 0) > 0)) return null;
+      const origin = originalPresence?.[cvSectionLayout(data, key).page - 1] ?? presence;
+      return sideHeading(
+        key,
+        title,
+        origin.firstSideKey === key && (!origin.hasContact || isCustomSectionKey(key)),
+      );
+    };
+    const sidebarLines = (key: "hobbys" | "staerken") => {
+      const range = ranges?.[key];
+      return data[key]
+        .map((text, index) => ({ text, index }))
+        .filter(({ text }) => text.trim())
+        .slice(range?.start, range?.end)
+        .map(({ text, index }, indexOnPage) => ({
+          index,
+          ...sidebarTextForPage(text, indexOnPage, range),
+        }));
+    };
+    const references = hasReferences
+      ? data.referenzen
+          .filter(referenceHasContent)
+          .slice(ranges?.referenzen?.start, ranges?.referenzen?.end)
+      : [];
     const hasSideSections =
       hasContact ||
       hasSchool ||
@@ -2679,7 +2764,7 @@ export function CvCanvas({
             gridTemplateColumns: customSectionLayout
               ? "repeat(2, minmax(0, 1fr))"
               : "minmax(0, 1fr)",
-            columnGap: customSectionLayout ? "2.2mm" : undefined,
+            columnGap: customSectionLayout ? `${CV_SIDEBAR_SECTION_COLUMN_GAP_MM}mm` : undefined,
             alignItems: "start",
           }}
         >
@@ -2699,12 +2784,18 @@ export function CvCanvas({
                     marginBottom: sidePlan.compact ? "3.8mm" : "5.3mm",
                   }}
                 >
-                  <img src={p.foto ?? undefined} alt="" style={dossierPhotoCropStyle(photoStyle)} />
+                  {measurement !== "flow" && (
+                    <img
+                      src={p.foto ?? undefined}
+                      alt=""
+                      style={dossierPhotoCropStyle(photoStyle)}
+                    />
+                  )}
                 </div>
               )}
               {hasContact && (
                 <div style={{ gridColumn: customSectionLayout ? "1 / -1" : undefined, order: 1 }}>
-                  {sideHeading("person", label(data, "kontakt"), firstSide === "contact")}
+                  {sideHeading("person", label(data, "kontakt"), true)}
                   <div
                     data-cv-entry
                     data-cv-body
@@ -2750,22 +2841,23 @@ export function CvCanvas({
                 </div>
               )}
               {hasSchool && (
-                <div style={sideSectionStyle("schule", measureAll)}>
-                  {sideHeading("schule", label(data, "schule"), firstSide === "school")}
-                  {sideEntries("schule")}
+                <div data-cv-fit-section="schule" style={sectionStyle("schule")}>
+                  {sectionHeading("schule", label(data, "schule"))}
+                  {sideEntries("schule", data.schule, ranges?.schule)}
                 </div>
               )}
               {hasExperience && (
-                <div style={sideSectionStyle("erfahrung", measureAll)}>
-                  {sideHeading("erfahrung", label(data, "erfahrung"), firstSide === "experience")}
-                  {sideEntries("erfahrung")}
+                <div data-cv-fit-section="erfahrung" style={sectionStyle("erfahrung")}>
+                  {sectionHeading("erfahrung", label(data, "erfahrung"))}
+                  {sideEntries("erfahrung", data.erfahrung, ranges?.erfahrung)}
                 </div>
               )}
               {hasLanguages && (
-                <div style={sideSectionStyle("sprachen", measureAll)}>
-                  {sideHeading("sprachen", label(data, "sprachen"), firstSide === "languages")}
+                <div data-cv-fit-section="sprachen" style={sectionStyle("sprachen")}>
+                  {sectionHeading("sprachen", label(data, "sprachen"))}
                   {data.sprachen
                     .filter((s) => s.name.trim() || s.niveau.trim())
+                    .slice(ranges?.sprachen?.start, ranges?.sprachen?.end)
                     .map((s) => (
                       <div
                         data-cv-entry
@@ -2808,79 +2900,81 @@ export function CvCanvas({
                 </div>
               )}
               {hasStrengths && (
-                <div style={sideSectionStyle("staerken", measureAll)}>
-                  {sideHeading("staerken", label(data, "staerken"), firstSide === "strengths")}
-                  {data.staerken
-                    .map((text, index) => ({ text, index }))
-                    .filter(({ text }) => text.trim())
-                    .map(({ text: v, index: i }) => (
-                      <div
-                        data-cv-entry
-                        data-cv-body
-                        key={`side-strength-${i}`}
+                <div data-cv-fit-section="staerken" style={sectionStyle("staerken")}>
+                  {sectionHeading("staerken", label(data, "staerken"))}
+                  {sidebarLines("staerken").map(({ text: v, index: i, fragmentOffset }) => (
+                    <div
+                      data-cv-entry
+                      data-cv-body
+                      key={`side-strength-${i}`}
+                      style={{
+                        display: "flex",
+                        gap: "1.7mm",
+                        marginBottom: sidePlan.veryCompact
+                          ? "0.9mm"
+                          : sidePlan.compact
+                            ? "1.15mm"
+                            : "1.45mm",
+                      }}
+                    >
+                      <span
+                        data-cv-list-marker
+                        data-cv-flow-lead="hide"
                         style={{
-                          display: "flex",
-                          gap: "1.7mm",
-                          marginBottom: sidePlan.veryCompact
-                            ? "0.9mm"
-                            : sidePlan.compact
-                              ? "1.15mm"
-                              : "1.45mm",
+                          color: side.accent,
+                          fontWeight: 800,
+                          visibility: (fragmentOffset ?? 0) > 0 ? "hidden" : undefined,
                         }}
                       >
-                        <span data-cv-list-marker style={{ color: side.accent, fontWeight: 800 }}>
-                          •
-                        </span>
-                        <span
-                          data-dossier-field-id={cvLineFieldId(
-                            "staerken",
-                            i,
-                            data.lineIds?.staerken,
-                          )}
-                          style={{
-                            fontSize: `${sideBody - 0.2}pt`,
-                            lineHeight: 1.34,
-                            color: side.ink,
-                          }}
-                        >
-                          {v}
-                        </span>
-                      </div>
-                    ))}
-                </div>
-              )}
-              {hasHobbies && (
-                <div style={sideSectionStyle("hobbys", measureAll)}>
-                  {sideHeading("hobbys", label(data, "hobbys"), firstSide === "hobbies")}
-                  {data.hobbys
-                    .map((text, index) => ({ text, index }))
-                    .filter(({ text }) => text.trim())
-                    .map(({ text: v, index: i }) => (
-                      <div
-                        data-dossier-field-id={cvLineFieldId("hobbys", i, data.lineIds?.hobbys)}
-                        data-cv-entry
-                        data-cv-body
-                        key={`side-hobby-${i}`}
+                        •
+                      </span>
+                      <span
+                        data-dossier-field-id={cvLineFieldId("staerken", i, data.lineIds?.staerken)}
+                        data-cv-flow-text
+                        data-cv-sidebar-fragment={fragmentOffset}
                         style={{
                           fontSize: `${sideBody - 0.2}pt`,
-                          lineHeight: 1.36,
+                          lineHeight: 1.34,
                           color: side.ink,
-                          marginBottom: sidePlan.veryCompact
-                            ? "0.8mm"
-                            : sidePlan.compact
-                              ? "1.05mm"
-                              : "1.35mm",
                         }}
                       >
                         {v}
-                      </div>
-                    ))}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {hasHobbies && (
+                <div data-cv-fit-section="hobbys" style={sectionStyle("hobbys")}>
+                  {sectionHeading("hobbys", label(data, "hobbys"))}
+                  {sidebarLines("hobbys").map(({ text: v, index: i, fragmentOffset }) => (
+                    <div
+                      data-dossier-field-id={cvLineFieldId("hobbys", i, data.lineIds?.hobbys)}
+                      data-cv-flow-text
+                      data-cv-sidebar-fragment={fragmentOffset}
+                      data-cv-entry
+                      data-cv-body
+                      key={`side-hobby-${i}`}
+                      style={{
+                        fontSize: `${sideBody - 0.2}pt`,
+                        lineHeight: 1.36,
+                        color: side.ink,
+                        marginBottom: sidePlan.veryCompact
+                          ? "0.8mm"
+                          : sidePlan.compact
+                            ? "1.05mm"
+                            : "1.35mm",
+                      }}
+                    >
+                      {v}
+                    </div>
+                  ))}
                 </div>
               )}
               {hasReferences && (
-                <div style={sideSectionStyle("referenzen", measureAll)}>
-                  {sideHeading("referenzen", label(data, "referenzen"), firstSide === "references")}
-                  {data.referenzen.filter(referenceHasContent).map((r) => (
+                <div data-cv-fit-section="referenzen" style={sectionStyle("referenzen")}>
+                  {sectionHeading("referenzen", label(data, "referenzen"))}
+                  {references.map((r) => (
                     <div
                       data-cv-entry
                       key={`side-${r.id}`}
@@ -2940,9 +3034,9 @@ export function CvCanvas({
                 const custom = customSectionForKey(data, key);
                 if (!custom) return null;
                 return (
-                  <div key={key} style={sideSectionStyle(key, measureAll)}>
-                    {sideHeading(key, custom.title.trim() || "Eigene Rubrik", firstSideKey === key)}
-                    {sideCustomEntries(key)}
+                  <div key={key} data-cv-fit-section={key} style={sectionStyle(key)}>
+                    {sectionHeading(key, custom.title.trim() || "Eigene Rubrik")}
+                    {sideCustomEntries(key, ranges?.[key])}
                   </div>
                 );
               })}
@@ -2958,6 +3052,7 @@ export function CvCanvas({
             >
               <div
                 data-cv-name
+                data-dossier-field-id="cv.person.name"
                 style={{
                   fontSize: `${Math.min(12.5, smartNameSize(name, "modern") * 0.44) * TYPE_BASE * titleScale}pt`,
                   fontWeight: 750,
@@ -3006,6 +3101,7 @@ export function CvCanvas({
             {docTitle(roles.muted)}
             <div
               data-cv-name
+              data-dossier-field-id="cv.person.name"
               style={{
                 fontSize: `${nameSize}pt`,
                 fontWeight: 750,
@@ -3085,6 +3181,8 @@ export function CvCanvas({
       ref={canvasRef}
       className="flex flex-col items-center gap-4"
       data-dossier-document="cv"
+      data-cv-text-contract={cvPdfTextContract({ ...data, person: p }, design)}
+      data-pdf-visual-contract={visualContract}
       data-cv-template={design.template}
       data-cv-header-mode={chromeOptions.headerMode}
       data-cv-layout={layout}
@@ -3107,6 +3205,8 @@ export function CvCanvas({
         exportMode
           ? undefined
           : (event) => {
+              if (!drawing && !(event.target as HTMLElement).closest("[data-block-id]"))
+                onSelect?.(null);
               if (!(event.target as HTMLElement).closest("[data-cv-free-section]"))
                 onSelectSection?.(null);
             }
@@ -3210,24 +3310,36 @@ export function CvCanvas({
           </div>
         );
       })}
-      {measurePageFitSidebar && !exportMode && layout === "modern" && (
-        <div
-          aria-hidden
-          data-cv-measure-sidebar
-          data-cv-measure-page
-          style={{
-            position: "absolute",
-            left: "-10000px",
-            top: 0,
-            width: `${PAGE.WIDTH}px`,
-            height: `${PAGE.HEIGHT}px`,
-            visibility: "hidden",
-            pointerEvents: "none",
-            overflow: "hidden",
-          }}
-        >
-          {modernSidebar(0, true)}
-        </div>
+      {(
+        [
+          ...(sidebarFlow ? [["flow", [0, 1]]] : []),
+          ...(measurePageFitSidebar && !exportMode && layout === "modern"
+            ? [["fit", measurePageFitSecondSidebar ? [0, 1] : [0]]]
+            : []),
+        ] as ["flow" | "fit", number[]][]
+      ).flatMap(([measurement, pageIndices]) =>
+        pageIndices.map((pageIndex) => (
+          <div
+            aria-hidden
+            key={`${measurement}-${pageIndex}`}
+            data-cv-sidebar-flow-measure={measurement === "flow" ? pageIndex : undefined}
+            data-cv-measure-sidebar={measurement === "fit" ? "" : undefined}
+            data-cv-measure-sidebar-page={measurement === "fit" ? pageIndex : undefined}
+            data-cv-measure-page
+            style={{
+              position: "absolute",
+              left: "-10000px",
+              top: 0,
+              width: `${PAGE.WIDTH}px`,
+              height: `${PAGE.HEIGHT}px`,
+              visibility: "hidden",
+              pointerEvents: "none",
+              overflow: "hidden",
+            }}
+          >
+            {modernSidebar(pageIndex, measurement)}
+          </div>
+        )),
       )}
     </div>
   );

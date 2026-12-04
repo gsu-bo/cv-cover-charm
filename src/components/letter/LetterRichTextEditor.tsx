@@ -5,6 +5,7 @@ import { BODY_TEXT_ALIGNMENTS } from "@/lib/text-alignment";
 import {
   compatibleLetterTextAlign,
   letterRichHtml,
+  plainTextToRichHtml,
   letterTextAlign,
   normalizeLetterInlineColor,
   richHtmlToPlainText,
@@ -236,10 +237,12 @@ function makeTable(rows: number, columns: number): HTMLTableElement {
 export function LetterRichTextEditor({
   text,
   richTextHtml,
+  completeBody = false,
   onChange,
 }: {
   text: string;
   richTextHtml?: string;
+  completeBody?: boolean;
   onChange: (value: { text: string; richTextHtml: string }) => void;
 }) {
   const editorRef = useRef<HTMLDivElement>(null);
@@ -314,8 +317,11 @@ export function LetterRichTextEditor({
   const readToolbarState = () => {
     const editor = editorRef.current;
     const selection = window.getSelection();
+    // Blur can rebuild the editor DOM and move the browser's selection to its
+    // start. Scroll and resize must not replace the range saved for the toolbar.
     if (
       !editor ||
+      !editor.contains(document.activeElement) ||
       !selection?.rangeCount ||
       !selection.anchorNode ||
       !editor.contains(selection.anchorNode)
@@ -408,10 +414,16 @@ export function LetterRichTextEditor({
     if (!editor) return;
     normalizeEditableBlockAlignment(editor);
     const sanitized = sanitizeLetterRichHtml(editor.innerHTML);
-    const plain = richHtmlToPlainText(sanitized);
+    const plain = richHtmlToPlainText(sanitized, completeBody);
     lastEmitted.current = sanitized;
-    setEmpty(!plain);
-    onChange({ text: plain, richTextHtml: sanitized });
+    setEmpty(!plain.trim());
+    onChange({
+      text: plain,
+      richTextHtml:
+        completeBody && sanitized.replace(/\u00a0/g, " ") === plainTextToRichHtml(plain)
+          ? ""
+          : sanitized,
+    });
   };
 
   const command = (name: string) => {
@@ -759,7 +771,7 @@ export function LetterRichTextEditor({
               <Table2 className="h-4 w-4" />
             </button>
             {tableOpen ? (
-              <div className="absolute left-0 top-full z-30 mt-1 rounded-md border bg-popover p-2 shadow-lg">
+              <div className="absolute left-0 top-full z-30 mt-1 w-max rounded-md border bg-popover p-2 shadow-lg">
                 <div className="mb-2 whitespace-nowrap text-center text-[11px] font-medium text-foreground">
                   {tableHover
                     ? `${tableHover.rows} × ${tableHover.columns} Tabelle`
@@ -813,8 +825,9 @@ export function LetterRichTextEditor({
       <div className="relative">
         {empty ? (
           <div className="pointer-events-none absolute left-3 top-2.5 max-w-[90%] text-sm leading-relaxed text-muted-foreground/70">
-            Warum möchtest du diesen Beruf lernen? Warum passt dieser Betrieb zu dir? Was bringst du
-            mit?
+            {completeBody
+              ? "Füge deinen ganzen Brief hier ein: Anrede, Text, Gruss und deinen Namen."
+              : "Warum möchtest du diesen Beruf lernen? Warum passt dieser Betrieb zu dir? Was bringst du mit?"}
           </div>
         ) : null}
         <div
@@ -826,6 +839,34 @@ export function LetterRichTextEditor({
           contentEditable
           suppressContentEditableWarning
           onInput={emit}
+          onPaste={(event) => {
+            if (!completeBody) return;
+            const plain = event.clipboardData.getData("text/plain");
+            if (!plain) return;
+            event.preventDefault();
+            // The browser inserts only text, not the source app’s fonts,
+            // links, margins, lists or page markup, at the current selection.
+            const editor = editorRef.current;
+            if (!editor) return;
+            if (document.execCommand("insertText", false, plain.replace(/\r\n?/g, "\n"))) {
+              emit();
+              return;
+            }
+            const selection = window.getSelection();
+            if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) return;
+            const range = selection.getRangeAt(0);
+            range.deleteContents();
+            const fragment = range.createContextualFragment(
+              plainTextToRichHtml(plain.replace(/\r\n?/g, "\n")),
+            );
+            const tail = fragment.lastChild;
+            range.insertNode(fragment);
+            if (tail) range.setStartAfter(tail);
+            range.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            emit();
+          }}
           onFocus={readToolbarState}
           onKeyUp={readToolbarState}
           onMouseUp={readToolbarState}

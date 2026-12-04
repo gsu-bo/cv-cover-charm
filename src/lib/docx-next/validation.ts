@@ -31,10 +31,19 @@ export function validateDossierDocModel(model: DossierDocModel): void {
   if (model.floatingTableTextFlow !== undefined && model.floatingTableTextFlow !== "all-pages")
     throw new Error("DOCX Next invalid floating table continuation policy");
   fontDefinition(model.theme.font);
-  if (model.fonts.embedding !== "disabled")
+  const embeddedCabin = model.fonts.embedding === "cabin";
+  if (
+    (model.fonts.embedding !== "disabled" && !embeddedCabin) ||
+    (embeddedCabin &&
+      (model.exportPart !== "cv" ||
+        model.cv.layout.mode !== "sidebar" ||
+        model.cv.layout.side !== "right" ||
+        !["terracotta", "studio3"].includes(model.templateId)))
+  )
     throw new Error("DOCX Next unsupported font embedding policy");
   const ids = new Set<string>();
   for (const part of [model.cover, model.letter, model.cv]) {
+    const cabinInCv = embeddedCabin && part.id === "cv";
     if (
       (part.headerFrames?.length || part.headerImages?.length) &&
       (part.id === "cover" ||
@@ -71,17 +80,41 @@ export function validateDossierDocModel(model: DossierDocModel): void {
             block.id === "cv.sidebar" &&
             ((block.bodyBoundary === "paragraph" && block.bodyBoundaryKeepNext === true) ||
               (block.bodyBoundary === "section-start" &&
-                block.bodyBoundaryKeepNext === undefined)) &&
+                (block.bodyBoundaryKeepNext === undefined ||
+                  block.bodyBoundaryKeepNext === false))) &&
             !block.position &&
-            block.rows.length === 1 &&
-            block.rows[0].cells.length === 3 &&
-            block.rows[0].cells[1].length === 0 &&
-            block.rows[0].keepTogether === false &&
-            !block.rows[0].cellRowSpans),
+            (block.rows.length === 1 ||
+              (block.rows.length > 1 &&
+                block.bodyBoundary === "section-start" &&
+                part.page.footerDistanceMm === 0 &&
+                !part.footer.length &&
+                !part.firstFooter?.length)) &&
+            block.rows.every(
+              (row, index) =>
+                row.cells.length === 3 &&
+                row.cells[1].length === 0 &&
+                (index === 0 || row.cells[0].length > 0 || row.cells[2].length > 0) &&
+                row.keepTogether === false &&
+                !row.cellRowSpans,
+            )),
       )
     )
       throw new Error(`DOCX Next sidebar requires native parallel flow: ${part.id}`);
     const margins = part.page.margins;
+    if (
+      part.firstPageChromePaintOwner !== undefined &&
+      (part.firstPageChromePaintOwner !== "body" ||
+        part.id === "cover" ||
+        part.pagePaintComposition !== "single-asset" ||
+        part.pagePaintCoverage !== "native-grid" ||
+        !part.firstHeader ||
+        part.headerFrames?.length ||
+        part.headerImages?.length ||
+        [...part.header, ...part.firstHeader, ...part.footer, ...(part.firstFooter ?? [])].some(
+          (p) => p.runs.some((r) => r.text.trim()),
+        ))
+    )
+      throw Error("DOCX Next body page paint requires empty compact first-page chrome");
     if (part.pagePaintComposition !== undefined && part.pagePaintComposition !== "single-asset")
       throw new Error(`DOCX Next invalid page paint composition ${part.id}`);
     if (
@@ -151,8 +184,13 @@ export function validateDossierDocModel(model: DossierDocModel): void {
         block.kind === "paragraph" &&
         (block.fieldControls !== undefined || block.tabStopsMm !== undefined)
       ) {
+        const nativeContactRow =
+          block.controlPlacement === "field-runs" &&
+          block.role === "contact" &&
+          (part.header.includes(block) || part.firstHeader?.includes(block)) &&
+          block.tabStopsMm === undefined;
         if (
-          !part.headerFrames?.some((f) => f.paragraphs.includes(block)) ||
+          (!nativeContactRow && !part.headerFrames?.some((f) => f.paragraphs.includes(block))) ||
           block.fieldControls !== true ||
           block.tabStopsMm?.some(
             (n, i, a) => !Number.isFinite(n) || n <= 0 || (i > 0 && n <= a[i - 1]),
@@ -177,6 +215,26 @@ export function validateDossierDocModel(model: DossierDocModel): void {
         )
           throw Error("DOCX Next invalid wrapped Sidebar heading rule");
       }
+      if (block.kind === "paragraph" && block.leadingRule) {
+        const side = block.leadingRule;
+        if (
+          part.id !== "cv" ||
+          part.layout.mode !== "classic" ||
+          block.role !== "heading" ||
+          block.flowSurface ||
+          block.bottomRule ||
+          block.ruleColor ||
+          block.list ||
+          !/^[0-9A-F]{6}$/.test(side.color) ||
+          ![side.widthMm, side.gapMm].every(Number.isFinite) ||
+          side.widthMm < 0.1 ||
+          side.widthMm > 4 ||
+          side.gapMm < 0 ||
+          side.gapMm > 10 ||
+          (block.indentMm ?? 0) < side.widthMm + side.gapMm
+        )
+          throw Error("DOCX Next invalid native heading side rule");
+      }
       if (block.kind === "paragraph" && block.flowSurface) {
         const s = block.flowSurface;
         if (
@@ -200,11 +258,29 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           s.heightMm <= 2 * s.paddingYMm ||
           Math.min(s.paddingXMm, s.paddingYMm, s.outlineMm) < 0 ||
           s.outlineMm >= s.heightMm ||
+          (s.radiusMm !== undefined &&
+            (!Number.isFinite(s.radiusMm) || s.radiusMm < 0 || s.radiusMm > s.heightMm / 2)) ||
+          [s.fillOpacity, s.outlineOpacity].some(
+            (opacity) => opacity !== undefined && (!Number.isFinite(opacity) || opacity < 0 || opacity > 1),
+          ) ||
+          (s.fillColor !== undefined && !/^[0-9A-F]{6}$/.test(s.fillColor)) ||
           !/^[0-9A-F]{6}$/.test(s.ink) ||
           part.page.margins.left + (block.indentMm ?? 0) < 0 ||
-          block.runs.some((r) => r.style.font !== "Arial" || /[\r\n\t]/.test(r.text))
+          block.runs.some(
+            (r) =>
+              (r.style.font !== "Arial" &&
+                !(cabinInCv && s.variant === "rule" && r.style.font === "Cabin")) ||
+              /[\r\n\t]/.test(r.text),
+          )
         )
           throw Error("DOCX Next invalid flowing rubric surface");
+        if (
+          s.gradientFill &&
+          (s.variant || s.outlineMm !== 0 || s.gradientFill.length !== 3 ||
+            s.gradientFill[0].offsetPct !== 0 || s.gradientFill[1].offsetPct !== 62 ||
+            s.gradientFill[2].offsetPct !== 100 ||
+            s.gradientFill.some((stop) => !/^[0-9A-F]{6}$/.test(stop.color)))
+        ) throw Error("DOCX Next invalid flowing rubric gradient");
         if (
           s.rule &&
           (![s.rule.gapMm, s.rule.heightMm, s.rule.opacity].every(Number.isFinite) ||
@@ -311,9 +387,16 @@ export function validateDossierDocModel(model: DossierDocModel): void {
             typeof block.listMarkerStyle.bold !== "boolean")
         )
           throw new Error(`DOCX Next invalid list marker style ${block.id}`);
-        if (block.controlPlacement !== undefined && block.controlPlacement !== "inline")
+        if (
+          block.controlPlacement !== undefined &&
+          block.controlPlacement !== "inline" &&
+          (block.controlPlacement !== "field-runs" ||
+            block.fieldControls !== true ||
+            block.role !== "contact" ||
+            (!part.header.includes(block) && !part.firstHeader?.includes(block)))
+        )
           throw new Error(`DOCX Next invalid paragraph control placement ${block.id}`);
-        block.runs.forEach((run) => fontDefinition(run.style.font));
+        block.runs.forEach((run) => fontDefinition(run.style.font, cabinInCv));
         if (
           ![block.beforeMm, block.afterMm, block.lineHeight].every(Number.isFinite) ||
           Math.min(block.beforeMm, block.afterMm) < 0 ||
@@ -400,17 +483,35 @@ export function validateDossierDocModel(model: DossierDocModel): void {
       if (
         block.kind === "image" &&
         block.nativeOwner === "page-picture" &&
-        (!part.blocks.includes(block) || block.wrapMode !== undefined || block.gapMm !== 0)
+        (!part.blocks.includes(block) ||
+          block.gapMm !== 0 ||
+          (block.wrapMode !== undefined &&
+            (block.wrapMode !== "none" ||
+              block.id !== "cv.person.photo" ||
+              (block.verticalOrigin !== "margin" &&
+                (part.layout.side !== "right" || block.xMm < part.page.widthMm / 2)))))
       )
         throw Error(`DOCX Next ordinary picture must be outside cells and controls ${block.id}`);
       if (
         block.kind === "image" &&
         block.verticalOrigin !== undefined &&
-        (block.verticalOrigin !== "paragraph" ||
-          block.nativeOwner !== "page-picture" ||
-          block.yMm !== 0)
+        (block.nativeOwner !== "page-picture" ||
+          (block.verticalOrigin === "margin"
+            ? !block.measuredPageAnchor || block.yMm < part.page.margins.top
+            : block.verticalOrigin !== "paragraph" || block.yMm !== 0))
       )
         throw Error(`DOCX Next invalid ordinary picture vertical anchor ${block.id}`);
+      if (
+        block.kind === "image" &&
+        block.measuredPageAnchor !== undefined &&
+        (block.measuredPageAnchor !== true ||
+          block.nativeOwner !== "page-picture" ||
+          block.wrapMode !== "none" ||
+          (block.verticalOrigin !== undefined && block.verticalOrigin !== "margin") ||
+          block.xMm + block.widthMm > part.page.widthMm ||
+          block.yMm + block.widthMm * (block.frame?.heightRatio ?? 1) > part.page.heightMm)
+      )
+        throw Error(`DOCX Next invalid measured page picture anchor ${block.id}`);
       if (
         block.kind === "image" &&
         block.wrapMode !== undefined &&
@@ -427,6 +528,22 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           Number.isFinite,
         ) ||
           block.widthMm <= 0 ||
+          (block.rightInsetMm !== undefined &&
+            (block.placement !== "right" ||
+              !Number.isFinite(block.rightInsetMm) ||
+              block.rightInsetMm < 0 ||
+              block.rightInsetMm + block.widthMm >
+                part.page.widthMm - part.page.margins.left - part.page.margins.right)) ||
+          (block.leftInsetMm !== undefined &&
+            (block.placement !== "left" ||
+              !Number.isFinite(block.leftInsetMm) ||
+              block.leftInsetMm < 0 ||
+              block.leftInsetMm + block.widthMm >
+                part.page.widthMm - part.page.margins.left - part.page.margins.right)) ||
+          (block.contentYOffsetMm !== undefined &&
+            (!["left", "right"].includes(block.placement) ||
+              !Number.isFinite(block.contentYOffsetMm) ||
+              block.contentYOffsetMm < 0 || block.contentYOffsetMm > 30)) ||
           block.maxHeightMm <= 0)
       )
         throw new Error(`DOCX Next invalid image geometry ${block.id}`);
@@ -443,6 +560,14 @@ export function validateDossierDocModel(model: DossierDocModel): void {
       )
         throw new Error(`DOCX Next invalid table geometry ${block.id}`);
       if (block.kind === "table") {
+        if (
+          block.firstCellStartParagraph !== undefined &&
+          (block.firstCellStartParagraph !== "one-twip" ||
+            block.bodyBoundary !== undefined ||
+            block.position !== undefined ||
+            !block.rows[0]?.cells[0]?.length)
+        )
+          throw Error(`DOCX Next invalid first cell start paragraph ${block.id}`);
         if (
           block.rows.some(
             (row) =>
@@ -492,7 +617,9 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           throw new Error(`DOCX Next invalid table body boundary lead ${block.id}`);
         if (
           block.bodyBoundaryKeepNext !== undefined &&
-          (typeof block.bodyBoundaryKeepNext !== "boolean" || block.bodyBoundary !== "paragraph")
+          (typeof block.bodyBoundaryKeepNext !== "boolean" ||
+            (block.bodyBoundary !== "paragraph" &&
+              !(block.bodyBoundary === "section-start" && block.bodyBoundaryKeepNext === false)))
         )
           throw new Error(`DOCX Next invalid table body boundary attachment ${block.id}`);
         if (

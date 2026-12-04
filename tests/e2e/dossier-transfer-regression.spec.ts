@@ -162,6 +162,9 @@ test.describe("M7 dossier transfer regression", () => {
 
     await page.goto(`${BASE_URL}/titelblatt`, { waitUntil: "domcontentloaded" });
     const application = await openSection(page, /^Bewerbung/);
+    await expect(page.getByRole("button", { name: /Ort & Datum/ })).toHaveCount(0);
+    const coverDate = page.locator('[data-dossier-document="cover"] [data-block-id="ortDatum"]');
+    await expect(coverDate).toHaveCount(0);
     await expect(
       application.getByText("Persönliche Angaben: Lebenslauf", { exact: true }),
     ).toBeVisible();
@@ -202,6 +205,8 @@ test.describe("M7 dossier transfer regression", () => {
             geburtsdatum: saved.data?.geburtsdatum,
             beruf: saved.data?.beruf,
             lehrbetrieb: saved.data?.lehrbetrieb,
+            ort: saved.data?.ort,
+            datum: saved.data?.datum,
             hasPhoto: typeof saved.data?.foto === "string" && saved.data.foto.startsWith("data:"),
           };
         }),
@@ -212,8 +217,16 @@ test.describe("M7 dossier transfer regression", () => {
         geburtsdatum: "12.04.2010",
         beruf: "Mediamatiker/in EFZ",
         lehrbetrieb: "LetterWorks AG",
+        ort: "",
+        datum: "",
         hasPhoto: true,
       });
+    await expect(coverDate).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => JSON.parse(localStorage.getItem("anschreiben:v1") ?? "{}").data.datum,
+      ),
+    ).toBe("31.08.2026");
   });
 
   test("Titelblatt falls back to letter personal data when no CV exists", async ({ page }) => {
@@ -427,3 +440,50 @@ test.describe("M7 dossier transfer regression", () => {
       .toMatchObject({ side: "left", xMm: expect.any(Number) });
   });
 });
+
+for (const legacyDates of [true, false]) {
+  test(`legacy cover JSON keeps its ${legacyDates ? "authored" : "blank"} place and date`, async ({
+    page,
+  }) => {
+    const cover = coverPayload();
+    const values = legacyDates
+      ? { ort: "Hubersdorf", datum: "31.08.2026" }
+      : { ort: "", datum: "" };
+    Object.assign(cover.data, values);
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    page.once("dialog", (dialog) => void dialog.accept());
+    const reloaded = page.waitForEvent("domcontentloaded");
+    await page.locator('input[type="file"][accept*="json"]').setInputFiles({
+      name: "legacy-cover.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({
+          kind: "cv-cover-charm-dossier",
+          version: 1,
+          savedAt: "2026-08-31T12:00:00Z",
+          cover,
+        }),
+      ),
+    });
+    await reloaded;
+    await page.goto(BASE_URL + "/titelblatt", { waitUntil: "networkidle" });
+    const person = await openSection(page, /^Persönliche Angaben/);
+    await expect(person.getByLabel("PLZ / Ort", { exact: true })).toHaveValue("4500 Solothurn");
+    await expect(page.getByRole("button", { name: /Ort & Datum/ })).toHaveCount(0);
+    await expect(page.getByLabel("Ort", { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Datum", { exact: true })).toHaveCount(0);
+    const date = page.locator('[data-dossier-document="cover"] [data-block-id="ortDatum"]');
+    if (legacyDates) {
+      await expect(date.first()).toHaveText("Hubersdorf, 31.08.2026");
+      await expect(date.last()).toHaveText("Hubersdorf, 31.08.2026");
+    } else await expect(date).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const { ort, datum } = JSON.parse(localStorage.getItem("titelblatt:v3") ?? "{}").data;
+          return { ort, datum };
+        }),
+      )
+      .toEqual(values);
+  });
+}

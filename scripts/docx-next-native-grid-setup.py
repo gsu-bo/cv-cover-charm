@@ -1,15 +1,36 @@
 """Add a hash-pinned Python UNO client beside the existing isolated stable Kit runtime."""
 import argparse
 import hashlib
+from http.client import IncompleteRead
 import json
 from pathlib import Path
 import shlex
 import subprocess
 import sys
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def download_package(manifest):
+    retry_delays = (1, 3)
+    for attempt in range(len(retry_delays) + 1):
+        try:
+            with urlopen(manifest['url'], timeout=30) as response:
+                data = response.read(manifest['size'] + 1)
+            assert len(data) == manifest['size'] and hashlib.sha256(data).hexdigest() == manifest['sha256'], 'Changed UNO package bytes'
+            return data
+        except (TimeoutError, ConnectionError, IncompleteRead, URLError) as error:
+            if isinstance(error, HTTPError) and error.code not in (408, 429, 500, 502, 503, 504):
+                raise
+            if attempt == len(retry_delays):
+                raise
+            delay = retry_delays[attempt]
+            print(f'UNO package download failed ({error}); retrying in {delay}s', file=sys.stderr)
+            sleep(delay)
 
 
 def setup(runtime, directory):
@@ -25,9 +46,7 @@ def setup(runtime, directory):
     directory.mkdir(parents=True, exist_ok=True)
     archive = directory / 'python3-uno.deb'
     if not archive.is_file() or digest(archive) != manifest['sha256']:
-        with urlopen(manifest['url'], timeout=30) as response: data = response.read(manifest['size'] + 1)
-        assert len(data) == manifest['size'] and hashlib.sha256(data).hexdigest() == manifest['sha256'], 'Changed UNO package bytes'
-        archive.write_bytes(data)
+        archive.write_bytes(download_package(manifest))
     assert archive.stat().st_size == manifest['size'] and digest(archive) == manifest['sha256']
     fields = subprocess.check_output(['dpkg-deb', '-f', str(archive), 'Package', 'Version', 'Architecture'], text=True)
     expected = '\n'.join(key + ': ' + manifest[key.lower()] for key in ('Package', 'Version', 'Architecture'))

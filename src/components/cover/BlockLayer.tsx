@@ -166,6 +166,8 @@ type Props = {
   /** Globale Schriftskalierung (1 = Vorlagen-Standard). */
   fontScale?: number;
   editable?: boolean;
+  /** Leave the underlying document interactive outside the actual elements. */
+  passThrough?: boolean;
   /** Zeichenmodus: Ziehen erzeugt eine Freihandform statt zu verschieben. */
   drawing?: boolean;
   onDrawn?: (points: Point[]) => void;
@@ -195,6 +197,7 @@ export function BlockLayer({
   semanticScope,
   fontScale = 1,
   editable = true,
+  passThrough = false,
   drawing = false,
   onDrawn,
   data,
@@ -474,7 +477,8 @@ export function BlockLayer({
         const empty = isPhoto
           ? !data!.foto && !initials(data!)
           : !isShape && !isImage && !b.src && b.lines.length === 0;
-        if (empty) return null;
+        const emptyPreview = empty && isText && b.custom && editable && passThrough;
+        if (empty && !emptyPreview) return null;
         const active = editable && selected === b.id;
         const st = b.style;
         const { size, y } = layout[b.id];
@@ -554,7 +558,12 @@ export function BlockLayer({
               ["--cover-user-text-decoration" as string]: st.underline ? "underline" : "none",
               ["--cover-user-text-align" as string]: st.align,
               zIndex,
-              pointerEvents: isShape && b.shape === "path" ? "none" : undefined,
+              pointerEvents:
+                isShape && b.shape === "path"
+                  ? "none"
+                  : passThrough && editable
+                    ? "auto"
+                    : undefined,
               cursor: editable && !drawing ? "move" : "default",
               touchAction: "none",
               outline: active ? "1px dashed rgba(59,130,246,0.9)" : "none",
@@ -571,6 +580,7 @@ export function BlockLayer({
               />
             ) : isImage ? (
               <div
+                data-cover-image-frame
                 style={{
                   position: "relative",
                   width: "100%",
@@ -602,6 +612,7 @@ export function BlockLayer({
             ) : isPhoto ? (
               data!.foto ? (
                 <div
+                  data-cover-image-frame
                   style={{
                     position: "relative",
                     width: "100%",
@@ -664,8 +675,17 @@ export function BlockLayer({
                 }}
               >
                 {b.src && <img src={b.src} alt="" draggable={false} style={crop(st)} />}
+                {emptyPreview && (
+                  <span className="inline-block rounded border border-dashed bg-white/90 px-2 py-1 text-xs text-slate-700">
+                    Leeres Textfeld
+                  </span>
+                )}
                 {b.lines.map((l, i) => (
-                  <div key={i} style={b.src ? { position: "relative" } : undefined}>
+                  <div
+                    key={i}
+                    data-block-text-line={i}
+                    style={b.src ? { position: "relative" } : undefined}
+                  >
                     {hasBadge ? (
                       <span
                         style={{

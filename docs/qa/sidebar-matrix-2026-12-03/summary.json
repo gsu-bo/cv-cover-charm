@@ -1,0 +1,32 @@
+{
+  "audited_checkout": "c5a83a5718c7f2b3cdd3a0785795c1b106ebb51a",
+  "scope": "exact OOXML and visible Writer results; not desktop Word or live UNO object lifetime",
+  "existing_release_gates_changed": false,
+  "desktop_word": "not-tested",
+  "engines": {
+    "tdf": {
+      "version": "25.8.7.3",
+      "build": "30742500f2d3eb4366ac312fa33d3dcabdb3eba5",
+      "cases": 22,
+      "body_and_active_fields_exact": 22,
+      "visible_stories_match_source": 22,
+      "same_page_count_and_word_sequence": 22,
+      "exact_visible_geometry": 14,
+      "exact_serialized_grids": 14,
+      "owned_original_photo_through_two_saves": 0,
+      "photo_cases": 9
+    },
+    "ubuntu": {
+      "version": "25.8.7.3",
+      "build": "580(Build:3)",
+      "cases": 22,
+      "body_and_active_fields_exact": 22,
+      "visible_stories_match_source": 22,
+      "same_page_count_and_word_sequence": 22,
+      "exact_visible_geometry": 14,
+      "exact_serialized_grids": 14,
+      "owned_original_photo_through_two_saves": 0,
+      "photo_cases": 9
+    }
+  }
+}

@@ -134,11 +134,19 @@ test("reference pairs align to the section edge and retain the preview gap in ei
     }
 });
 
-test("half-width sections retain their outer text edge with an empty 6 mm middle track", async () => {
-  for (const kind of ["left", "right", "classic"] as const)
+test("half-width sections retain their outer text edges and use the gap for their layout", async () => {
+  for (const [kind, placeInSidebar] of [
+    ["left", false],
+    ["right", false],
+    ["classic", false],
+    ["left", true],
+    ["right", true],
+    ["classic", true],
+  ] as const)
     for (const pair of [false, true]) {
       const input = sidebarFixture(kind === "classic" ? "left" : kind);
       if (kind === "classic") input.settings.cvLayout = "classic";
+      if (placeInSidebar) input.settings.placements = { "custom:familie": "side", schule: "side" };
       input.cv.data.sectionLayouts = {
         "custom:familie": { width: "half", page: 1 },
         ...(pair ? { schule: { width: "half" as const, page: 1 as const } } : {}),
@@ -168,7 +176,8 @@ test("half-width sections retain their outer text edge with an empty 6 mm middle
           .matchAll(/<w:gridCol w:w="(\d+)"\/>/g),
       ].map((match) => Number(match[1]));
       expect(grid).toHaveLength(3);
-      expect(Math.abs(grid[1] - twips(6))).toBeLessThanOrEqual(1);
+      const gapMm = placeInSidebar && kind !== "classic" ? 2.2 : 6;
+      expect(Math.abs(grid[1] - twips(gapMm))).toBeLessThanOrEqual(1);
       expect(Math.abs(grid[0] - grid[2])).toBeLessThanOrEqual(1);
       expect(xml.match(/w:tag w:val="cv.section.custom:familie.heading"/g)).toHaveLength(1);
       expect(xml.match(/w:tag w:val="cv.section.schule.heading"/g)).toHaveLength(1);

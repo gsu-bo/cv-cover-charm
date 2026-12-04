@@ -1,5 +1,7 @@
+import { CoverElementImport } from "@/components/dossier/CoverElementImport";
+import { copyCoverElements } from "@/components/dossier/cover-element-copy";
 import { importDossierProjectSafely } from "@/lib/dossier-import";
-import { parseLegacyDossierPart } from "@/lib/dossier-project-file";
+import { confirmDossierProjectImport, parseLegacyDossierPart } from "@/lib/dossier-project-file";
 import { useDossierChromePalette } from "@/lib/dossier-chrome-palette.browser";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -14,12 +16,15 @@ import { Section } from "@/components/cover/Section";
 import { TemplatePicker } from "@/components/cover/TemplatePicker";
 import {
   migrateCvDesign,
+  cvDesignForSave,
+  type SavedCvDesign,
   CV_DEFAULT_BG_OPACITY as DEFAULT_BG_OPACITY,
 } from "@/components/cv/design";
 import { useTemplateQaTemplateSwitch } from "@/lib/template-qa-switch";
 import { ColorChooser } from "@/components/cover/ColorChooser";
 import { ScaledPreview } from "@/components/cover/ScaledPreview";
 import { CvCanvas, type CvLayoutWarning } from "@/components/cv/CvCanvas";
+import { CvSidebarOverflowError, cvSidebarTextClips } from "@/components/cv/sidebar-overflow";
 import { CvPageMarginsControl } from "@/components/cv/CvPageMarginsControl";
 import { CitrusRubricControls } from "@/components/cv/CitrusRubricControls";
 import { cvReadingDefaults } from "@/components/cv/reading-defaults";
@@ -52,7 +57,11 @@ import {
   newTextElement,
   type NewElement,
 } from "@/components/cover/new-element";
-import { buildCustomBlocks, type StyleOverrides } from "@/components/cover/layouts";
+import {
+  customDefaultStyle,
+  buildCustomBlocks,
+  type StyleOverrides,
+} from "@/components/cover/layouts";
 import {
   FormCvEntries,
   FormCvLines,
@@ -118,8 +127,9 @@ import {
 } from "@/components/cover/types";
 import { downloadBlob, safeFileName } from "@/lib/download";
 import { downloadCombinedDossierPdf } from "@/lib/dossier-pdf";
-import type { PdfAdvisoryConsent } from "@/lib/pdf-preflight";
+import { pdfVisualCloneGuard, type PdfAdvisoryConsent } from "@/lib/pdf-preflight";
 import { registerCabinPdfFonts } from "@/lib/pdf-fonts";
+import { renderPdfRaster } from "@/lib/pdf-raster";
 import {
   emitPdfRasterCanvasDiagnostic,
   normalizeCssZoomForHtml2Canvas,
@@ -192,7 +202,7 @@ function defaultColors(template: TemplateId): Record<string, string> {
 type Saved = {
   version: number;
   data: CvData;
-  design: CvDesign;
+  design: SavedCvDesign;
   elements: CustomField[];
   /**
    * Abweichungen vom Vorgabestil je eigenem Element.
@@ -424,8 +434,15 @@ function Lebenslauf() {
   /** Ein fertig gebautes Element einhängen: Inhalt speichern, Stil anlegen. */
   const place = ({ field, style }: NewElement) => {
     setElements((c) => [...c, field]);
-    if (style) patchStyle(field.id, style);
+    const { x, y, w } = customDefaultStyle(
+      design.template,
+      elements.length,
+      activeTemplate.slots,
+      field,
+    );
+    patchStyle(field.id, { x, y, w, ...style });
     setDesign((d) => (d.useElements ? d : { ...d, useElements: true }));
+    setSelectedSection(null);
     setSelected(field.id);
   };
 
@@ -579,7 +596,7 @@ function Lebenslauf() {
     (): Saved => ({
       version: SAVE_VERSION,
       data,
-      design,
+      design: cvDesignForSave(design),
       elements,
       elementStyles,
       coverFingerprint: lastCoverFingerprint,
@@ -833,7 +850,7 @@ function Lebenslauf() {
       const parsed: unknown = JSON.parse(await file.text());
       let project = parseDossierProject(parsed);
       if (!project) {
-        const legacy = parseLegacyDossierPart(parsed);
+        const legacy = parseLegacyDossierPart(parsed, "cv");
         if (!legacy) throw new Error("kein Lebenslauf");
         const saved = legacy as Partial<Saved>;
         project = {
@@ -852,7 +869,9 @@ function Lebenslauf() {
               ...saved.data,
               person: { ...emptyCv.person, ...saved.data?.person },
             }),
-            design: saved.design ? migrateCvDesign(design, saved.design, saved.version) : design,
+            design: cvDesignForSave(
+              saved.design ? migrateCvDesign(design, saved.design, saved.version) : design,
+            ),
             elements: Array.isArray(saved.elements) ? saved.elements : elements,
             elementStyles: saved.elementStyles ?? elementStyles,
             coverFingerprint:
@@ -862,6 +881,7 @@ function Lebenslauf() {
           },
         };
       }
+      if (!confirmDossierProjectImport(project)) return;
       await importDossierProjectSafely(project);
       window.location.reload();
     } catch {
@@ -893,6 +913,7 @@ function Lebenslauf() {
     if (!exportRef.current || downloading) return;
     setDownloading(true);
     try {
+      await document.fonts?.ready;
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
         import("html2canvas-pro"),
@@ -900,6 +921,10 @@ function Lebenslauf() {
       ]);
       const pages = Array.from(exportRef.current.querySelectorAll<HTMLElement>("[data-cv-page]"));
       if (!pages.length) throw new Error("keine Seiten");
+      const checkSidebar = (page: HTMLElement, index: number) => {
+        if (cvSidebarTextClips(page)) throw new CvSidebarOverflowError(index + 1);
+      };
+      pages.forEach(checkSidebar);
 
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
       await registerCabinPdfFonts(pdf);
@@ -912,12 +937,16 @@ function Lebenslauf() {
       });
 
       for (let i = 0; i < pages.length; i++) {
-        const canvas = await html2canvas(pages[i], {
+        const checkElements =
+          design.useElements && elements.length ? pdfVisualCloneGuard(pages[i]) : null;
+        const canvas = await renderPdfRaster(html2canvas, pages[i], {
           scale: PDF.SCALE,
           backgroundColor: "#ffffff",
           useCORS: true,
-          onclone: (_clonedDocument, clonedPage) => {
-            normalizeCssZoomForHtml2Canvas(clonedPage as HTMLElement);
+          onclone: async (_clonedDocument, clonedPage) => {
+            normalizeCssZoomForHtml2Canvas(clonedPage);
+            checkSidebar(clonedPage, i);
+            await checkElements?.(clonedPage);
           },
         });
         emitPdfRasterCanvasDiagnostic(canvas, pages[i]);
@@ -936,8 +965,15 @@ function Lebenslauf() {
       downloadBlob(pdf.output("blob"), `${fileBase()}.pdf`);
       setStatus({ kind: "ok", text: `PDF mit ${pages.length} Seite(n) heruntergeladen` });
     } catch (e) {
-      console.error(e);
-      setStatus({ kind: "error", text: "PDF konnte nicht erstellt werden." });
+      if (!(e instanceof CvSidebarOverflowError)) console.error(e);
+      setStatus({
+        kind: "error",
+        text:
+          e instanceof CvSidebarOverflowError ||
+          (e instanceof Error && e.message.startsWith("Im PDF-Raster für den Lebenslauf"))
+            ? e.message
+            : "PDF konnte nicht erstellt werden.",
+      });
     } finally {
       setDownloading(false);
     }
@@ -1003,13 +1039,6 @@ function Lebenslauf() {
     });
     if (key === selectedSection && nextPositioning !== "free") setSelectedSection(null);
   };
-
-  const applyPageFitDesign = useCallback(
-    (patch: Pick<CvDesign, "titleScale" | "headingScale" | "bodyScale">) => {
-      setDesign((current) => ({ ...current, ...patch }));
-    },
-    [],
-  );
 
   const applyMeasuredPageFit = useCallback(
     (result: {
@@ -1160,6 +1189,15 @@ function Lebenslauf() {
   }, []);
   const closeDossierReview = useCallback(() => setDossierReviewOpen(false), []);
 
+  const addElementMenu = (
+    <AddElementMenu
+      onText={() => addCustom()}
+      onPill={() => addCustom(undefined, true)}
+      onImage={addImage}
+      onRule={addRule}
+      onShape={(sh) => addCustom(sh)}
+    />
+  );
   const canvas = (
     <CvCanvas
       data={data}
@@ -1174,7 +1212,6 @@ function Lebenslauf() {
       onSelectSection={setSelectedSection}
       onMoveElement={patchStyle}
       onSectionLayout={setSectionLayout}
-      onPageFitDesign={applyPageFitDesign}
       onMeasuredPageFit={applyMeasuredPageFit}
       onPageFitNotice={showPageFitNotice}
       onLayoutWarnings={receiveLayoutWarnings}
@@ -1507,6 +1544,24 @@ function Lebenslauf() {
                   >
                     Alles übernehmen
                   </button>
+
+                  <CoverElementImport
+                    target="Lebenslauf"
+                    willRevealExisting={!design.useElements && elements.length > 0}
+                    onImport={(source, ids) => {
+                      const copies = copyCoverElements(source, ids, elements);
+                      if (!copies.length) return;
+                      setElements((current) => [...current, ...copies.map(({ field }) => field)]);
+                      setElementStyles((current) => ({
+                        ...current,
+                        ...Object.fromEntries(copies.map(({ field, style }) => [field.id, style])),
+                      }));
+                      setDesign((current) => ({ ...current, useElements: true }));
+                      setSelectedSection(null);
+                      setSelected(copies[0].field.id);
+                      setStatus({ kind: "ok", text: `${copies.length} vom Titelblatt kopiert` });
+                    }}
+                  />
 
                   {coverChanged ? (
                     <div
@@ -2598,6 +2653,7 @@ function Lebenslauf() {
                   onCustomChange={
                     selectedCustom ? (p) => patchCustom(selectedCustom.id, p) : undefined
                   }
+                  addMenu={addElementMenu}
                   allowPagePlacement
                   onDelete={() => removeElement(selectedBlock.id)}
                   onPickImage={
@@ -2698,13 +2754,7 @@ function Lebenslauf() {
                   <span className="text-sm text-muted-foreground">
                     Eigenes Element antippen zum Anpassen, ziehen zum Verschieben.
                   </span>
-                  <AddElementMenu
-                    onText={() => addCustom()}
-                    onPill={() => addCustom(undefined, true)}
-                    onImage={addImage}
-                    onRule={addRule}
-                    onShape={(sh) => addCustom(sh)}
-                  />
+                  {addElementMenu}
                 </div>
               )}
               {status && (

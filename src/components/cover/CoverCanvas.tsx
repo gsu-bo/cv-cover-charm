@@ -1,3 +1,4 @@
+import { pdfVisualContract } from "@/lib/pdf-visual-contract";
 import { TEMPLATES } from "./types";
 import { normalizedCoverLabels } from "./presentation";
 import { forwardRef, useLayoutEffect, useMemo, useRef } from "react";
@@ -7,6 +8,7 @@ import { BlockLayer, type Point } from "./BlockLayer";
 import { hasUserStyle } from "./user-style-precedence";
 import { PAGE } from "@/default-config";
 import { resolveBackgroundPaint } from "@/lib/dossier-background-paint";
+import { coverPdfTextContract } from "@/lib/cover-pdf-text-contract";
 import {
   dossierDefaultFontKey,
   dossierThemeCssVariables,
@@ -126,6 +128,13 @@ export const CoverCanvas = forwardRef<HTMLDivElement, Props>(function CoverCanva
     () => normalizedCoverLabels(blocks, data.labelKontakt),
     [blocks, data.labelKontakt],
   );
+  const visualContract = useMemo(
+    () =>
+      rest.editable === false
+        ? pdfVisualContract({ kind: "cover", blocks: renderBlocks, photo: data.foto })
+        : undefined,
+    [rest.editable, renderBlocks, data.foto],
+  );
   const automaticFooterPair = usesAutomaticFooterPair(renderBlocks);
   const synchronizeFooterPair =
     automaticFooterPair &&
@@ -228,6 +237,8 @@ export const CoverCanvas = forwardRef<HTMLDivElement, Props>(function CoverCanva
       data-dossier-document="cover"
       data-dossier-template={template}
       data-cover-template={template}
+      data-cover-text-contract={coverPdfTextContract(renderBlocks)}
+      data-pdf-visual-contract={visualContract}
       data-cover-text-override={coverTextOverride ? "true" : undefined}
       data-dossier-font-source={resolvedOverride ? "override" : "family"}
       data-dossier-footer-sync={automaticFooterPair ? "automatic" : "manual"}
@@ -266,7 +277,9 @@ export const CoverCanvas = forwardRef<HTMLDivElement, Props>(function CoverCanva
         onMove={onMove}
         dossierFont={dossierFont}
         textPresentationTemplate={
-          TEMPLATES.find((t) => t.id === template)?.authoredCoverPresentation ? template : undefined
+          TEMPLATES.find((t) => t.id === template)?.authoredCoverPresentation === "semantic-roles"
+            ? template
+            : undefined
         }
         data={data}
         {...rest}

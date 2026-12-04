@@ -1,0 +1,22 @@
+{
+  "current_source_sha": "6983c4bdec425e8b385f91986dcb859839cbee4c",
+  "prior_writer_pagination_sha": "cb59d881ed40c5d7758261ea6a5ee3cbed627669",
+  "older_roundtrip_columns_sha": "16a97a453f908117adf1b93d4805a1e6ebbae622",
+  "templates": 39,
+  "sections": 117,
+  "actual_dossier_pdf_downloads": 39,
+  "regular_docx_downloads": 1,
+  "blocked_regular_docx_templates": 38,
+  "current_writer_rendered_sections": 23,
+  "current_renderer_versions": [
+    "Python 3.12.16",
+    "LibreOfficeKit 25.8.7.3 (30742500f2d3eb4366ac312fa33d3dcabdb3eba5)",
+    "PyMuPDF 1.26.6",
+    "Pillow 13.0.0",
+    "NumPy 2.3.5",
+    "scikit-image 0.25.2"
+  ],
+  "web_pdf_ssim_min": 0.975313,
+  "web_pdf_ssim_mean": 0.992887,
+  "desktop_word_in_this_matrix": "NOT_RUN"
+}

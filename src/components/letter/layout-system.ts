@@ -20,6 +20,7 @@ import {
   getDossierPageMargins,
   type DossierPageMargins,
 } from "@/lib/dossier-page-margins";
+import { CANONICAL_DOSSIER_PRESENTATION } from "@/lib/dossier-default-presentation";
 import { freshLetterSpec } from "./fresh-letter-system";
 import { letterPaginationPageContext } from "./letter-page-context";
 import {
@@ -115,6 +116,19 @@ const CONTENT_INSETS: Record<LetterArchetype, { left: number; right: number }> =
   sidebar: { left: 30, right: 23 },
   frame: { left: 27, right: 27 },
 };
+
+function letterDefaultHorizontalInsets(
+  template: LetterTemplateId,
+  archetype: LetterArchetype,
+  fresh: ReturnType<typeof freshLetterSpec>,
+) {
+  if (fresh) return { left: fresh.left, right: fresh.right };
+  if (template === CANONICAL_DOSSIER_PRESENTATION.template) {
+    const margin = CANONICAL_DOSSIER_PRESENTATION.sideMarginMm;
+    return { left: margin, right: margin };
+  }
+  return CONTENT_INSETS[archetype];
+}
 
 /**
  * CV geometry is used only as a structural visual reference for established
@@ -362,7 +376,7 @@ export function letterDefaultPageMargins(
   const footerMode = effectiveFooterMode(design, finalPage, context);
   const heightOverride = context.chromeOptions?.footerHeightMm ?? design.footerHeightMm ?? null;
   const footerHeight = letterFooterHeightMm(data, footerMode, heightOverride);
-  const insets = fresh ? { left: fresh.left, right: fresh.right } : CONTENT_INSETS[archetype];
+  const insets = letterDefaultHorizontalInsets(design.template, archetype, fresh);
   const contentMargins: DossierPageMargins = {
     left: insets.left,
     right: insets.right,
@@ -397,9 +411,7 @@ export function letterPageGeometry(
   const footerMode = effectiveFooterMode(design, finalPage, context);
   const heightOverride = context.chromeOptions?.footerHeightMm ?? design.footerHeightMm ?? null;
   const footerHeight = letterFooterHeightMm(data, footerMode, heightOverride);
-  const defaultInsets = fresh
-    ? { left: fresh.left, right: fresh.right }
-    : CONTENT_INSETS[archetype];
+  const defaultInsets = letterDefaultHorizontalInsets(design.template, archetype, fresh);
   const defaultTop = letterContentTopMm(design, pageIndex, headerMode, context);
   const defaultBottom = CV_PAGE_MARGIN_BOTTOM_MM + footerHeight;
   const storedCustomMargins =

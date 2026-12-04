@@ -91,7 +91,10 @@ export type TemplateDefinition = {
   description: string;
   slots: ColorSlot[];
   /** Shared semantic-role contract; not native Word acceptance. */
-  authoredCoverPresentation?: "semantic-roles";
+  authoredCoverPresentation?:
+    | "semantic-roles"
+    | "template-values"
+    | "template-values-with-css-roles";
 };
 
 /** Aufzählungszeichen für mehrzeilige Textblöcke. */
@@ -221,6 +224,7 @@ export type Block = {
   id: string;
   label: string;
   kind: BlockKind;
+  custom?: true;
   lines: Line[];
   style: BlockStyle;
   /** nur für kind === "shape" */
@@ -326,6 +330,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "klassisch",
+    authoredCoverPresentation: "template-values",
     name: "Editorial",
     description: "Ruhige Serif, feine Rahmenlinien",
     slots: [
@@ -347,6 +352,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "freundlich",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Warm",
     description: "Weiche Formen, warme Farben",
     slots: [
@@ -358,6 +364,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "edel",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Edel",
     description: "Dunkel, Gold, feine Serif",
     slots: [
@@ -368,6 +375,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "colorful",
+    authoredCoverPresentation: "template-values",
     name: "Colorful",
     description: "Kräftige Farbflächen, fröhlich",
     slots: [
@@ -380,6 +388,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "blockig",
+    authoredCoverPresentation: "template-values",
     name: "Blockig",
     description: "Grosse Rechtecke, Bauhaus-Raster",
     slots: [
@@ -402,6 +411,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "serioes",
+    authoredCoverPresentation: "template-values",
     name: "Seriös",
     description: "Zurückhaltend, Marineblau",
     slots: [
@@ -413,6 +423,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "human",
+    authoredCoverPresentation: "template-values",
     name: "Human",
     description: "Weich, persönlich, erdige Töne",
     slots: [
@@ -435,6 +446,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "welle",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Horizont",
     description: "Ruhige Bandaufteilung, viel Weissraum",
     slots: [
@@ -446,6 +458,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "terracotta",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Kolumne",
     description: "Farbspalte links, klare Typo rechts",
     slots: [
@@ -457,6 +470,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "pastell",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Rahmen",
     description: "Feiner Rahmen, luftig und edel",
     slots: [
@@ -468,6 +482,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "sonne",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Sonne",
     description: "Gelbes Band, Foto im Kreis, kräftiger Kontrast",
     slots: [
@@ -479,6 +494,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "studio",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Studio",
     description: "Dunkle Spalte links, Farbband mit Namen",
     slots: [
@@ -490,6 +506,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "neon",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Neon",
     description: "Dunkel mit Farbverlauf-Blasen, sehr modern",
     slots: [
@@ -501,6 +518,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "aurora",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Aurora",
     description: "Verlaufsband oben, heller Körper darunter",
     slots: [
@@ -512,6 +530,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "verlauf",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Verlauf",
     description: "Ganzflächiger Farbverlauf, weisse Typo",
     slots: [
@@ -523,6 +542,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "citrus",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Citrus",
     description: "Warmer Verlauf mit weisser Textkarte",
     slots: [

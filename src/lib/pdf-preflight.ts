@@ -1,4 +1,15 @@
+import { authoredRasterImageSource } from "@/lib/html2canvas-export";
 import { letterPageOverflows, printableTextClips } from "@/components/letter/preflight";
+import { readPdfChromeTextContract, type PdfChromeTextField } from "@/lib/pdf-chrome-text-contract";
+import { readCvPdfTextContract } from "@/lib/cv-pdf-text-contract";
+import { readCoverPdfTextContract } from "@/lib/cover-pdf-text-contract";
+
+import {
+  pdfImageSourceKey,
+  readPdfVisualContract,
+  type PdfVisualBlock,
+  type PdfVisualContract,
+} from "@/lib/pdf-visual-contract";
 
 export type PdfPreflightStatus = "pending" | "pass" | "advisory" | "blocked";
 export type PdfDocumentKind = "letter" | "dossier";
@@ -31,8 +42,30 @@ const outside = (a: DOMRect, b: DOMRect) =>
   a.top < b.top - 1.5 ||
   a.bottom > b.bottom + 1.5;
 
+function pdfAssetFramesOutsidePage(page: HTMLElement, pageRect = page.getBoundingClientRect()) {
+  const frames = page.hasAttribute("data-cv-page")
+    ? Array.from(
+        page.querySelectorAll<HTMLElement>(
+          "[data-cv-free-section], [data-cv-elements] [data-block-id], [data-cv-photo]",
+        ),
+      )
+    : page.hasAttribute("data-letter-page")
+      ? Array.from(
+          page.querySelectorAll<HTMLElement>("[data-letter-free-elements] [data-block-id]"),
+        )
+      : Array.from(page.querySelectorAll<HTMLImageElement>("[data-block-id] img")).map(
+          // The cover image can deliberately extend beyond its crop frame.
+          (image) => image.closest<HTMLElement>("[data-block-id]")!,
+        );
+  return frames.some((frame) => outside(frame.getBoundingClientRect(), pageRect));
+}
+
 const transparentInk = (color: string) =>
   /^rgba\([^)]*,\s*0(?:\.0+)?\)$|\/\s*0(?:\.0+)?\s*\)$/.test(color);
+
+function letterBodyText(sheet: HTMLElement) {
+  return sheet.querySelector<HTMLElement>('[data-letter-pdf-richtext="body"]')?.innerText ?? "";
+}
 
 function requiredLetterTextIsHidden(sheet: HTMLElement) {
   for (const container of sheet.querySelectorAll<HTMLElement>(
@@ -116,6 +149,293 @@ function missingLetterSemantics(
   return missing;
 }
 
+export function pdfLetterCloneGuard(page: HTMLElement) {
+  const letter = page.closest<HTMLElement>("[data-letter-document-root]");
+  const index = Number(page.dataset.letterPageIndex);
+  const final = page.dataset.letterFinalPage === "true";
+  const bodyHash = pdfContentHash(letterBodyText(page));
+  return (clone: HTMLElement) => {
+    if (
+      pdfContentHash(letterBodyText(clone)) !== bodyHash ||
+      requiredLetterTextIsHidden(clone) ||
+      (letter && missingLetterSemantics(letter, clone, index, final).length)
+    )
+      throw new Error(
+        "Im PDF-Raster fehlen erforderliche Angaben des Motivationsschreibens. Bitte das Layout prüfen.",
+      );
+  };
+}
+
+function requiredLetterImages(source: string | undefined): string[] | null {
+  if (source === undefined) return null;
+  try {
+    const ids: unknown = JSON.parse(source);
+    return Array.isArray(ids) && ids.every((id) => typeof id === "string" && id.length > 0)
+      ? ids
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function blockTextMatches(block: HTMLElement, page: HTMLElement, lines: readonly string[]) {
+  return lines.every((text, index) => {
+    if (!text) return true;
+    const nodes = block.querySelectorAll<HTMLElement>(`[data-block-text-line="${index}"]`);
+    // List markers are renderer-owned prefixes. The entire authored line is required.
+    return nodes.length === 1 && semanticText(nodes[0], page).endsWith(text);
+  });
+}
+
+function matchingBlock(
+  page: HTMLElement,
+  id: string,
+  marker = "data-block-id",
+): HTMLElement | null {
+  const nodes = page.querySelectorAll<HTMLElement>(`[${marker}="${CSS.escape(id)}"]`);
+  return nodes.length === 1 ? nodes[0] : null;
+}
+
+function missingCoverText(cover: HTMLElement, sourceContract: string | undefined): string[] | null {
+  const expected = readCoverPdfTextContract(sourceContract);
+  if (!expected) return null;
+  return expected
+    .filter(({ id, lines }) => {
+      const block = matchingBlock(cover, id);
+      return !block || !blockTextMatches(block, cover, lines);
+    })
+    .map(({ id }) => id);
+}
+
+function assetIsVisible(node: Element, page: HTMLElement) {
+  for (let ancestor: Element | null = node; ancestor; ancestor = ancestor.parentElement) {
+    const css = getComputedStyle(ancestor);
+    if (css.display === "none" || css.visibility !== "visible" || Number(css.opacity) === 0)
+      return false;
+    if (ancestor === page) return true;
+  }
+  return false;
+}
+
+function assetHasBox(node: Element, page: HTMLElement) {
+  const rect = node.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 && assetIsVisible(node, page);
+}
+
+function requiredImageMatches(
+  container: HTMLElement,
+  selector: string,
+  source: string,
+  page: HTMLElement,
+  raster: boolean,
+) {
+  const images = container.querySelectorAll<HTMLImageElement>(selector);
+  if (images.length !== 1) return false;
+  const image = images[0];
+  const url = raster ? authoredRasterImageSource(image) : image.getAttribute("src");
+  return (
+    !!url &&
+    pdfImageSourceKey(url) === source &&
+    assetHasBox(image, page) &&
+    (!raster || (image.complete && image.naturalWidth > 0))
+  );
+}
+
+function visualBlockMatches(
+  page: HTMLElement | undefined,
+  expected: PdfVisualBlock,
+  raster = false,
+  marker = "data-block-id",
+) {
+  if (!page) return false;
+  const block = matchingBlock(page, expected.id, marker);
+  if (!block) return false;
+  if (expected.lines && !blockTextMatches(block, page, expected.lines)) return false;
+  if (expected.image && !requiredImageMatches(block, "img", expected.image, page, raster))
+    return false;
+  if (expected.shape) {
+    const shape = block.querySelector(":scope > [data-pdf-shape]");
+    if (!shape || !assetHasBox(shape, page)) return false;
+    if (expected.shape === "path") {
+      const path = shape.querySelector('path[d]:not([d=""])');
+      if (!path || !assetIsVisible(path, page)) return false;
+    }
+  }
+  return true;
+}
+
+const cvPortraitSelector = "[data-cv-photo] img";
+
+function missingPdfVisuals(pages: readonly HTMLElement[], contract: PdfVisualContract) {
+  const missing = contract.blocks
+    .filter((block) => !visualBlockMatches(pages[block.page], block))
+    .map((block) => block.id);
+  const { portrait } = contract;
+  if (
+    portrait &&
+    !pages.some((page) => requiredImageMatches(page, cvPortraitSelector, portrait, page, false))
+  )
+    missing.push("portrait");
+  return missing;
+}
+
+/** Capture expectations from the live source before the raster iframe exists. */
+export function pdfVisualCloneGuard(page: HTMLElement) {
+  const letter = page.hasAttribute("data-letter-page");
+  const cv = page.hasAttribute("data-cv-page");
+  const label = letter ? "das Motivationsschreiben" : cv ? "den Lebenslauf" : "das Titelblatt";
+  const marker = letter ? "data-letter-flow-image" : "data-block-id";
+  const error = () =>
+    new Error(
+      `Im PDF-Raster für ${label} fehlen Bilder oder freie Elemente. Bitte das Layout prüfen.`,
+    );
+  let blocks: PdfVisualBlock[];
+  let portrait: string | null = null;
+  let freeLetterBlocks: PdfVisualBlock[] = [];
+  if (letter) {
+    const raw = page.closest<HTMLElement>("[data-letter-document-root]")?.dataset.pdfVisualContract;
+    const contract = readPdfVisualContract(raw);
+    if (raw && !contract) throw error();
+    freeLetterBlocks =
+      contract?.blocks.filter((block) => block.page === Number(page.dataset.letterPageIndex)) ?? [];
+    // The live preflight already verified the source IDs across physical pages.
+    // Keep each page's actual image source when projecting them into the clone.
+    blocks = Array.from(
+      page.querySelectorAll<HTMLElement>("[data-letter-flow-image]"),
+      (block) => ({
+        id: block.dataset.letterFlowImage ?? "",
+        page: 0,
+        image: pdfImageSourceKey(block.querySelector("img")?.getAttribute("src") ?? ""),
+      }),
+    );
+  } else {
+    const root = cv ? page.closest<HTMLElement>('[data-dossier-document="cv"]') : page;
+    const contract = readPdfVisualContract(root?.dataset.pdfVisualContract);
+    if (!contract) throw error();
+    const index = cv ? Array.from(root?.querySelectorAll("[data-cv-page]") ?? []).indexOf(page) : 0;
+    blocks = contract.blocks.filter((block) => block.page === index);
+    if (cv && page.querySelector(cvPortraitSelector)) portrait = contract.portrait;
+  }
+  return async (clone: HTMLElement) => {
+    if (portrait || [...blocks, ...freeLetterBlocks].some((block) => block.image)) {
+      await Promise.all(
+        Array.from(clone.querySelectorAll<HTMLImageElement>("img"), (image) =>
+          image.complete ? undefined : image.decode().catch(() => undefined),
+        ),
+      );
+    }
+    if (
+      blocks.some((block) => !visualBlockMatches(clone, block, true, marker)) ||
+      freeLetterBlocks.some((block) => !visualBlockMatches(clone, block, true)) ||
+      (portrait && !requiredImageMatches(clone, cvPortraitSelector, portrait, clone, true))
+    )
+      throw error();
+    if (pdfAssetFramesOutsidePage(clone))
+      throw new Error(
+        `Im PDF-Raster für ${label} liegt ein freies Element oder Foto ausserhalb der Seite. Bitte das Layout prüfen.`,
+      );
+  };
+}
+
+/** The raster clone must retain the original page's complete source text too. */
+export function assertCoverPdfTextContent(cover: HTMLElement, sourceContract: string | undefined) {
+  const missing = missingCoverText(cover, sourceContract);
+  if (missing === null || missing.length)
+    throw new Error(
+      "Text des Titelblatts fehlt in der PDF-Rasteransicht oder ist unsichtbar. Bitte das Layout prüfen.",
+    );
+}
+
+/** Only physical pages count: the full, invisible measurement tree cannot
+ * establish that source text made it into the actual paginated document. */
+function missingCvText(cv: HTMLElement): string[] | null {
+  const expected = readCvPdfTextContract(cv.dataset.cvTextContract);
+  if (!expected) return null;
+  const pages = Array.from(cv.querySelectorAll<HTMLElement>("[data-cv-page]"));
+  return expected
+    .filter((field) => {
+      const actual = pages.flatMap((page) =>
+        Array.from(
+          page.querySelectorAll<HTMLElement>(`[data-dossier-field-id="${CSS.escape(field.id)}"]`),
+        ).map((node) => semanticText(node, page)),
+      );
+      // Labels (e.g. birth date) may precede a value. Descriptions can be split
+      // across physical pages, but every source character must survive in order.
+      return (
+        !actual.some((text) => text.endsWith(field.text)) &&
+        !(field.split && actual.join("") === field.text)
+      );
+    })
+    .map((field) => field.id);
+}
+
+/** Capture each page's validated, visible fragments before html2canvas creates
+ * its iframe. A clone must retain those fragments, including repeated headings. */
+export function cvPdfPageTextSnapshot(page: HTMLElement): Array<{ id: string; text: string }> {
+  return Array.from(page.querySelectorAll<HTMLElement>("[data-dossier-field-id]"))
+    .map((node) => ({ id: node.dataset.dossierFieldId!, text: semanticText(node, page) }))
+    .filter((field) => field.text.length > 0);
+}
+
+export function assertCvPdfPageTextContent(
+  page: HTMLElement,
+  expected: ReturnType<typeof cvPdfPageTextSnapshot>,
+) {
+  const actual = cvPdfPageTextSnapshot(page);
+  if (
+    actual.length !== expected.length ||
+    expected.some(
+      (field, index) => actual[index]?.id !== field.id || actual[index]?.text !== field.text,
+    )
+  )
+    throw new Error(
+      "Text des Lebenslaufs fehlt in der PDF-Rasteransicht oder ist unsichtbar. Bitte das Layout prüfen.",
+    );
+}
+
+function chromeScope(page: HTMLElement) {
+  if (page.hasAttribute("data-cv-page")) return "cv";
+  if (page.hasAttribute("data-letter-canvas")) return "letter";
+  return null;
+}
+
+function chromeRoot(page: HTMLElement, scope: "cv" | "letter") {
+  const nodes = page.querySelectorAll<HTMLElement>("[data-dossier-chrome]");
+  return nodes.length === 1 && nodes[0].dataset.dossierChrome === scope ? nodes[0] : null;
+}
+
+function missingChromeText(
+  page: HTMLElement,
+  scope: "cv" | "letter",
+  expected: readonly PdfChromeTextField[] | null,
+) {
+  if (!expected || !chromeRoot(page, scope)) return ["chrome-source"];
+  return expected
+    .filter(({ selector, text }) => {
+      try {
+        const nodes = page.querySelectorAll<HTMLElement>(selector);
+        return nodes.length !== 1 || semanticText(nodes[0], page) !== text;
+      } catch {
+        return true;
+      }
+    })
+    .map(({ selector }) => selector);
+}
+
+/** Validate the raster clone against the original page's authored chrome. */
+export function pdfChromeCloneGuard(page: HTMLElement) {
+  const scope = chromeScope(page);
+  if (!scope) return null;
+  const source = readPdfChromeTextContract(chromeRoot(page, scope)?.dataset.pdfChromeText);
+  return (clone: HTMLElement) => {
+    if (!missingChromeText(clone, scope, source).length) return;
+    const label = scope === "cv" ? "Lebenslauf" : "Motivationsschreiben";
+    throw new Error(
+      `Im PDF-Raster fehlen Kopf- oder Fusszeilenangaben für ${label}. Bitte das Layout prüfen.`,
+    );
+  };
+}
+
 /** One safety policy for menu eligibility, explicit consent and final export. */
 export function inspectPdfPreflight(
   root: HTMLElement | null,
@@ -145,10 +465,7 @@ export function inspectPdfPreflight(
       documentKind,
       pageIndex,
       element,
-      // The Letter has a complete body/image contract plus semantic source
-      // probes. Cover and CV lack an equivalent full source contract (including
-      // sidebar/free elements), so combined uncertainty cannot be consented away.
-      overridePermitted: severity === "advisory" && kind === "letter",
+      overridePermitted: code === "measurement-advisory" && severity === "advisory",
     });
   if (!root || !root.isConnected)
     return {
@@ -174,6 +491,8 @@ export function inspectPdfPreflight(
       );
   const cover =
     kind === "dossier" ? root.querySelector<HTMLElement>('[data-dossier-document="cover"]') : null;
+  const cv =
+    kind === "dossier" ? root.querySelector<HTMLElement>('[data-dossier-document="cv"]') : null;
   const cvPages =
     kind === "dossier" ? Array.from(root.querySelectorAll<HTMLElement>("[data-cv-page]")) : [];
   const physical = [...(cover ? [cover] : []), ...pages, ...cvPages];
@@ -202,6 +521,70 @@ export function inspectPdfPreflight(
       "Die Briefseiten sind nicht vollständig. Bitte den Seitenumbruch abwarten.",
     );
   if (kind === "dossier") {
+    const checkVisuals = (document: HTMLElement, sheets: HTMLElement[], kind: "cover" | "cv") => {
+      const contract = readPdfVisualContract(document.dataset.pdfVisualContract);
+      const label = kind === "cover" ? "das Titelblatt" : "den Lebenslauf";
+      if (!contract) {
+        add(
+          "visual-content-contract",
+          "blocked",
+          `Die Bild- und Elementprüfung für ${label} fehlt. Bitte die Exportansicht erneut öffnen.`,
+          kind,
+        );
+        return;
+      }
+      const missing = missingPdfVisuals(sheets, contract);
+      if (missing.length)
+        add(
+          "visual-content-missing",
+          "blocked",
+          `Im Drucksatz für ${label} fehlen Bilder oder freie Elemente. Bitte die Exportansicht erneut öffnen.`,
+          kind,
+          undefined,
+          missing.join(","),
+        );
+    };
+    if (cover) {
+      checkVisuals(cover, [cover], "cover");
+      const missing = missingCoverText(cover, cover.dataset.coverTextContract);
+      if (missing === null)
+        add(
+          "cover-content-contract",
+          "blocked",
+          "Die Textprüfung des Titelblatts fehlt. Bitte die Exportansicht erneut öffnen.",
+          "cover",
+          0,
+        );
+      else if (missing.length)
+        add(
+          "cover-content-missing",
+          "blocked",
+          "Text des Titelblatts fehlt im Drucksatz oder ist unsichtbar. Bitte die Exportansicht erneut öffnen.",
+          "cover",
+          0,
+          missing.join(","),
+        );
+    }
+    if (root.dataset.dossierCvReady === "true") {
+      if (cv) checkVisuals(cv, cvPages, "cv");
+      const missing = cv ? missingCvText(cv) : null;
+      if (missing === null)
+        add(
+          "cv-content-contract",
+          "blocked",
+          "Die Textprüfung des Lebenslaufs fehlt. Bitte die Exportansicht erneut öffnen.",
+          "cv",
+        );
+      else if (missing.length)
+        add(
+          "cv-content-missing",
+          "blocked",
+          "Text des Lebenslaufs fehlt im Drucksatz oder ist unsichtbar. Bitte die Exportansicht erneut öffnen.",
+          "cv",
+          undefined,
+          missing.join(","),
+        );
+    }
     const actualOrder = Array.from(
       root.querySelectorAll<HTMLElement>(
         '[data-dossier-document="cover"], [data-letter-document-pages] [data-letter-page], [data-cv-page]',
@@ -317,6 +700,22 @@ export function inspectPdfPreflight(
         documentKind,
         pageIndex,
       );
+    const scope = chromeScope(sheet);
+    if (scope) {
+      const source = readPdfChromeTextContract(chromeRoot(sheet, scope)?.dataset.pdfChromeText);
+      const missing = missingChromeText(sheet, scope, source);
+      if (missing.length) {
+        const label = scope === "cv" ? "Lebenslauf" : "Motivationsschreiben";
+        add(
+          "chrome-content-missing",
+          "blocked",
+          `Bei ${label} auf Seite ${pageIndex + 1} fehlen Kopf- oder Fusszeilenangaben. Bitte die Exportansicht erneut öffnen.`,
+          scope,
+          pageIndex,
+          missing.join(","),
+        );
+      }
+    }
     for (const image of sheet.querySelectorAll<HTMLImageElement>("img")) {
       for (let ancestor: HTMLElement | null = image; ancestor; ancestor = ancestor.parentElement) {
         const css = styleFor(ancestor);
@@ -410,64 +809,80 @@ export function inspectPdfPreflight(
           pageIndex,
           "text",
         );
-      const imageAndFreeBoxes =
-        documentKind === "cv"
-          ? Array.from(
-              sheet.querySelectorAll<HTMLElement>(
-                "[data-cv-free-section], [data-cv-elements] [data-block-id], [data-cv-photo]",
-              ),
-            )
-          : // Cover photos deliberately crop/zoom inside their frame. Validate
-            // that printable frame, rather than the oversized source image.
-            Array.from(sheet.querySelectorAll<HTMLImageElement>("[data-block-id] img")).map(
-              (image) => image.closest<HTMLElement>("[data-block-id]")!,
-            );
-      for (const node of imageAndFreeBoxes)
-        if (outside(node.getBoundingClientRect(), rect))
-          add(
-            "physical-overflow",
-            "blocked",
-            `${documentKind === "cv" ? "Lebenslauf" : "Titelblatt"} Seite ${pageIndex + 1}: Ein freies Element oder Foto liegt ausserhalb der Seite.`,
-            documentKind,
-            pageIndex,
-            "free-element/image",
-          );
+      if (pdfAssetFramesOutsidePage(sheet, rect))
+        add(
+          "physical-overflow",
+          "blocked",
+          `${documentKind === "cv" ? "Lebenslauf" : "Titelblatt"} Seite ${pageIndex + 1}: Ein freies Element oder Foto liegt ausserhalb der Seite.`,
+          documentKind,
+          pageIndex,
+          "free-element/image",
+        );
     }
   }
-  if (letter?.dataset.letterContentHash && letter.dataset.letterPaginationReady === "true") {
-    const bodyText = pages
-      .map(
-        (sheet) =>
-          sheet.querySelector<HTMLElement>('[data-letter-pdf-richtext="body"]')?.innerText ?? "",
-      )
-      .join("");
-    if (pdfContentHash(bodyText) !== letter.dataset.letterContentHash)
+  if (letter) {
+    const freeElementSource = letter.dataset.pdfVisualContract;
+    if (freeElementSource) {
+      const contract = readPdfVisualContract(freeElementSource);
+      if (!contract || missingPdfVisuals(pages, contract).length)
+        add(
+          "letter-free-elements-missing",
+          "blocked",
+          "Im Drucksatz fehlen freie Elemente. Bitte prüfe ihre Seitenzuordnung im Anschreiben.",
+        );
+      if (pages.some((page) => pdfAssetFramesOutsidePage(page)))
+        add(
+          "letter-free-elements-outside",
+          "blocked",
+          "Ein freies Element im Anschreiben liegt ausserhalb der Seite. Bitte passe seine Position an.",
+        );
+    }
+    if (!letter.dataset.letterContentHash)
+      add(
+        "letter-content-contract",
+        "blocked",
+        "Die Textprüfung des Motivationsschreibens fehlt. Bitte die Exportansicht erneut öffnen.",
+      );
+    else if (
+      pdfContentHash(pages.map(letterBodyText).join("")) !== letter.dataset.letterContentHash
+    )
       add(
         "content-missing",
         "blocked",
         "Der Brieftext ist im Drucksatz nicht vollständig. Bitte den Brief erneut prüfen.",
       );
-    const expected = JSON.parse(letter.dataset.letterRequiredImages ?? "[]") as string[];
+    const expected = requiredLetterImages(letter.dataset.letterRequiredImages);
     const actual = pages.flatMap((sheet) =>
-      Array.from(
-        sheet.querySelectorAll<HTMLElement>("[data-letter-flow-image]"),
-        (node) => node.dataset.letterFlowImage,
-      ),
+      Array.from(sheet.querySelectorAll<HTMLElement>("[data-letter-flow-image]"))
+        .filter((block) => block.querySelectorAll('img[src]:not([src=""])').length === 1)
+        .map((block) => block.dataset.letterFlowImage),
     );
-    if (JSON.stringify([...expected].sort()) !== JSON.stringify(actual.sort()))
-      add("image-content-missing", "blocked", "Ein erforderliches Briefbild fehlt im Drucksatz.");
+    if (!expected)
+      add(
+        "letter-image-contract",
+        "blocked",
+        "Die Bildprüfung des Motivationsschreibens fehlt oder ist ungültig. Bitte die Exportansicht erneut öffnen.",
+      );
+    else if (JSON.stringify([...expected].sort()) !== JSON.stringify(actual.sort()))
+      add(
+        "image-content-missing",
+        "blocked",
+        "Ein erforderliches Bild des Motivationsschreibens fehlt im Drucksatz.",
+        "letter",
+        undefined,
+        expected.filter((id) => !actual.includes(id)).join(","),
+      );
   }
   const warning = letter?.dataset.letterPaginationWarning;
-  // Only the measured complete fallback from a failed capacity probe is
-  // defensible. Oversized images/blocks and unknown algorithm codes stay hard.
+  // Only the complete single-page fallback can be confirmed. The status still
+  // gives hard errors and pending resources priority across the whole export.
+  const completeFallback = warning === "measurement-failed" && pages.length === 1;
   if (warning)
     add(
-      warning === "measurement-failed" ? "measurement-advisory" : "pagination-unsafe",
-      warning === "measurement-failed" ? "advisory" : "blocked",
-      warning === "measurement-failed"
-        ? kind === "letter"
-          ? `Briefseite 1: Die Umbruchmessung war uneindeutig. Der vollständige Drucksatz passt sichtbar; bitte die Vorschau prüfen.`
-          : `Briefseite 1: Die Umbruchmessung war uneindeutig. Für das Gesamtdossier ist diese Warnung nicht übersteuerbar. Bitte die Ansicht erneut öffnen oder Abstände/Inhalt anpassen und die neue Messung abwarten.`
+      completeFallback ? "measurement-advisory" : "pagination-unsafe",
+      completeFallback ? "advisory" : "blocked",
+      completeFallback
+        ? "Briefseite 1: Die Umbruchmessung war uneindeutig. Der vollständige Brief passt auf eine A4-Seite. Bitte prüfe die Vorschau vor dem Download."
         : letter?.dataset.letterPaginationWarningMessage || "Die Seitenaufteilung ist unsicher.",
       "letter",
       0,
@@ -484,7 +899,7 @@ export function inspectPdfPreflight(
       sheet,
       ...Array.from(
         sheet.querySelectorAll<HTMLElement>(
-          "[data-letter-text-layer], [data-letter-pdf-text], [data-letter-pdf-richtext], [data-letter-pdf-richtext] *, [data-letter-chrome] *, [data-dossier-field-id], [data-dossier-header], [data-dossier-footer], [data-cv-main], [data-cv-sidebar], [data-cv-entry], [data-cv-body], [data-cv-photo], [data-block-id], [data-block-id] *, img",
+          "[data-letter-text-layer], [data-letter-pdf-text], [data-letter-pdf-richtext], [data-letter-pdf-richtext] *, [data-letter-chrome] *, [data-dossier-chrome] *, [data-dossier-field-id], [data-dossier-header], [data-dossier-footer], [data-cv-main], [data-cv-sidebar], [data-cv-entry], [data-cv-body], [data-cv-photo], [data-block-id], [data-block-id] *, img",
         ),
       ),
     ])
@@ -525,6 +940,8 @@ export function inspectPdfPreflight(
     letter?.dataset,
     root.dataset.dossierCvReady,
     root.dataset.dossierCvPageCount,
+    cv?.dataset.cvTextContract,
+    cv?.dataset.pdfVisualContract,
     issues,
   ]);
   return { status, issues, signature };

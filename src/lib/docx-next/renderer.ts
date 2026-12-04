@@ -1,3 +1,5 @@
+import { registeredAppCvProfile, registeredAppDossierProfile } from "./templates";
+import { usesAuthoredTemplateValues } from "./cover-authored";
 import type {
   DossierDocModel,
   DocumentPart,
@@ -34,8 +36,20 @@ import { planPartSections, type PlannedSection } from "./section-plan";
 import { tableColumnWidths } from "./layouts";
 import { nativeTextShapeRun } from "./native-text-shape";
 import { nativePictureFrameRun } from "./native-picture-frame";
+import { halfWidthRubricRow } from "./cv-half-width-row";
+import {
+  nativePictureTileGraphic,
+  pictureWithCropFallback,
+  roundedCropFallbackOrigin,
+  PICTURE_RANGE_MARKER,
+} from "./native-picture-fill";
 import { nativeVMLAvatarRun } from "./native-vml-avatar";
 import { flowSurfacePaint } from "./flow-surface";
+import {
+  loadCabinFontParts,
+  OBFUSCATED_FONT_CONTENT_TYPE,
+  type DossierDocxFontLoader,
+} from "../docx-cabin-fonts";
 import { parallelFlowTable } from "./parallel-flow";
 import { imageZoneTable } from "./image-zone";
 import { cellProperties, planCellRowSpans } from "./native-cell";
@@ -44,14 +58,18 @@ import {
   orderedPagePaint,
   compositePagePaint,
   nativePagePaintGeometry,
+  nativePagePaintFragmentGeometry,
+  firstPageChromePaint,
 } from "./page-artwork";
 import {
   control,
   pictureControl,
+  richTextPictureControl,
   paragraph,
   emptyParagraph,
   emptyParagraphWithRuns,
   pageBreak,
+  pageBreakBefore,
 } from "./native-text";
 
 export type RenderOptions = {
@@ -59,6 +77,24 @@ export type RenderOptions = {
   part?: DocumentPart["id"];
   normalizeImage?: ImageNormalizer;
   allowUnacceptedModelIssues?: boolean;
+  /** Supply the four bundled faces for the internal Cabin CV trial outside a browser. */
+  cabinFontLoader?: DossierDocxFontLoader;
+  /** Research only: one anchored picture instead of a picture inside a text frame. */
+  directPictureOwnership?: boolean;
+  /** Research only: rich-text keeps the picture; rich-text-tile uses a filled shape and hidden range marker. */
+  directPictureVariant?: "picture" | "rich-text" | "rich-text-tile";
+  /** Keep rounded CV crops available in editors that rewrite cropped photos as shape fills. */
+  cvPhotoCropFallback?:
+    | true
+    | "brief-preview"
+    | "brief-classic"
+    | "serioes-classic"
+    | "template-app-classic"
+    | "modern-classic";
+  /** Same compatibility fallback for the supported cover's page-anchored portrait. */
+  appCoverPhotoCropFallback?: true;
+  /** Anchor authored free Sidebar pictures relative to the opening section's margins. */
+  sidebarFreePhotoMarginAnchor?: true;
   rasterizeDecoration?: DecorationRasterizer;
   onDecorationFailure?: (id: string, error: unknown) => void;
 };
@@ -67,8 +103,66 @@ export async function renderDossierDocx(
   model: DossierDocModel,
   options: RenderOptions = {},
 ): Promise<Blob> {
+  if (
+    options.cvPhotoCropFallback === "brief-preview" &&
+    (!options.allowUnacceptedModelIssues || model.templateId !== "brief")
+  )
+    throw Error("DOCX Next: Brief crop fallback requires the internal preview.");
+  if (
+    options.cvPhotoCropFallback === "brief-classic" &&
+    (model.templateId !== "brief" ||
+      model.cv.layout.mode !== "classic" ||
+      (model.exportPart !== undefined && model.exportPart !== "cv"))
+  )
+    throw Error("DOCX Next: Brief classic crop fallback requires the Brief CV.");
+  if (
+    options.cvPhotoCropFallback === "serioes-classic" &&
+    (model.templateId !== "serioes" ||
+      model.cv.layout.mode !== "classic" ||
+      (model.exportPart !== undefined && model.exportPart !== "cv"))
+  )
+    throw Error("DOCX Next: Seriös crop fallback requires the Seriös CV.");
+  if (options.cvPhotoCropFallback === "template-app-classic") {
+    if (
+      !registeredAppCvProfile(model.templateId) ||
+      model.cv.layout.mode !== "classic" ||
+      (model.exportPart !== "cv" &&
+        !(model.exportPart === undefined && registeredAppDossierProfile(model.templateId)))
+    )
+      throw Error("DOCX Next: Classic crop fallback requires the accepted CV profile.");
+  }
+  if (
+    options.cvPhotoCropFallback === "modern-classic" &&
+    (model.templateId !== "modern" || model.cv.layout.mode !== "classic")
+  )
+    throw Error("DOCX Next: Classic crop fallback requires the Modern classic CV.");
+  if (
+    options.appCoverPhotoCropFallback &&
+    model.templateId !== "modern" &&
+    !(
+      (model.templateId === "brief" || usesAuthoredTemplateValues(model.templateId)) &&
+      (model.exportPart === undefined || model.exportPart === "cover")
+    )
+  )
+    throw Error("DOCX Next: Cover crop fallback requires a supported cover profile.");
+  if (options.sidebarFreePhotoMarginAnchor && model.cv.layout.mode !== "sidebar")
+    throw Error("DOCX Next: Free Sidebar photo anchor requires a Sidebar CV.");
+  if (options.directPictureOwnership && !options.allowUnacceptedModelIssues)
+    throw new Error("DOCX Next direct picture ownership is unaccepted; diagnostic opt-in required");
+  if (options.directPictureVariant !== undefined && !options.directPictureOwnership)
+    throw new Error("DOCX Next direct picture variant requires direct picture ownership");
+  if (
+    options.directPictureVariant !== undefined &&
+    !["picture", "rich-text", "rich-text-tile"].includes(options.directPictureVariant)
+  )
+    throw new Error("DOCX Next invalid direct picture variant");
+  if (model.exportPart !== undefined && !["cover", "letter", "cv"].includes(model.exportPart))
+    throw new Error("DOCX Next invalid document export scope");
+  if (model.exportPart && options.part && model.exportPart !== options.part)
+    throw new Error("DOCX Next: Der Export enthält nur den ausgewählten Dossierteil.");
+  const selectedPart = options.part ?? model.exportPart;
   const parts = [model.cover, model.letter, model.cv].filter(
-    (part) => options.part === undefined || part.id === options.part,
+    (part) => selectedPart === undefined || part.id === selectedPart,
   );
   if (!parts.length) throw new Error("Unknown document part");
   if (model.issues.length && !options.allowUnacceptedModelIssues)
@@ -76,6 +170,12 @@ export async function renderDossierDocx(
       `DOCX Next has unaccepted model issues: ${model.issues.map((issue) => issue.code).join(", ")}`,
     );
   validateDossierDocModel(model);
+  const embeddedCabin = model.fonts.embedding === "cabin";
+  if (embeddedCabin && !options.allowUnacceptedModelIssues)
+    throw new Error("DOCX Next Cabin embedding requires diagnostic opt-in");
+  const cabinParts = embeddedCabin ? await loadCabinFontParts(options.cabinFontLoader) : [];
+  if (embeddedCabin && !cabinParts.length)
+    throw new Error("DOCX Next: Die Cabin-Schriften fehlen für die Einbettung.");
   if (parts.some((part) => part.firstFooter !== undefined) && !options.allowUnacceptedModelIssues)
     throw new Error("DOCX Next first footer identity is unaccepted; diagnostic opt-in required");
   if (model.floatingTableTextFlow !== undefined && !options.allowUnacceptedModelIssues)
@@ -176,6 +276,8 @@ export async function renderDossierDocx(
     throw new Error("DOCX Next table identity carrier is unaccepted; diagnostic opt-in required");
   if (parts.some((part) => part.pagePaintCoverage) && !options.allowUnacceptedModelIssues)
     throw Error("DOCX Next native page coverage requires the explicit candidate gate");
+  if (parts.some((part) => part.firstPageChromePaintOwner) && !options.allowUnacceptedModelIssues)
+    throw Error("DOCX Next body page paint requires the explicit candidate gate");
   if (
     storyBlocks.some(
       (block) =>
@@ -199,11 +301,26 @@ export async function renderDossierDocx(
   const rasterize = options.rasterizeDecoration ?? rasterizeDecoration;
   const normalizeDecoration = imageCache((key) => rasterize(JSON.parse(key) as DecorationPaint));
   const composedPaint = new Map<string, DecorationPaint>();
+  const bodyPaintIds = new Set<string>();
+  const bodyCellPaintIds = new Set<string>();
+  const bodyPaints = new Map<string, DecorationPaint[]>();
   for (const part of parts) {
     if (part.pagePaintComposition)
       for (const first of [false, true]) {
-        const paint = compositePagePaint(part, first);
+        const split =
+          first && part.firstPageChromePaintOwner === "body"
+            ? firstPageChromePaint(part)
+            : undefined;
+        const paint = split ? split.header : compositePagePaint(part, first);
         if (paint) composedPaint.set(paint.id, paint);
+        if (split) {
+          bodyPaints.set(part.id, split.body);
+          for (const band of split.body) {
+            composedPaint.set(band.id, band);
+            bodyPaintIds.add(band.id);
+            if (part.layout.mode === "sidebar") bodyCellPaintIds.add(band.id);
+          }
+        }
       }
   }
   for (const part of parts)
@@ -260,6 +377,11 @@ export async function renderDossierDocx(
     paintLayer?: number,
     authoredParagraphOffsets = false,
     noTextWrap = false,
+    exactFreeOffsets = false,
+    fill?: {
+      mode: "tile" | "crop-fallback";
+      source: Pick<NormalizedImage, "widthPx" | "heightPx">;
+    },
   ): string {
     if (
       paintLayer !== undefined &&
@@ -279,7 +401,18 @@ export async function renderDossierDocx(
       geometry.shape === "roundRect"
         ? `<a:gd name="adj" fmla="val ${geometry.cornerAdjustment}"/>`
         : "";
-    const picture = `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="${xml(value.id)}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:srcRect l="${crop.left}" t="${crop.top}" r="${crop.right}" b="${crop.bottom}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="${geometry.shape}"><a:avLst>${corners}</a:avLst></a:prstGeom>${outline}</pic:spPr></pic:pic></a:graphicData></a:graphic>`;
+    const cropAsset = fill?.mode === "crop-fallback" ? fill.source : undefined;
+    const alternateCrop = cropAsset && roundedCropFallbackOrigin(geometry);
+    const blip = alternateCrop
+      ? `<a:blip r:embed="${rid}"><a:extLst><a:ext uri="{28A0092B-C50C-407E-A947-70E740481C1C}"><a14:useLocalDpi val="0"/></a:ext></a:extLst></a:blip>`
+      : `<a:blip r:embed="${rid}"/>`;
+    const picture = `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="${xml(value.id)}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>${blip}<a:srcRect l="${crop.left}" t="${crop.top}" r="${crop.right}" b="${crop.bottom}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="${geometry.shape}"><a:avLst>${corners}</a:avLst></a:prstGeom>${outline}</pic:spPr></pic:pic></a:graphicData></a:graphic>`;
+    const graphic =
+      fill?.mode === "tile"
+        ? nativePictureTileGraphic(geometry, fill.source, rid)
+        : alternateCrop
+          ? pictureWithCropFallback(picture, geometry, cropAsset, rid, alternateCrop)
+          : picture;
     // Word paints picture outlines outside the image's fill bounds. Reserve the
     // complete stroke on each edge so an inline line box cannot clip its paint.
     const paintExtent = emu(geometry.borderWidthMm);
@@ -288,30 +421,80 @@ export async function renderDossierDocx(
     const distances = `distT="${emu(value.gapMm)}" distB="${emu(value.gapMm)}" distL="${emu(value.gapMm)}" distR="${emu(value.gapMm)}"`;
     let drawing: string;
     if (value.placement === "inline")
-      drawing = `<wp:inline ${distances}>${extent}${properties}${picture}</wp:inline>`;
+      drawing = `<wp:inline ${distances}>${extent}${properties}${graphic}</wp:inline>`;
     else {
       const pageOrigin = value.coordinateOrigin === "page";
       const originWidth = pageOrigin ? page.widthMm : widthMm;
       const inset = geometry.borderWidthMm / 2;
-      const x = authoredParagraphOffsets
-        ? value.xMm
-        : value.placement === "free"
-          ? Math.max(inset, Math.min(originWidth - finalWidth - inset, value.xMm))
-          : value.placement === "right"
-            ? widthMm - finalWidth
-            : 0;
-      const y = authoredParagraphOffsets
-        ? value.yMm
-        : Math.max(
-            pageOrigin ? inset : 0,
-            Math.min(page.heightMm - finalHeight - inset, value.yMm),
-          );
-      drawing = `<wp:anchor ${distances} simplePos="0" relativeHeight="${paintLayer ?? id}" behindDoc="${behind ? 1 : 0}" locked="0" layoutInCell="${value.nativeOwner === "page-picture" ? 0 : 1}" allowOverlap="${behind || noTextWrap ? 1 : 0}"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="${pageOrigin ? "page" : "column"}"><wp:posOffset>${emu(x)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="${value.verticalOrigin ?? (authoredParagraphOffsets ? "line" : pageOrigin ? "page" : "paragraph")}"><wp:posOffset>${emu(y)}</wp:posOffset></wp:positionV>${extent}${behind || noTextWrap ? "<wp:wrapNone/>" : '<wp:wrapSquare wrapText="bothSides"/>'}${properties}${picture}</wp:anchor>`;
+      const x =
+        authoredParagraphOffsets || exactFreeOffsets
+          ? value.xMm
+          : value.placement === "free"
+            ? Math.max(inset, Math.min(originWidth - finalWidth - inset, value.xMm))
+            : value.placement === "right"
+              ? Math.max(0, widthMm - finalWidth - (value.rightInsetMm ?? 0))
+              : (value.leftInsetMm ?? 0);
+      const y =
+        authoredParagraphOffsets || exactFreeOffsets
+          ? value.yMm
+          : Math.max(
+              pageOrigin ? inset : 0,
+              Math.min(page.heightMm - finalHeight - inset, value.yMm),
+            );
+      // This picture lives in the opening table row. Writer imports an
+      // absolute page Y as margin Y there, and also adds the section's
+      // left margin for a mirrored CV. Express the same authored point
+      // as a signed offset from the margins in both editors.
+      const freeSidebarPagePhoto =
+        options.sidebarFreePhotoMarginAnchor &&
+        value.id === "cv.person.photo" &&
+        value.nativeOwner === "page-picture" &&
+        value.verticalOrigin === undefined &&
+        !value.measuredPageAnchor &&
+        pageOrigin;
+      // Writer includes the left margin in a page-relative picture offset
+      // inside the mirrored CV table. Preserve the authored position explicitly.
+      const relativeToMargin =
+        page.margins.left > 0 &&
+        (freeSidebarPagePhoto ||
+          value.measuredPageAnchor ||
+          (value.nativeOwner === "page-picture" &&
+            value.verticalOrigin === "paragraph" &&
+            value.wrapMode === "none"));
+      const horizontal = relativeToMargin ? "margin" : pageOrigin ? "page" : "column";
+      const vertical = freeSidebarPagePhoto
+        ? "margin"
+        : value.measuredPageAnchor
+          ? (value.verticalOrigin ?? "paragraph")
+          : (value.verticalOrigin ??
+            (authoredParagraphOffsets ? "line" : pageOrigin ? "page" : "paragraph"));
+      const offsetX = relativeToMargin ? x - page.margins.left : x;
+      const offsetY = value.measuredPageAnchor || freeSidebarPagePhoto
+        ? y - page.margins.top
+        : y + (value.contentYOffsetMm ?? 0);
+      // Free placement overlays the Web layout. Square wrap also clamps
+      // negative margin offsets to the body, incorrectly dropping the photo.
+      const overlay = behind || noTextWrap || freeSidebarPagePhoto;
+      drawing = `<wp:anchor ${distances} simplePos="0" relativeHeight="${paintLayer ?? id}" behindDoc="${behind ? 1 : 0}" locked="0" layoutInCell="${value.nativeOwner === "page-picture" ? 0 : 1}" allowOverlap="${overlay ? 1 : 0}"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="${horizontal}"><wp:posOffset>${emu(offsetX)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="${vertical}"><wp:posOffset>${emu(offsetY)}</wp:posOffset></wp:positionV>${extent}${overlay ? "<wp:wrapNone/>" : `<wp:wrapSquare wrapText="${value.rightInsetMm ? "left" : value.leftInsetMm ? "right" : "bothSides"}"/>`}${properties}${graphic}</wp:anchor>`;
     }
     return `<w:r><w:drawing>${drawing}</w:drawing></w:r>`;
   }
   function imageRun(value: ImageBlock, widthMm: number, page: DocumentPart["page"]): string {
     const media = sources.get(value.source)!;
+    const ordinaryPagePhoto =
+      value.nativeOwner === undefined &&
+      value.placement === "free" &&
+      value.coordinateOrigin === "page";
+    const useCropFallback =
+      (value.id === "cv.person.photo" &&
+        ((options.cvPhotoCropFallback === true && value.nativeOwner === "page-picture") ||
+          ((options.cvPhotoCropFallback === "modern-classic" ||
+            options.cvPhotoCropFallback === "brief-classic" ||
+            options.cvPhotoCropFallback === "serioes-classic" ||
+            options.cvPhotoCropFallback === "template-app-classic") &&
+            value.nativeOwner === undefined) ||
+          (options.cvPhotoCropFallback === "brief-preview" && ordinaryPagePhoto))) ||
+      (value.id === "cover.photo" && options.appCoverPhotoCropFallback && ordinaryPagePhoto);
     return pictureRun(
       value,
       media.rid,
@@ -322,6 +505,8 @@ export async function renderDossierDocx(
       undefined,
       false,
       value.wrapMode === "none",
+      false,
+      useCropFallback ? { mode: "crop-fallback", source: media.asset } : undefined,
     );
   }
   function ownedImageRun(value: ImageBlock, widthMm: number, page: DocumentPart["page"]): string {
@@ -337,6 +522,36 @@ export async function renderDossierDocx(
         media.asset,
         value.nativeOwner === "page-frame" ? value.widthMm : widthMm,
       );
+      if (options.directPictureOwnership) {
+        const direct = pictureRun(
+          value.nativeOwner === "page-frame"
+            ? { ...value, nativeOwner: "page-picture", coordinateOrigin: "page" }
+            : value,
+          media.rid,
+          geometry,
+          widthMm,
+          page,
+          false,
+          undefined,
+          false,
+          value.wrapMode === "none",
+          true,
+          options.directPictureVariant === "rich-text-tile"
+            ? { mode: "tile", source: media.asset }
+            : undefined,
+        );
+        const owner = options.directPictureVariant?.startsWith("rich-text")
+          ? richTextPictureControl
+          : pictureControl;
+        const owned = owner(
+          value.id,
+          (options.directPictureVariant === "rich-text-tile" ? PICTURE_RANGE_MARKER : "") + direct,
+          drawingId,
+        );
+        // Reserve the removed frame's instance number so later story drawings stay byte-identical.
+        ++drawingId;
+        return owned;
+      }
       const inline = pictureRun(
         { ...value, placement: "inline", gapMm: 0 },
         media.rid,
@@ -359,9 +574,11 @@ export async function renderDossierDocx(
     const media = decorationIds.get(value.id);
     if (!media) return "";
     const { rid } = media;
-    const geometry = nativeCoverage
-      ? nativePagePaintGeometry(page)
-      : decorationPageGeometry(value, page);
+    const geometry = bodyPaintIds.has(value.id)
+      ? nativePagePaintFragmentGeometry(value, page)
+      : nativeCoverage
+        ? nativePagePaintGeometry(page)
+        : decorationPageGeometry(value, page);
     if (
       story !== "word/document.xml" &&
       !pkg.relationships.some((rel) => rel.source === story && rel.id === rid)
@@ -378,8 +595,15 @@ export async function renderDossierDocx(
         placement: "free",
         coordinateOrigin: "page",
         xMm: geometry.xMm,
-        yMm: geometry.yMm,
+        // The Sidebar's existing structural paragraph begins at the body top.
+        // Use that known paragraph origin (as for its ordinary photo), rather
+        // than relying on importers to honour a page-Y anchor inside a cell.
+        yMm: bodyCellPaintIds.has(value.id) ? geometry.yMm - page.margins.top : geometry.yMm,
+        ...(bodyCellPaintIds.has(value.id) ? { verticalOrigin: "paragraph" as const } : {}),
         gapMm: 0,
+        // The CV's structural anchor lives in its native table. Page paint
+        // must remain independent of that cell's bounds, like its ordinary photo.
+        ...(bodyPaintIds.has(value.id) ? { nativeOwner: "page-picture" as const } : {}),
       },
       rid,
       {
@@ -395,6 +619,9 @@ export async function renderDossierDocx(
       page,
       true,
       value.paintLayer,
+      false,
+      false,
+      bodyPaintIds.has(value.id),
     );
   }
   const paints = new Map<string, string>();
@@ -508,13 +735,15 @@ export async function renderDossierDocx(
                       index === row.cells.findIndex((content) => content.length > 0)
                         ? openingDrawings
                         : "",
-                      true,
+                      value.bodyBoundaryKeepNext ?? true,
                       20 +
                         twips(
                           value.bodyBoundaryLeadByCellMm?.[index] ?? value.bodyBoundaryLeadMm ?? 0,
                         ),
                     )
-                  : "";
+                  : value.firstCellStartParagraph === "one-twip" && rowIndex === 0 && index === 0
+                    ? emptyParagraphWithRuns("", undefined, 1)
+                    : "";
               const ending =
                 value.identityCarrier === "cell-ending" && rowIndex === 0 && index === 0
                   ? control(value.id, emptyEnding)
@@ -602,7 +831,7 @@ export async function renderDossierDocx(
         block.id,
         `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${Math.max(1, twips(block.heightMm))}" w:lineRule="exact"/></w:pPr></w:p>`,
       );
-    if (block.kind === "page-break") return pageBreak;
+    if (block.kind === "page-break") return block.pageBreakBefore ? pageBreakBefore : pageBreak;
     if (block.kind === "rule") {
       indentMm += block.indentMm ?? 0;
       const length = Math.min(block.lengthMm, widthMm - indentMm);
@@ -696,6 +925,7 @@ export async function renderDossierDocx(
         const drawings: string[] = [];
         let ownsPicture = false;
         let ordinaryPicture = false;
+        let bodyPaintAnchor = false;
         let cursor = index;
         while (
           values[cursor]?.kind === "decorative-shape" ||
@@ -703,6 +933,7 @@ export async function renderDossierDocx(
             (values[cursor] as ImageBlock).placement !== "inline")
         ) {
           const value = values[cursor];
+          if (bodyPaintIds.has(value.id)) bodyPaintAnchor = true;
           if (value.kind === "image" && value.nativeOwner === "page-picture")
             ordinaryPicture = true;
           if (
@@ -714,14 +945,14 @@ export async function renderDossierDocx(
             ownsPicture = true;
           drawings.push(
             value.kind === "decorative-shape"
-              ? decorationRun(value, page)
+              ? decorationRun(value, page, "word/document.xml", bodyPaintIds.has(value.id))
               : ownedImageRun(value as ImageBlock, widthMm, page),
           );
           cursor++;
         }
         const anchor = values[cursor];
         if (
-          ordinaryPicture &&
+          (ordinaryPicture || bodyPaintAnchor) &&
           anchor?.kind === "table" &&
           anchor.bodyBoundary === "section-start"
         ) {
@@ -768,15 +999,10 @@ export async function renderDossierDocx(
           index++;
         }
         result += table(
-          {
-            kind: "table",
-            id: `${block.id}.half-row`,
-            widths: [1, 1, 1],
-            columnWidthsMm: [null, 6, null],
+          halfWidthRubricRow(`${block.id}.half-row`, cells[0], cells[1], {
             indentMm,
-            rows: [{ cells: [cells[0], [], cells[1]], keepTogether: false }],
-            decoration: { borderColor: "FFFFFF", borderWidthMm: 0, paddingXMm: 0, paddingYMm: 0 },
-          },
+            sidebar: block.placement === "side" && model.cv.layout.mode === "sidebar",
+          }),
           widthMm,
           page,
           cumulativeGrid,
@@ -881,9 +1107,46 @@ export async function renderDossierDocx(
           part.page.margins.right -
           (planned.columns.count - 1) * planned.columns.gapMm) /
         planned.columns.count;
-      const content = renderBlocks(planned.blocks, widthMm, part.page);
+      const bodyPaint =
+        planned.logicalStart && part.firstPageChromePaintOwner === "body"
+          ? bodyPaints.get(part.id)
+          : undefined;
+      // Reuse the existing first body paragraph (or CV structural paragraph).
+      // No new flow paragraph, text frame or manual page break is introduced.
+      const anchorIndex = bodyPaint
+        ? planned.blocks.findIndex((block) => block.kind !== "spacer")
+        : -1;
+      if (
+        bodyPaint &&
+        (anchorIndex < 0 ||
+          !["paragraph", "image", "decorative-shape", "table"].includes(
+            planned.blocks[anchorIndex].kind,
+          ))
+      )
+        throw Error("DOCX Next body page paint has no supported first content anchor");
+      const content = renderBlocks(
+        bodyPaint
+          ? [
+              ...planned.blocks.slice(0, anchorIndex),
+              ...bodyPaint,
+              ...planned.blocks.slice(anchorIndex),
+            ]
+          : planned.blocks,
+        widthMm,
+        part.page,
+      );
+      // A final cover made of positioned frames needs an ordinary closing
+      // paragraph. In a dossier the section-break paragraph already provides
+      // this boundary; without it Writer relocates the attachment heading.
+      const closingFrameBoundary =
+        index === physicalSections.length - 1 &&
+        part.id === "cover" &&
+        planned.blocks.at(-1)?.kind === "paragraph-frame"
+          ? emptyParagraph
+          : "";
       return (
         content +
+        closingFrameBoundary +
         (index < physicalSections.length - 1
           ? `<w:p><w:pPr>${section(part, planned)}</w:pPr></w:p>`
           : section(part, planned))
@@ -899,7 +1162,7 @@ export async function renderDossierDocx(
   pkg.add(
     "word/settings.xml",
     WORD_PART_TYPES.settings,
-    `${DECL}<w:settings xmlns:w="${W}"><w:embedTrueTypeFonts w:val="0"/><w:autoHyphenation w:val="0"/><w:doNotHyphenateCaps/><w:compat>${blocks.some((block) => block.kind === "table" && block.position) ? '<w:doNotBreakWrappedTables w:val="0"/>' : ""}<w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/>${model.floatingTableTextFlow === "all-pages" ? '<w:compatSetting w:name="allowTextAfterFloatingTableBreak" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/>' : ""}</w:compat>${sources.size ? "<w:doNotAutoCompressPictures/>" : ""}</w:settings>`,
+    `${DECL}<w:settings xmlns:w="${W}"><w:embedTrueTypeFonts w:val="${embeddedCabin ? "1" : "0"}"/><w:autoHyphenation w:val="0"/><w:doNotHyphenateCaps/><w:compat>${blocks.some((block) => block.kind === "table" && block.position) ? '<w:doNotBreakWrappedTables w:val="0"/>' : ""}<w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/>${model.floatingTableTextFlow === "all-pages" ? '<w:compatSetting w:name="allowTextAfterFloatingTableBreak" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/>' : ""}</w:compat>${sources.size ? "<w:doNotAutoCompressPictures/>" : ""}</w:settings>`,
   );
   const fonts = new Set<string>([model.theme.font]);
   for (const part of parts)
@@ -912,7 +1175,13 @@ export async function renderDossierDocx(
       ...(part.headerFrames ?? []),
     ]))
       if (block.kind === "paragraph") block.runs.forEach((value) => fonts.add(value.style.font));
-  pkg.add("word/fontTable.xml", WORD_PART_TYPES.fontTable, fontTableXml(fonts));
+  if (embeddedCabin && !fonts.has("Cabin"))
+    throw new Error("DOCX Next: Cabin fehlt im gemessenen Lebenslauf.");
+  pkg.add("word/fontTable.xml", WORD_PART_TYPES.fontTable, fontTableXml(fonts, embeddedCabin));
+  for (const { partName, relId, bytes } of cabinParts) {
+    pkg.add(partName, OBFUSCATED_FONT_CONTENT_TYPE, bytes);
+    pkg.relate("word/fontTable.xml", relId, "font", partName.slice("word/".length));
+  }
   pkg.add("word/numbering.xml", WORD_PART_TYPES.numbering, numbering.xml);
   for (const type of ["styles", "settings", "fontTable", "numbering"])
     pkg.relate("word/document.xml", type, type, `${type}.xml`);

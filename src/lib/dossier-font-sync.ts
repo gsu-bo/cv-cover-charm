@@ -20,13 +20,22 @@ function parseSaved(text: string | null): RecordLike | null {
   }
 }
 
-export function dossierFontFromSerialized(text: string | null): FontKey | null {
+export function dossierFontChoiceFromSerialized(text: string | null): FontKey | null | undefined {
   const saved = parseSaved(text);
   const design = saved && isRecord(saved.design) ? saved.design : null;
-  return validFont(design?.font);
+  return design?.font === null ? null : (validFont(design?.font) ?? undefined);
 }
 
-function withFont(text: string | null, storageKey: string, font: FontKey): string | null {
+export function dossierFontFromSerialized(text: string | null): FontKey | null {
+  return dossierFontChoiceFromSerialized(text) ?? null;
+}
+
+function withFont(
+  text: string | null,
+  storageKey: string,
+  font: FontKey,
+  explicitChange = false,
+): string | null {
   const saved = parseSaved(text);
   if (!saved && text) return null;
 
@@ -34,13 +43,24 @@ function withFont(text: string | null, storageKey: string, font: FontKey): strin
     version: storageKey === CV_STORAGE_KEY ? 6 : 1,
   };
   const design = isRecord(base.design) ? base.design : {};
-  if (validFont(design.font) === font) return text ?? JSON.stringify(base);
+  const designedLetter =
+    storageKey === LETTER_STORAGE_KEY &&
+    typeof design.template === "string" &&
+    design.template !== "brief";
+  // Loading a saved pair must preserve its independently chosen letter font.
+  // Only an actual shared-font edit replaces the rendered letter override.
+  const changeOverride =
+    explicitChange && designedLetter && validFont(design.fontOverride) !== font;
+  if (validFont(design.font) === font && !changeOverride) return text ?? JSON.stringify(base);
 
   return JSON.stringify({
     ...base,
     design: {
       ...design,
       font,
+      // Designed letters render their document font from fontOverride. A new
+      // shared choice must update it too; per-role fonts stay independent.
+      ...(explicitChange && designedLetter ? { fontOverride: font } : {}),
     },
   });
 }
@@ -60,7 +80,10 @@ export function reconcileDossierFontTexts(
   cvText: string | null,
   letterText: string | null,
 ): ReconciledDossierFonts {
-  const cvFont = dossierFontFromSerialized(cvText);
+  const cvFont = dossierFontChoiceFromSerialized(cvText);
+  // A saved null is the CV editor's explicit template choice. Missing
+  // legacy fields can still inherit a concrete font from the letter.
+  if (cvFont === null) return { font: null, cv: cvText, letter: letterText };
   const letterFont = dossierFontFromSerialized(letterText);
   const font = cvFont ?? letterFont;
   if (!font) return { font: null, cv: cvText, letter: letterText };
@@ -105,7 +128,7 @@ export function propagateDossierFontFrom(storageKey: string, serialized: string)
   const targetKey = storageKey === CV_STORAGE_KEY ? LETTER_STORAGE_KEY : CV_STORAGE_KEY;
   try {
     const current = window.localStorage.getItem(targetKey);
-    const next = withFont(current, targetKey, font);
+    const next = withFont(current, targetKey, font, true);
     if (next !== null && next !== current) window.localStorage.setItem(targetKey, next);
   } catch {
     // Storage can be blocked or malformed; autosave itself must remain usable.

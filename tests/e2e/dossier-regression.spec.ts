@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile, stat } from "node:fs/promises";
+import { expectUnreviewedDocxBlocked } from "./support/native-docx-fixture";
 
 async function extractPdfPages(path: string): Promise<string[]> {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -871,7 +872,7 @@ test.describe("M5.8 dossier regression", () => {
       "Bewerbung um eine Lehrstelle als Informatiker/in EFZ",
     );
 
-    const downloadToggle = page.getByRole("button", { name: "Download", exact: true });
+    const downloadToggle = page.locator('button[aria-label="Download"]');
     await expect(downloadToggle).toHaveAttribute("data-editor-ready", "true");
     await expect(downloadToggle).toHaveAttribute("aria-expanded", "false");
     await downloadToggle.click();
@@ -952,10 +953,11 @@ test.describe("M5.8 dossier regression", () => {
       delete stableElement.__previewStabilityObserver;
     });
 
-    const downloadToggle = page.getByRole("button", { name: "Download", exact: true });
+    const downloadToggle = page.locator('button[aria-label="Download"]');
     await downloadToggle.click();
     await expect(page.getByRole("menuitem", { name: "PDF", exact: true })).toBeEnabled();
 
+    await page.keyboard.press("Escape");
     await body.fill(
       "Ich interessiere mich sehr für die Lehrstelle und freue mich auf ein Gespräch.",
     );
@@ -1080,9 +1082,25 @@ test.describe("M5.8 dossier regression", () => {
     await expect(body.locator(":scope > div").nth(1)).toHaveAttribute("data-align", "left");
 
     await page.getByRole("button", { name: "Tabelle" }).click();
-    await expect(page.getByRole("grid", { name: "Tabellengrösse auswählen" })).toBeVisible();
+    const tableGrid = page.getByRole("grid", { name: "Tabellengrösse auswählen" });
+    await expect(tableGrid).toBeVisible();
+    const gridWidth = (await tableGrid.boundingBox())!.width;
     await page.getByRole("gridcell", { name: "Tabelle 2 × 3 einfügen" }).focus();
     await expect(page.getByText("2 × 3 Tabelle")).toBeVisible();
+    expect((await tableGrid.boundingBox())!.width).toBeCloseTo(gridWidth, 1);
+    const columnGaps = await tableGrid
+      .getByRole("gridcell")
+      .evaluateAll((cells) =>
+        cells
+          .slice(1, 8)
+          .map(
+            (cell, index) =>
+              cell.getBoundingClientRect().left - cells[index].getBoundingClientRect().right,
+          ),
+      );
+    expect(Math.min(...columnGaps), "Table picker cells must not overlap").toBeGreaterThanOrEqual(
+      0,
+    );
     await page.getByRole("gridcell", { name: "Tabelle 2 × 3 einfügen" }).click();
 
     const previewBody = preview.locator('[data-letter-pdf-richtext="body"]');
@@ -1153,7 +1171,68 @@ test.describe("M5.8 dossier regression", () => {
     expect(saved).toContain("<td>");
   });
 
-  test("start screen keeps JSON available and unlocks finished dossier formats when complete", async ({
+  test("letter table insertion keeps the caret paragraph while the picker has focus during resize", async ({
+    page,
+  }) => {
+    await seedCoreDossier(page);
+    await page.goto(`${BASE_URL}/anschreiben`);
+    await expect(page.getByRole("button", { name: "Download", exact: true })).toHaveAttribute(
+      "data-editor-ready",
+      "true",
+    );
+    const body = page.getByRole("textbox", { name: "Brieftext" });
+    await body.focus();
+    await body.evaluate((element) => {
+      // Chromium can leave native bold markup until blur canonicalizes it.
+      element.innerHTML = "<div>Erster Absatz</div><div><b>Zweiter Absatz</b></div>";
+      element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+      const range = document.createRange();
+      range.selectNodeContents(element.children[1]);
+      range.collapse(false);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    });
+    await page.getByRole("button", { name: "Tabelle", exact: true }).click();
+    const cell = page.getByRole("gridcell", { name: "Tabelle 2 × 3 einfügen" });
+    await cell.focus();
+    await expect(body.locator("strong")).toHaveText("Zweiter Absatz");
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ ...viewport, height: viewport.height + 2 });
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    await cell.press("Enter");
+    await expect(body.locator(":scope > *")).toHaveText([
+      "Erster Absatz",
+      "Zweiter Absatz",
+      "",
+      "",
+    ]);
+    await expect(body.locator(":scope > :nth-child(3)[data-letter-table] td")).toHaveCount(6);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const stored = JSON.parse(localStorage.getItem("anschreiben:v1") ?? "{}");
+          return stored.data?.richTextHtml;
+        }),
+      )
+      .toMatch(/Erster Absatz.*Zweiter Absatz.*<table data-letter-table>/);
+    await page.reload();
+    await expect(body.locator(":scope > *")).toHaveText([
+      "Erster Absatz",
+      "Zweiter Absatz",
+      "",
+      "",
+    ]);
+    await expect(body.locator(":scope > :nth-child(3)[data-letter-table] td")).toHaveCount(6);
+  });
+
+  test("start screen keeps JSON available, unlocks complete PDF and retains the Word profile gate", async ({
     page,
   }) => {
     await seedCoreDossier(page);
@@ -1182,9 +1261,7 @@ test.describe("M5.8 dossier regression", () => {
     await expect(dialog).toBeVisible();
 
     const readyPdfOption = dialog.getByRole("radio", { name: /Fertiges Dossier \(PDF\)/ });
-    const readyDocxOption = dialog.getByRole("radio", { name: /Bearbeitbares Dossier \(DOCX\)/ });
-    await expect(readyPdfOption).toBeEnabled();
-    await expect(readyDocxOption).toBeEnabled();
+    await expectUnreviewedDocxBlocked(page);
 
     await expect
       .poll(() =>
@@ -1243,7 +1320,7 @@ test.describe("M5.8 dossier regression", () => {
 
     for (const item of cases) {
       await page.goto(`${BASE_URL}${item.path}`, { waitUntil: "domcontentloaded" });
-      const downloadToggle = page.getByRole("button", { name: "Download", exact: true });
+      const downloadToggle = page.locator('button[aria-label="Download"]');
       await expect(downloadToggle).toHaveAttribute("data-editor-ready", "true");
       await downloadToggle.click();
       const downloadMenu = page.locator("[data-editor-download-menu]");
@@ -1296,6 +1373,7 @@ test.describe("M5.8 dossier regression", () => {
       const cv = JSON.stringify({
         version: 1,
         data: { person: { vorname: "CV", nachname: "Pool" } },
+        design: { font: "freundlich" },
       });
       localStorage.setItem("titelblatt:v3", cover);
       localStorage.setItem("lebenslauf:v1", cv);
@@ -1333,7 +1411,7 @@ test.describe("M5.8 dossier regression", () => {
     });
     await page.reload({ waitUntil: "domcontentloaded" });
 
-    const downloadToggle = page.getByRole("button", { name: "Download", exact: true });
+    const downloadToggle = page.locator('button[aria-label="Download"]');
     await expect(downloadToggle).toHaveAttribute("data-editor-ready", "true");
     await expect(page.getByRole("textbox", { name: "Titel / Betreff", exact: true })).toHaveValue(
       "Aktueller Betreff",

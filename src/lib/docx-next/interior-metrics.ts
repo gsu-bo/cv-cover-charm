@@ -21,6 +21,8 @@ export type HeaderMeasurement = {
 export type InteriorTextMetrics = {
   /** Document-owned CSS zoom, independent of the editor/browser view. */
   cvFlowScale?: number;
+  /** Left and right section IDs from each unfragmented classic CV Masonry group. */
+  cvMasonryColumns?: [string[], string[]][];
   version: 1;
   sourceKey: string;
   profile: string;
@@ -52,4 +54,16 @@ export type CvPersonalHeaderMetrics = {
   personalGapMm: number;
   contactTopGapMm: number;
   paragraphs: Record<string, { style: TextStyle; lineHeightPt: number; afterMm: number }>;
+};
+
+export type ClassicCvBodyMetrics = {
+  firstTopMm: number;
+  headerHeightMm: number;
+  headerContentInsetLeftMm: number;
+  headerContentInsetRightMm: number;
+  leftMm: number;
+  rightMm: number;
+  rightPhotoInsetMm?: number;
+  leftPhotoInsetMm?: number;
+  photoYOffsetMm?: number;
 };

@@ -1,0 +1,275 @@
+{
+  "audited_checkout": "5325f4de7e6308666939901eaeeada6ea899a62b",
+  "scope": "Local experiment: direct typed photo with the existing Modern crop fallback; not product output or Word Desktop acceptance",
+  "existing_release_gates_changed": false,
+  "desktop_word": "not-tested",
+  "engines": {
+    "tdf": {
+      "version": "25.8.7.3",
+      "build": "30742500f2d3eb4366ac312fa33d3dcabdb3eba5",
+      "cases": 22,
+      "body_and_active_fields_exact": 22,
+      "visible_stories_match_source": 22,
+      "same_page_count_and_word_sequence": 22,
+      "exact_visible_geometry": 11,
+      "exact_serialized_grids": 18,
+      "owned_original_photo_through_two_saves": 0,
+      "photo_cases": 9
+    },
+    "ubuntu": {
+      "version": "25.8.7.3",
+      "build": "580(Build:3)",
+      "cases": 22,
+      "body_and_active_fields_exact": 22,
+      "visible_stories_match_source": 22,
+      "same_page_count_and_word_sequence": 22,
+      "exact_visible_geometry": 11,
+      "exact_serialized_grids": 18,
+      "owned_original_photo_through_two_saves": 0,
+      "photo_cases": 9
+    }
+  },
+  "photo_results_equal_in_both_writers": true,
+  "photo_stages": ["source", "save-1", "save-2"],
+  "photos": {
+    "app-body-photo-left": {
+      "source_sha256": "7accef1bd3b4a8835643270545cc3093f6dc7e34e0def57a168c1cce38317fe9",
+      "photo_stages": [
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        }
+      ]
+    },
+    "app-body-photo-right": {
+      "source_sha256": "e779825d43f8c1ec4b288a7ae5cc6ba44a8dd38c4d494850f3146000ae3f004c",
+      "photo_stages": [
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        }
+      ]
+    },
+    "app-body-photo-main": {
+      "source_sha256": "0f68e2513d0806f913a43d1bb241300dc2e16b0a8369a8f7346394439b7f635c",
+      "photo_stages": [
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        }
+      ]
+    },
+    "app-body-photo-free-main": {
+      "source_sha256": "7b69b52b2fbd1e569c994a0c809bb09781ab09867f8708876e66fcc251fd89dd",
+      "photo_stages": [
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": [
+            "picture-control-must-own-one-drawing",
+            "picture-control-must-own-native-picture",
+            "picture-control-must-own-one-image-reference"
+          ]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": [
+            "picture-control-must-own-one-drawing",
+            "picture-control-must-own-native-picture",
+            "picture-control-must-own-one-image-reference"
+          ]
+        }
+      ]
+    },
+    "app-body-photo-free-side": {
+      "source_sha256": "769f7e85d7467b11096de52b5c0b24ae21eec883c61a41b632079b46810929e7",
+      "photo_stages": [
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        }
+      ]
+    },
+    "app-body-photo-free-mirrored-side": {
+      "source_sha256": "5bcab63819a905dd19785e0cd5d1b8549c0092dd588c0897da3a4d36cedb106c",
+      "photo_stages": [
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        }
+      ]
+    },
+    "app-body-photo-free-low": {
+      "source_sha256": "a06c67238ad27fd8371d8c5ebeb37368c7ea930163a6da79daf801358aac4934",
+      "photo_stages": [
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": [
+            "picture-control-must-own-one-drawing",
+            "picture-control-must-own-native-picture",
+            "picture-control-must-own-one-image-reference"
+          ]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": [
+            "picture-control-must-own-one-drawing",
+            "picture-control-must-own-native-picture",
+            "picture-control-must-own-one-image-reference"
+          ]
+        }
+      ]
+    },
+    "app-body-photo-free-portrait": {
+      "source_sha256": "dc8277ec7a0911d125e2d6e7d235a5a9e2c0ecbee0b3757ceed9f9ab4be6d589",
+      "photo_stages": [
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": [
+            "picture-control-must-own-one-drawing",
+            "picture-control-must-own-native-picture",
+            "picture-control-must-own-one-image-reference"
+          ]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": [
+            "picture-control-must-own-one-drawing",
+            "picture-control-must-own-native-picture",
+            "picture-control-must-own-one-image-reference"
+          ]
+        }
+      ]
+    },
+    "app-body-photo-free-chrome": {
+      "source_sha256": "a74b20c4ae6ee1854ee84fd81c0947d2290aa784fa9393db52937bff902161f7",
+      "photo_stages": [
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": ["picture-control-must-own-native-picture"]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": [
+            "picture-control-must-own-one-drawing",
+            "picture-control-must-own-native-picture",
+            "picture-control-must-own-one-image-reference"
+          ]
+        },
+        {
+          "owner": "fail",
+          "original_pixels_anywhere_in_package": true,
+          "embedded_nontrivial_sizes": ["120x180"],
+          "reasons": [
+            "picture-control-must-own-one-drawing",
+            "picture-control-must-own-native-picture",
+            "picture-control-must-own-one-image-reference"
+          ]
+        }
+      ]
+    }
+  }
+}

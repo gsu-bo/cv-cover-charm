@@ -1,6 +1,26 @@
 name: Dossier JSON import recovery
 
 on:
+  push:
+    branches: [dev]
+    paths:
+      - "src/lib/dossier-project*.ts"
+      - "src/lib/dossier-import.ts"
+      - "src/lib/dossier-storage-write.ts"
+      - "src/components/cv/portable-state.ts"
+      - "src/components/letter/complete-body.ts"
+      - "src/components/letter/rich-text.ts"
+      - "src/components/dossier/ProjectFileControls.tsx"
+      - "tests/e2e/dossier-import-recovery.spec.ts"
+      - "tests/e2e/support/native-docx-fixture.ts"
+      - "tests/qa/cv-*-page-fit.qa.ts"
+      - "tests/unit/dossier-project*.test.ts"
+      - "tests/qa/playwright.import-recovery.config.ts"
+      - "scripts/historical_roundtrip_report.py"
+      - ".github/workflows/dossier-import-recovery.yml"
+      - "scripts/qa-browser-setup.sh"
+      - "package.json"
+      - "bun.lock"
   pull_request:
     branches: [dev]
     paths:
@@ -9,6 +29,7 @@ on:
         "tests/e2e/dossier-import-recovery.spec.ts",
         "tests/unit/dossier-project-file.test.ts",
         "tests/qa/playwright.import-recovery.config.ts",
+        "scripts/historical_roundtrip_report.py",
         ".github/workflows/dossier-import-recovery.yml",
         "package.json",
         "bun.lock",
@@ -24,7 +45,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +60,8 @@ jobs:
           bun install --frozen-lockfile
           npm install --prefix "$RUNNER_TEMP/cvcc-browser-tools" --no-package-lock --no-audit --no-fund @playwright/test@1.56.1
           ln -s "$RUNNER_TEMP/cvcc-browser-tools/node_modules/@playwright" node_modules/@playwright
-          "$RUNNER_TEMP/cvcc-browser-tools/node_modules/.bin/playwright" install --with-deps chromium
+          ln -s "$RUNNER_TEMP/cvcc-browser-tools/node_modules/.bin/playwright" node_modules/.bin/playwright
+          bash scripts/qa-browser-setup.sh
       - name: Units, types, lint and build
         run: |
           bun test tests/unit
@@ -49,11 +71,17 @@ jobs:
           bun run build
       - name: Native browser import and recovery
         run: '"$RUNNER_TEMP/cvcc-browser-tools/node_modules/.bin/playwright" test --config tests/qa/playwright.import-recovery.config.ts'
+      - name: Compare all downloaded PDF pages before and after restore
+        run: |
+          python3 -m venv .import-venv
+          .import-venv/bin/pip install pillow==11.3.0 pymupdf==1.26.4
+          .import-venv/bin/python scripts/historical_roundtrip_report.py
+          cat artifacts/import-recovery/comparison/REPORT.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: dossier-import-${{ github.sha }}
           path: |
-            artifacts/import-recovery/results.json
+            artifacts/import-recovery
             test-results/import-recovery
           retention-days: 14

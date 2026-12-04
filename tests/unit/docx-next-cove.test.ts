@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { buildDossierDocModel } from "../../src/lib/docx-next/build-model";
 import { validateDecoration, decorationAssetKey } from "../../src/lib/docx-next/decoration";
 import { COVE_FIXTURES, coveFixture } from "../fixtures/docx-next/cove";
+import { paintCoveCompactFooter, paintCoveCompactMasthead } from "../../src/lib/docx-next/compact-masthead";
+import { firstPageChromePaint } from "../../src/lib/docx-next/page-artwork";
 import { COVE } from "../../src/lib/docx-next/templates";
 describe("Cove shared asymmetric stationery", () => {
   test("fixtures retain semantic identities and portable deterministic data", () => {
@@ -27,6 +29,37 @@ describe("Cove shared asymmetric stationery", () => {
     expect(decorationAssetKey(shape)).not.toBe(
       decorationAssetKey({ ...shape, cornerRadiiMm: [0, 0, 48, 0] }),
     );
+  });
+  test("the native compact letter uses a rounded colour cap and hard footer split", () => {
+    const {
+      letter: { headerShapes },
+    } = buildDossierDocModel(coveFixture("continuation"));
+    const source = headerShapes![0];
+    const palette = { primary: "#5a244f", secondary: "#e36d5a", bg: "#fff8f5" };
+    const base = { ...source, xMm: 0, widthMm: 210, yMm: 0, heightMm: 4, cornerRadiiMm: undefined };
+    const [band, cap] = paintCoveCompactMasthead(base, palette);
+    validateDecoration(band);
+    validateDecoration(cap);
+    expect(band.fill?.color).toBe("5A244F");
+    expect(cap).toMatchObject({ xMm: 162, widthMm: 48, heightMm: 8,
+      cornerRadiiMm: [0, 0, 0, 8], fill: { color: "E36D5A" }, opacity: 0.94 });
+    const footer = paintCoveCompactFooter({ ...base, yMm: 293 }, palette);
+    footer.forEach(validateDecoration);
+    expect(footer[2].xMm).toBeCloseTo(159.6);
+    expect(footer[2].fill?.color).toBe("E36D5A");
+    expect(footer[3].heightMm).toBe(0.35);
+    const fixture = buildDossierDocModel(coveFixture("continuation")).letter;
+    const isolated = {
+      ...fixture,
+      artwork: [],
+      headerShapes: [
+        ...paintCoveCompactMasthead({ ...base, id: "letter.compact.header" }, palette),
+        ...paintCoveCompactFooter({ ...base, id: "letter.compact.footer", yMm: 293 }, palette),
+      ],
+    };
+    const bundled = firstPageChromePaint(isolated);
+    expect(bundled.header?.layers?.some((layer) => layer.id.includes(".wash:"))).not.toBe(true);
+    expect(bundled.body.map((band) => band.layers?.length)).toEqual([2, 4]);
   });
   test("disabled header has quiet paint, while first/contact and continuation own one bay", () => {
     const none = buildDossierDocModel(coveFixture("none"));

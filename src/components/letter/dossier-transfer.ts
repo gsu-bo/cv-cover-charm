@@ -215,18 +215,9 @@ export function readCoverDossierSource(): CoverDossierSource {
     ansprechperson,
     betriebAdresse: recipientAddress,
     beruf,
-    ort: text(letterData, "ort"),
-    datum: text(letterData, "datum"),
     ...(lehrbetrieb || ansprechperson || recipientAddress ? { showBetriebOnCover: true } : {}),
   };
-  const hasApplication = [
-    lehrbetrieb,
-    ansprechperson,
-    recipientAddress,
-    beruf,
-    text(letterData, "ort"),
-    text(letterData, "datum"),
-  ].some(Boolean);
+  const hasApplication = [lehrbetrieb, ansprechperson, recipientAddress, beruf].some(Boolean);
 
   return {
     personalData,

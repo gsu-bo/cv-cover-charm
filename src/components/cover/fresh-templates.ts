@@ -103,6 +103,9 @@ if (typeof window !== "undefined") {
 const freshDefinitions: TemplateDefinition[] = FRESH_TEMPLATE_REGISTRY.map((definition) => ({
   id: definition.id as TemplateId,
   name: definition.name,
+  ...(definition.id === "edge" || definition.id === "glow" || definition.id === "horizon" || definition.id === "sunrise" || definition.id === "violetPulse" || definition.id === "monoLuxe" || definition.id === "forestFlow" || definition.id === "studio2" || definition.id === "warm2" || definition.id === "warm3" || definition.id === "verlauf2" || definition.id === "verlauf3" || definition.id === "studio3" || definition.id === "ledger" || definition.id === "prism" || definition.id === "orbit" || definition.id === "cove" || definition.id === "ribbon" || definition.id === "gallery"
+    ? { authoredCoverPresentation: "template-values-with-css-roles" as const }
+    : {}),
   description: definition.description,
   slots: definition.slots.map((slot) => ({ ...slot })),
 }));

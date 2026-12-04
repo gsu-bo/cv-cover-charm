@@ -262,13 +262,18 @@ test("unsupported paint and transparent text crossing artwork cannot silently lo
 });
 
 test("the independent gate excludes the other audited templates and does not change the default", () => {
-  for (const template of ["verlauf", "neon", "freundlich"]) {
+  for (const template of ["verlauf", "freundlich"]) {
     expect(() =>
       buildDossierDocModel(graphicCandidateFixture(template), {
         coverComposition: "authored-frames",
       }),
-    ).toThrow("not declared");
+    ).toThrow("requires fresh font metrics");
   }
+  expect(() =>
+    buildDossierDocModel(graphicCandidateFixture("neon"), {
+      coverComposition: "authored-frames",
+    }),
+  ).toThrow("badge requires fresh single-line metrics");
   const before = Object.getOwnPropertyDescriptor(globalThis, "window");
   try {
     for (const search of [

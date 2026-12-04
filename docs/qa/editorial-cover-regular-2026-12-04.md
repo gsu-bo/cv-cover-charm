@@ -1,0 +1,7 @@
+# Editorial: regular standalone title page
+
+Scope: `dev`, ordinary **Download → DOCX** for the title page. Select **Times** in the title-page font picker. The native document preserves Times New Roman in editable runs, including the italic profession. This is not an automatic change to the default Editorial Web font. In the test environment Chromium used Liberation Serif metrics for the default Georgia stack while both Writer builds used Noto Serif metrics for native Georgia; the Times New Roman profile instead uses matching Liberation Serif fallback in both applications. Unreviewed font choices and combined Editorial Word exports remain gated.
+
+The cover is real A4, with warm paper, hairline frame, editable title/contact fields, native centred photo or editable initials. The portrait remains independent of the CV and retains its original pixels. Old place/date remains present when saved; where it shares the eyebrow row, the two native frames keep a measured gutter without discarding either field.
+
+Check actual browser PDF and DOCX with photo and without photo, including legacy place/date. Writer tests verify page size, colour and frame, text fields, visible words, original portrait and matching crop after both save/reopen cycles. The normal PDF and saved project data do not change. The QA filter is `Editorial cover regular` in `tests/qa/lo-product-roundtrip.qa.ts`, using TDF and Ubuntu Writer. No new Microsoft Word Desktop verification is claimed.

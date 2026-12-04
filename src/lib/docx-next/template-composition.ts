@@ -74,6 +74,7 @@ export function composeHeaderBands(
   headerHeightMm: number,
   explicitBackground: boolean,
   noneMotifOpacity = 1,
+  sourceSurfaceHeightsMm?: { first: number; continuation: number },
 ): void {
   if (!Number.isFinite(noneMotifOpacity) || noneMotifOpacity < 0 || noneMotifOpacity > 1)
     throw new Error("DOCX Next page motif opacity must be between zero and one.");
@@ -97,10 +98,12 @@ export function composeHeaderBands(
     if (explicitBackground) continue;
     const text = repeat === "first" ? part.firstHeader! : part.header;
     const hasText = text.some((p) => p.runs.some((run) => run.text.trim()));
-    const heightMm = Math.max(
-      repeat === "first" ? policy.compactFirstMm : policy.compactContinuationMm,
-      mode === "contact" || hasText ? part.page.headerDistanceMm + headerHeightMm : 0,
-    );
+    const heightMm =
+      sourceSurfaceHeightsMm?.[repeat] ??
+      Math.max(
+        repeat === "first" ? policy.compactFirstMm : policy.compactContinuationMm,
+        mode === "contact" || hasText ? part.page.headerDistanceMm + headerHeightMm : 0,
+      );
     if (policy.surface !== "motifs")
       part.artwork.push({
         kind: "decorative-artwork",

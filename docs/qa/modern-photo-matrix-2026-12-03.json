@@ -1,0 +1,622 @@
+{
+  "productSha": "2e3a005e6618b623797098ac1c0286105d144b8b",
+  "writerVersion": "25.8.7.3",
+  "runs": [
+    {
+      "renderer": "tdf",
+      "build": "30742500f2d3eb4366ac312fa33d3dcabdb3eba5",
+      "cases": [
+        {
+          "file": "left-cv",
+          "page": 1,
+          "pages": 1,
+          "frameMm": [
+            11.992679471032746, 37.980395703472844, 27.98567380352645, 34.984444568121106
+          ],
+          "shape": "portrait",
+          "format": "png",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "817c595a289f105ef4ec2a368b889bc9d8fbd38cbf67b64e7553e1e8a4e07f45",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.124,
+              "savedPositionErrorMm": 0.124,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.124,
+              "savedPositionErrorMm": 0.124,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "left-dossier",
+          "page": 3,
+          "pages": 3,
+          "frameMm": [
+            11.992679471032746, 37.980395703472844, 27.98567380352645, 34.984444568121106
+          ],
+          "shape": "portrait",
+          "format": "png",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "005ae536560a48d8863b9b74a50a611b063c0f1d951a4891ba5b675dc4834a3c",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.124,
+              "savedPositionErrorMm": 0.124,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.124,
+              "savedPositionErrorMm": 0.124,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "right-cv",
+          "page": 1,
+          "pages": 2,
+          "frameMm": [21.989334068010077, 69.96888913624221, 27.98567380352645, 34.984444568121106],
+          "shape": "portrait",
+          "format": "png",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "396d7658460e008421db7355ade0668fcd2226ca9101298d0f5a0bdc98e771d6",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.133,
+              "savedPositionErrorMm": 0.133,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.133,
+              "savedPositionErrorMm": 0.133,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "right-dossier",
+          "page": 3,
+          "pages": 4,
+          "frameMm": [21.989334068010077, 69.96888913624221, 27.98567380352645, 34.984444568121106],
+          "shape": "portrait",
+          "format": "png",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "24fba4b2d9d2cb226320d2045473074cad411f5ccf79396aff1483dd4fd4dcb4",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.133,
+              "savedPositionErrorMm": 0.133,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.133,
+              "savedPositionErrorMm": 0.133,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "right-jpeg-square-cv",
+          "page": 1,
+          "pages": 1,
+          "frameMm": [
+            173.9310453400504, 21.988215160284952, 23.989491498740556, 23.988270814781835
+          ],
+          "shape": "square",
+          "format": "jpeg",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "441169855f718a73535fad1b381337d91ebf00e039ab5e450c91458631e181de",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.077,
+              "savedPositionErrorMm": 0.083,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.077,
+              "savedPositionErrorMm": 0.095,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "right-jpeg-square-dossier",
+          "page": 3,
+          "pages": 3,
+          "frameMm": [
+            173.9310453400504, 21.988215160284952, 23.989491498740556, 23.988270814781835
+          ],
+          "shape": "square",
+          "format": "jpeg",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "de0179ab8a1376116042467f5d034b37384e6c06fd062b130446704c284ef065",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.077,
+              "savedPositionErrorMm": 0.083,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.077,
+              "savedPositionErrorMm": 0.095,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "left-webp-circle-cv",
+          "page": 1,
+          "pages": 2,
+          "frameMm": [
+            6.996418450881612, 247.89119545859305, 24.989570214105793, 24.988298642030276
+          ],
+          "shape": "circle",
+          "format": "webp",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "1db11533933acab41f63d21130ef65732fde39f744e4a1dffdd2d33347835358",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.036,
+              "savedPositionErrorMm": 0.036,
+              "meanColorDrift": 0.227,
+              "medianWebColorError": 2.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.036,
+              "savedPositionErrorMm": 0.036,
+              "meanColorDrift": 0.227,
+              "medianWebColorError": 2.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "left-webp-circle-dossier",
+          "page": 3,
+          "pages": 4,
+          "frameMm": [
+            6.996418450881612, 247.89119545859305, 24.989570214105793, 24.988298642030276
+          ],
+          "shape": "circle",
+          "format": "webp",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "067e348d198509752116334ef5eb3b1facfef7b82ebe31ad7b22b7a29c012b5b",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.036,
+              "savedPositionErrorMm": 0.036,
+              "meanColorDrift": 0.227,
+              "medianWebColorError": 2.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.036,
+              "savedPositionErrorMm": 0.036,
+              "meanColorDrift": 0.227,
+              "medianWebColorError": 2.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "standalone-cover",
+          "page": 1,
+          "pages": 1,
+          "frameMm": [
+            128.94816593198993, 46.976513802315225, 51.97929785894207, 51.976652938557436
+          ],
+          "shape": "circle",
+          "format": "png",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "089b6e3d5453e94b0e023ad2b64a9e9f89d80ace4980e8ac42113256a8db6644",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.299,
+              "savedPositionErrorMm": 0.299,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 10,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.299,
+              "savedPositionErrorMm": 0.299,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 10,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "renderer": "ubuntu",
+      "build": "580(Build:3)",
+      "cases": [
+        {
+          "file": "left-cv",
+          "page": 1,
+          "pages": 1,
+          "frameMm": [
+            11.992679471032746, 37.980395703472844, 27.98567380352645, 34.984444568121106
+          ],
+          "shape": "portrait",
+          "format": "png",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "817c595a289f105ef4ec2a368b889bc9d8fbd38cbf67b64e7553e1e8a4e07f45",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.124,
+              "savedPositionErrorMm": 0.124,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.124,
+              "savedPositionErrorMm": 0.124,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "left-dossier",
+          "page": 3,
+          "pages": 3,
+          "frameMm": [
+            11.992679471032746, 37.980395703472844, 27.98567380352645, 34.984444568121106
+          ],
+          "shape": "portrait",
+          "format": "png",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "005ae536560a48d8863b9b74a50a611b063c0f1d951a4891ba5b675dc4834a3c",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.124,
+              "savedPositionErrorMm": 0.124,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.124,
+              "savedPositionErrorMm": 0.124,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "right-cv",
+          "page": 1,
+          "pages": 2,
+          "frameMm": [21.989334068010077, 69.96888913624221, 27.98567380352645, 34.984444568121106],
+          "shape": "portrait",
+          "format": "png",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "396d7658460e008421db7355ade0668fcd2226ca9101298d0f5a0bdc98e771d6",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.133,
+              "savedPositionErrorMm": 0.133,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.133,
+              "savedPositionErrorMm": 0.133,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "right-dossier",
+          "page": 3,
+          "pages": 4,
+          "frameMm": [21.989334068010077, 69.96888913624221, 27.98567380352645, 34.984444568121106],
+          "shape": "portrait",
+          "format": "png",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "24fba4b2d9d2cb226320d2045473074cad411f5ccf79396aff1483dd4fd4dcb4",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.133,
+              "savedPositionErrorMm": 0.133,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.133,
+              "savedPositionErrorMm": 0.133,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "right-jpeg-square-cv",
+          "page": 1,
+          "pages": 1,
+          "frameMm": [
+            173.9310453400504, 21.988215160284952, 23.989491498740556, 23.988270814781835
+          ],
+          "shape": "square",
+          "format": "jpeg",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "441169855f718a73535fad1b381337d91ebf00e039ab5e450c91458631e181de",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.077,
+              "savedPositionErrorMm": 0.083,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.077,
+              "savedPositionErrorMm": 0.095,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "right-jpeg-square-dossier",
+          "page": 3,
+          "pages": 3,
+          "frameMm": [
+            173.9310453400504, 21.988215160284952, 23.989491498740556, 23.988270814781835
+          ],
+          "shape": "square",
+          "format": "jpeg",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "de0179ab8a1376116042467f5d034b37384e6c06fd062b130446704c284ef065",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.077,
+              "savedPositionErrorMm": 0.083,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.077,
+              "savedPositionErrorMm": 0.095,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "left-webp-circle-cv",
+          "page": 1,
+          "pages": 2,
+          "frameMm": [
+            6.996418450881612, 247.89119545859305, 24.989570214105793, 24.988298642030276
+          ],
+          "shape": "circle",
+          "format": "webp",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "1db11533933acab41f63d21130ef65732fde39f744e4a1dffdd2d33347835358",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.036,
+              "savedPositionErrorMm": 0.036,
+              "meanColorDrift": 0.227,
+              "medianWebColorError": 2.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.036,
+              "savedPositionErrorMm": 0.036,
+              "meanColorDrift": 0.227,
+              "medianWebColorError": 2.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "left-webp-circle-dossier",
+          "page": 3,
+          "pages": 4,
+          "frameMm": [
+            6.996418450881612, 247.89119545859305, 24.989570214105793, 24.988298642030276
+          ],
+          "shape": "circle",
+          "format": "webp",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "067e348d198509752116334ef5eb3b1facfef7b82ebe31ad7b22b7a29c012b5b",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.036,
+              "savedPositionErrorMm": 0.036,
+              "meanColorDrift": 0.227,
+              "medianWebColorError": 2.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.036,
+              "savedPositionErrorMm": 0.036,
+              "meanColorDrift": 0.227,
+              "medianWebColorError": 2.0,
+              "bodyFieldIds": 43,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        },
+        {
+          "file": "standalone-cover",
+          "page": 1,
+          "pages": 1,
+          "frameMm": [
+            128.94816593198993, 46.976513802315225, 51.97929785894207, 51.976652938557436
+          ],
+          "shape": "circle",
+          "format": "png",
+          "maxUploadedRgbDelta": 0,
+          "docxSha256": "089b6e3d5453e94b0e023ad2b64a9e9f89d80ace4980e8ac42113256a8db6644",
+          "cycles": [
+            {
+              "cycle": 1,
+              "sourcePositionErrorMm": 0.299,
+              "savedPositionErrorMm": 0.299,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 10,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            },
+            {
+              "cycle": 2,
+              "sourcePositionErrorMm": 0.299,
+              "savedPositionErrorMm": 0.299,
+              "meanColorDrift": 0.0,
+              "medianWebColorError": 3.0,
+              "bodyFieldIds": 10,
+              "originalPhotoPixels": "pass",
+              "nativeFrameGeometry": "pass"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

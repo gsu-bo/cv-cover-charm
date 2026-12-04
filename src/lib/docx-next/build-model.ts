@@ -1,3 +1,5 @@
+import { normalizeLetterMotifOpacity } from "@/components/letter/motif-opacity";
+import { usesCompleteLetterFlow } from "@/components/letter/complete-body";
 import {
   cvLineFieldId,
   semanticListItemIds,
@@ -34,7 +36,14 @@ import type {
   ModelIssue,
 } from "./model";
 import { walkBlocks } from "./model";
-import { nextTemplate } from "./templates";
+import {
+  nextTemplate,
+  registeredAppLetterProfile,
+  registeredAppCoverProfile,
+  registeredAppCvProfile,
+  registeredAppDossierProfile,
+} from "./templates";
+import { nativeCoverPagination } from "./native-cover-pagination";
 import { color, compositeTextColor } from "./colors";
 export { color } from "./colors";
 import { composeAuthoredCover } from "./cover-authored";
@@ -48,12 +57,13 @@ import type { CoverTextMetrics } from "@/components/cover/text-metrics";
 import { composeCover } from "./cover-composition";
 import { applyContinuationMargin, applyFlowPageTops } from "./continuation-margin";
 import { composeCvSidebar } from "./cv-sidebar-composition";
-import { composeSharedCvSidebar } from "./cv-sidebar-shared";
+import { composeSharedCvSidebar, continueCvSidebarAtExperience } from "./cv-sidebar-shared";
 import { applyCvSidebarTypography } from "./cv-sidebar-typography";
-import type { CvSidebarTextMetrics } from "./cv-sidebar-text-metrics";
+import { composeTwoPageCvSidebar } from "./cv-sidebar-two-page";
+import { canMeasureCabinSidebar, type CvSidebarTextMetrics } from "./cv-sidebar-text-metrics";
 import { cvSidebarGeometry, cvSidebarPhotoWidthMm } from "@/components/cv/sidebar-geometry";
-import { sidebarPlan } from "@/components/cv/intelligence";
-import { cvFrameFor } from "@/components/cv/archetype";
+import { sidebarPlan, smartNameSize } from "@/components/cv/intelligence";
+import { cvContentBox, cvFrameFor, cvSurface } from "@/components/cv/archetype";
 import {
   chromeTextHeight,
   composeCompactMasthead,
@@ -63,7 +73,12 @@ import {
 } from "./template-composition";
 import { ensureFirstHeader } from "./page-artwork";
 import { templateMotifs, composePageMotifs } from "./template-motifs";
-import { DEFAULT_DOSSIER_CHROME_STATE } from "@/lib/dossier-chrome";
+import {
+  DEFAULT_DOSSIER_CHROME_STATE,
+  dossierFooterVisualHeightMmForOptions,
+  dossierHeaderVisualHeightMmForOptions,
+  effectiveDossierHeaderModeForOptions,
+} from "@/lib/dossier-chrome";
 import { CV_FLOW_LAYOUTS, cvWordLayout, datedEntryBlocks, nativeTextWidthMm } from "./layouts";
 import { wordFont as fontForKey, createFontResolver } from "./fonts";
 import { richLetterBlocks } from "./rich-text";
@@ -76,6 +91,7 @@ import {
 } from "@/lib/dossier-photo";
 import { normalizeCvPhotoPlacement, resolveCvPhotoPosition } from "@/components/cv/photo-place";
 import { resolveLetterPalette, resolveLetterPaperColor } from "@/components/letter/letter-paper";
+import { letterPageGeometry } from "@/components/letter/layout-system";
 import { resolveCvPalette } from "@/components/cv/cv-paper";
 
 import type { DossierAppSnapshot } from "./source";
@@ -84,10 +100,35 @@ export type { DossierAppSnapshot } from "./source";
 const name = (first: string, last: string) => [first, last].filter(Boolean).join(" ");
 
 export type BuildModelOptions = {
+  /** Build one document only; unrelated stories remain empty. */
+  exportPart?: DocumentPart["id"];
+  /** Compatibility alias for the reviewed CV-only composition. */
+  cvOnly?: true;
   /** Unaccepted bounded Modern/Sans plain-letter CSS-flow candidate. */
-  letterFlowComposition?: "source-lines";
+  letterFlowComposition?:
+    | "source-lines"
+    | "source-lines-with-recipient-guard"
+    | "brief-source-lines"
+    | "brief-dossier-source-lines"
+    | "template-app-source-lines"
+    | "serioes-source-lines"
+    | "serioes-dossier-source-lines";
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
+  /** Compact native spacing in explicitly selected QA reading previews only. */
+  cvReadingRhythm?:
+    | "brief-preview"
+    | "serioes-regular"
+    | "template-app-classic"
+    | "graphic-gallery"
+    | "grouped-gallery-contact"
+    | "warm-variants-gallery"
+    | "native-pagination-qa";
+  /** Fresh CSS width for the supported automatic Classic picture. */
+  cvAutoPhotoWidthMm?: number;
+  cvClassicBodyMetrics?: import("./interior-metrics").ClassicCvBodyMetrics;
+  /** Use the Web reserve for an empty painted footer in the explicit CV reading trial. */
+  cvFooterComposition?: "painted-compact";
   /** Explicit one-template Word trial; no default serialization change. */
   cvRubricSpacing?: "previous-block";
   /** Separate measured header candidate, captured at the app boundary. */
@@ -97,6 +138,10 @@ export type BuildModelOptions = {
   compactChromeComposition?: "source-bands";
   /** Guarded fixed-page candidate; not a production export switch. */
   coverComposition?: "authored-frames" | "graphic-family-qa";
+  /** Independent internal native title-page pagination candidate. */
+  coverPagination?: "native-gallery";
+  /** Independent internal Letter flow, with the source’s plain paragraph spacing. */
+  letterPagination?: "native-gallery";
   /** Explicit candidate: keep authored text badge paint in the active body story. */
   coverBadgePlacement?: "body";
   /** Explicit candidate: one native shape contains badge paint and editable text. */
@@ -115,6 +160,10 @@ export type BuildModelOptions = {
   cvPhotoComposition?: "ordinary-picture";
   /** Fresh source-bound Web typography; internal shared Sidebar candidate only. */
   cvSidebarTextMetrics?: CvSidebarTextMetrics;
+  /** Start a second flowing table row at a measured experience entry in the internal trial. */
+  cvSidebarContinuationEntryId?: string;
+  /** Explicit QA only. Requires fresh semantic page membership for the Sidebar body. */
+  cvTwoPage?: true;
   /** Unaccepted native identity separation for first-page header/footer stories. */
   chromeFirstPageIdentity?: "distinct-stories";
 };
@@ -125,14 +174,38 @@ export function buildDossierDocModel(
   options: BuildModelOptions = {},
 ): DossierDocModel {
   const { cover, letter, cv, settings } = input;
+  if (options.cvOnly !== undefined && options.cvOnly !== true)
+    throw Error("DOCX Next invalid CV-only composition");
+  const exportPart = options.exportPart ?? (options.cvOnly ? "cv" : undefined);
+  if (
+    (exportPart !== undefined && !["cover", "letter", "cv"].includes(exportPart)) ||
+    (options.cvOnly && exportPart !== "cv")
+  )
+    throw Error("DOCX Next invalid single-document composition");
+  const includes = (id: DocumentPart["id"]) => !exportPart || exportPart === id;
+  const includeCover = includes("cover"),
+    includeLetter = includes("letter"),
+    includeCv = includes("cv");
   const capturedInteriorMetrics = options.interiorTextMetrics;
   const capturedSidebarMetrics = options.cvSidebarTextMetrics;
+  const cabinSidebar = capturedSidebarMetrics?.cabin === true;
+  if (
+    cabinSidebar &&
+    (!options.cvSidebarContinuationEntryId ||
+      !capturedSidebarMetrics?.opening ||
+      !canMeasureCabinSidebar(input))
+  )
+    throw Error("DOCX Next: Cabin benötigt die interne Prüfung einer gespiegelten CV-Sidebar.");
+  const twoPageMembership = options.cvTwoPage ? capturedSidebarMetrics?.fieldPages : undefined;
+  if (options.cvTwoPage && (!includeCv || !twoPageMembership))
+    throw Error("DOCX Next two-page export requires measured CV pages");
   const personalMetrics = options.cvPersonalHeaderMetrics;
+  const personalFont = registeredAppCvProfile(cv.design.template)?.font ?? "sans";
   if (
     personalMetrics &&
     (personalMetrics.version !== 1 ||
       personalMetrics.sourceKey !== JSON.stringify(input) ||
-      !personalMetrics.profile.startsWith("brief-sans-v1;") ||
+      !personalMetrics.profile.startsWith(`brief-${personalFont}-v1;`) ||
       options.cvContactComposition !== "compact-grid" ||
       ![
         personalMetrics.valueOffsetMm,
@@ -142,6 +215,7 @@ export function buildDossierDocModel(
       personalMetrics.valueOffsetMm <= 0 ||
       Object.entries(personalMetrics.paragraphs).some(
         ([id, v]) =>
+          (personalFont === "times" && v.style.font !== "Times New Roman") ||
           !id.startsWith("cv.person.") ||
           ["cv.person.name", "cv.person.subtitle"].includes(id) ||
           !Number.isFinite(v.lineHeightPt) ||
@@ -175,6 +249,16 @@ export function buildDossierDocModel(
   if (options.cvSidebarTextMetrics && options.cvSidebarComposition !== "shared-body-stories")
     throw Error("DOCX Next: Sidebar-Schriftwerte benötigen den expliziten gemeinsamen Kandidaten.");
   if (
+    options.cvSidebarContinuationEntryId !== undefined &&
+    (exportPart !== "cv" ||
+      !capturedSidebarMetrics ||
+      options.cvTwoPage ||
+      !["terracotta", "studio3"].includes(cv.design.template))
+  )
+    throw Error(
+      "DOCX Next Sidebar-Fortsetzung benötigt die interne CV-Prüfung mit frischen Messwerten.",
+    );
+  if (
     options.chromeFirstPageIdentity !== undefined &&
     options.chromeFirstPageIdentity !== "distinct-stories"
   )
@@ -201,6 +285,12 @@ export function buildDossierDocModel(
     (!readingRows || cvVariant !== "classic" || cv.design.useElements)
   )
     throw Error("DOCX Next: Lesefluss-Test benötigt ein klassisches CV ohne freie Elemente.");
+  const usePaintedReadingFooter = options.cvFooterComposition === "painted-compact";
+  if (
+    options.cvFooterComposition !== undefined &&
+    (!usePaintedReadingFooter || !includeCv || !readingRows)
+  )
+    throw Error("DOCX Next: Gemalte CV-Fusszeile benötigt den expliziten Lesefluss-Test.");
   if (readingRows) {
     const personLayout = cvSectionLayout(cv.data, "person");
     if (
@@ -244,7 +334,77 @@ export function buildDossierDocModel(
     cvVariant === "sidebar"
       ? { ...DEFAULT_CV_PLACEMENTS, ...settings.placements }
       : settings.placements;
-  const template = nextTemplate(String(cover.template));
+  const sourceTemplate = nextTemplate(
+    String(
+      exportPart === "cv"
+        ? cv.design.template
+        : exportPart === "letter"
+          ? letter.design.template
+          : cover.template,
+    ),
+  );
+  if (
+    options.coverPagination !== undefined &&
+    (options.coverPagination !== "native-gallery" ||
+      exportPart !== "cover" ||
+      options.coverComposition)
+  )
+    throw Error("DOCX Next native pagination requires an independent flowing cover");
+  const template = options.coverPagination ? nativeCoverPagination(sourceTemplate) : sourceTemplate;
+  const groupedGalleryCv = options.cvReadingRhythm === "grouped-gallery-contact";
+  const warmVariantsGalleryCv = options.cvReadingRhythm === "warm-variants-gallery";
+  const serioesCv = options.cvReadingRhythm === "serioes-regular";
+  const sameTemplateDossier = (id: string) =>
+    exportPart === undefined &&
+    [cover.template, letter.design.template, cv.design.template].every((partId) => partId === id);
+  const reviewedTemplateDossier =
+    registeredAppDossierProfile(template.id) && sameTemplateDossier(template.id);
+  const appCvProfile =
+    options.cvReadingRhythm === "template-app-classic" &&
+    (exportPart === "cv" || reviewedTemplateDossier) &&
+    cvVariant === "classic"
+      ? registeredAppCvProfile(template.id)
+      : undefined;
+  const nativeClassicCv = serioesCv || !!appCvProfile;
+  const cvClassicBody = options.cvClassicBodyMetrics;
+  if (
+    Boolean(appCvProfile?.measureClassicBody) !== Boolean(cvClassicBody) ||
+    (cvClassicBody &&
+      (Object.values(cvClassicBody).some((value) => !Number.isFinite(value) || value < 0 || value > 120) ||
+        cvClassicBody.leftMm + cvClassicBody.rightMm > 100))
+  )
+    throw Error("DOCX Next: Ungültige Classic-CV-Messgeometrie.");
+  const nativePaginationCv = options.cvReadingRhythm === "native-pagination-qa";
+  // Relative Word spacing uses the target font’s full line box. These
+  // galleries use denser body rows to match the authored Web baseline spacing,
+  // without fixing the line height or shrinking editable text.
+  const compactGalleryEntryLineHeight = 0.88;
+  const compactReadingFlow =
+    nativePaginationCv ||
+    nativeClassicCv ||
+    warmVariantsGalleryCv ||
+    groupedGalleryCv ||
+    options.cvReadingRhythm === "brief-preview" ||
+    options.cvReadingRhythm === "graphic-gallery";
+  if (options.cvReadingRhythm !== undefined) {
+    const supported =
+      (options.cvReadingRhythm === "brief-preview" && template.id === "brief") ||
+      (serioesCv &&
+        template.id === "serioes" &&
+        cvVariant === "classic" &&
+        (exportPart === "cv" || sameTemplateDossier("serioes"))) ||
+      !!appCvProfile ||
+      (nativePaginationCv && exportPart === "cv" && cv.design.template === template.id) ||
+      (warmVariantsGalleryCv &&
+        ["warm2", "warm3"].includes(template.id) &&
+        cv.design.template === template.id &&
+        cover.template === template.id &&
+        letter.design.template === template.id) ||
+      ((options.cvReadingRhythm === "graphic-gallery" || groupedGalleryCv) &&
+        options.coverComposition === "graphic-family-qa");
+    if (!supported || !readingRows || !includeCv)
+      throw Error("DOCX Next compact spacing requires the corresponding reading preview");
+  }
   if (
     options.coverComposition === "graphic-family-qa" &&
     template.cover.nativePhotoPlaceholder !== "editable-initials"
@@ -268,11 +428,19 @@ export function buildDossierDocModel(
       !cover.data.foto)
   )
     throw Error("DOCX Next authored photo positioning requires an approved photo QA candidate");
+  const appLetterProfile =
+    (exportPart === "letter" || reviewedTemplateDossier) &&
+    options.letterFlowComposition === "template-app-source-lines"
+      ? registeredAppLetterProfile(template.id)
+      : undefined;
   if (
     options.compactChromeComposition !== undefined &&
     (options.compactChromeComposition !== "source-bands" ||
       options.coverComposition !== "authored-frames" ||
-      !template.chrome.sourceCompactBands)
+      (!template.chrome.sourceCompactBands &&
+        ((!includeLetter && !includeCv) ||
+          (includeLetter && !appLetterProfile?.chrome) ||
+          (includeCv && !appCvProfile?.chrome))))
   )
     throw Error("DOCX Next source compact chrome requires a declared authored candidate");
   const sourceCompactBands = options.compactChromeComposition === "source-bands";
@@ -280,36 +448,67 @@ export function buildDossierDocModel(
     capturedSidebarMetrics?.contactHeaders &&
     (sourceCompactBands ||
       !capturedInteriorMetrics?.headers.cv ||
-      !capturedInteriorMetrics.headers.letter)
+      (includeLetter && !capturedInteriorMetrics.headers.letter))
   )
     throw Error(
       "DOCX Next: Sidebar-Kontaktkopf benötigt frische Header-Messwerte für CV und Anschreiben.",
     );
-  if (String(letter.design.template) !== template.id || String(cv.design.template) !== template.id)
+  if (
+    !exportPart &&
+    (String(letter.design.template) !== template.id || String(cv.design.template) !== template.id)
+  )
     throw new Error("DOCX Next requires matching dossier templates.");
   const fonts = createFontResolver(settings.fontPolicy);
   const wordFont = (key: Parameters<typeof fontForKey>[0], fallback: string) =>
     fonts.resolve(fontForKey(key, fallback));
+  const cvFont = cabinSidebar ? "sans" : (cv.design.font ?? letter.design.fontOverride);
   const theme = {
-    font: wordFont(cv.design.font ?? letter.design.fontOverride, template.typography.font),
+    font: wordFont(
+      exportPart === "cover"
+        ? undefined
+        : exportPart === "letter"
+          ? (letter.design.fontOverride ?? letter.design.font)
+          : cvFont,
+      template.typography.font,
+    ),
     ink: color(cover.colors.ink, template.colors.ink),
     accent: color(cover.colors.accent ?? cover.colors.primary, template.colors.accent),
     paper: color(cover.colors.bg, template.colors.paper),
   };
   // These shared app functions consume authored colors only, never browser/PDF geometry.
   const letterPalette =
-    template.interiorPaletteSource === "dossier" ? resolveLetterPalette(letter.design) : undefined;
+    template.interiorPaletteSource === "dossier" || appLetterProfile
+      ? resolveLetterPalette(letter.design)
+      : undefined;
+  const authoredLetterPaper =
+    !letter.design.paperColor && appLetterProfile?.defaultPaper
+      ? appLetterProfile.defaultPaper
+      : resolveLetterPaperColor(letter.design);
   const cvPalette =
-    template.interiorPaletteSource === "dossier" ? resolveCvPalette(cv.design) : undefined;
-  const letterFont = wordFont(
-    template.letter.fontSource === "standalone" ? letter.design.font : letter.design.fontOverride,
-    theme.font,
-  );
-  const issues: ModelIssue[] = (settings.unresolvedTypography ?? []).map((id) => ({
-    code: "unresolved-legacy-typography",
-    fieldId: id,
-    message: "Legacy field identity needs explicit semantic binding before migration.",
-  }));
+    template.interiorPaletteSource === "dossier" || appCvProfile
+      ? resolveCvPalette(cv.design)
+      : undefined;
+  const letterFont = includeLetter
+    ? wordFont(
+        template.letter.fontSource === "standalone"
+          ? letter.design.font
+          : letter.design.fontOverride,
+        theme.font,
+      )
+    : theme.font;
+  const issues: ModelIssue[] = (settings.unresolvedTypography ?? [])
+    .filter(
+      (id) =>
+        !exportPart ||
+        !["cover.", "letter.", "cv."].some(
+          (prefix) => id.startsWith(prefix) && prefix !== `${exportPart}.`,
+        ),
+    )
+    .map((id) => ({
+      code: "unresolved-legacy-typography",
+      fieldId: id,
+      message: "Legacy field identity needs explicit semantic binding before migration.",
+    }));
   const style = (id: string, patch: Partial<TextStyle> = {}): TextStyle => {
     const result = {
       font: id.startsWith("letter.") ? letterFont : theme.font,
@@ -351,7 +550,13 @@ export function buildDossierDocModel(
     align: "left",
     beforeMm: 0,
     afterMm: 1.5,
-    lineHeight: 1.2,
+    lineHeight:
+      id.startsWith("cv.") && appCvProfile?.classicTextLineHeight !== undefined
+        ? appCvProfile.classicTextLineHeight
+        : (groupedGalleryCv || warmVariantsGalleryCv || nativePaginationCv) &&
+            id.startsWith("cv.entry.")
+          ? compactGalleryEntryLineHeight
+          : 1.2,
     keepNext: false,
     keepLines: false,
     ...layout,
@@ -392,6 +597,37 @@ export function buildDossierDocModel(
       ]);
     return paragraph;
   };
+  const nativePaginationLetter = options.letterPagination === "native-gallery";
+  if (
+    options.letterPagination !== undefined &&
+    (!nativePaginationLetter || exportPart !== "letter" || options.letterFlowComposition)
+  )
+    throw Error("DOCX Next native pagination requires an independent flowing Letter");
+  const nativeLetterContentBox =
+    nativePaginationLetter && settings.chrome
+      ? letterPageGeometry(letter.data, letter.design, {
+          chromeOptions: resolveDossierChromeSnapshot({ cover, letter, cv }, settings.chrome).letter
+            .options,
+          pageMargins: settings.margins?.letter ?? null,
+        }).content
+      : undefined;
+  const nativeCvContentBox =
+    (nativePaginationCv || nativeClassicCv) && settings.chrome
+      ? cvContentBox(
+          cvFrameFor(cv.design.template),
+          0,
+          "classic",
+          cv.design.sidebarPct,
+          resolveDossierChromeSnapshot({ cover, letter, cv }, settings.chrome).cv.options,
+          {
+            pageMargins: settings.margins?.cv ?? null,
+            continuationTopMarginMm: settings.cvContinuationTopMarginMm ?? null,
+          },
+        )
+      : undefined;
+  const structuralCoverMotifs = options.coverComposition === "authored-frames"
+    ? registeredAppCoverProfile(cover.template)?.structuralMotifs
+    : undefined;
   const part = (id: DocumentPart["id"]): DocumentPart => ({
     id,
     blocks: [],
@@ -401,21 +637,35 @@ export function buildDossierDocModel(
       margins: {
         ...template.margins,
         ...(id === "cover" ? template.cover.margins : settings.margins?.[id]),
+        ...(id === "cv" && nativeCvContentBox
+          ? {
+              left: cvClassicBody?.leftMm ?? nativeCvContentBox.left,
+              right: cvClassicBody?.rightMm ?? nativeCvContentBox.right,
+              ...(appCvProfile ? { top: nativeCvContentBox.top } : {}),
+            }
+          : {}),
+        ...(id === "letter" && nativeLetterContentBox
+          ? { left: nativeLetterContentBox.left, right: nativeLetterContentBox.right }
+          : {}),
       },
       headerDistanceMm: template.chrome.headerDistanceMm,
       footerDistanceMm: template.chrome.footerDistanceMm,
     },
-    ...(template.pagePaintOrder ? { paintOrder: template.pagePaintOrder } : {}),
-    ...(template.pagePaintComposition
-      ? { pagePaintComposition: template.pagePaintComposition }
-      : {}),
+    ...(id === "cover" && structuralCoverMotifs
+      ? { paintOrder: "layer" as const }
+      : template.pagePaintOrder ? { paintOrder: template.pagePaintOrder } : {}),
+    ...((id === "cover" && structuralCoverMotifs) || (id === "cv" && appCvProfile?.compositeMotifs)
+      ? { pagePaintComposition: "single-asset" as const }
+      : template.pagePaintComposition
+        ? { pagePaintComposition: template.pagePaintComposition }
+        : {}),
     artwork: [],
     header: [],
     footer: [],
     chrome: { borderWidthMm: 0 },
     layout: {
-      mode: id === "cv" && cvVariant === "sidebar" ? "sidebar" : "classic",
-      ...(id === "cv" ? { variant: cvVariant } : {}),
+      mode: id === "cv" && includeCv && cvVariant === "sidebar" ? "sidebar" : "classic",
+      ...(id === "cv" ? { variant: includeCv ? cvVariant : ("classic" as const) } : {}),
       side: settings.sidebarSide ?? "left",
       sidebarFraction: cv.design.sidebarPct ?? template.cv.sidebarFraction,
     },
@@ -441,867 +691,997 @@ export function buildDossierDocModel(
     style,
     fieldStyles: settings.fieldStyles,
   });
-  coverPart.blocks =
-    options.coverComposition === "authored-frames" ||
-    options.coverComposition === "graphic-family-qa"
-      ? composeAuthoredCover(
-          cover,
-          coverPart.page,
-          elementContext(cover.colors, theme.font, cover.fontScale),
-          options.coverTextMetrics,
-          template.cover.hiddenDecorationIds,
-          options.coverBadgeComposition,
-          options.coverComposition === "graphic-family-qa",
-        )
-      : composeCover(
-          cover,
-          template,
-          coverPart.page,
-          elementContext(cover.colors, theme.font, cover.fontScale),
-          theme.accent,
-          color,
-          p("cover.fullName", name(cover.data.vorname, cover.data.nachname), {
-            sizePt: template.typography.namePt,
-            bold: true,
-          }),
-          options.nativeAvatarComposition,
-          options.coverPhotoPlacement,
-        );
+  if (includeCover) {
+    coverPart.blocks =
+      options.coverComposition === "authored-frames" ||
+      options.coverComposition === "graphic-family-qa"
+        ? composeAuthoredCover(
+            cover,
+            coverPart.page,
+            elementContext(cover.colors, theme.font, cover.fontScale),
+            options.coverTextMetrics,
+            template.cover.hiddenDecorationIds?.filter(
+              (id) =>
+                options.coverComposition === "graphic-family-qa" ||
+                !registeredAppCoverProfile(cover.template)?.authoredVisibleDecorationIds?.includes(id),
+            ),
+            options.coverBadgeComposition,
+            options.coverComposition === "graphic-family-qa",
+          )
+        : composeCover(
+            cover,
+            template,
+            coverPart.page,
+            elementContext(cover.colors, theme.font, cover.fontScale),
+            theme.accent,
+            color,
+            p("cover.fullName", name(cover.data.vorname, cover.data.nachname), {
+              sizePt: template.typography.namePt,
+              bold: true,
+            }),
+            options.nativeAvatarComposition,
+            options.coverPhotoPlacement,
+          );
 
-  if (template.cover.decorationPlacement === "first-header") {
-    // composeAuthoredCover owns this generated identity; user shapes retain their
-    // existing header placement. Only the explicitly selected candidate changes story.
-    const bodyBadge = (block: DocBlock) =>
-      options.coverBadgePlacement === "body" &&
-      block.kind === "decorative-shape" &&
-      block.id.endsWith(".badge-paint");
-    coverPart.headerShapes = coverPart.blocks.flatMap((block) =>
-      block.kind === "decorative-shape" && !bodyBadge(block)
-        ? [{ ...block, repeat: "first" as const }]
-        : [],
-    );
-    coverPart.blocks = coverPart.blocks.filter(
-      (block) => block.kind !== "decorative-shape" || bodyBadge(block),
-    );
-    ensureFirstHeader(coverPart);
-  }
-  if (template.cover.motifs) {
-    coverPart.headerShapes = [
-      ...(coverPart.headerShapes ?? []),
-      ...templateMotifs(coverPart, template.cover.motifs, cover.colors, theme.accent),
-    ];
-    ensureFirstHeader(coverPart);
+    if (template.cover.decorationPlacement === "first-header") {
+      // composeAuthoredCover owns this generated identity; user shapes retain their
+      // existing header placement. Only the explicitly selected candidate changes story.
+      const bodyBadge = (block: DocBlock) =>
+        options.coverBadgePlacement === "body" &&
+        block.kind === "decorative-shape" &&
+        block.id.endsWith(".badge-paint");
+      coverPart.headerShapes = coverPart.blocks.flatMap((block) =>
+        block.kind === "decorative-shape" && !bodyBadge(block)
+          ? [{ ...block, repeat: "first" as const }]
+          : [],
+      );
+      coverPart.blocks = coverPart.blocks.filter(
+        (block) => block.kind !== "decorative-shape" || bodyBadge(block),
+      );
+      ensureFirstHeader(coverPart);
+    }
+    const coverMotifs = structuralCoverMotifs ?? template.cover.motifs;
+    if (coverMotifs) {
+      coverPart.headerShapes = [
+        ...(coverPart.headerShapes ?? []).map((shape, index) => structuralCoverMotifs
+          ? { ...shape, paintLayer: (structuralCoverMotifs.length + 1) + index }
+          : shape),
+        ...templateMotifs(coverPart, coverMotifs, cover.colors, theme.accent),
+      ];
+      ensureFirstHeader(coverPart);
+    }
   }
   const ld = letter.data,
     design = letter.design;
   const letterInk = color(letterPalette?.ink ?? design.textColor ?? design.colors.ink, theme.ink);
   const letterAccent = color(letterPalette?.accent ?? design.colors.accent, theme.accent);
-  const role = (key: "sender" | "recipient" | "subject"): Partial<TextStyle> => {
-    const value = design[`${key}Typography`];
-    return {
-      color: letterInk,
-      ...(value
-        ? {
-            ...value,
-            font: wordFont(value.font, letterFont),
-            sizePt: value.fontSizePt ?? template.typography.bodyPt,
-          }
-        : {}),
-    };
-  };
-  const letterLines = (
-    prefix: string,
-    fields: Record<string, string>,
-    typography: Partial<TextStyle>,
-    alignment: Alignment = "left",
-  ) => {
-    const values = Object.entries(fields).filter(([, value]) => value.trim());
-    return values.map(([key, value], index) =>
-      p(`letter.${prefix}.${key}`, value, typography, {
-        align: alignment,
-        keepNext: index < values.length - 1,
-        afterMm: index === values.length - 1 ? 5 : 0.5,
-        ...(index === values.length - 1 &&
-        (prefix === "sender" ? design.ruleAfterSender : design.ruleAfterRecipient)
-          ? { ruleColor: letterAccent }
+  if (includeLetter) {
+    const role = (key: "sender" | "recipient" | "subject"): Partial<TextStyle> => {
+      const value = design[`${key}Typography`];
+      return {
+        color: letterInk,
+        ...(value
+          ? {
+              ...value,
+              font: wordFont(value.font, letterFont),
+              sizePt: value.fontSizePt ?? template.typography.bodyPt,
+            }
           : {}),
-      }),
-    );
-  };
-  letterPart.blocks.push(
-    ...letterLines(
-      "sender",
-      {
-        name: ld.absenderName,
-        address: ld.absenderAdresse,
-        place: ld.absenderPlzOrt,
-        phone: ld.absenderTelefon,
-        email: ld.absenderEmail,
-      },
-      role("sender"),
-      design.senderAlign,
-    ),
-  );
-  letterPart.blocks.push(
-    ...letterLines(
-      "recipient",
-      {
-        company: ld.empfaengerFirma,
-        name: ld.empfaengerName,
-        address: ld.empfaengerAdresse,
-        place: ld.empfaengerPlzOrt,
-      },
-      role("recipient"),
-      design.recipientAlign,
-    ),
-  );
-  letterPart.blocks.push(
-    compound(
-      p(
-        "letter.date",
-        [ld.ort, ld.datum].filter(Boolean).join(", "),
-        {
-          color: letterInk,
-          font: wordFont(design.dateFont, letterFont),
-          sizePt: design.dateFontSizePt ?? 10.5,
-        },
-        { align: design.dateAlign ?? "right", afterMm: 5 },
-      ),
-      [
-        { id: "letter.date.place", text: ld.ort },
-        { id: "letter.date.value", text: ld.datum },
-      ],
-      ", ",
-    ),
-  );
-  if (ld.betreff)
-    letterPart.blocks.push(
-      p(
-        "letter.subject",
-        ld.betreff,
-        { bold: true, ...role("subject") },
-        {
-          role: "heading",
-          keepNext: true,
-          afterMm: 5,
-          ...(design.ruleAfterSubject ? { ruleColor: letterAccent } : {}),
-        },
-      ),
-    );
-  if (ld.anrede)
-    letterPart.blocks.push(
-      p(
-        "letter.salutation",
-        ld.anrede,
-        {
-          color: letterInk,
-          font: wordFont(design.salutationFont, letterFont),
-          sizePt: design.salutationFontSizePt ?? 10.5,
-        },
-        { keepNext: true, afterMm: 3 },
-      ),
-    );
-  const bodyStyle = style("letter.body", {
-    color: letterInk,
-    font: wordFont(design.bodyFont, letterFont),
-    sizePt: design.bodyFontSizePt ?? DOSSIER_LETTER_BODY_PT,
-  });
-  letterPart.blocks.push(
-    ...(ld.images ?? []).map((image) => ({
-      kind: "image" as const,
-      id: `letter.image:${image.id}`,
-      source: image.src,
-      alt: "Letter image",
-      widthMm: image.widthMm,
-      maxHeightMm: 120,
-      placement: image.xMm !== undefined ? ("free" as const) : image.side,
-      xMm: image.xMm ?? 0,
-      yMm: image.topMm,
-      gapMm: image.gapMm,
-    })),
-  );
-  const letterBody = richLetterBlocks(
-    ld.richTextHtml,
-    ld.text,
-    bodyStyle,
-    template.letter.paragraphSpaceMm,
-    template.letter.lineHeight,
-  );
-  letterPart.blocks.push(...letterBody);
-  if (ld.gruss)
-    letterPart.blocks.push(
-      p(
-        "letter.closing",
-        ld.gruss,
-        {
-          color: letterInk,
-          font: wordFont(design.closingFont, letterFont),
-          sizePt: design.closingFontSizePt ?? 10.5,
-        },
-        { beforeMm: ld.grussAbstandMm ?? 4, keepNext: true },
-      ),
-    );
-  if (ld.unterschrift)
-    letterPart.blocks.push(
-      p(
-        "letter.signature",
-        ld.unterschrift,
-        {
-          color: letterInk,
-          font: wordFont(design.signatureFont, letterFont),
-          sizePt: design.signatureFontSizePt ?? 10.5,
-        },
-        { beforeMm: ld.unterschriftAbstandMm ?? 1, afterMm: 5 },
-      ),
-    );
-  const visibleAttachments = (ld.beilagen ?? ["Lebenslauf", "Zeugnis"])
-    .map((text, index) => ({ text, index }))
-    .filter(({ text }) => text.trim());
-  if (ld.showBeilagen !== false && visibleAttachments.length) {
-    const attachmentStyle = {
-      color: letterInk,
-      font: wordFont(design.attachmentsFont, letterFont),
-      sizePt: design.attachmentsFontSizePt ?? 9,
+      };
+    };
+    const letterLines = (
+      prefix: string,
+      fields: Record<string, string>,
+      typography: Partial<TextStyle>,
+      alignment: Alignment = "left",
+    ) => {
+      const values = Object.entries(fields).filter(([, value]) => value.trim());
+      return values.map(([key, value], index) =>
+        p(`letter.${prefix}.${key}`, value, typography, {
+          align: alignment,
+          keepNext: index < values.length - 1,
+          afterMm: index === values.length - 1 ? 5 : 0.5,
+          ...(index === values.length - 1 &&
+          (prefix === "sender" ? design.ruleAfterSender : design.ruleAfterRecipient)
+            ? { ruleColor: letterAccent }
+            : {}),
+        }),
+      );
     };
     letterPart.blocks.push(
-      p(
-        "letter.attachments-heading",
-        "Beilagen",
-        { ...attachmentStyle, bold: true },
+      ...letterLines(
+        "sender",
         {
-          beforeMm: 1.8,
-          afterMm: 0.7,
-          keepNext: true,
+          name: ld.absenderName,
+          address: ld.absenderAdresse,
+          place: ld.absenderPlzOrt,
+          phone: ld.absenderTelefon,
+          email: ld.absenderEmail,
         },
+        role("sender"),
+        design.senderAlign,
       ),
     );
-    const ids = semanticListItemIds(
-      (ld.beilagen ?? ["Lebenslauf", "Zeugnis"]).length,
-      ld.attachmentIds,
+    letterPart.blocks.push(
+      ...letterLines(
+        "recipient",
+        {
+          company: ld.empfaengerFirma,
+          name: ld.empfaengerName,
+          address: ld.empfaengerAdresse,
+          place: ld.empfaengerPlzOrt,
+        },
+        role("recipient"),
+        design.recipientAlign,
+      ),
     );
-    for (const { text, index } of visibleAttachments)
-      letterPart.blocks.push(p(`letter.attachment:${ids[index]}`, text, attachmentStyle));
-  }
+    letterPart.blocks.push(
+      compound(
+        p(
+          "letter.date",
+          [ld.ort, ld.datum].filter(Boolean).join(", "),
+          {
+            color: letterInk,
+            font: wordFont(design.dateFont, letterFont),
+            sizePt: design.dateFontSizePt ?? 10.5,
+          },
+          { align: design.dateAlign ?? "right", afterMm: 5 },
+        ),
+        [
+          { id: "letter.date.place", text: ld.ort },
+          { id: "letter.date.value", text: ld.datum },
+        ],
+        ", ",
+      ),
+    );
+    if (ld.betreff)
+      letterPart.blocks.push(
+        p(
+          "letter.subject",
+          ld.betreff,
+          { bold: true, ...role("subject") },
+          {
+            role: "heading",
+            keepNext: true,
+            afterMm: 5,
+            ...(design.ruleAfterSubject ? { ruleColor: letterAccent } : {}),
+          },
+        ),
+      );
+    if (!usesCompleteLetterFlow(ld) && ld.anrede)
+      letterPart.blocks.push(
+        p(
+          "letter.salutation",
+          ld.anrede,
+          {
+            color: letterInk,
+            font: wordFont(design.salutationFont, letterFont),
+            sizePt: design.salutationFontSizePt ?? 10.5,
+          },
+          { keepNext: true, afterMm: 3 },
+        ),
+      );
+    const bodyStyle = style("letter.body", {
+      color: letterInk,
+      font: wordFont(design.bodyFont, letterFont),
+      sizePt: design.bodyFontSizePt ?? DOSSIER_LETTER_BODY_PT,
+    });
+    letterPart.blocks.push(
+      ...(ld.images ?? []).map((image) => ({
+        kind: "image" as const,
+        id: `letter.image:${image.id}`,
+        source: image.src,
+        alt: "Letter image",
+        widthMm: image.widthMm,
+        maxHeightMm: 120,
+        placement: image.xMm !== undefined ? ("free" as const) : image.side,
+        xMm: image.xMm ?? 0,
+        yMm: image.topMm,
+        gapMm: image.gapMm,
+      })),
+    );
+    const letterBody = richLetterBlocks(
+      ld.richTextHtml,
+      ld.text,
+      bodyStyle,
+      // In plain Web letters authored blank lines already separate prose.
+      // Do not add a native margin on both sides of those empty lines.
+      nativePaginationLetter && !ld.richTextHtml?.trim() ? 0 : template.letter.paragraphSpaceMm,
+      template.letter.lineHeight,
+    );
+    letterPart.blocks.push(...letterBody);
+    if (!usesCompleteLetterFlow(ld) && ld.gruss)
+      letterPart.blocks.push(
+        p(
+          "letter.closing",
+          ld.gruss,
+          {
+            color: letterInk,
+            font: wordFont(design.closingFont, letterFont),
+            sizePt: design.closingFontSizePt ?? 10.5,
+          },
+          { beforeMm: ld.grussAbstandMm ?? 4, keepNext: true },
+        ),
+      );
+    if (!usesCompleteLetterFlow(ld) && ld.unterschrift)
+      letterPart.blocks.push(
+        p(
+          "letter.signature",
+          ld.unterschrift,
+          {
+            color: letterInk,
+            font: wordFont(design.signatureFont, letterFont),
+            sizePt: design.signatureFontSizePt ?? 10.5,
+          },
+          { beforeMm: ld.unterschriftAbstandMm ?? 1, afterMm: 5 },
+        ),
+      );
+    const visibleAttachments = (ld.beilagen ?? ["Lebenslauf", "Zeugnis"])
+      .map((text, index) => ({ text, index }))
+      .filter(({ text }) => text.trim());
+    if (ld.showBeilagen !== false && visibleAttachments.length) {
+      const attachmentStyle = {
+        color: letterInk,
+        font: wordFont(design.attachmentsFont, letterFont),
+        sizePt: design.attachmentsFontSizePt ?? 9,
+      };
+      letterPart.blocks.push(
+        p(
+          "letter.attachments-heading",
+          "Beilagen",
+          { ...attachmentStyle, bold: true },
+          {
+            beforeMm: 1.8,
+            afterMm: 0.7,
+            keepNext: true,
+          },
+        ),
+      );
+      const ids = semanticListItemIds(
+        (ld.beilagen ?? ["Lebenslauf", "Zeugnis"]).length,
+        ld.attachmentIds,
+      );
+      for (const { text, index } of visibleAttachments)
+        letterPart.blocks.push(p(`letter.attachment:${ids[index]}`, text, attachmentStyle));
+    }
 
-  if (template.letter.keepTailTogether) composeLetterTail(letterPart);
+    if (template.letter.keepTailTogether) composeLetterTail(letterPart);
+  }
   const data = cv.data,
     cd = cv.design,
     person = data.person;
   const cvInk = color(cvPalette?.ink ?? cd.colors.ink, theme.ink),
     cvAccent = color(cvPalette?.accent ?? cd.colors.accent ?? cd.colors.primary, theme.accent);
-  const body = { sizePt: template.typography.bodyPt * (cd.bodyScale ?? 1), color: cvInk };
-  const rubric = resolveCvRubricOptions(cd, template.cv.headingBadge);
-  const sectionGapMm =
-    typeof settings.cvSectionGapMm === "number" && Number.isFinite(settings.cvSectionGapMm)
-      ? Math.max(0, Math.min(12, settings.cvSectionGapMm))
-      : (cvFlow.sectionGapMm ?? template.cv.sectionSpaceMm);
-  const heading = (id: string, text: string) =>
-    p(
-      id,
-      text,
-      {
-        sizePt:
-          (cd.sectionTitleFontSizePx !== undefined
-            ? cd.sectionTitleFontSizePx * 0.75
-            : template.typography.headingPt) * (cd.headingScale ?? 1),
-        color: color(cd.sectionTitleColor, cvAccent),
-        bold: cd.sectionTitleBold ?? true,
-        italic: cd.sectionTitleItalic ?? false,
-        underline: cd.sectionTitleUnderline ?? false,
-      },
-      {
-        role: "heading",
-        beforeMm: sectionGapMm,
-        // Match default-pagination-density.css in the shared classic reading flow.
-        // The old 7 px fallback added 1.35 mm per heading to Word. Keep an
-        // explicit user value (including zero); null in older JSON means unset.
-        afterMm:
-          cd.sectionTitleMarginBottomPx == null && readingRows
-            ? 0.5
-            : ((cd.sectionTitleMarginBottomPx ?? 7) * 25.4) / 96,
-        keepNext: true,
-        keepLines: true,
-        ...(cd.headingRule !== "none" && template.cv.headingRule ? { ruleColor: cvAccent } : {}),
-      },
-    );
-  if (cd.showDocumentTitle !== false && data.titel?.trim())
-    cvPart.blocks.push(
+  if (includeCv) {
+    const body = { sizePt: template.typography.bodyPt * (cd.bodyScale ?? 1), color: cvInk };
+    const rubric = resolveCvRubricOptions(cd, template.cv.headingBadge);
+    if (appCvProfile?.measureRubricPaint && !capturedInteriorMetrics?.rubrics)
+      throw Error("DOCX Next: Gemessene Classic-Rubriken fehlen.");
+    const headingHasRule =
+      !appCvProfile?.leadingRubricRule && cd.headingRule !== "none" && template.cv.headingRule;
+    const palettePaper = color(cvPalette?.paper, theme.paper);
+    const headingRuleColor =
+      appCvProfile?.quietRubricRuleOpacity === undefined
+        ? cvAccent
+        : compositeTextColor(
+            color(cd.sectionTitleColor, cvAccent),
+            palettePaper,
+            appCvProfile.quietRubricRuleOpacity,
+          );
+    const sectionGapMm =
+      typeof settings.cvSectionGapMm === "number" && Number.isFinite(settings.cvSectionGapMm)
+        ? Math.max(0, Math.min(12, settings.cvSectionGapMm))
+        : (cvFlow.sectionGapMm ?? template.cv.sectionSpaceMm);
+    const heading = (id: string, text: string) =>
       p(
-        "cv.documentTitle",
-        data.titel,
+        id,
+        text,
         {
-          sizePt: (cd.docTitleFontSizePx ?? 18) * 0.75,
-          bold: cd.docTitleBold ?? true,
-          color: color(cd.docTitleColor, cvAccent),
-          italic: cd.docTitleItalic ?? false,
-          underline: cd.docTitleUnderline ?? false,
-        },
-        {
-          role: "title",
-          keepNext: true,
-          afterMm: ((cd.docTitleMarginBottomPx ?? 10) * 25.4) / 96,
-          indentMm: cvFlow.indentMm,
-        },
-      ),
-    );
-  cvPart.blocks.push(
-    compound(
-      p(
-        "cv.person.name",
-        name(person.vorname, person.nachname),
-        {
-          ...body,
-          bold: true,
-          sizePt: template.typography.namePt * (cd.titleScale ?? 1),
-          ...person.nameStyle,
-          font: wordFont(person.nameStyle?.font, theme.font),
-          ...(person.nameStyle?.fontSizePt !== undefined
-            ? { sizePt: person.nameStyle.fontSizePt }
-            : {}),
+          sizePt:
+            (cd.sectionTitleFontSizePx !== undefined
+              ? cd.sectionTitleFontSizePx * 0.75
+              : template.typography.headingPt) * (cd.headingScale ?? 1),
+          color: color(cd.sectionTitleColor, cvAccent),
+          bold: cd.sectionTitleBold ?? true,
+          italic: cd.sectionTitleItalic ?? false,
+          underline: cd.sectionTitleUnderline ?? false,
         },
         {
           role: "heading",
-          keepNext: !!person.untertitel,
-          indentMm: cvFlow.indentMm,
-          afterMm: person.untertitel ? 1.5 : cvFlow.headerGapMm,
+          beforeMm: sectionGapMm,
+          // The compact preview uses a native bottom border where Web draws the
+          // rule alongside the title. Avoid charging default space twice;
+          // an explicit margin (including zero) still takes precedence.
+          afterMm:
+            readingRows && cd.sectionTitleMarginBottomPx == null
+              ? compactReadingFlow && headingHasRule && cd.headingRule !== "short"
+                ? 0
+                : 0.5
+              : ((cd.sectionTitleMarginBottomPx ?? 7) * 25.4) / 96,
+          ...(compactReadingFlow ? { lineHeight: 1 } : {}),
+          keepNext: true,
+          keepLines: true,
+          ...(headingHasRule ? { ruleColor: headingRuleColor } : {}),
         },
-      ),
-      [
-        { id: CV_PERSON_FIELD_IDS.vorname, text: person.vorname },
-        { id: CV_PERSON_FIELD_IDS.nachname, text: person.nachname },
-      ],
-      " ",
-    ),
-  );
-  if (person.untertitel)
-    cvPart.blocks.push(
-      p("cv.person.subtitle", person.untertitel, body, {
-        indentMm: cvFlow.indentMm,
-        afterMm: cvFlow.headerGapMm,
-      }),
-    );
-  if (person.foto) {
-    const coverPhoto = cover.blocks.find((block) => block.kind === "photo");
-    const photoStyle = normalizeDossierPhotoStyle(
-      settings.cvPhotoStyle ?? dossierPhotoStyleFromBlockStyle(coverPhoto?.style),
-    );
-    const photoPlacement = normalizeCvPhotoPlacement(settings.cvPhotoPlacement);
-    const position = resolveCvPhotoPosition(photoPlacement, {
-      template: template.id,
-      layout: cvPart.layout.mode === "sidebar" ? "modern" : "classic",
-      legacyMirrored: settings.sidebarSide === "right",
-    });
-    cvPart.blocks.unshift({
-      kind: "image",
-      id: "cv.person.photo",
-      source: person.foto,
-      alt: "CV portrait",
-      widthMm: photoPlacement.widthMm,
-      maxHeightMm: cvPart.page.heightMm - cvPart.page.margins.top - cvPart.page.margins.bottom,
-      placement: position,
-      coordinateOrigin: position === "free" ? "page" : "content",
-      xMm: photoPlacement.xMm,
-      yMm: position === "free" ? photoPlacement.yMm : 0,
-      gapMm: 3,
-      frame: {
-        heightRatio: dossierPhotoRatio(photoStyle.shape),
-        radiusMm: photoStyle.shape === "circle" ? 999 : 1.5,
-        zoom: photoStyle.zoom,
-        xPct: photoStyle.x,
-        yPct: photoStyle.y,
-        borderWidthMm: photoStyle.borderWidth,
-        borderColor: color(photoPlacement.frameColor, cvAccent),
-      },
-    });
-  }
-  const entries = (values: CvEntry[], section: CvLayoutSectionKey): DocBlock[] =>
-    values.filter(entryFilled).map((entry) => {
-      const id = `cv.entry.${section}:${entry.id}`;
-      const fields = Object.entries({
-        date: entry.zeit,
-        title: entry.titel,
-        place: entry.ort,
-        description: entry.beschreibung,
-      }).filter(([, text]) => text.trim());
-      return {
-        kind: "entry",
-        id,
-        ...(cvVariant === "sidebar" ? { keepTogether: true } : {}),
-        blocks: datedEntryBlocks(
-          id,
-          fields.map(([key, text], index) =>
-            p(
-              `${id}.${key}`,
-              text,
-              { ...body, bold: key === "title", italic: key === "date" },
-              {
-                align:
-                  key === "description" || key === "place"
-                    ? (settings.cvAlignment ?? "left")
-                    : "left",
-                // Keep entry metadata with the start of its description. The final
-                // paragraph still has keepLines=false so long descriptions flow.
-                keepNext: index < fields.length - 1,
-                afterMm: index === fields.length - 1 ? cvFlow.entryGapMm : 0.5,
-              },
+      );
+    const headerContentInsetLeft = cvClassicBody?.headerContentInsetLeftMm ?? 0;
+    const headerContentInsetRight = cvClassicBody?.headerContentInsetRightMm ?? 0;
+    const documentTitlePt = (cd.docTitleFontSizePx ?? 18) * 0.75;
+    if (cd.showDocumentTitle !== false && data.titel?.trim())
+      cvPart.blocks.push(
+        p(
+          "cv.documentTitle",
+          data.titel,
+          {
+            sizePt: documentTitlePt,
+            bold: cd.docTitleBold ?? true,
+            color: color(
+              cd.docTitleColor,
+              appCvProfile?.documentEyebrow
+                ? compositeTextColor(color(cvPalette?.muted, cvInk), palettePaper, 0.85)
+                : cvAccent,
             ),
-          ),
-          readingRows && cvSectionLayout(data, section).width === "half"
-            ? { ...cvFlow, dateRail: { ...cvFlow.dateRail!, textWidthMm: 20 } }
-            : cvFlow,
-          cvAccent,
-        ),
-      };
-    });
-  for (const key of cvSectionOrder(data)) {
-    let blocks: DocBlock[] = [],
-      title = "";
-    if (key === "person") {
-      title = data.labels.kontakt || "Kontakt";
-      blocks = Object.entries({
-        address: person.adresse,
-        place: person.plzOrt,
-        phone: person.telefon,
-        email: person.email,
-      })
-        .filter(([, text]) => text.trim())
-        .map(([field, text]) => p(`cv.person.${field}`, text, body));
-      blocks.push(
-        ...cvPersonalInfoRows(person).map((row) =>
-          p(
-            `cv.person.${row.key}`,
-            `${row.label}${cd.personalInfoColons === false ? " " : ": "}${row.value}`,
-            body,
-          ),
+            ...(appCvProfile?.documentEyebrow
+              ? { allCaps: true, trackingPt: documentTitlePt * 0.16 }
+              : {}),
+            italic: cd.docTitleItalic ?? false,
+            underline: cd.docTitleUnderline ?? false,
+          },
+          {
+            role: "title",
+            keepNext: true,
+            afterMm: ((cd.docTitleMarginBottomPx ?? 10) * 25.4) / 96,
+            indentMm: cvFlow.indentMm + headerContentInsetLeft,
+            ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
+          },
         ),
       );
+    const personName = name(person.vorname, person.nachname);
+    const browserNameSize = appCvProfile?.documentNameScale
+      ? smartNameSize(personName, "classic") * appCvProfile.documentNameScale
+      : undefined;
+    const personNamePt = (browserNameSize ?? template.typography.namePt) * (cd.titleScale ?? 1);
+    cvPart.blocks.push(
+      compound(
+        p(
+          "cv.person.name",
+          personName,
+          {
+            ...body,
+            bold: true,
+            sizePt: personNamePt,
+            ...(browserNameSize ? { trackingPt: -0.02 * personNamePt } : {}),
+            ...person.nameStyle,
+            font: wordFont(person.nameStyle?.font, theme.font),
+            ...(person.nameStyle?.fontSizePt !== undefined
+              ? { sizePt: person.nameStyle.fontSizePt }
+              : {}),
+          },
+          {
+            role: "heading",
+            keepNext: !!person.untertitel,
+            indentMm: cvFlow.indentMm + headerContentInsetLeft,
+            ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
+            afterMm: person.untertitel ? 1.5 : cvFlow.headerGapMm,
+          },
+        ),
+        [
+          { id: CV_PERSON_FIELD_IDS.vorname, text: person.vorname },
+          { id: CV_PERSON_FIELD_IDS.nachname, text: person.nachname },
+        ],
+        " ",
+      ),
+    );
+    if (person.untertitel)
+      cvPart.blocks.push(
+        p("cv.person.subtitle", person.untertitel, body, {
+          indentMm: cvFlow.indentMm + headerContentInsetLeft,
+            ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
+          afterMm: cvFlow.headerGapMm,
+        }),
+      );
+    if (person.foto) {
+      const coverPhoto = cover.blocks.find((block) => block.kind === "photo");
+      const photoStyle = normalizeDossierPhotoStyle(
+        settings.cvPhotoStyle ?? dossierPhotoStyleFromBlockStyle(coverPhoto?.style),
+      );
+      const photoPlacement = normalizeCvPhotoPlacement(settings.cvPhotoPlacement);
+      const position = resolveCvPhotoPosition(photoPlacement, {
+        template: template.id,
+        layout: cvPart.layout.mode === "sidebar" ? "modern" : "classic",
+        legacyMirrored: settings.sidebarSide === "right",
+      });
+      const autoWidth =
+        nativeClassicCv && position !== "free" ? options.cvAutoPhotoWidthMm : undefined;
       if (
-        cd.personalInfoAligned !== false &&
-        !(cvVariant === "sidebar" && placements?.kontakt === "side")
-      ) {
-        const contactPairs = [
-          ["address", "place"],
-          ["phone", "email"],
-        ]
-          .map((pair) =>
-            pair
-              .map((field) => blocks.find((block) => block.id === `cv.person.${field}`))
-              .map((block) => (block?.kind === "paragraph" ? [block] : [])),
-          )
-          .filter((cells) => cells.some((cell) => cell.length));
-        const details = cvPersonalInfoRows(person).map((row) => [
-          [
+        nativeClassicCv &&
+        position !== "free" &&
+        (autoWidth === undefined || !Number.isFinite(autoWidth) || autoWidth < 15 || autoWidth > 60)
+      )
+        throw Error(`DOCX Next: Gemessene ${appCvProfile?.label ?? "Seriös"}-Fotobreite fehlt.`);
+      cvPart.blocks.unshift({
+        kind: "image",
+        id: "cv.person.photo",
+        source: person.foto,
+        alt: "CV portrait",
+        widthMm: autoWidth ?? photoPlacement.widthMm,
+        maxHeightMm: cvPart.page.heightMm - cvPart.page.margins.top - cvPart.page.margins.bottom,
+        placement: position,
+        coordinateOrigin: position === "free" ? "page" : "content",
+        xMm: photoPlacement.xMm,
+        yMm: position === "free" ? photoPlacement.yMm : 0,
+        gapMm: autoWidth === undefined ? 3 : 7,
+        ...(position === "right" && cvClassicBody?.rightPhotoInsetMm
+          ? { rightInsetMm: cvClassicBody.rightPhotoInsetMm }
+          : {}),
+        ...(position === "left" && cvClassicBody?.leftPhotoInsetMm
+          ? { leftInsetMm: cvClassicBody.leftPhotoInsetMm }
+          : {}),
+        ...(position !== "free" && cvClassicBody?.photoYOffsetMm
+          ? { contentYOffsetMm: cvClassicBody.photoYOffsetMm }
+          : {}),
+        frame: {
+          heightRatio: dossierPhotoRatio(photoStyle.shape),
+          radiusMm: photoStyle.shape === "circle" ? 999 : 1.5,
+          zoom: photoStyle.zoom,
+          xPct: photoStyle.x,
+          yPct: photoStyle.y,
+          borderWidthMm: photoStyle.borderWidth,
+          borderColor: color(photoPlacement.frameColor, cvAccent),
+        },
+      });
+    }
+    const entryFlow =
+      cvFlow.dateRail && appCvProfile?.dateContentGapMm !== undefined
+        ? { ...cvFlow, dateRail: { ...cvFlow.dateRail, contentGapMm: appCvProfile.dateContentGapMm } }
+        : cvFlow;
+    const entries = (values: CvEntry[], section: CvLayoutSectionKey): DocBlock[] =>
+      values.filter(entryFilled).map((entry) => {
+        const id = `cv.entry.${section}:${entry.id}`;
+        const fields = Object.entries({
+          date: entry.zeit,
+          title: entry.titel,
+          place: entry.ort,
+          description: entry.beschreibung,
+        }).filter(([, text]) => text.trim());
+        return {
+          kind: "entry",
+          id,
+          ...(cvVariant === "sidebar" ? { keepTogether: true } : {}),
+          blocks: datedEntryBlocks(
+            id,
+            fields.map(([key, text], index) =>
+              p(
+                `${id}.${key}`,
+                text,
+                { ...body, bold: key === "title", italic: key === "date" },
+                {
+                  align:
+                    key === "description" || key === "place"
+                      ? (settings.cvAlignment ?? "left")
+                      : "left",
+                  // Keep entry metadata with the start of its description. The final
+                  // paragraph still has keepLines=false so long descriptions flow.
+                  keepNext: index < fields.length - 1,
+                  afterMm: index === fields.length - 1 ? entryFlow.entryGapMm : 0.5,
+
+                },
+              ),
+            ),
+            readingRows && cvSectionLayout(data, section).width === "half"
+              ? { ...entryFlow, dateRail: { ...entryFlow.dateRail!, textWidthMm: 20 } }
+              : entryFlow,
+            cvAccent,
+          ),
+        };
+      });
+    const cvSections = cvSectionOrder(data);
+    const measuredMasonryColumns = readingRows
+      ? capturedInteriorMetrics?.cvMasonryColumns
+      : undefined;
+    if (measuredMasonryColumns)
+      cvSections.sort((a, b) => cvSectionLayout(data, a).page - cvSectionLayout(data, b).page);
+    for (const key of cvSections) {
+      let blocks: DocBlock[] = [],
+        title = "";
+      if (key === "person") {
+        title = data.labels.kontakt || "Kontakt";
+        blocks = Object.entries({
+          address: person.adresse,
+          place: person.plzOrt,
+          phone: person.telefon,
+          email: person.email,
+        })
+          .filter(([, text]) => text.trim())
+          .map(([field, text]) => p(`cv.person.${field}`, text, body));
+        blocks.push(
+          ...cvPersonalInfoRows(person).map((row) =>
             p(
-              `cv.person.${row.key}.label`,
-              row.label + (cd.personalInfoColons === false ? "" : ":"),
+              `cv.person.${row.key}`,
+              `${row.label}${cd.personalInfoColons === false ? " " : ": "}${row.value}`,
               body,
             ),
-          ],
-          [p(`cv.person.${row.key}`, row.value, body)],
-        ]);
-        blocks = [
-          ...(contactPairs.length
-            ? [
-                {
-                  kind: "table" as const,
-                  id: "cv.person.contact",
-                  widths: [1, 1],
-                  rows: contactPairs.map((cells) => ({ cells, keepTogether: false })),
-                  decoration: {
-                    borderColor: cvAccent,
-                    borderWidthMm: 0,
-                    paddingXMm: 1.25,
-                    paddingYMm: 0,
-                  },
-                },
-              ]
-            : []),
-          ...(details.length
-            ? [
-                {
-                  kind: "table" as const,
-                  id: "cv.person.details",
-                  widths: [0.3, 0.7],
-                  rows: details.map((cells) => ({
-                    cells,
-                    keepTogether: false,
-                  })),
-                  decoration: {
-                    borderColor: cvAccent,
-                    borderWidthMm: 0,
-                    paddingXMm: 1.25,
-                    paddingYMm: 0,
-                  },
-                },
-              ]
-            : []),
-        ];
-        if (options.cvContactComposition === "compact-grid") {
-          const contactLayout = cvSectionLayout(data, "person");
-          if (contactLayout.width !== "full" || contactLayout.positioning !== "flow")
-            throw Error(
-              "DOCX Next: Der Kontaktblock muss für diesen Test die ganze Breite verwenden und im Textfluss liegen.",
-            );
-          const pairedRows = contactPairs.map(([left, right]) =>
-            left.length ? [left, right] : [right, []],
-          );
-          const rows = [...pairedRows, ...details].map((cells, index) => ({
-            cells: cells.map((cell) =>
-              cell.map((paragraph) => ({
-                ...paragraph,
-                beforeMm:
-                  index === contactPairs.length && contactPairs.length
-                    ? (personalMetrics?.personalGapMm ?? 1.35)
-                    : 0,
-                afterMm: personalMetrics ? 0 : 0.6,
-              })),
-            ),
-            keepTogether: false,
-          }));
-          // Fresh Web column geometry takes precedence when available. The
-          // independent native composition retains its conservative fallback.
-          // Rows always grow with text; no measured fixed row heights.
-          const padding = 1.25;
-          const columns = [0, 1].map((column) =>
-            Math.max(
-              10,
-              ...rows.flatMap((row) =>
-                row.cells[column].map((paragraph) => nativeTextWidthMm(paragraph) + 2 * padding),
+          ),
+        );
+        if (
+          cd.personalInfoAligned !== false &&
+          !(cvVariant === "sidebar" && placements?.kontakt === "side")
+        ) {
+          const contactPairs = [
+            ["address", "place"],
+            ["phone", "email"],
+          ]
+            .map((pair) =>
+              pair
+                .map((field) => blocks.find((block) => block.id === `cv.person.${field}`))
+                .map((block) => (block?.kind === "paragraph" ? [block] : [])),
+            )
+            .filter((cells) => cells.some((cell) => cell.length));
+          const details = cvPersonalInfoRows(person).map((row) => [
+            [
+              p(
+                `cv.person.${row.key}.label`,
+                row.label + (cd.personalInfoColons === false ? "" : ":"),
+                body,
               ),
-            ),
-          );
-          const contentWidth =
-            cvPart.page.widthMm -
-            cvPart.page.margins.left -
-            cvPart.page.margins.right -
-            cvFlow.indentMm;
-          if (personalMetrics && personalMetrics.valueOffsetMm >= contentWidth)
-            throw Error("DOCX Next: Die gemessene Kontaktspalte überschreitet den Textbereich.");
-          blocks = rows.length
-            ? [
-                {
-                  kind: "table",
-                  id: "cv.person.contact",
-                  widths: columns,
-                  widthMm: Math.min(contentWidth, columns[0] + columns[1]),
-                  ...(personalMetrics
-                    ? {
-                        widthMm: contentWidth,
-                        columnWidthsMm: [personalMetrics.valueOffsetMm, null],
-                      }
-                    : {}),
-                  rows,
-                  decoration: {
-                    borderColor: cvAccent,
-                    borderWidthMm: 0,
-                    paddingXMm: personalMetrics ? 0 : 1.25,
-                    paddingYMm: 0,
+            ],
+            [p(`cv.person.${row.key}`, row.value, body)],
+          ]);
+          blocks = [
+            ...(contactPairs.length
+              ? [
+                  {
+                    kind: "table" as const,
+                    id: "cv.person.contact",
+                    widths: [1, 1],
+                    rows: contactPairs.map((cells) => ({ cells, keepTogether: false })),
+                    decoration: {
+                      borderColor: cvAccent,
+                      borderWidthMm: 0,
+                      paddingXMm: 1.25,
+                      paddingYMm: 0,
+                    },
                   },
-                },
-              ]
-            : [];
+                ]
+              : []),
+            ...(details.length
+              ? [
+                  {
+                    kind: "table" as const,
+                    id: "cv.person.details",
+                    widths: [0.3, 0.7],
+                    rows: details.map((cells) => ({
+                      cells,
+                      keepTogether: false,
+                    })),
+                    decoration: {
+                      borderColor: cvAccent,
+                      borderWidthMm: 0,
+                      paddingXMm: 1.25,
+                      paddingYMm: 0,
+                    },
+                  },
+                ]
+              : []),
+          ];
+          if (options.cvContactComposition === "compact-grid") {
+            const contactLayout = cvSectionLayout(data, "person");
+            if (contactLayout.width !== "full" || contactLayout.positioning !== "flow")
+              throw Error(
+                "DOCX Next: Der Kontaktblock muss für diesen Test die ganze Breite verwenden und im Textfluss liegen.",
+              );
+            const pairedRows = contactPairs.map(([left, right]) =>
+              left.length ? [left, right] : [right, []],
+            );
+            const rows = [...pairedRows, ...details].map((cells, index) => ({
+              cells: cells.map((cell) =>
+                cell.map((paragraph) => ({
+                  ...paragraph,
+                  beforeMm:
+                    index === contactPairs.length && contactPairs.length
+                      ? (personalMetrics?.personalGapMm ?? 1.35)
+                      : 0,
+                  afterMm: personalMetrics ? 0 : 0.6,
+                })),
+              ),
+              keepTogether: false,
+            }));
+            // Fresh Web column geometry takes precedence when available. The
+            // independent native composition retains its conservative fallback.
+            // Rows always grow with text; no measured fixed row heights.
+            const padding = 1.25;
+            const columns = [0, 1].map((column) =>
+              Math.max(
+                10,
+                ...rows.flatMap((row) =>
+                  row.cells[column].map((paragraph) => nativeTextWidthMm(paragraph) + 2 * padding),
+                ),
+              ),
+            );
+            // An anchored photo wraps ordinary paragraphs but does not move
+            // a native table in Writer. Reserve the left portrait rail in the
+            // compact gallery explicitly, using its authored width and frame.
+            const galleryPhoto =
+              compactReadingFlow && options.cvReadingRhythm !== "brief-preview"
+                ? cvPart.blocks.find(
+                    (block) => block.kind === "image" && block.id === "cv.person.photo",
+                  )
+                : undefined;
+            const photoIndentMm =
+              galleryPhoto?.kind === "image" && galleryPhoto.placement === "left"
+                ? galleryPhoto.widthMm +
+                  (galleryPhoto.leftInsetMm ?? 0) +
+                  (galleryPhoto.gapMm ?? 0) +
+                  (galleryPhoto.frame?.borderWidthMm ?? 0) / 2
+                : 0;
+            const contactIndentMm = Math.max(photoIndentMm, headerContentInsetLeft);
+            const contactRightClearance =
+              cvClassicBody && galleryPhoto?.kind === "image" && galleryPhoto.placement === "right"
+                ? galleryPhoto.widthMm + (galleryPhoto.rightInsetMm ?? 0) + (galleryPhoto.gapMm ?? 0)
+                : headerContentInsetRight;
+            const contentWidth =
+              cvPart.page.widthMm -
+              cvPart.page.margins.left -
+              cvPart.page.margins.right -
+              cvFlow.indentMm -
+              contactIndentMm -
+              contactRightClearance;
+            if (personalMetrics && personalMetrics.valueOffsetMm >= contentWidth)
+              throw Error("DOCX Next: Die gemessene Kontaktspalte überschreitet den Textbereich.");
+            blocks = rows.length
+              ? [
+                  {
+                    kind: "table",
+                    id: "cv.person.contact",
+                    widths: columns,
+                    widthMm: Math.min(contentWidth, columns[0] + columns[1]),
+                    ...(contactIndentMm ? { indentMm: contactIndentMm } : {}),
+                    ...(personalMetrics
+                      ? {
+                          widthMm: contentWidth,
+                          columnWidthsMm: [personalMetrics.valueOffsetMm, null],
+                        }
+                      : {}),
+                    rows,
+                    decoration: {
+                      borderColor: cvAccent,
+                      borderWidthMm: 0,
+                      paddingXMm: personalMetrics ? 0 : 1.25,
+                      paddingYMm: 0,
+                    },
+                  },
+                ]
+              : [];
+          }
+        }
+      } else if (isCustomSectionKey(key)) {
+        const section = customSectionForKey(data, key);
+        if (!section) continue;
+        title = section.title || "Weitere Angaben";
+        blocks = entries(section.entries, key);
+      } else {
+        if (data.hidden[key]) continue;
+        title = data.labels[key] || CV_SECTION_LABELS[key];
+        if (key === "schule" || key === "erfahrung") blocks = entries(data[key], key);
+        if (key === "sprachen") {
+          blocks = data.sprachen
+            .filter((e) => e.name.trim() || e.niveau.trim())
+            .map((e) => ({
+              kind: "entry",
+              id: `cv.entry.sprachen:${e.id}`,
+              blocks: [
+                p(
+                  `cv.entry.sprachen:${e.id}.name`,
+                  e.name,
+                  { ...body, bold: true },
+                  {
+                    keepNext: !!e.niveau,
+                    ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
+                    ...(compactReadingFlow && !groupedGalleryCv ? { lineHeight: 1 } : {}),
+                  },
+                ),
+                ...(e.niveau
+                  ? [
+                      p(`cv.entry.sprachen:${e.id}.level`, e.niveau, body, {
+                        ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
+                        ...(compactReadingFlow && !groupedGalleryCv ? { lineHeight: 1 } : {}),
+                      }),
+                    ]
+                  : []),
+              ],
+            }));
+          if (readingRows)
+            blocks = blocks.map((entry) => {
+              if (entry.kind !== "entry") return entry;
+              const [language, level] = entry.blocks;
+              if (language?.kind !== "paragraph" || level?.kind !== "paragraph") return entry;
+              return {
+                ...entry,
+                blocks: [
+                  {
+                    kind: "table",
+                    id: `${entry.id}.languageRow`,
+                    widths: [1, 1],
+                    columnWidthsMm: [cvSectionLayout(data, key).width === "half" ? 24 : 27, null],
+                    rows: [
+                      {
+                        cells: [
+                          [{ ...language, keepNext: false }],
+                          [{ ...level, indentMm: 5, keepNext: false }],
+                        ],
+                        keepTogether: false,
+                      },
+                    ],
+                    decoration: {
+                      borderColor: cvAccent,
+                      borderWidthMm: 0,
+                      paddingXMm: 0,
+                      paddingYMm: 0,
+                    },
+                  },
+                ],
+              };
+            });
+        }
+        if (key === "hobbys" || key === "staerken")
+          blocks = data[key]
+            .map((text, index) => ({ text, index }))
+            .filter(({ text }) => text.trim())
+            .map(({ text, index }) =>
+              p(cvLineFieldId(key, index, data.lineIds?.[key]), text, body, {
+                ...(readingRows
+                  ? {
+                      list: "bullet",
+                      listGroupId: `cv.section.${key}.list`,
+                      afterMm: cvFlow.entryGapMm,
+                    }
+                  : {}),
+              }),
+            );
+        if (key === "referenzen")
+          blocks = data.referenzen.filter(referenceHasContent).map((e) => ({
+            kind: "entry",
+            id: `cv.entry.referenzen:${e.id}`,
+            blocks: Object.entries({
+              name: e.name,
+              role: e.funktion,
+              ...referenceContactFields(e),
+            })
+              .filter(([, text]) => text.trim())
+              .map(([field, text], index) =>
+                p(
+                  `cv.entry.referenzen:${e.id}.${field}`,
+                  text,
+                  { ...body, bold: field === "name" },
+                  { keepNext: index === 0, ...(readingRows ? { afterMm: 0.35 } : {}) },
+                ),
+              ),
+          }));
+      }
+      if (!blocks.length) continue;
+      const layout = cvSectionLayout(data, key);
+      if (
+        key === "referenzen" &&
+        data.referencesSideBySide !== false &&
+        layout.width === "full" &&
+        (cvVariant !== "sidebar" || placements?.referenzen === "main")
+      ) {
+        blocks = Array.from({ length: Math.ceil(blocks.length / 2) }, (_, index) => {
+          const pair = blocks.slice(index * 2, index * 2 + 2);
+          // A single reference is a normal full-width flow item on the Web.
+          // A one-cell native table can move an otherwise fitting closing section.
+          if (pair.length === 1 && appCvProfile?.singleReferenceFlow) return pair[0];
+          return {
+            kind: "table",
+            id: `cv.section.referenzen.pair:${pair.map((entry) => entry.id).join("|")}`,
+            // An unpaired reference owns the full row, just as in the preview.
+            widths: pair.length === 1 ? [1] : [1, 1, 1],
+            columnWidthsMm: pair.length === 1 ? [null] : [null, 6, null],
+            rows: [
+              {
+                cells: pair.length === 1 ? [pair] : [pair.slice(0, 1), [], pair.slice(1)],
+                keepTogether: false,
+              },
+            ],
+            decoration: { borderColor: cvAccent, borderWidthMm: 0, paddingXMm: 0, paddingYMm: 0 },
+          };
+        });
+      }
+      if (layout.positioning === "free")
+        issues.push({
+          code: "free-section-converted-to-flow",
+          fieldId: `cv.section.${key}`,
+          message:
+            "Word CV sections flow to preserve editing; absolute section positioning requires explicit acceptance.",
+        });
+      if (
+        cvVariant === "classic" &&
+        key !== "person" &&
+        layout.positioning === "flow" &&
+        layout.width === "half" &&
+        layout.packing === "masonry" &&
+        !readingRows
+      )
+        issues.push({
+          code: "masonry-section-converted-to-rows",
+          fieldId: `cv.section.${key}`,
+          message:
+            "Word half-width sections use paired rows; independent Masonry packing requires explicit acceptance.",
+        });
+      const sectionHeading = heading(`cv.section.${key}.heading`, title);
+      sectionHeading.indentMm =
+        cvFlow.indentMm +
+        (layout.width === "half" ? Math.max(0, rubric.horizontalMm) : rubric.horizontalMm);
+      const sideRule = appCvProfile?.leadingRubricRule;
+      if (sideRule) {
+        sectionHeading.indentMm += sideRule.widthMm + sideRule.gapMm;
+        sectionHeading.leadingRule = {
+          color: color(sideRule.fixedFill ?? cd.colors[sideRule.fillSlot], cvAccent),
+          widthMm: sideRule.widthMm,
+          gapMm: sideRule.gapMm,
+        };
+        for (const run of sectionHeading.runs) {
+          run.style.color = color(sideRule.fixedInk ?? cd.colors[sideRule.inkSlot], cvAccent);
+          if (sideRule.defaultSizePt !== undefined && cd.sectionTitleFontSizePx === undefined)
+            run.style.sizePt = sideRule.defaultSizePt * (cd.headingScale ?? 1);
+          run.style.bold = true;
+          run.style.trackingPt = run.style.sizePt * sideRule.trackingEm;
+          run.style.allCaps = false;
+        }
+      } else if ((rubric.pill || appCvProfile?.measureRubricPaint) && capturedInteriorMetrics?.rubrics) {
+        const measured = capturedInteriorMetrics.rubrics[sectionHeading.id];
+        // The generic native CV retains its contact metadata label. The Web
+        // personal header is not one of the user's rubric capsules.
+        if (!measured && key === "person") {
+          // Preserve the existing native label and all personal fields as-is.
+        } else {
+          if (
+            !measured ||
+            (!readingRows && layout.width !== "full") ||
+            layout.positioning !== "flow" ||
+            sectionHeading.runs
+              .map((r) => r.text)
+              .join("")
+              .toUpperCase() !== measured.text.toUpperCase()
+          )
+            throw Error(
+              `DOCX Next: Rubrik-Messwerte stimmen nicht mit der fliessenden Rubrik «${sectionHeading.id}» überein (${JSON.stringify(sectionHeading.runs.map((r) => r.text).join(""))} / ${JSON.stringify(measured?.text)}).`,
+            );
+          sectionHeading.runs = sectionHeading.runs.map((run) => ({
+            ...run,
+            style: { ...measured.style },
+          }));
+          sectionHeading.minimumLineHeightPt = measured.lineHeightPt;
+          sectionHeading.lineHeight = measured.lineHeightPt / measured.style.sizePt;
+          sectionHeading.flowSurface = {
+            ...structuredClone(measured.surface),
+            rowWidthMm:
+              cvPart.page.widthMm -
+              cvPart.page.margins.left -
+              cvPart.page.margins.right -
+              (sectionHeading.indentMm ?? 0),
+          };
+          delete sectionHeading.ruleColor;
+        }
+      } else if (rubric.pill) {
+        for (const run of sectionHeading.runs) {
+          const ink = run.style.color;
+          const paper = color(cd.paperColor, "FFFFFF");
+          run.style.backgroundColor = [0, 2, 4]
+            .map((offset) =>
+              Math.round(
+                parseInt(ink.slice(offset, offset + 2), 16) * 0.14 +
+                  parseInt(paper.slice(offset, offset + 2), 16) * 0.86,
+              )
+                .toString(16)
+                .padStart(2, "0"),
+            )
+            .join("")
+            .toUpperCase();
         }
       }
-    } else if (isCustomSectionKey(key)) {
-      const section = customSectionForKey(data, key);
-      if (!section) continue;
-      title = section.title || "Weitere Angaben";
-      blocks = entries(section.entries, key);
-    } else {
-      if (data.hidden[key]) continue;
-      title = data.labels[key] || CV_SECTION_LABELS[key];
-      if (key === "schule" || key === "erfahrung") blocks = entries(data[key], key);
-      if (key === "sprachen") {
-        blocks = data.sprachen
-          .filter((e) => e.name.trim() || e.niveau.trim())
-          .map((e) => ({
-            kind: "entry",
-            id: `cv.entry.sprachen:${e.id}`,
-            blocks: [
-              p(
-                `cv.entry.sprachen:${e.id}.name`,
-                e.name,
-                { ...body, bold: true },
-                {
-                  keepNext: !!e.niveau,
-                  ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
-                },
-              ),
-              ...(e.niveau
-                ? [
-                    p(`cv.entry.sprachen:${e.id}.level`, e.niveau, body, {
-                      ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
-                    }),
-                  ]
-                : []),
-            ],
-          }));
-        if (readingRows)
-          blocks = blocks.map((entry) => {
-            if (entry.kind !== "entry") return entry;
-            const [language, level] = entry.blocks;
-            if (language?.kind !== "paragraph" || level?.kind !== "paragraph") return entry;
-            return {
-              ...entry,
-              blocks: [
-                {
-                  kind: "table",
-                  id: `${entry.id}.languageRow`,
-                  widths: [1, 1],
-                  columnWidthsMm: [cvSectionLayout(data, key).width === "half" ? 24 : 27, null],
-                  rows: [
-                    {
-                      cells: [
-                        [{ ...language, keepNext: false }],
-                        [{ ...level, indentMm: 5, keepNext: false }],
-                      ],
-                      keepTogether: false,
-                    },
-                  ],
-                  decoration: {
-                    borderColor: cvAccent,
-                    borderWidthMm: 0,
-                    paddingXMm: 0,
-                    paddingYMm: 0,
-                  },
-                },
-              ],
-            };
-          });
-      }
-      if (key === "hobbys" || key === "staerken")
-        blocks = data[key]
-          .map((text, index) => ({ text, index }))
-          .filter(({ text }) => text.trim())
-          .map(({ text, index }) =>
-            p(cvLineFieldId(key, index, data.lineIds?.[key]), text, body, {
-              ...(readingRows
-                ? {
-                    list: "bullet",
-                    listGroupId: `cv.section.${key}.list`,
-                    afterMm: cvFlow.entryGapMm,
-                  }
-                : {}),
-            }),
-          );
-      if (key === "referenzen")
-        blocks = data.referenzen.filter(referenceHasContent).map((e) => ({
-          kind: "entry",
-          id: `cv.entry.referenzen:${e.id}`,
-          blocks: Object.entries({
-            name: e.name,
-            role: e.funktion,
-            ...referenceContactFields(e),
-          })
-            .filter(([, text]) => text.trim())
-            .map(([field, text], index) =>
-              p(
-                `cv.entry.referenzen:${e.id}.${field}`,
-                text,
-                { ...body, bold: field === "name" },
-                { keepNext: index === 0, ...(readingRows ? { afterMm: 0.35 } : {}) },
-              ),
-            ),
-        }));
-    }
-    if (!blocks.length) continue;
-    const layout = cvSectionLayout(data, key);
-    if (
-      key === "referenzen" &&
-      data.referencesSideBySide !== false &&
-      layout.width === "full" &&
-      (cvVariant !== "sidebar" || placements?.referenzen === "main")
-    ) {
-      blocks = Array.from({ length: Math.ceil(blocks.length / 2) }, (_, index) => {
-        const pair = blocks.slice(index * 2, index * 2 + 2);
-        return {
-          kind: "table",
-          id: `cv.section.referenzen.pair:${pair.map((entry) => entry.id).join("|")}`,
-          // An unpaired reference owns the full row, just as in the preview.
-          widths: pair.length === 1 ? [1] : [1, 1, 1],
-          columnWidthsMm: pair.length === 1 ? [null] : [null, 6, null],
-          rows: [
-            {
-              cells: pair.length === 1 ? [pair] : [pair.slice(0, 1), [], pair.slice(1)],
-              keepTogether: false,
-            },
-          ],
-          decoration: { borderColor: cvAccent, borderWidthMm: 0, paddingXMm: 0, paddingYMm: 0 },
-        };
-      });
-    }
-    if (layout.positioning === "free")
-      issues.push({
-        code: "free-section-converted-to-flow",
-        fieldId: `cv.section.${key}`,
-        message:
-          "Word CV sections flow to preserve editing; absolute section positioning requires explicit acceptance.",
-      });
-    if (
-      cvVariant === "classic" &&
-      key !== "person" &&
-      layout.positioning === "flow" &&
-      layout.width === "half" &&
-      layout.packing === "masonry" &&
-      !readingRows
-    )
-      issues.push({
-        code: "masonry-section-converted-to-rows",
-        fieldId: `cv.section.${key}`,
-        message:
-          "Word half-width sections use paired rows; independent Masonry packing requires explicit acceptance.",
-      });
-    const sectionHeading = heading(`cv.section.${key}.heading`, title);
-    sectionHeading.indentMm =
-      cvFlow.indentMm +
-      (layout.width === "half" ? Math.max(0, rubric.horizontalMm) : rubric.horizontalMm);
-    if (rubric.pill && capturedInteriorMetrics?.rubrics) {
-      const measured = capturedInteriorMetrics.rubrics[sectionHeading.id];
-      // The generic native CV retains its contact metadata label. The Web
-      // personal header is not one of the user's rubric capsules.
-      if (!measured && key === "person") {
-        // Preserve the existing native label and all personal fields as-is.
-      } else {
-        if (
-          !measured ||
-          (!readingRows && layout.width !== "full") ||
-          layout.positioning !== "flow" ||
-          sectionHeading.runs
-            .map((r) => r.text)
-            .join("")
-            .toUpperCase() !== measured.text.toUpperCase()
-        )
-          throw Error(
-            `DOCX Next: Rubrik-Messwerte stimmen nicht mit der fliessenden Rubrik «${sectionHeading.id}» überein (${JSON.stringify(sectionHeading.runs.map((r) => r.text).join(""))} / ${JSON.stringify(measured?.text)}).`,
-          );
-        sectionHeading.runs = sectionHeading.runs.map((run) => ({
-          ...run,
-          style: { ...measured.style },
-        }));
-        sectionHeading.minimumLineHeightPt = measured.lineHeightPt;
-        sectionHeading.lineHeight = measured.lineHeightPt / measured.style.sizePt;
-        sectionHeading.flowSurface = {
-          ...structuredClone(measured.surface),
-          rowWidthMm:
-            cvPart.page.widthMm -
-            cvPart.page.margins.left -
-            cvPart.page.margins.right -
-            (sectionHeading.indentMm ?? 0),
-        };
+      if (cd.headingRule === "short" && !sectionHeading.flowSurface && !sideRule) {
+        const afterMm = sectionHeading.afterMm;
+        sectionHeading.afterMm = 0;
         delete sectionHeading.ruleColor;
+        blocks.unshift({
+          kind: "rule",
+          id: `${sectionHeading.id}.rule`,
+          color: cvAccent,
+          lengthMm: 18,
+          afterMm,
+          keepNext: true,
+          indentMm: (sectionHeading.indentMm ?? 0) - cvFlow.indentMm - rubric.contentIndentMm,
+        });
       }
-    } else if (rubric.pill) {
-      for (const run of sectionHeading.runs) {
-        const ink = run.style.color;
-        const paper = color(cd.paperColor, "FFFFFF");
-        run.style.backgroundColor = [0, 2, 4]
-          .map((offset) =>
-            Math.round(
-              parseInt(ink.slice(offset, offset + 2), 16) * 0.14 +
-                parseInt(paper.slice(offset, offset + 2), 16) * 0.86,
-            )
-              .toString(16)
-              .padStart(2, "0"),
-          )
-          .join("")
-          .toUpperCase();
-      }
-    }
-    if (cd.headingRule === "short" && !sectionHeading.flowSurface) {
-      const afterMm = sectionHeading.afterMm;
-      sectionHeading.afterMm = 0;
-      delete sectionHeading.ruleColor;
-      blocks.unshift({
-        kind: "rule",
-        id: `${sectionHeading.id}.rule`,
-        color: cvAccent,
-        lengthMm: 18,
-        afterMm,
-        keepNext: true,
-        indentMm: (sectionHeading.indentMm ?? 0) - cvFlow.indentMm - rubric.contentIndentMm,
+      cvPart.blocks.push({
+        kind: "section",
+        id: `cv.section.${key}`,
+        ...((readingRows || personalMetrics) &&
+        key === "person" &&
+        !((warmVariantsGalleryCv || nativePaginationCv) && data.labels.kontakt?.trim())
+          ? {}
+          : { heading: sectionHeading }),
+        blocks,
+        placement: placements?.[key === "person" ? "kontakt" : key] ?? "main",
+        width: layout.width,
+        startPage: layout.page,
+        // Rubric content indentation belongs to the CV sections, not the
+        // personal header. Its compact contact grid shares the name's origin.
+        contentIndentMm:
+          cvFlow.indentMm +
+          (key === "person" && options.cvContactComposition === "compact-grid"
+            ? 0
+            : rubric.contentIndentMm),
       });
     }
-    cvPart.blocks.push({
-      kind: "section",
-      id: `cv.section.${key}`,
-      ...((readingRows || personalMetrics) && key === "person" ? {} : { heading: sectionHeading }),
-      blocks,
-      placement: placements?.[key === "person" ? "kontakt" : key] ?? "main",
-      width: layout.width,
-      startPage: layout.page,
-      // Rubric content indentation belongs to the CV sections, not the
-      // personal header. Its compact contact grid shares the name's origin.
-      contentIndentMm:
-        cvFlow.indentMm +
-        (key === "person" && options.cvContactComposition === "compact-grid"
-          ? 0
-          : rubric.contentIndentMm),
-    });
-  }
-  if (cv.design.useElements) {
-    const slots = coverTemplateSlots(cv.design.template);
-    const customBlocks = buildCustomBlocks(
-      cv.design.template,
-      cv.elements,
-      cv.elementStyles,
-      slots,
-    );
-    const context = elementContext(
-      cv.design.colors,
-      wordFont(cv.design.font, theme.font),
-      1,
-      color(cv.design.paperColor, theme.paper),
-    );
-    const firstPage: DocBlock[] = [],
-      secondPage: DocBlock[] = [],
-      firstArtwork: DocBlock[] = [],
-      secondArtwork: DocBlock[] = [];
-    const pages = new Map(cv.elements.map((element) => [element.id, element.page ?? 1]));
-    for (const original of customBlocks) {
-      if (original.style.hidden) continue;
-      const block =
-        cv.design.font && !cv.elementStyles[original.id]?.font
-          ? { ...original, style: { ...original.style, font: cv.design.font } }
-          : original;
-      const id = dossierElementFieldId("cv", block.id);
-      const target = pages.get(block.id) === 2 ? secondPage : firstPage;
-      if (block.kind === "shape") {
-        (target === firstPage ? firstArtwork : secondArtwork).push(
-          shapeElement(block, id, context),
-        );
-      } else if (block.kind === "image") {
-        const image = imageElement(block, id, context.colors, color, theme.accent);
-        if (image) target.push(image);
-      } else {
-        target.push(
-          ...flowingElementBox(block, id, textElement(block, id, context), context, cvPart.page),
-        );
-      }
-    }
-    const firstSection = cvPart.blocks.findIndex((block) => block.kind === "section");
-    const sourceY = (block: DocBlock) =>
-      block.kind === "table" || block.kind === "image" ? (block.sourceLayout?.yMm ?? 0) : 0;
-    firstPage.sort((a, b) => sourceY(a) - sourceY(b));
-    secondPage.sort((a, b) => sourceY(a) - sourceY(b));
-    if (firstPage.length)
-      cvPart.blocks.splice(firstSection < 0 ? cvPart.blocks.length : firstSection, 0, {
-        kind: "group",
-        id: "cv.elements.page:1",
-        blocks: firstPage,
-      });
-    cvPart.blocks.unshift(...firstArtwork);
-    if (secondPage.length || secondArtwork.length) {
-      const nextPage = cvPart.blocks.findIndex(
-        (block) => block.kind === "section" && block.startPage === 2,
+    if (cv.design.useElements) {
+      const slots = coverTemplateSlots(cv.design.template);
+      const customBlocks = buildCustomBlocks(
+        cv.design.template,
+        cv.elements,
+        cv.elementStyles,
+        slots,
       );
-      cvPart.blocks.splice(nextPage < 0 ? cvPart.blocks.length : nextPage, 0, {
-        kind: "group",
-        id: "cv.elements.page:2",
-        blocks: [...secondArtwork, ...secondPage],
-        startPage: 2,
-      });
+      const context = elementContext(
+        cv.design.colors,
+        wordFont(cv.design.font, theme.font),
+        1,
+        color(cv.design.paperColor, theme.paper),
+      );
+      const firstPage: DocBlock[] = [],
+        secondPage: DocBlock[] = [],
+        firstArtwork: DocBlock[] = [],
+        secondArtwork: DocBlock[] = [];
+      const pages = new Map(cv.elements.map((element) => [element.id, element.page ?? 1]));
+      for (const original of customBlocks) {
+        if (original.style.hidden) continue;
+        const block =
+          cv.design.font && !cv.elementStyles[original.id]?.font
+            ? { ...original, style: { ...original.style, font: cv.design.font } }
+            : original;
+        const id = dossierElementFieldId("cv", block.id);
+        const target = pages.get(block.id) === 2 ? secondPage : firstPage;
+        if (block.kind === "shape") {
+          (target === firstPage ? firstArtwork : secondArtwork).push(
+            shapeElement(block, id, context),
+          );
+        } else if (block.kind === "image") {
+          const image = imageElement(block, id, context.colors, color, theme.accent);
+          if (image) target.push(image);
+        } else {
+          target.push(
+            ...flowingElementBox(block, id, textElement(block, id, context), context, cvPart.page),
+          );
+        }
+      }
+      const firstSection = cvPart.blocks.findIndex((block) => block.kind === "section");
+      const sourceY = (block: DocBlock) =>
+        block.kind === "table" || block.kind === "image" ? (block.sourceLayout?.yMm ?? 0) : 0;
+      firstPage.sort((a, b) => sourceY(a) - sourceY(b));
+      secondPage.sort((a, b) => sourceY(a) - sourceY(b));
+      if (firstPage.length)
+        cvPart.blocks.splice(firstSection < 0 ? cvPart.blocks.length : firstSection, 0, {
+          kind: "group",
+          id: "cv.elements.page:1",
+          blocks: firstPage,
+        });
+      cvPart.blocks.unshift(...firstArtwork);
+      if (secondPage.length || secondArtwork.length) {
+        const nextPage = cvPart.blocks.findIndex(
+          (block) => block.kind === "section" && block.startPage === 2,
+        );
+        cvPart.blocks.splice(nextPage < 0 ? cvPart.blocks.length : nextPage, 0, {
+          kind: "group",
+          id: "cv.elements.page:2",
+          blocks: [...secondArtwork, ...secondPage],
+          startPage: 2,
+        });
+      }
     }
   }
+  const activeParts = [coverPart, letterPart, cvPart].filter((target) => includes(target.id));
+  const interiorParts = [letterPart, cvPart].filter((target) => includes(target.id));
   const defaultChrome = template.chrome.defaultContact;
   const chromeState =
     settings.chrome ??
@@ -1318,11 +1698,23 @@ export function buildDossierDocModel(
       : undefined);
   if (chromeState) {
     const resolved = resolveDossierChromeSnapshot({ cover, letter, cv }, chromeState);
-    for (const target of [letterPart, cvPart]) {
+    for (const target of interiorParts) {
       const scope = target.id as "letter" | "cv";
       const { options, contact, content } = resolved[scope];
+      const paintedReadingFooter =
+        scope === "cv" &&
+        usePaintedReadingFooter &&
+        options.footerMode === "compact" &&
+        !content.footerTitle?.trim() &&
+        !content.footerText?.trim();
       const bandPolicy = template.chrome.band;
       const authoredChrome = chromeState.sync ? chromeState.shared : chromeState[scope];
+      const groupedContactLook =
+        groupedGalleryCv &&
+        scope === "cv" &&
+        options.headerTextLayout === "stacked" &&
+        !content.headerTitle?.trim() &&
+        !content.headerText?.trim();
       const explicitHeaderSurface =
         bandPolicy?.surfaceSource === "descriptor"
           ? !!(authoredChrome.headerBackgroundColor || authoredChrome.headerGradientColor)
@@ -1356,7 +1748,7 @@ export function buildDossierDocModel(
                 ),
                 scope === "cv"
                   ? color(cvPalette?.paper, theme.paper)
-                  : color(resolveLetterPaperColor(letter.design), theme.paper),
+                  : color(authoredLetterPaper, theme.paper),
                 scope === "cv" && !options.footerBackgroundColor && !options.footerGradientColor
                   ? (cv.design.bgOpacity ?? 1)
                   : 1,
@@ -1460,23 +1852,48 @@ export function buildDossierDocModel(
           });
           return paragraph;
         });
+        const separators = { dot: " · ", icons: " · ", slash: " / ", pipe: " | ", space: "   " };
+        const separator = separators[options.headerInlineSeparator ?? "dot"];
         if (options.headerTextLayout === "inline") {
-          const separators = { dot: " · ", icons: " · ", slash: " / ", pipe: " | ", space: "   " };
           return [
             ...custom,
-            inlineContact(
-              `${scope}.header${suffix}.contact`,
-              contactFields,
-              typography,
-              separators[options.headerInlineSeparator ?? "dot"],
-            ),
+            inlineContact(`${scope}.header${suffix}.contact`, contactFields, typography, separator),
+          ];
+        }
+        if (groupedContactLook) {
+          const byKey = new Map(rows.map(([key], index) => [key, contactFields[index]]));
+          const groups = [["name"], ["address", "place"], ["phone", "email"]];
+          return [
+            ...custom,
+            ...groups.flatMap((keys): Paragraph[] => {
+              const group = keys.flatMap((key) => byKey.get(key) ?? []);
+              if (group.length < 2) return group.map((field) => ({ ...field, lineHeight: 1.08 }));
+              // The former stacked paragraphs each had a stable control tag.
+              // Move these same identities into runs in the paired header rows.
+              const fields = group.map((field) => ({
+                ...field,
+                runs: field.runs.map((run) => ({ ...run, fieldId: field.id })),
+              }));
+              return [
+                {
+                  ...inlineContact(
+                    `${scope}.header${suffix}.${keys[0]}.row`,
+                    fields,
+                    typography,
+                    separator,
+                  ),
+                  lineHeight: 1.08,
+                  fieldControls: true,
+                  controlPlacement: "field-runs",
+                },
+              ];
+            }),
           ];
         }
         return [...custom, ...contactFields];
       };
-      const firstMode = options.headerDifferentFirstPage
-        ? options.headerMode
-        : (options.headerContinuationMode ?? options.headerMode);
+      const firstMode = effectiveDossierHeaderModeForOptions(options, 0);
+      const continuationMode = effectiveDossierHeaderModeForOptions(options, 1);
       if (firstMode === "contact") {
         const coveredIds = new Set<string>();
         const coverField = (
@@ -1543,10 +1960,9 @@ export function buildDossierDocModel(
           });
         }
       }
-      target.header = header(options.headerContinuationMode ?? options.headerMode, "");
-      if (options.headerDifferentFirstPage)
-        target.firstHeader = header(options.headerMode, ".first");
-      if (options.footerMode !== "none") {
+      target.header = header(continuationMode, "");
+      if (options.headerDifferentFirstPage) target.firstHeader = header(firstMode, ".first");
+      if (options.footerMode !== "none" && !paintedReadingFooter) {
         const typography = {
           font,
           sizePt: options.footerFontSizePt ?? 8,
@@ -1583,7 +1999,7 @@ export function buildDossierDocModel(
       };
       const width = target.page.widthMm - target.page.margins.left - target.page.margins.right;
       const headerHeight =
-        firstMode === "none" && (options.headerContinuationMode ?? options.headerMode) === "none"
+        firstMode === "none" && continuationMode === "none"
           ? 0
           : Math.max(
               options.headerHeightMm ?? 0,
@@ -1602,20 +2018,70 @@ export function buildDossierDocModel(
                 template.chrome.lineMetricFactor,
               ),
             );
-      const footerHeight =
-        options.footerMode === "none"
+      const groupedContactBand =
+        groupedContactLook && firstMode === "contact" && !explicitHeaderSurface
+          ? {
+              first: dossierHeaderVisualHeightMmForOptions(options),
+              continuation: dossierHeaderVisualHeightMmForOptions(options, 1),
+            }
+          : undefined;
+      if (groupedContactBand) {
+        // The compact band is drawn from the Web height, but the editable
+        // text originally kept the deeper native header inset. Center the
+        // reserved text height before applying the author's vertical offset.
+        const firstStory = target.firstHeader ?? target.header;
+        const textHeight = chromeTextHeight(firstStory, width, template.chrome.lineMetricFactor);
+        target.page.headerDistanceMm = Math.min(
+          target.page.headerDistanceMm,
+          Math.max(0, (groupedContactBand.first - textHeight) / 2),
+        );
+      }
+      const footerHeight = paintedReadingFooter
+        ? dossierFooterVisualHeightMmForOptions(options)
+        : options.footerMode === "none"
           ? 0
           : Math.max(options.footerHeightMm ?? 0, chromeTextHeight(target.footer, width));
       target.page.headerDistanceMm += options.headerContentOffsetYMm ?? 0;
-      target.page.footerDistanceMm -= options.footerContentOffsetYMm ?? 0;
-      if (headerHeight)
+      target.page.footerDistanceMm = paintedReadingFooter
+        ? 0
+        : target.page.footerDistanceMm - (options.footerContentOffsetYMm ?? 0);
+      if (headerHeight && !(scope === "cv" && appCvProfile))
         target.page.margins.top =
           Math.max(target.page.margins.top, target.page.headerDistanceMm) +
           headerHeight +
           (options.headerGapMm ?? 4);
       if (scope === "cv" && headerHeight)
         cvHeaderReserveMm = headerHeight + (options.headerGapMm ?? 4);
-      if (footerHeight)
+      const nativeContentBox = scope === "cv" ? nativeCvContentBox : nativeLetterContentBox;
+      if (nativeContentBox && !paintedReadingFooter) {
+        // Web already reserves the footer zone. Do not add its height again
+        // to the old template text margin; separately reserve the editable
+        // footer at its own native inset, even if it wraps to several lines.
+        const insetMm = Math.max(0, target.page.footerDistanceMm);
+        const textReserveMm = target.footer.length
+          ? insetMm + chromeTextHeight(target.footer, width, 1.4) + 1
+          : 0;
+        const paintReserveMm = target.chrome.footerBackground ? insetMm + footerHeight : 0;
+        target.page.margins.bottom = Math.max(
+          nativeContentBox.bottom,
+          textReserveMm,
+          paintReserveMm,
+        );
+      } else if (paintedReadingFooter) {
+        // The empty native story breaks section inheritance. Its distance is zero
+        // so only the painted band's Web reserve consumes CV body space.
+        target.page.margins.bottom = cvContentBox(
+          cvFrameFor(cv.design.template),
+          0,
+          "classic",
+          cv.design.sidebarPct,
+          options,
+          {
+            pageMargins: settings.margins?.cv ?? null,
+            continuationTopMarginMm: settings.cvContinuationTopMarginMm ?? null,
+          },
+        ).bottom;
+      } else if (footerHeight)
         target.page.margins.bottom =
           Math.max(target.page.margins.bottom, target.page.footerDistanceMm) + footerHeight;
       const band = (surface: "header" | "footer", heightMm: number) => {
@@ -1641,23 +2107,32 @@ export function buildDossierDocModel(
       if (bandPolicy?.surfaceSource !== "descriptor" || explicitHeaderSurface)
         band("header", headerHeight);
       band("footer", footerHeight);
-      if (bandPolicy)
+      if (
+        bandPolicy &&
+        !(sourceCompactBands && (scope === "letter" ? appLetterProfile : appCvProfile))
+      )
         composeHeaderBands(
           target,
           bandPolicy,
           partColors,
           theme.accent,
           firstMode,
-          options.headerContinuationMode ?? options.headerMode,
+          continuationMode,
           headerHeight,
           explicitHeaderSurface,
           scope === "cv" ? cv.design.bgOpacity : 1,
+          groupedContactBand,
         );
       if (scope === "cv" && firstMode === "compact" && bandPolicy) {
         const firstBand = target.artwork.find((paint) => paint.repeat === "first");
         if (firstBand) cvMinimumFirstTopMm = firstBand.heightMm + (options.headerGapMm ?? 4);
       }
-      if (scope === "letter" && firstMode === "compact" && template.letter.compactMasthead) {
+      if (
+        scope === "letter" &&
+        firstMode === "compact" &&
+        template.letter.compactMasthead &&
+        !appLetterProfile?.senderMasthead
+      ) {
         const masthead = template.letter.compactMasthead;
         const fill = color(
           options.headerBackgroundColor ?? partColors[masthead.fillSlot],
@@ -1703,14 +2178,29 @@ export function buildDossierDocModel(
       // Fresh Sidebar metrics own the CV bands. The adjacent letter still
       // uses the current shared compact composition, never the legacy footer.
       if (sourceCompactBands && !(scope === "cv" && capturedSidebarMetrics))
-        composeSourceCompactBands(target, options, content, template.chrome.sourceCompactBands!);
+        composeSourceCompactBands(
+          target,
+          options,
+          content,
+          (scope === "letter" ? appLetterProfile?.chrome : appCvProfile?.chrome) ??
+            template.chrome.sourceCompactBands!,
+          {
+            template: design.template,
+            colors: design.colors,
+            ...(scope === "letter" && appLetterProfile
+              ? { motifOpacity: normalizeLetterMotifOpacity(letter.design.bgOpacity) }
+              : scope === "cv" && appCvProfile
+                ? { motifOpacity: Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25)) }
+                : {}),
+          },
+        );
       if (capturedInteriorMetrics?.headers[scope]) {
         composeMeasuredHeaders(target, input, capturedInteriorMetrics, contact, options);
         if (scope === "cv") cvHeaderReserveMm = target.page.margins.top;
       }
     }
   }
-  for (const target of [letterPart, cvPart]) {
+  for (const target of interiorParts) {
     const tops = settings.flowPageTops?.[target.id as "letter" | "cv"];
     if (tops) {
       const measured = capturedInteriorMetrics?.headers[target.id as "letter" | "cv"];
@@ -1722,10 +2212,19 @@ export function buildDossierDocModel(
         throw Error(
           "DOCX Next: Header-Messgeometrie stimmt nicht mit den gespeicherten Seitenrändern überein.",
         );
-      applyFlowPageTops(target, tops);
+      const measuredFirst = target.id === "cv" ? cvClassicBody?.firstTopMm : undefined;
+      // CSS rectangles include subpixel A4 scaling. Reconcile near-equal origins
+      // before applying the native first/continuation margin constraint.
+      const firstMm =
+        measuredFirst === undefined
+          ? tops.firstMm
+          : Math.abs(measuredFirst - tops.continuationMm) <= 0.05
+            ? tops.continuationMm
+            : measuredFirst;
+      applyFlowPageTops(target, { ...tops, firstMm });
     }
   }
-  if (!settings.flowPageTops?.cv && !capturedInteriorMetrics?.headers.cv)
+  if (includeCv && !settings.flowPageTops?.cv && !capturedInteriorMetrics?.headers.cv)
     issues.push(
       ...applyContinuationMargin(
         cvPart,
@@ -1735,97 +2234,239 @@ export function buildDossierDocModel(
         cvMinimumFirstTopMm,
       ),
     );
-  if (options.cvSidebarComposition === "shared-body-stories") {
-    const chrome = resolveDossierChromeSnapshot(
-      { cover, letter, cv },
-      chromeState ?? DEFAULT_DOSSIER_CHROME_STATE,
-    );
-    const personLayout = cvSectionLayout(cv.data, "person");
-    const personCustomized =
-      cvSectionOrder(cv.data)[0] !== "person" ||
-      personLayout.page !== 1 ||
-      personLayout.width !== "full" ||
-      personLayout.positioning !== "flow" ||
-      personLayout.packing !== "rows";
-    const photoSide = resolveCvPhotoPosition(normalizeCvPhotoPlacement(settings.cvPhotoPlacement), {
-      template: cv.design.template,
-      layout: "modern",
-      legacyMirrored: cvPart.layout.side === "right",
-    });
-    const sidebarPhoto =
-      !!cv.data.person.foto && !personCustomized && photoSide === cvPart.layout.side;
-    const geometry = (pageIndex: number) =>
-      cvSidebarGeometry(
-        cvFrameFor(cv.design.template),
-        pageIndex,
-        cv.design.sidebarPct,
-        chrome.cv.options,
-        {
-          pageMargins: settings.margins?.cv ?? null,
-          continuationTopMarginMm: settings.cvContinuationTopMarginMm ?? null,
-        },
-        cvPart.layout.side,
-        pageIndex === 0 && sidebarPhoto,
-        personCustomized,
+  if (includeCv) {
+    if (options.cvSidebarComposition === "shared-body-stories") {
+      const chrome = resolveDossierChromeSnapshot(
+        { cover, letter, cv },
+        chromeState ?? DEFAULT_DOSSIER_CHROME_STATE,
       );
-    composeSharedCvSidebar(
-      cvPart,
-      geometry(0),
-      geometry(1),
-      cvAccent,
-      color(cv.design.paperColor, color(cvPalette?.paper, theme.paper)),
-      cv.design.bgOpacity,
-      sidebarPhoto
-        ? cvSidebarPhotoWidthMm(
-            cvFrameFor(cv.design.template),
-            cv.design.sidebarPct,
-            sidebarPlan(cv.data).veryCompact,
-          )
-        : undefined,
-      options.cvPhotoComposition === "ordinary-picture",
-    );
-  } else {
-    composeCvSidebar(
-      cvPart,
-      cvAccent,
-      color(cv.design.paperColor, color(cvPalette?.paper, theme.paper)),
-      cv.design.bgOpacity,
-      options.cvSidebarComposition,
-    );
+      const personLayout = cvSectionLayout(cv.data, "person");
+      const personCustomized =
+        cvSectionOrder(cv.data)[0] !== "person" ||
+        personLayout.page !== 1 ||
+        personLayout.width !== "full" ||
+        personLayout.positioning !== "flow" ||
+        personLayout.packing !== "rows";
+      const photoSide = resolveCvPhotoPosition(
+        normalizeCvPhotoPlacement(settings.cvPhotoPlacement),
+        {
+          template: cv.design.template,
+          layout: "modern",
+          legacyMirrored: cvPart.layout.side === "right",
+        },
+      );
+      const sidebarPhoto =
+        !!cv.data.person.foto && !personCustomized && photoSide === cvPart.layout.side;
+      const geometry = (pageIndex: number) =>
+        cvSidebarGeometry(
+          cvFrameFor(cv.design.template),
+          pageIndex,
+          cv.design.sidebarPct,
+          chrome.cv.options,
+          {
+            pageMargins: settings.margins?.cv ?? null,
+            continuationTopMarginMm: settings.cvContinuationTopMarginMm ?? null,
+          },
+          cvPart.layout.side,
+          pageIndex === 0 && sidebarPhoto,
+          personCustomized,
+        );
+      composeSharedCvSidebar(
+        cvPart,
+        geometry(0),
+        geometry(1),
+        cvAccent,
+        color(cv.design.paperColor, color(cvPalette?.paper, theme.paper)),
+        cv.design.bgOpacity,
+        sidebarPhoto
+          ? cvSidebarPhotoWidthMm(
+              cvFrameFor(cv.design.template),
+              cv.design.sidebarPct,
+              sidebarPlan(cv.data).veryCompact,
+            )
+          : undefined,
+        options.cvPhotoComposition === "ordinary-picture",
+        twoPageMembership !== undefined,
+        capturedSidebarMetrics?.contactHeaders === true &&
+          effectiveDossierHeaderModeForOptions(chrome.cv.options, 1) !== "contact",
+      );
+    } else {
+      composeCvSidebar(
+        cvPart,
+        cvAccent,
+        color(cv.design.paperColor, color(cvPalette?.paper, theme.paper)),
+        cv.design.bgOpacity,
+        options.cvSidebarComposition,
+      );
+    }
   }
-  for (const target of [coverPart, letterPart, cvPart]) {
-    const policies = template.pageMotifs?.[target.id];
+  for (const target of activeParts) {
+    // The Web CV's full-width writing surface covers the old stationery
+    // outside the shared chrome. Do not restore those hidden stripes in Word.
+    const letterProfile = target.id === "letter" ? appLetterProfile : undefined;
+    const cvProfile = target.id === "cv" ? appCvProfile : undefined;
+    const profile = letterProfile ?? cvProfile;
+    const designColors = target.id === "cover" ? cover.colors : input[target.id].design.colors;
+    // The authored cover already owns its structural paint. Historical
+    // page motifs remain available to the other cover compositions.
+    const policies =
+      (target.id === "cover" && structuralCoverMotifs) || (serioesCv && target.id === "cv")
+        ? undefined
+        : (profile?.motifs ?? template.pageMotifs?.[target.id]);
+    const compactForeground =
+      sourceCompactBands &&
+      (profile?.chrome ?? template.chrome.sourceCompactBands)?.motifsBelowBands &&
+      target.pagePaintComposition === "single-asset"
+        ? (target.headerShapes ?? [])
+        : undefined;
+    if (compactForeground) target.headerShapes = [];
+    const motifColors =
+      target.id === "cover"
+        ? cover.colors
+        : {
+            ...input[target.id].design.colors,
+            ...(profile
+              ? {
+                  primary:
+                    designColors.primary ??
+                    designColors.accent ??
+                    designColors.secondary ??
+                    designColors.ink ??
+                    "#111111",
+                  secondary:
+                    designColors.secondary ??
+                    designColors.accent ??
+                    designColors.primary ??
+                    designColors.ink ??
+                    "#111111",
+                  ...(profile?.useResolvedMotifAccent
+                    ? {
+                        accent:
+                          designColors.accent ??
+                          designColors.secondary ??
+                          designColors.primary ??
+                          designColors.ink ??
+                          "#111111",
+                      }
+                    : {}),
+                }
+              : {}),
+            sheet: color(
+              template.interiorPaletteSource === "dossier"
+                ? target.id === "letter"
+                  ? (letterProfile?.paperCardColorSlot
+                      ? letter.design.paperColor ?? designColors[letterProfile.paperCardColorSlot] ?? authoredLetterPaper
+                      : authoredLetterPaper)
+                  : cvPalette!.paper
+                : input[target.id].design.paperColor,
+              theme.paper,
+            ),
+          };
+    if (profile?.baseMotifs) {
+      const baseColors = { ...motifColors };
+      // Blending each input colour with the same underlay commutes with
+      // composing the gradient group. Keep the opaque writing card outside it.
+      const motifGroup = letterProfile?.motifGroupColorSlots ?? cvProfile?.motifGroupColorSlots;
+      for (const slot of motifGroup ?? []) {
+        baseColors[slot] = compositeTextColor(
+          color(baseColors[slot], theme.accent),
+          color(input[target.id === "cv" ? "cv" : "letter"].design.paperColor, "FFFFFF"),
+          target.id === "cv"
+            ? Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25))
+            : normalizeLetterMotifOpacity(letter.design.bgOpacity),
+        );
+      }
+      composePageMotifs(target, profile.baseMotifs, baseColors, theme.accent, 1, true);
+    }
     if (policies)
       composePageMotifs(
         target,
         policies,
-        target.id === "cover"
-          ? cover.colors
-          : {
-              ...input[target.id].design.colors,
-              sheet: color(
-                template.interiorPaletteSource === "dossier"
-                  ? target.id === "letter"
-                    ? resolveLetterPaperColor(letter.design)
-                    : cvPalette!.paper
-                  : input[target.id].design.paperColor,
-                theme.paper,
-              ),
-            },
+        motifColors,
         theme.accent,
-        target.id === "cv" ? cv.design.bgOpacity : 1,
+        target.id === "cv"
+          ? cv.design.bgOpacity
+          : letterProfile
+            ? normalizeLetterMotifOpacity(letter.design.bgOpacity)
+            : 1,
       );
+    const card = cvProfile?.measuredHeaderCard;
+    if (card && cvClassicBody && cvPalette) {
+      const { firstTopMm: top, headerHeightMm: height, leftMm: left, rightMm: right } = cvClassicBody;
+      const width = target.page.widthMm - left - right;
+      if (top + height > target.page.heightMm || width <= card.ruleWidthMm)
+        throw Error("DOCX Next: Classic-CV-Kopfkarte überschreitet die Seite.");
+      const paper = color(cv.design.paperColor, color(cvPalette.paper, theme.paper));
+      const start = compositeTextColor(color(designColors[card.startSlot], cvAccent), "FFFFFF", card.startOpacity);
+      const middle = compositeTextColor(color(designColors[card.middleSlot], cvAccent), "FFFFFF", card.middleOpacity);
+      const rail = color(designColors[card.ruleSlot], cvAccent);
+      const bounds = {
+        kind: "decorative-shape" as const, shape: "rect" as const, semanticText: false as const,
+        yMm: top, heightMm: height, radiusMm: 0, opacity: 1,
+        stroke: { color: "000000", widthMm: 0 }, repeat: "first" as const,
+      };
+      target.headerShapes = [
+        ...(target.headerShapes ?? []),
+        { ...bounds, id: "cv.artwork.measured-header.rail", xMm: left, widthMm: card.ruleWidthMm, fill: { color: rail } },
+        {
+          ...bounds, id: "cv.artwork.measured-header.paint",
+          xMm: left + card.ruleWidthMm, widthMm: width - card.ruleWidthMm,
+          fill: { color: start, angleDeg: card.angleDeg, stops: [
+            { color: start, offsetPct: 0 },
+            { color: middle, offsetPct: 72 },
+            { color: paper, offsetPct: 100 },
+          ] },
+        },
+      ];
+    }
+    if (cvProfile?.quietPaperOverlay && cvPalette && settings.chrome) {
+      const frame = cvFrameFor(cv.design.template);
+      const chrome = resolveDossierChromeSnapshot(input, settings.chrome).cv.options;
+      const opacity = Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25));
+      for (const [index, repeat] of ["first", "continuation"].entries()) {
+        const { left, right, top, bottom } = cvSurface(
+          frame,
+          index,
+          "classic",
+          cv.design.sidebarPct,
+          chrome,
+        );
+        if (left + right >= target.page.widthMm || top + bottom >= target.page.heightMm)
+          throw Error("DOCX Next: Classic CV paper overlay exceeds the page.");
+        target.headerShapes = [
+          ...(target.headerShapes ?? []),
+          {
+            kind: "decorative-shape",
+            id: `cv.artwork.quiet-surface.${repeat}`,
+            semanticText: false,
+            shape: "rect",
+            xMm: left,
+            yMm: top,
+            widthMm: target.page.widthMm - left - right,
+            heightMm: target.page.heightMm - top - bottom,
+            radiusMm: 0,
+            ...(cvProfile.quietPaperCornersMm ? { cornerRadiiMm: cvProfile.quietPaperCornersMm } : {}),
+            fill: { color: color(cvPalette.paper, theme.paper) },
+            opacity: Math.max(0.8, 1 - opacity * 0.5),
+            stroke: { color: "000000", widthMm: 0 },
+            repeat: repeat as "first" | "continuation",
+          },
+        ];
+      }
+    }
+    if (compactForeground)
+      target.headerShapes = [...(target.headerShapes ?? []), ...compactForeground];
   }
-  for (const target of [coverPart, letterPart, cvPart]) {
+  for (const target of activeParts) {
     const paper =
       target.id === "cover"
         ? theme.paper
         : color(
-            template.interiorPaletteSource === "dossier"
-              ? target.id === "letter"
-                ? resolveLetterPaperColor(letter.design)
-                : cvPalette!.paper
-              : input[target.id].design.paperColor,
+            target.id === "letter" && letterPalette
+              ? authoredLetterPaper
+              : target.id === "cv" && cvPalette
+                ? (!cv.design.paperColor && appCvProfile?.surroundingPaper) || cvPalette.paper
+                : input[target.id].design.paperColor,
             theme.paper,
           );
     if (paper !== "FFFFFF")
@@ -1843,7 +2484,7 @@ export function buildDossierDocModel(
         heightMm: target.page.heightMm,
       });
   }
-  for (const target of [coverPart, letterPart, cvPart]) {
+  for (const target of activeParts) {
     for (const block of walkBlocks(target.blocks)) {
       if (block.kind === "image" && !block.source.trim())
         issues.push({
@@ -1861,7 +2502,7 @@ export function buildDossierDocModel(
     }
   }
   if (options.chromeFirstPageIdentity === "distinct-stories")
-    for (const target of [coverPart, letterPart, cvPart]) {
+    for (const target of activeParts) {
       if (!target.firstHeader && target.header.length)
         target.firstHeader = target.header.map((paragraph) => ({
           ...structuredClone(paragraph),
@@ -1881,16 +2522,18 @@ export function buildDossierDocModel(
           })),
         }));
     }
-  if (options.cvRubricSpacing) {
+  if (includeCv && options.cvRubricSpacing) {
     if (
       template.id !== "modern" ||
       options.coverComposition !== "authored-frames" ||
       !capturedInteriorMetrics?.rubrics
     )
       throw Error("DOCX Next: Rubrik-Abstandstest benötigt Modern und frische Messwerte.");
-    if (readingRows) composeCvReadingColumns(cvPart, data);
+    if (readingRows)
+      composeCvReadingColumns(cvPart, data, capturedInteriorMetrics.cvMasonryColumns);
     ownFlowSurfaceSpacing(cvPart, { readingColumns: readingRows });
-  } else if (readingRows) composeCvReadingColumns(cvPart, data);
+  } else if (includeCv && readingRows)
+    composeCvReadingColumns(cvPart, data, capturedInteriorMetrics?.cvMasonryColumns);
   // Only use measured roles for complete, matching editable paragraphs.
   // Compound rows with distinct field styles and measured pills keep their own
   // native composition; letter, cover, Sidebar and saved input are untouched.
@@ -1912,12 +2555,38 @@ export function buildDossierDocModel(
   }
   if (readingRows && capturedInteriorMetrics?.cvFlowScale !== undefined)
     cvPart.blocks = scaleCvReadingFlow(cvPart, capturedInteriorMetrics.cvFlowScale);
-  if (options.cvSidebarTextMetrics)
+  if (includeCv && options.cvSidebarTextMetrics)
     applyCvSidebarTypography(cvPart, input, options.cvSidebarTextMetrics);
-  if (options.letterFlowComposition) {
-    if (options.letterFlowComposition !== "source-lines")
+  if (options.cvSidebarContinuationEntryId !== undefined)
+    continueCvSidebarAtExperience(cvPart, options.cvSidebarContinuationEntryId);
+  if (twoPageMembership) composeTwoPageCvSidebar(cvPart, twoPageMembership);
+  if (options.letterFlowComposition && includeLetter) {
+    const briefDossier = options.letterFlowComposition === "brief-dossier-source-lines";
+    const brief = briefDossier || options.letterFlowComposition === "brief-source-lines";
+    const serioesDossier = options.letterFlowComposition === "serioes-dossier-source-lines";
+    const serioes = serioesDossier || options.letterFlowComposition === "serioes-source-lines";
+    const guardRecipient = options.letterFlowComposition === "source-lines-with-recipient-guard";
+    if (
+      brief
+        ? template.id !== "brief" ||
+          (briefDossier ? !sameTemplateDossier("brief") : exportPart !== "letter")
+        : serioes
+          ? template.id !== "serioes" ||
+            (serioesDossier ? !sameTemplateDossier("serioes") : exportPart !== "letter")
+          : options.letterFlowComposition === "template-app-source-lines"
+            ? !appLetterProfile
+            : guardRecipient
+              ? exportPart !== undefined
+              : options.letterFlowComposition !== "source-lines"
+    )
       throw Error("DOCX Next invalid Letter flow composition");
-    composeSourceLetterFlow(letterPart, input);
+    composeSourceLetterFlow(
+      letterPart,
+      input,
+      brief ? "brief" : serioes ? "serioes" : appLetterProfile ? letter.design.template : "modern",
+      guardRecipient || brief || serioes || !!appLetterProfile,
+      true,
+    );
     issues.push({
       code: "letter-source-flow-unaccepted",
       message: "Source Letter spacing is an internal candidate pending native Word acceptance.",
@@ -1925,14 +2594,35 @@ export function buildDossierDocModel(
   }
   return {
     version: 1,
-    metadata: {
-      ...cover.data.meta,
-      title: cover.data.meta.title || "Bewerbungsdossier",
-      author: cover.data.meta.author || name(cover.data.vorname, cover.data.nachname),
-    },
+    ...(exportPart ? { exportPart } : {}),
+    metadata:
+      exportPart === "cv"
+        ? {
+            title: cv.data.titel || "Lebenslauf",
+            author: name(cv.data.person.vorname, cv.data.person.nachname),
+            subject: "",
+            keywords: "",
+          }
+        : exportPart === "letter"
+          ? {
+              title: "Motivationsschreiben",
+              author:
+                letter.data.absenderName ||
+                resolveDossierChromeSnapshot(input, chromeState ?? DEFAULT_DOSSIER_CHROME_STATE)
+                  .letter.contact.name,
+              subject: letter.data.betreff,
+              keywords: "",
+            }
+          : {
+              ...cover.data.meta,
+              title:
+                cover.data.meta.title ||
+                (exportPart === "cover" ? "Titelblatt" : "Bewerbungsdossier"),
+              author: cover.data.meta.author || name(cover.data.vorname, cover.data.nachname),
+            },
     templateId: template.id,
     theme,
-    fonts: fonts.result(),
+    fonts: { ...fonts.result(), embedding: cabinSidebar ? "cabin" : "disabled" },
     cover: coverPart,
     letter: letterPart,
     cv: cvPart,

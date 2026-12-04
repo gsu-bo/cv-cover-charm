@@ -1,5 +1,5 @@
 import { importDossierProjectSafely } from "@/lib/dossier-import";
-import { parseLegacyDossierPart } from "@/lib/dossier-project-file";
+import { confirmDossierProjectImport, parseLegacyDossierPart } from "@/lib/dossier-project-file";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -8,7 +8,6 @@ import {
   FormBewerbung,
   FormFoto,
   FormMeta,
-  FormOrtDatum,
   FormPerson,
 } from "@/components/cover/CoverForm";
 import { CoverCanvas, type Point } from "@/components/cover/CoverCanvas";
@@ -55,10 +54,12 @@ import { downloadBlob, safeFileName } from "@/lib/download";
 import { downloadCombinedDossierPdf } from "@/lib/dossier-pdf";
 import type { PdfAdvisoryConsent } from "@/lib/pdf-preflight";
 import { normalizeCssZoomForHtml2Canvas } from "@/lib/html2canvas-export";
+import { renderPdfRaster } from "@/lib/pdf-raster";
 import {
   COVER_STORAGE_KEY,
   CV_STORAGE_KEY,
   createDossierProject,
+  normalizeDossierCoverLayout,
   parseDossierProject,
   readStoredDossierPart,
 } from "@/lib/dossier-project";
@@ -122,11 +123,6 @@ export const Route = createFileRoute("/titelblatt")({
   component: Titelblatt,
 });
 
-const today = () => {
-  const d = new Date();
-  return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
-};
-
 const emptyData: CoverData = {
   meta: { ...EMPTY_META },
   kicker: "",
@@ -167,12 +163,10 @@ const SAVE_VERSION = 9;
 const validFont = (value: unknown): FontKey | null =>
   typeof value === "string" && value in FONT_LABELS ? (value as FontKey) : null;
 
-/** Ort und Datum vorbelegen, ohne Eingaben zu überschreiben. */
+/** Ergänzt Standardfelder, ohne gespeicherte Orts- und Datumswerte zu ändern. */
 const prefill = (d: CoverData): CoverData => ({
   ...d,
   meta: { ...EMPTY_META, ...(d.meta ?? {}) },
-  datum: d.datum || today(),
-  ort: d.ort || DEFAULTS.LOCATION,
   kicker: d.kicker || DEFAULTS.KICKER,
   showBetriebOnCover: d.showBetriebOnCover === true,
   showBeilagenOnCover: d.showBeilagenOnCover !== false,
@@ -222,7 +216,6 @@ type SectionKey =
   | "foto"
   | "betrieb"
   | "beilagen"
-  | "ortDatum"
   | "meta";
 
 const filled = (values: (string | null)[]) => values.filter((v) => v && v.trim()).length;
@@ -326,7 +319,6 @@ function Titelblatt() {
     foto: false,
     betrieb: false,
     beilagen: false,
-    ortDatum: false,
     meta: false,
   });
   const [fitHeight, setFitHeight] = useState<number | undefined>(undefined);
@@ -560,7 +552,7 @@ function Titelblatt() {
     };
   }, [data.vorname, data.nachname, data.beruf, data.kicker, data.lehrbetrieb, data.ort]);
 
-  const hiddenBlocks = blocks.filter((b) => b.style.hidden);
+  const hiddenBlocks = blocks.filter((b) => b.style.hidden && b.id !== "ortDatum");
   // Intern bleibt 1.2 der bewährte Vorlagen-Standard. Für Nutzende ist dieser
   // Wert aber schlicht 100 %, damit der Regler wie ein normaler Zoom/Skalierungsregler funktioniert.
   const fontScaleUi = fontScale / FONT.DEFAULT_SCALE;
@@ -856,7 +848,7 @@ function Titelblatt() {
         import("html2canvas-pro"),
         import("jspdf"),
       ]);
-      const canvas = await html2canvas(exportRef.current, {
+      const canvas = await renderPdfRaster(html2canvas, exportRef.current, {
         scale: PDF.SCALE,
         backgroundColor: colors.bg ?? "#ffffff",
         useCORS: true,
@@ -939,7 +931,7 @@ function Titelblatt() {
       const parsed: unknown = JSON.parse(await file.text());
       let project = parseDossierProject(parsed);
       if (!project) {
-        const legacy = parseLegacyDossierPart(parsed);
+        const legacy = parseLegacyDossierPart(parsed, "cover");
         if (!legacy) throw new Error("kein Titelblatt-Entwurf");
         project = {
           kind: "cv-cover-charm-dossier",
@@ -958,7 +950,9 @@ function Titelblatt() {
             },
             layout: {
               ...layoutByTemplate,
-              ...(legacy.layout as Partial<Record<TemplateId, StyleOverrides>> | undefined),
+              ...(normalizeDossierCoverLayout(legacy, template).layout as
+                | Partial<Record<TemplateId, StyleOverrides>>
+                | undefined),
             },
             customs: sanitizeCustoms(legacy.customs),
             fontScale: typeof legacy.fontScale === "number" ? legacy.fontScale : fontScale,
@@ -966,6 +960,7 @@ function Titelblatt() {
           },
         };
       }
+      if (!confirmDossierProjectImport(project)) return;
       await importDossierProjectSafely(project);
       window.location.reload();
     } catch {
@@ -1369,15 +1364,6 @@ function Titelblatt() {
                 onPhotoStyle={photoBlock ? (p) => patchStyle(photoBlock.id, p) : undefined}
                 onAddImage={addImage}
               />
-            </Section>
-
-            <Section
-              title="Ort & Datum"
-              open={open.ortDatum}
-              onToggle={() => toggleSection("ortDatum")}
-              hint={`${filled([data.ort, data.datum])} / 2`}
-            >
-              <FormOrtDatum data={data} onChange={patch} />
             </Section>
 
             <Section

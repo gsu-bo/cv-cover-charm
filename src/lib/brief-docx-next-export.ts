@@ -18,6 +18,7 @@ import {
 } from "@/lib/dossier-project";
 import { downloadBlob, safeFileName } from "@/lib/download";
 import { captureDossierDocxNextSnapshot } from "./docx-next/snapshot";
+import { composeSourceLetterFlow } from "./docx-next/letter-source-flow";
 import { buildDossierDocModel } from "./docx-next/build-model";
 import { renderDossierDocx } from "./docx-next/renderer";
 import { walkBlocks, type DossierDocModel } from "./docx-next/model";
@@ -65,6 +66,7 @@ export function captureSavedAuthoredSnapshot(template: "brief" | "modern") {
 export function validateBriefIntegrationModel(
   model: DossierDocModel,
   template: "brief" | "modern" = "brief",
+  distinctBriefChrome = false,
 ) {
   if (model.issues.length)
     throw new Error(
@@ -73,8 +75,23 @@ export function validateBriefIntegrationModel(
   if (model.templateId !== template || model.floatingTableTextFlow !== undefined)
     throw new Error("Brief DOCX Next: Nicht freigegebene Vorlage oder Dokumentkomposition.");
   for (const part of [model.cover, model.letter, model.cv]) {
+    const matchingFirstFooter =
+      distinctBriefChrome &&
+      template === "brief" &&
+      part.firstHeader !== undefined &&
+      JSON.stringify(part.firstFooter) ===
+        JSON.stringify(
+          part.footer.map((paragraph) => ({
+            ...paragraph,
+            id: paragraph.id.replace(`${part.id}.footer.`, `${part.id}.footer.first.`),
+            runs: paragraph.runs.map((run) => ({
+              ...run,
+              id: run.id.replace(`${part.id}.footer.`, `${part.id}.footer.first.`),
+            })),
+          })),
+        );
     if (
-      part.firstFooter ||
+      (part.firstFooter !== undefined && !matchingFirstFooter) ||
       walkBlocks([
         ...part.blocks,
         ...part.header,
@@ -245,7 +262,9 @@ export async function createSavedAuthoredCoverDocxNext(
       candidate.inspectNativeInteriors && chrome
         ? await (
             await import("./docx-next-interior-metrics.browser")
-          ).captureInteriorTextMetrics(snapshot, fonts.profile)
+          ).captureInteriorTextMetrics(snapshot, fonts.profile, {
+            ...(candidate.cvContentComposition === "reading-rows" ? { cvMasonry: true } : {}),
+          })
         : undefined;
     unchanged();
     fonts.verify();
@@ -257,7 +276,10 @@ export async function createSavedAuthoredCoverDocxNext(
     const model = buildDossierDocModel(snapshot, {
       ...(cvPersonalHeaderMetrics ? { cvPersonalHeaderMetrics } : {}),
       ...(candidate.cvContentComposition
-        ? { cvContentComposition: candidate.cvContentComposition }
+        ? {
+            cvContentComposition: candidate.cvContentComposition,
+            ...(template === "brief" ? { cvReadingRhythm: "brief-preview" as const } : {}),
+          }
         : {}),
       ...(candidate.cvRubricSpacing ? { cvRubricSpacing: candidate.cvRubricSpacing } : {}),
       ...(interiorMetrics ? { interiorTextMetrics: interiorMetrics } : {}),
@@ -269,18 +291,17 @@ export async function createSavedAuthoredCoverDocxNext(
       ...(candidate.coverBadgeComposition
         ? { coverBadgeComposition: candidate.coverBadgeComposition }
         : {}),
+      // Keep the separate Modern contact-header audit on its measured path.
+      ...(contactHeaderAudit ? {} : { compactChromeComposition: "source-bands" as const }),
       ...(template === "modern"
-        ? {
-            // Audit the existing contact-header composition explicitly; the
-            // visually reviewed Modern path continues rejecting these modes.
-            ...(contactHeaderAudit ? {} : { compactChromeComposition: "source-bands" as const }),
-            coverBadgePlacement: "body" as const,
-          }
-        : {}),
+        ? { coverBadgePlacement: "body" as const }
+        : { chromeFirstPageIdentity: "distinct-stories" as const }),
     });
-    validateBriefIntegrationModel(model, template);
+    if (template === "brief") composeSourceLetterFlow(model.letter, snapshot, template);
+    validateBriefIntegrationModel(model, template, template === "brief");
     const blob = await renderDossierDocx(model, {
       allowUnacceptedModelIssues: true,
+      ...(template === "brief" ? { cvPhotoCropFallback: "brief-preview" as const } : {}),
       onDecorationFailure: (id) => {
         throw new Error(
           `Brief DOCX Next: Gestaltungselement «${id}» konnte nicht erstellt werden.`,

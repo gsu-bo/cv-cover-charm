@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ComponentProps,
   type CSSProperties,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/dossier-chrome-content";
 import { CvPageFitMenuPortal } from "./CvPageFitMenuPortal";
 import { useMeasuredOnePageFit, type CvMeasuredPageFitResult } from "./use-measured-one-page-fit";
+import { useMeasuredTwoPageFit } from "./use-measured-two-page-fit";
 import { CvTextAlignmentPortal } from "./CvTextAlignmentPortal";
 import { cvPresentationCssVariables, useCvPresentation, type CvPresentation } from "./presentation";
 import { cvContentBox, cvFrameFor } from "./archetype";
@@ -37,6 +39,8 @@ import {
   measureCvPageFitSectionHeights,
   measureCvPageFitCapacityPx,
   measureCvPageFitSidebarFits,
+  measureCvOnePageDemand,
+  cvOnePageTrialFits,
   chooseCvSmartPageFitMode,
   cvPageFitKeepsManualPosition,
   consumeCvPageFitMode,
@@ -48,10 +52,8 @@ import {
 import {
   CV_NAME_FONT_SIZE_MAX,
   CV_NAME_FONT_SIZE_MIN,
-  CV_SCALE_MAX,
-  CV_SCALE_MIN,
-  CV_TYPE_DEFAULTS,
   cvSectionOrder,
+  cvSectionLayout,
   type CvData,
   type CvDesign,
   type CvLayoutSectionKey,
@@ -84,8 +86,6 @@ type Props = Omit<
   chromeContact?: DossierChromeContact;
   /** Hidden multi-document renderers must not seize the live html template scope. */
   manageGlobalTemplateScope?: boolean;
-  /** Persist the one-shot page-fit typography into the real CV design state. */
-  onPageFitDesign?: (patch: Pick<CvDesign, "titleScale" | "headingScale" | "bodyScale">) => void;
   /** Commit the first measured one-page fit atomically, preserving section order. */
   onMeasuredPageFit?: (result: CvMeasuredPageFitResult) => void;
   onPageFitNotice?: (message: string) => void;
@@ -136,8 +136,6 @@ export function resolveCvChromeContact(
     email: pick("email"),
   };
 }
-
-const clampCvScale = (value: number) => Math.max(CV_SCALE_MIN, Math.min(CV_SCALE_MAX, value));
 
 const SIDEBAR_MAIN_SELECTOR =
   '[data-dossier-document="cv"][data-cv-layout="modern"] :is([data-cv-page], [data-cv-measure-page]) > [data-cv-main]';
@@ -280,7 +278,34 @@ export function CvCanvas({
     onApply: props.onMeasuredPageFit,
     onNotice: props.onPageFitNotice,
   });
-  const fitData = onePageTrial?.data ?? props.data;
+  const [autoTwoRevision, setAutoTwoRevision] = useState(-1);
+  const twoPageMode =
+    !props.exportMode &&
+    props.onMeasuredPageFit &&
+    (pageFitMode === "two" || (pageFitMode === "auto" && autoTwoRevision === pageFitRevision))
+      ? (pageFitMode as "two" | "auto")
+      : null;
+  const sidebarKeys = useMemo(
+    () =>
+      pageFitLayout === "modern"
+        ? cvSectionOrder(props.data).filter(
+            (key) =>
+              key !== "person" && resolveCvPlacement(presentation.placements, key) === "side",
+          )
+        : [],
+    [pageFitLayout, props.data, presentation.placements],
+  );
+  const twoPageTrial = useMeasuredTwoPageFit({
+    mode: twoPageMode,
+    revision: pageFitRevision,
+    data: props.data,
+    design: props.design,
+    sidebarKeys,
+    scope: geometryScopeRef,
+    onApply: props.onMeasuredPageFit,
+    onNotice: props.onPageFitNotice,
+  });
+  const fitData = onePageTrial?.data ?? twoPageTrial?.data ?? props.data;
   const localContact = useMemo(() => contactFromCv(props.data), [props.data]);
   const resolvedContact = useMemo(
     () => resolveCvChromeContact(localContact, chromeContact),
@@ -288,7 +313,7 @@ export function CvCanvas({
   );
   const pageFitPlan = useMemo(
     () =>
-      pageFitMode && pageFitMode !== "one" && !props.exportMode
+      pageFitMode === "auto" && !props.exportMode
         ? buildCvPageFitPlan(props.data, pageFitMode === "auto" ? "two" : pageFitMode, {
             allowHalfWidth: pageFitLayout === "classic",
           })
@@ -297,19 +322,7 @@ export function CvCanvas({
   );
   const trialDesign = onePageTrial?.design ?? props.design;
   const baseDesign = useMemo(() => cvDesignWithFullSectionRules(trialDesign), [trialDesign]);
-  const design = useMemo<CvDesign>(() => {
-    // Intelligent fitting measures the user's actual typography. It must not
-    // silently scale down already-fitting text during its temporary action.
-    if (!pageFitPlan || pageFitMode === "auto") return baseDesign;
-    // Page-fit actions are deterministic and idempotent: clicking the same
-    // action again targets the same density instead of multiplying a prior fit.
-    return {
-      ...baseDesign,
-      titleScale: clampCvScale(CV_TYPE_DEFAULTS.titleScale * pageFitPlan.titleScaleFactor),
-      headingScale: clampCvScale(CV_TYPE_DEFAULTS.headingScale * pageFitPlan.headingScaleFactor),
-      bodyScale: clampCvScale(CV_TYPE_DEFAULTS.bodyScale * pageFitPlan.bodyScaleFactor),
-    };
-  }, [baseDesign, pageFitMode, pageFitPlan]);
+  const design = baseDesign;
   const rubric = useMemo(() => resolveCvRubricOptions(design), [design]);
   const chromeDocumentContent = useMemo(
     () =>
@@ -352,82 +365,120 @@ export function CvCanvas({
   // so every typography/color/spacing toggle is reflected immediately.
   const paginationData = useMemo(() => ({ ...data }), [data, design, presentation]);
 
-  // Automatic/two-page actions reuse the existing section-layout callback.
-  // Explicit one-page fitting above measures local trials before committing.
+  // A short automatic fit retains the existing layout adapter. Two-page
+  // choices use the normalized, measured trial above for both button modes.
   const appliedPageFit = useRef<string | null>(null);
   useEffect(() => {
-    if (!pageFitPlan || props.exportMode || !props.onSectionLayout) {
+    if (twoPageMode) return;
+    const onSectionLayout = props.onSectionLayout;
+    if (!pageFitPlan || props.exportMode || !onSectionLayout) {
       if (!pageFitPlan) appliedPageFit.current = null;
       return;
     }
-    const heights = measureCvPageFitSectionHeights(geometryScopeRef.current);
-    const chosenMode =
-      pageFitMode === "auto"
-        ? chooseCvSmartPageFitMode(
-            props.data,
-            heights,
-            measureCvPageFitCapacityPx(geometryScopeRef.current),
-            geometryScopeRef.current?.querySelectorAll("[data-cv-page]").length === 1,
-            pageFitLayout === "modern"
-              ? {
-                  mainSectionKeys: cvSectionOrder(props.data).filter(
-                    (key) =>
-                      key === "person" ||
-                      resolveCvPlacement(presentation.placements, key) === "main",
-                  ),
-                  sidebarFitsFirstPage:
-                    measureCvPageFitSidebarFits(geometryScopeRef.current) === true,
-                }
-              : undefined,
+    let cancelled = false;
+    let frame = 0;
+    const evaluate = () => {
+      if (cancelled || getCvPageFitMode() !== "auto" || getCvPageFitRevision() !== pageFitRevision)
+        return;
+      // The rendered result is authoritative. A good one-page CV must not be
+      // expanded merely because the conservative planning reserve is smaller.
+      const currentDemand = measureCvOnePageDemand(geometryScopeRef.current);
+      if (
+        currentDemand !== null &&
+        currentDemand <= 1 &&
+        cvOnePageTrialFits(geometryScopeRef.current)
+      ) {
+        consumeCvPageFitMode("auto");
+        return;
+      }
+      const heights = measureCvPageFitSectionHeights(geometryScopeRef.current);
+      // The paginator measures grouped rows as a whole. Keep authored compact
+      // widths/packing when using that complete demand instead of inventing
+      // separate rubric heights. Free content needs its own geometric contract.
+      const preserveClassicPacking =
+        pageFitLayout === "classic" &&
+        cvSectionOrder(props.data).some((key) => cvSectionLayout(props.data, key).width === "half");
+      const measuredCompactFlow =
+        preserveClassicPacking &&
+        !props.design.useElements &&
+        cvSectionOrder(props.data).every(
+          (key) => cvSectionLayout(props.data, key).positioning === "flow",
+        );
+      const chosenMode =
+        pageFitMode === "auto"
+          ? chooseCvSmartPageFitMode(
+              props.data,
+              heights,
+              measureCvPageFitCapacityPx(geometryScopeRef.current),
+              geometryScopeRef.current?.querySelectorAll("[data-cv-page]").length === 1,
+              pageFitLayout === "modern"
+                ? {
+                    mainSectionKeys: cvSectionOrder(props.data).filter(
+                      (key) =>
+                        key === "person" ||
+                        resolveCvPlacement(presentation.placements, key) === "main",
+                    ),
+                    sidebarFitsFirstPage:
+                      measureCvPageFitSidebarFits(geometryScopeRef.current) === true,
+                  }
+                : measuredCompactFlow
+                  ? { measuredFlowDemand: measureCvOnePageDemand(geometryScopeRef.current) }
+                  : undefined,
+            )
+          : pageFitPlan.mode;
+      if (chosenMode === "two") {
+        setAutoTwoRevision(pageFitRevision);
+        return;
+      }
+      const measuredPlan = buildCvPageFitPlan(props.data, "one", {
+        // Short CVs have enough space without shrinking or forcing
+        // small sections into half-width masonry. Existing manually
+        // compacted layouts stay compact on a repeated auto action.
+        allowHalfWidth:
+          pageFitMode === "auto" &&
+          !Object.values(props.data.sectionLayouts ?? {}).some(
+            (layout) => layout?.packing === "masonry",
           )
-        : pageFitPlan.mode;
-    const measuredPlan =
-      chosenMode === "two"
-        ? buildCvPageFitPlan(props.data, "two", {
-            allowHalfWidth: pageFitLayout === "classic",
-            measuredSectionHeightsPx: heights ?? undefined,
-          })
-        : buildCvPageFitPlan(props.data, "one", {
-            // Short CVs have enough space without shrinking or forcing
-            // small sections into half-width masonry. Existing manually
-            // compacted layouts stay compact on a repeated auto action.
-            allowHalfWidth:
-              pageFitMode === "auto" &&
-              !Object.values(props.data.sectionLayouts ?? {}).some(
-                (layout) => layout?.packing === "masonry",
-              )
-                ? false
-                : pageFitLayout === "classic",
-          });
-    const requestKey = `${pageFitRevision}:${measuredPlan.assignmentSignature}`;
-    if (appliedPageFit.current === requestKey) return;
-    appliedPageFit.current = requestKey;
-
-    for (const key of Object.keys(measuredPlan.pageBySection) as CvLayoutSectionKey[]) {
-      // Absolute user-positioned sections must never be reset by a preset.
-      if (cvPageFitKeepsManualPosition(props.data, key)) continue;
-      const page = measuredPlan.pageBySection[key];
-      if (!page) continue;
-      props.onSectionLayout(key, {
-        page,
-        width: measuredPlan.widthBySection[key] ?? "full",
-        positioning: "flow",
-        packing: measuredPlan.packingBySection[key] ?? "rows",
-        x: null,
-        y: null,
-        widthMm: null,
-        heightMm: null,
+            ? false
+            : pageFitLayout === "classic",
       });
-    }
+      const requestKey = `${pageFitRevision}:${measuredPlan.assignmentSignature}`;
+      if (appliedPageFit.current === requestKey) return;
+      appliedPageFit.current = requestKey;
 
-    if (pageFitMode !== "auto") {
-      props.onPageFitDesign?.({
-        titleScale: clampCvScale(CV_TYPE_DEFAULTS.titleScale * measuredPlan.titleScaleFactor),
-        headingScale: clampCvScale(CV_TYPE_DEFAULTS.headingScale * measuredPlan.headingScaleFactor),
-        bodyScale: clampCvScale(CV_TYPE_DEFAULTS.bodyScale * measuredPlan.bodyScaleFactor),
-      });
-    }
-    consumeCvPageFitMode(pageFitMode!);
+      for (const key of Object.keys(measuredPlan.pageBySection) as CvLayoutSectionKey[]) {
+        // Absolute user-positioned sections must never be reset by a preset.
+        if (cvPageFitKeepsManualPosition(props.data, key)) continue;
+        const page = measuredPlan.pageBySection[key];
+        if (!page) continue;
+        onSectionLayout(key, {
+          page,
+          width: preserveClassicPacking
+            ? cvSectionLayout(props.data, key).width
+            : (measuredPlan.widthBySection[key] ?? "full"),
+          positioning: "flow",
+          packing: preserveClassicPacking
+            ? cvSectionLayout(props.data, key).packing
+            : (measuredPlan.packingBySection[key] ?? "rows"),
+          x: null,
+          y: null,
+          widthMm: null,
+          heightMm: null,
+        });
+      }
+
+      consumeCvPageFitMode(pageFitMode!);
+    };
+    void document.fonts.ready.then(() => {
+      if (!cancelled)
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(evaluate);
+        });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
   }, [
     pageFitPlan,
     pageFitMode,
@@ -435,9 +486,10 @@ export function CvCanvas({
     pageFitRevision,
     presentation.placements,
     props.data,
+    props.design,
     props.exportMode,
-    props.onPageFitDesign,
     props.onSectionLayout,
+    twoPageMode,
   ]);
 
   const handlePageCount = useCallback(
@@ -613,7 +665,8 @@ export function CvCanvas({
         chromeContact={resolvedContact}
         chromeDocumentContent={chromeDocumentContent}
         onPageCount={handlePageCount}
-        measurePageFitSidebar={pageFitMode === "auto"}
+        measurePageFitSidebar={pageFitMode === "auto" || !!twoPageTrial}
+        measurePageFitSecondSidebar={!!twoPageTrial}
       />
       {!props.exportMode ? <CvPageFitMenuPortal /> : null}
       {!props.exportMode ? (

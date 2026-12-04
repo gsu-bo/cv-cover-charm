@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
+  authoredRasterImageSource,
   jpegDataUrlHasIccProfile,
   normalizeDataUrlJpegsForHtml2Canvas,
 } from "../../src/lib/html2canvas-export";
@@ -73,7 +74,9 @@ test("PDF clone uses the loaded live ICC photo when the cloned image is not deco
       naturalWidth,
       naturalHeight,
       ownerDocument,
-      getAttribute: (name: string) => (name === "src" ? src : null),
+      getAttribute(this: { src: string }, name: string) {
+        return name === "src" ? this.src : null;
+      },
     }) as unknown as HTMLImageElement;
 
   const liveLegacyImage = makeImage(legacy, liveDocument);
@@ -90,6 +93,8 @@ test("PDF clone uses the loaded live ICC photo when the cloned image is not deco
 
   expect(safeImage.src).toBe(safe);
   expect(legacyClone.src).toBe(output);
+  expect(authoredRasterImageSource(legacyClone)).toBe(legacy);
+  expect(authoredRasterImageSource(safeImage)).toBe(safe);
   expect(canvasCreates).toBe(1);
   expect(drawCalls).toBe(1);
   expect(drawnImage).toBe(liveLegacyImage);
@@ -103,6 +108,9 @@ test("PDF clone uses the loaded live ICC photo when the cloned image is not deco
   } as unknown as HTMLElement);
 
   expect(repeatedLegacy.src).toBe(output);
+  expect(authoredRasterImageSource(repeatedLegacy)).toBe(legacy);
+  repeatedLegacy.src = safe;
+  expect(authoredRasterImageSource(repeatedLegacy)).toBe(safe);
   expect(canvasCreates).toBe(1);
   expect(drawCalls).toBe(1);
 });

@@ -168,8 +168,18 @@
   hyphens: none !important;
 }
 
+/* Long unbroken tokens in flowing sidebar text must still fit the rail. */
+[data-cv-sidebar] [data-cv-flow-text] {
+  overflow-wrap: anywhere !important;
+}
+
 [data-dossier-document="cv"]
-  :is([data-cv-date], [data-cv-rail], [data-cv-doc-title], [data-cv-page-label]) {
+  :is(
+    [data-cv-date]:not([data-cv-personal-info]),
+    [data-cv-rail],
+    [data-cv-doc-title],
+    [data-cv-page-label]
+  ) {
   white-space: nowrap;
   overflow-wrap: normal !important;
   word-break: normal !important;

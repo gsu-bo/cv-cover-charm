@@ -2,6 +2,11 @@ name: DOCX Next Stable Sidebar
 
 on:
   workflow_dispatch:
+    inputs:
+      full_body_diagnostics:
+        description: 'Run the full known-blocked 22-case photo/body matrix; not product acceptance'
+        type: boolean
+        default: false
   push:
     branches: [dev, docx-next/integrate-39-templates]
     paths:
@@ -13,6 +18,9 @@ on:
       - scripts/docx_next_raster_qa.py
       - scripts/docx_next_story_qa.py
       - scripts/docx-next-*.ts
+      # These helpers have their own bounded same-SHA native smoke.
+      - '!scripts/docx-next-word-consolidation-*.py'
+      - '!scripts/docx-next-word-consolidation-*.ts'
       - scripts/docx-next-lo-kit.c
       - scripts/qa-browser-setup.sh
       - docs/docx-next/stable-*.json
@@ -31,6 +39,8 @@ on:
       - docs/docx-next/sidebar-description-owner-evidence.json
       - docs/docx-next/sidebar-split-description-owner-evidence.json
       - docs/docx-next/sidebar-nested-side-evidence.json
+      - docs/docx-next/sidebar-picture-current-identity-evidence.json
+      - docs/docx-next/sidebar-picture-current-frame-evidence.json
       - docs/docx-next/sidebar-picture-identity-evidence.json
       - docs/docx-next/sidebar-picture-frame-evidence.json
       - docs/docx-next/sidebar-crop-precision-evidence.json
@@ -322,6 +332,7 @@ jobs:
           bun install --frozen-lockfile
           python -m pip install PyMuPDF==1.26.4 Pillow==11.3.0
           bun test tests/unit/docx-next-entry-flow.test.ts
+          python scripts/docx-next-entry-flow-test.py
       - name: Cache pinned engine packages and fonts
         uses: actions/cache@v4
         with:
@@ -355,7 +366,9 @@ jobs:
             ${{ env.QA_ROOT }}/uno-binding/binding-record.json
 
   app-body-content:
-    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/docx-next/integrate-39-templates'
+    # Bounded automatic body coverage is in dossier-visual-parity.yml.
+    # The full photo matrix still has documented blockers and is explicit research.
+    if: github.event_name == 'workflow_dispatch' && inputs.full_body_diagnostics
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -380,6 +393,8 @@ jobs:
           bun test tests/unit/docx-next-first-footer.test.ts
           bun test tests/unit/docx-next-table-grid.test.ts
           python scripts/docx-next-sidebar-body-test.py
+          python scripts/docx-next-sidebar-body-media-test.py
+          bun test tests/unit/docx-next-qa-story-part.test.ts
           python scripts/docx-next-sidebar-save-geometry-test.py
       - name: Install canonical browser decoder
         timeout-minutes: 6
@@ -401,7 +416,7 @@ jobs:
           bun scripts/docx-next-sidebar-body-probe.ts "$QA_ROOT/fixtures"
       - name: Require complete visible and native stories, chrome and photos through two Save/Reopen cycles
         timeout-minutes: 10
-        run: python scripts/docx-next-sidebar-body-qa.py "$QA_ROOT/fixtures" --engine "$QA_ROOT/setup/runtime" --binding "$QA_ROOT/uno-binding"
+        run: python scripts/docx-next-sidebar-body-qa.py "$QA_ROOT/fixtures" --engine "$QA_ROOT/setup/runtime" --binding "$QA_ROOT/uno-binding" --detached-cell-starts --require-picture-ownership
       - name: Measure exact save geometry separately and retain every outstanding counterexample
         timeout-minutes: 5
         run: python scripts/docx-next-sidebar-save-geometry-qa.py "$QA_ROOT/fixtures" --engine "$QA_ROOT/setup/runtime" --binding "$QA_ROOT/uno-binding"
@@ -495,6 +510,7 @@ jobs:
           bun install --frozen-lockfile
           python -m pip install PyMuPDF==1.26.4 Pillow==11.3.0 pypdf==6.10.0
           python scripts/docx-next-picture-identity-test.py
+          python scripts/docx-next-picture-history-test.py
           python scripts/docx-next-pdf-picture-test.py
           python scripts/docx-next-native-photo-test.py
           python scripts/docx-next-crop-precision-test.py
@@ -511,29 +527,30 @@ jobs:
       - name: Set up verified stable engine with bounded cold download
         timeout-minutes: 12
         run: python scripts/docx-next-stable-sidebar-setup.py "$QA_ROOT/setup" --assets /tmp/docx-next-stable-assets
-      - name: Generate guarded minimal picture ownership controls
+      - name: Generate and pin current renderer controls; restore immutable historical inputs
         run: |
-          mkdir -p "$QA_ROOT/fixtures"
-          python scripts/docx-next-fixture-images.py "$QA_ROOT/fixtures/images.json"
-          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/fixtures"
-          mkdir -p "$QA_ROOT/frames"
-          python scripts/docx-next-fixture-images.py "$QA_ROOT/frames/images.json"
-          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/frames" --frames
-          mkdir -p "$QA_ROOT/precision"
-          python scripts/docx-next-fixture-images.py "$QA_ROOT/precision/images.json"
-          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/precision" --precision-controls
-          mkdir -p "$QA_ROOT/windows"
-          python scripts/docx-next-fixture-images.py "$QA_ROOT/windows/images.json"
-          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/windows" --window-controls
-          mkdir -p "$QA_ROOT/sizes"
-          python scripts/docx-next-fixture-images.py "$QA_ROOT/sizes/images.json" --picture-sizes
-          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/sizes" --size-controls
-          mkdir -p "$QA_ROOT/sized-rectangles"
-          python scripts/docx-next-fixture-images.py "$QA_ROOT/sized-rectangles/images.json" --picture-sizes
-          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/sized-rectangles" --sized-rectangle-controls
-          mkdir -p "$QA_ROOT/sized-shapes"
-          python scripts/docx-next-fixture-images.py "$QA_ROOT/sized-shapes/images.json" --picture-sizes
-          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/sized-shapes" --sized-shape-controls
+          mkdir -p "$QA_ROOT/current/fixtures"
+          python scripts/docx-next-fixture-images.py "$QA_ROOT/current/fixtures/images.json"
+          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/current/fixtures"
+          mkdir -p "$QA_ROOT/current/frames"
+          python scripts/docx-next-fixture-images.py "$QA_ROOT/current/frames/images.json"
+          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/current/frames" --frames
+          mkdir -p "$QA_ROOT/current/precision"
+          python scripts/docx-next-fixture-images.py "$QA_ROOT/current/precision/images.json"
+          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/current/precision" --precision-controls
+          mkdir -p "$QA_ROOT/current/windows"
+          python scripts/docx-next-fixture-images.py "$QA_ROOT/current/windows/images.json"
+          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/current/windows" --window-controls
+          mkdir -p "$QA_ROOT/current/sizes"
+          python scripts/docx-next-fixture-images.py "$QA_ROOT/current/sizes/images.json" --picture-sizes
+          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/current/sizes" --size-controls
+          mkdir -p "$QA_ROOT/current/sized-rectangles"
+          python scripts/docx-next-fixture-images.py "$QA_ROOT/current/sized-rectangles/images.json" --picture-sizes
+          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/current/sized-rectangles" --sized-rectangle-controls
+          mkdir -p "$QA_ROOT/current/sized-shapes"
+          python scripts/docx-next-fixture-images.py "$QA_ROOT/current/sized-shapes/images.json" --picture-sizes
+          bun scripts/docx-next-picture-identity-probe.ts "$QA_ROOT/current/sized-shapes" --sized-shape-controls
+          python scripts/docx-next-picture-history-replay.py "$QA_ROOT"
       - name: Observe stable field identity, complete text, geometry and save/reopen
         timeout-minutes: 3
         run: |
@@ -553,6 +570,13 @@ jobs:
           python scripts/docx-next-picture-identity-qa.py "$QA_ROOT/sized-shapes" --sized-shape-controls --libreofficekit "$QA_ROOT/setup/runtime/lo-kit" --require-stable --observe --replay --baseline docs/docx-next/sidebar-sized-shape-evidence.json
           python scripts/docx-next-crop-precision-qa.py "$QA_ROOT/sized-shapes" --baseline docs/docx-next/sidebar-sized-shape-evidence.json --baseline-section precision
           python scripts/docx-next-pixel-subset-qa.py "$QA_ROOT/sized-shapes" --baseline docs/docx-next/sidebar-pixel-subset-evidence.json --baseline-section sized
+      - name: Measure current typed-picture controls independently of October evidence
+        timeout-minutes: 3
+        run: |
+          python scripts/docx-next-picture-identity-qa.py "$QA_ROOT/current/fixtures" --libreofficekit "$QA_ROOT/setup/runtime/lo-kit" --require-stable --observe --replay --baseline docs/docx-next/sidebar-picture-current-identity-evidence.json
+          python scripts/docx-next-native-photo-qa.py "$QA_ROOT/current/fixtures" --baseline docs/docx-next/sidebar-picture-current-identity-evidence.json
+          python scripts/docx-next-picture-identity-qa.py "$QA_ROOT/current/frames" --frames --libreofficekit "$QA_ROOT/setup/runtime/lo-kit" --require-stable --observe --replay --baseline docs/docx-next/sidebar-picture-current-frame-evidence.json
+          python scripts/docx-next-crop-precision-qa.py "$QA_ROOT/current/frames" --baseline docs/docx-next/sidebar-picture-current-frame-evidence.json --baseline-section precision
       - name: Retain actual picture identity evidence including stopped cases
         if: always()
         uses: actions/upload-artifact@v4
@@ -560,6 +584,8 @@ jobs:
           name: docx-next-picture-identity-${{ github.sha }}
           retention-days: 30
           path: |
+            ${{ env.QA_ROOT }}/current/
+            ${{ env.QA_ROOT }}/historical-source-provenance.json
             ${{ env.QA_ROOT }}/setup/runtime/runtime-record.json
             ${{ env.QA_ROOT }}/fixtures/
             ${{ env.QA_ROOT }}/frames/

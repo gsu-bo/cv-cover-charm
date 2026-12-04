@@ -3,6 +3,7 @@ import type { CellDecoration, DocBlock, DocumentPart, TableBlock } from "./model
 import { walkBlocks } from "./model";
 import { imageZoneExtent } from "./image-zone";
 import { compositeTextColor } from "./colors";
+import { CV_EXPLICIT_SECOND_PAGE_ERROR, DocxDownloadError } from "./download-error";
 
 /** Two complete native stories on the authored page grid. No browser pagination. */
 export function composeSharedCvSidebar(
@@ -14,6 +15,8 @@ export function composeSharedCvSidebar(
   opacity: number,
   automaticSidePhotoWidthMm?: number,
   ordinaryPicture = false,
+  twoPagePreview = false,
+  differentContactContinuation = false,
 ): void {
   if (part.layout.mode !== "sidebar") throw Error("DOCX Next shared grid requires Sidebar");
   const { rail, mainText, sideText } = first;
@@ -80,7 +83,9 @@ export function composeSharedCvSidebar(
           ...block,
           xMm,
           nativeOwner: ordinaryPicture ? "page-picture" : "page-frame",
-          ...(ordinaryPicture ? { gapMm: 0, wrapMode: undefined } : {}),
+          ...(ordinaryPicture
+            ? { gapMm: 0, wrapMode: sideRight && owner === rail ? ("none" as const) : undefined }
+            : {}),
           sourceLayout: {
             xMm: block.xMm,
             yMm: block.yMm,
@@ -115,8 +120,23 @@ export function composeSharedCvSidebar(
             nativeOwner: "page-picture",
             gapMm: 0,
             xMm: area.leftMm + borderOutsetMm,
-            yMm: 0,
-            verticalOrigin: "paragraph",
+            // The opening paragraph follows the recurring inset. A photo with a
+            // different follow-up header needs its own stable first-page offset.
+            ...(differentContactContinuation
+              ? {
+                  yMm: area.topMm + borderOutsetMm,
+                  verticalOrigin: "margin",
+                  measuredPageAnchor: true,
+                  wrapMode: "none",
+                }
+              : {
+                  yMm: 0,
+                  verticalOrigin: "paragraph",
+                  // Square wrap can constrain the mirrored photo to the main column.
+                  ...(sideRight && target === side && block.id === "cv.person.photo"
+                    ? { wrapMode: "none" as const }
+                    : {}),
+                }),
             sourceLayout: {
               xMm: area.leftMm,
               yMm: area.topMm,
@@ -141,11 +161,15 @@ export function composeSharedCvSidebar(
   // Retain the existing independent-story behavior: paragraphs can split naturally.
   for (const block of walkBlocks([...side, ...main])) {
     if (
+      (block.kind === "group" || (block.kind === "section" && !twoPagePreview)) &&
+      block.startPage === 2
+    )
+      throw new DocxDownloadError(CV_EXPLICIT_SECOND_PAGE_ERROR);
+    if (
       block.kind === "column-flow" ||
       block.kind === "parallel-flow" ||
       block.kind === "page-break" ||
       block.kind === "decorative-shape" ||
-      ((block.kind === "section" || block.kind === "group") && block.startPage === 2) ||
       (block.kind === "image" && block.placement !== "inline" && block.nativeOwner !== "page-frame")
     )
       throw Error(`DOCX Next unsupported shared Sidebar content ${block.id} (${block.kind})`);
@@ -278,4 +302,53 @@ export function composeSharedCvSidebar(
     );
   }
   part.blocks = [...outside, ...pagePictures, table];
+}
+
+/** Move whole experience entries into another flowing row of the same measured grid. */
+export function continueCvSidebarAtExperience(part: DocumentPart, entryId: string): void {
+  const body = part.blocks.find((block) => block.kind === "table" && block.id === "cv.sidebar");
+  if (
+    part.layout.mode !== "sidebar" ||
+    part.layout.side !== "right" ||
+    body?.kind !== "table" ||
+    body.bodyBoundary !== "section-start" ||
+    body.rows.length !== 1 ||
+    part.footer.length ||
+    part.firstFooter?.length
+  )
+    throw Error(
+      "DOCX Next Sidebar-Fortsetzung benötigt das gemessene Raster mit leerer Fusszeile.",
+    );
+  const row = body.rows[0];
+  const main = row.cells[0];
+  const sectionIndex = main.findIndex((block) => block.id === "cv.section.erfahrung");
+  const experience = main[sectionIndex];
+  if (experience?.kind !== "section" || experience.width !== "full" || experience.startPage !== 1)
+    throw Error(
+      "DOCX Next Sidebar-Fortsetzung benötigt fliessende Praxiseinträge im Hauptbereich.",
+    );
+  const entryIndex = experience.blocks.findIndex(
+    (block) => block.kind === "entry" && block.id === `cv.entry.erfahrung:${entryId}`,
+  );
+  if (entryIndex < 1)
+    throw Error("DOCX Next Sidebar-Fortsetzung benötigt einen vollständigen Folgeeintrag.");
+
+  const continuation = {
+    ...experience,
+    id: `${experience.id}.continuation`,
+    heading: undefined,
+    blocks: experience.blocks.slice(entryIndex),
+  };
+  row.cells[0] = [
+    ...main.slice(0, sectionIndex),
+    { ...experience, blocks: experience.blocks.slice(0, entryIndex) },
+  ];
+  body.rows.push({
+    keepTogether: false,
+    cells: [[continuation, ...main.slice(sectionIndex + 1)], [], []],
+    cellDecorations: row.cellDecorations?.map((cell) =>
+      cell ? { ...cell, paddingTopMm: 0, paddingBottomMm: 0 } : undefined,
+    ),
+  });
+  part.page.footerDistanceMm = 0;
 }
