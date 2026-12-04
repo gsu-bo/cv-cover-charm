@@ -3528,6 +3528,16 @@ export const COLORFUL: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "colorful",
+      label: "Colorful",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 13, fillSlot: "primary" },
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 293, heightMm: 4, fillSlot: "secondary" },
+      ],
+      motifs: [],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
