@@ -272,7 +272,7 @@ export type TemplateDefinition = {
       /** Reuse the authored section-to-section spacing in native Classic flow. */
       measureRubricLead?: true;
       /** Native line boxes need a small lead correction for reviewed Classic rubrics. */
-      reviewedRubricLeadMm?: Readonly<{ first?: number; following?: number; portraitGapCap?: number; defaultPaletteOnly?: true }>;
+      reviewedRubricLeadMm?: Readonly<{ first?: number; following?: number; portraitGapCap?: number; defaultPaletteOnly?: true; includePlainHeadings?: true }>;
       /** Native title typography stays inside the authored light paper. */
       measuredTitleOnPaper?: true;
       softGradientRubric?: true;
@@ -301,6 +301,8 @@ export type TemplateDefinition = {
       };
       documentEyebrow?: true;
       documentNameScale?: number;
+      /** Reviewed native row rhythm only for a standard, editable template. */
+      reviewedDefaultEntryLeading?: number;
       /** Native paragraph line-box compensation for the authored browser text rhythm. */
       classicTextLineHeight?: number;
       dateContentGapMm?: number;
@@ -2557,6 +2559,7 @@ export const FOREST_FLOW: TemplateDefinition = {
     appClassicFlow: {
       owner: "forestFlow",
       label: "Forest Flow",
+      reviewedRubricLeadMm: { first: -1.05, following: 0.52, portraitGapCap: 2, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: {
         footerOpacity: 0,
         useResolvedPaletteDefaults: true,
@@ -5325,6 +5328,7 @@ export const STUDIO: TemplateDefinition = {
     appClassicFlow: {
       owner: "studio",
       label: "Studio",
+      reviewedRubricLeadMm: { first: -0.9, following: 0, portraitGapCap: 2, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, emptyNativeFooterAtPageEdge: true },
       measureClassicBody: true,
       documentEyebrow: true,
@@ -5399,6 +5403,7 @@ export const EDEL_DARK: TemplateDefinition = {
     appClassicFlow: {
       owner: "edelDark",
       label: "Edel Dark",
+      reviewedDefaultEntryLeading: 1.1,
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
       quietPaperOverlay: true,

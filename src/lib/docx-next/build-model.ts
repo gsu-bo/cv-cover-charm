@@ -576,8 +576,15 @@ export function buildDossierDocModel(
   // These Classic templates use denser CSS baseline spacing for editable body
   // entries. Calibrate the native font's proportional leading, not font scale
   // or the height of any paragraph, contact header, or rubric heading.
+  const standardEntryLeading =
+    readingRows && appCvProfile?.reviewedDefaultEntryLeading &&
+    !cv.design.paperColor && !Object.keys(cv.design.colors).length &&
+    (cv.design.bodyScale ?? 1) === 1 && !Object.keys(cv.elementStyles ?? {}).length &&
+    !Object.keys(settings.margins?.cv ?? {}).length &&
+    !Object.keys(settings.fieldStyles ?? {}).some((id) => id.startsWith("cv."))
+      ? appCvProfile.reviewedDefaultEntryLeading : undefined;
   const classicEntryLeading = readingRows && (nativeClassicCv || appCvProfile)
-    ? template.cv.classicEntryLeading
+    ? (standardEntryLeading ?? template.cv.classicEntryLeading)
     : undefined;
   const p = (
     id: string,
@@ -1700,6 +1707,10 @@ export function buildDossierDocModel(
             .join("")
             .toUpperCase();
         }
+      }
+      if (key !== "person" && !sectionHeading.flowSurface && reviewedRubricLead?.includePlainHeadings) {
+        const lead = initialBodyRubric ? reviewedRubricLead.first : reviewedRubricLead.following;
+        if (lead !== undefined) sectionHeading.beforeMm = Math.max(0, sectionHeading.beforeMm + lead);
       }
       if (cd.headingRule === "short" && !sectionHeading.flowSurface && !sideRule) {
         const afterMm = sectionHeading.afterMm;
