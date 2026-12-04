@@ -1552,6 +1552,7 @@ export const MONO_LUXE: TemplateDefinition = {
 /** Editorial index stationery: cover columns and quiet nonsemantic page rails. */
 export const LEDGER: TemplateDefinition = {
   id: "ledger",
+  regularSameTemplateDossier: { owner: "ledger" },
   appCoverFont: {
     owner: "ledger", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",

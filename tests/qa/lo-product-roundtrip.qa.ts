@@ -8342,6 +8342,8 @@ for (const [template, long] of [
   ["verlauf2", true],
   ["verlauf3", false],
   ["verlauf3", true],
+  ["ledger", false],
+  ["ledger", true],
 ] as const) {
   const serioes = template === "serioes";
   const human = template === "human";
@@ -8373,8 +8375,9 @@ for (const [template, long] of [
   const warm3 = template === "warm3";
   const verlauf2 = template === "verlauf2";
   const verlauf3 = template === "verlauf3";
+  const ledger = template === "ledger";
   const measuredLeftPhoto =
-    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3;
+    serioes || human || editorial || warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3 || ledger;
   const label = serioes
     ? "Seriös"
     : human
@@ -8409,11 +8412,11 @@ for (const [template, long] of [
                                   ? "Studio"
                                   : neon
                                     ? "Neon"
-                                    : aurora ? "Aurora" : verlauf ? "Verlauf" : citrus ? "Citrus" : edge ? "Edge" : glow ? "Glow" : horizon ? "Horizon" : sunrise ? "Sunrise" : violetPulse ? "Violet Pulse" : studio2 ? "Studio 2" : warm2 ? "Warm 2" : warm3 ? "Warm 3" : verlauf2 ? "Verlauf 2" : verlauf3 ? "Verlauf 3" : "Brief";
+                                    : aurora ? "Aurora" : verlauf ? "Verlauf" : citrus ? "Citrus" : edge ? "Edge" : glow ? "Glow" : horizon ? "Horizon" : sunrise ? "Sunrise" : violetPulse ? "Violet Pulse" : studio2 ? "Studio 2" : warm2 ? "Warm 2" : warm3 ? "Warm 3" : verlauf2 ? "Verlauf 2" : verlauf3 ? "Verlauf 3" : ledger ? "Ledger" : "Brief";
   test(`${label} dossier regular DOCX combines all three native parts: ${long ? "long" : "short"}`, async ({
     page,
   }, info) => {
-    if ((forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3) && long) test.setTimeout(150_000);
+    if ((forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3 || ledger) && long) test.setTimeout(150_000);
     const makePhoto = (different: boolean) =>
       page.evaluate((mark) => {
         const canvas = document.createElement("canvas");
@@ -9095,6 +9098,27 @@ for (const [template, long] of [
             headerBackgroundColor: "#31596b", footerBackgroundColor: "#764338",
           });
       }
+      if (ledger) {
+        const colors = long
+          ? { bg: "#fbf7ef", primary: "#284353", secondary: "#c49c79", accent: "#936237", ink: "#28323a" }
+          : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" };
+        Object.assign(project.cover, {
+          layout: {},
+          colors: { ...project.cover.colors, ledger: { bg: "#f7f4ee", primary: "#253846", secondary: "#d8c9b2", accent: "#a05f38", ink: "#20262c" } },
+        });
+        Object.assign(project.cover.data, {
+          ort: long ? "Biel" : "", datum: long ? "04.12.2026" : "", showBetriebOnCover: false,
+        });
+        Object.assign(project.cv.design, {
+          colors, useElements: false, bgOpacity: long ? 0.76 : 1, paperColor: long ? "#fbf7ef" : null,
+        });
+        Object.assign(project.letter.design, {
+          colors, bgOpacity: long ? 0.76 : 1, paperColor: long ? "#fbf7ef" : null,
+        });
+        for (const id of ["letter", "cv"] as const) {
+          Object.assign(project.chrome[id], rahmenCvChrome(long));
+        }
+      }
       if (verlauf3) {
         const colors = { bg: "#fff8f5", primary: "#7b315d", secondary: "#e77b52", accent: "#f4bb8a", ink: "#472237" };
         Object.assign(project.cover, {
@@ -9222,7 +9246,7 @@ for (const [template, long] of [
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     if (editorial || mono || edel || welle || rahmen || edelDark) expect(xml).toContain('w:ascii="Times New Roman"');
-    if (colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3) expect(xml).toContain('w:ascii="Arial"');
+    if (colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3 || ledger) expect(xml).toContain('w:ascii="Arial"');
     if (studio3) {
       expect(xml).toContain('w:ascii="Arial"');
       expect(xml).toMatch(/<w:left w:val="single" w:sz="25" w:space="7" w:color="5EC6B6"/);
@@ -9256,18 +9280,18 @@ for (const [template, long] of [
       await writer(source, sourcePdf, "pdf");
       const pages = await readPages(sourcePdf);
       expect(pages).toHaveLength(long ? (measuredLeftPhoto ? 5 : 6) : 3);
-      if (blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3) {
+      if (blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3 || ledger) {
         const normalize = (v: string) => v.normalize("NFKC").replace(/\s+/g, "").toUpperCase();
         expect(normalize(pages[0])).toContain(normalize(input.cover.data.beruf));
       } else expect(pages[0]).toContain(input.cover.data.beruf);
       expect(pages[1]).toContain(input.letter.data.betreff);
       if (measuredLeftPhoto && long) {
         const placeAndDate =
-          warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3
+          warm || mono || edel || welle || rahmen || forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3 || ledger
             ? pages[0].replace(/\s+/g, "").toUpperCase()
             : pages[0].replace(/\s+/g, " ");
         expect(placeAndDate).toContain(
-          forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3
+          forest || edelDark || studio3 || colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3 || ledger
             ? "BIEL,04.12.2026"
             : warm || mono || edel || welle || rahmen
               ? "SOLOTHURN,04.12.2026"
@@ -9700,7 +9724,36 @@ for (const [template, long] of [
         expect(verlauf3Cover[0][9][1] - verlauf3Cover[0][1][1]).toBeGreaterThan(85);
         await expectVerlaufCoverMarker(browserPdf);
       }
+      const ledgerCoverProbes = [[4, 6], [95, 4], [205, 20], [4, 24], [4, 29], [4, 150],
+        [50, 145], [57, 145], [205, 30], [4, 284], [205, 284], [28, 75], [55, 75], [43, 91]];
+      const ledgerLetterProbes = [[4, 1], [202, 1], [25, 5], [51, 6], [58, 6],
+        [188, 7], [25, 10], [187, 12], [15, 130], [195, 130], [95, 282], [105, 296]];
+      const ledgerCvProbes = [[4, 1], [205, 1], [4, 5], [56, 6], [4, 60], [13, 60],
+        [4, 278], [190, 278], [160, 295]];
+      const ledgerCoverRange = { first: 1, total: pages.length };
+      const ledgerCover = ledger ? await sampleHumanInteriorPaint(browserPdf, 1, ledgerCoverProbes, ledgerCoverRange) : undefined;
+      const ledgerLetter = ledger ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, ledgerLetterProbes, letterRange) : undefined;
+      const ledgerCv = ledger ? await sampleHumanInteriorPaint(browserPdf, long ? 2 : 1, ledgerCvProbes, cvRange) : undefined;
+      const expectLedgerCoverMarker = async (pdf: string) => {
+        const points = [29, 31, 33, 35, 37].flatMap(x => [62, 64, 66].map(y => [x, y]));
+        const [pixels] = await sampleHumanInteriorPaint(pdf, 1, points, ledgerCoverRange);
+        expect(pixels.some(([r, g, b]) => Math.abs(r - 128) <= 12 &&
+          Math.abs(g - 50) <= 12 && Math.abs(b - 131) <= 12),
+          `Ledger title-page original photo mark in ${pdf}`).toBe(true);
+      };
+      if (ledgerCover) {
+        expect(ledgerCover[0][0][0]).toBeLessThan(70);
+        expect(ledgerCover[0][7][0] - ledgerCover[0][6][0]).toBeGreaterThan(15);
+        await expectLedgerCoverMarker(browserPdf);
+      }
       const checkPaint = async (pdf: string) => {
+        if (ledgerCover && ledgerLetter && ledgerCv) {
+          await expectHumanInteriorPaint(pdf, ledgerCover, ledgerCoverProbes, ledgerCoverRange);
+          await expectLedgerCoverMarker(pdf);
+          await expectHumanInteriorPaint(pdf, ledgerLetter, ledgerLetterProbes, letterRange);
+          await expectHumanInteriorPaint(pdf, ledgerCv, ledgerCvProbes, cvRange);
+          return;
+        }
         if (verlauf3Cover && verlauf3Letter && verlauf3Cv) {
           await expectHumanInteriorPaint(pdf, verlauf3Cover, verlauf3CoverProbes, { first: 1, total: pages.length });
           await expectVerlaufCoverMarker(pdf);
@@ -9916,7 +9969,7 @@ for (const [template, long] of [
       const scopedPhotoRegion = colorful ? [29, 26, 30, 37.5] : blockig ? [27, 24, 30, 37.5] : kolumne ? [78, 24, 27, 34] : sonne ? [20, 24, 27, 34] : studio ? [80, 24, 27, 34] : neon ? [20, 24, 27, 34] :
         // Edge's thin blue frame can match the synthetic portrait's blue pixels.
         // The canonical short/long Web portrait is x17.1–46.6, y24–61 mm.
-        verlauf2 || verlauf3 ? [14, 22, 42, 46] : warm3 ? [20, 23, 34, 40] : warm2 ? [20, 23, 31, 38] : studio2 ? [68, 23, 32, 41] : horizon || sunrise || violetPulse ? [15, 23, 34, 40] : edge || glow ? [17, 24, 30, 37.5] : undefined;
+        ledger ? [14, 22, 42, 48] : verlauf2 || verlauf3 ? [14, 22, 42, 46] : warm3 ? [20, 23, 34, 40] : warm2 ? [20, 23, 31, 38] : studio2 ? [68, 23, 32, 41] : horizon || sunrise || violetPulse ? [15, 23, 34, 40] : edge || glow ? [17, 24, 30, 37.5] : undefined;
       const crop = await expectBriefVisibleCrop(sourcePdf, cvMode, cvPage, 8, scopedPhotoRegion);
       await checkContact(sourcePdf, crop);
       if (measuredLeftPhoto && crop) {
@@ -9968,7 +10021,7 @@ for (const [template, long] of [
         }
         await requirePhotos(saved);
         await checkPaint(pdf);
-        const after = await expectBriefVisibleCrop(pdf, cvMode, cvPage, 8, edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3 ? scopedPhotoRegion : undefined);
+        const after = await expectBriefVisibleCrop(pdf, cvMode, cvPage, 8, edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3 || ledger ? scopedPhotoRegion : undefined);
         await checkContact(pdf, after);
         if (crop && after)
           after.forEach((v, index) => expect(Math.abs(v - crop[index])).toBeLessThanOrEqual(2));
