@@ -14,6 +14,8 @@ import {
   paintHorizonCompactMasthead,
   paintPaleCanopyMasthead,
   paintNeonCompactMasthead,
+  paintCitrusCompactMasthead,
+  paintCitrusCompactFooter,
   type CompactMastheadPolicy,
 } from "./compact-masthead";
 import { applyCvPaintedFooterReserve } from "./cv-painted-footer";
@@ -36,6 +38,7 @@ export type SourceCompactBandPolicy = {
   defaultMasthead?: CompactMastheadPolicy;
   /** Template gradient stops apply only to the shared default surface. */
   defaultGradient?: { angleDeg: number; middlePct: number };
+  citrusChrome?: true;
   /** A distinct first-page template surface replaces the shared compact head. */
   headerContinuationOnly?: true;
 };
@@ -193,11 +196,24 @@ export function composeSourceCompactBands(
       options.headerBackgroundColor.toLowerCase() === defaults?.header.toLowerCase())
       ? policy.defaultGradient
       : undefined;
+  const citrus = policy.citrusChrome && source ? {
+    primary: source.colors.primary ?? defaults?.header ?? headerColor,
+    secondary: source.colors.secondary ?? defaults?.footer ?? footerColor,
+    paper: source.colors.bg ?? "#fffdf9",
+  } : undefined;
+  if (citrus && (border || headerHeight <= 0.35 || headerHeight > 8 || footerHeight <= 0.35))
+    return incompatible("Citrus unterstützt hier nur geprüfte kompakte Leisten ohne Zusatzrahmen.");
   const headerBorder = defaultGradient ? 0 : border;
   // CSS border-box edges replace the surface in their strip; avoid double alpha.
   if (headerHeight > headerBorder && !(policy.paleCanopy && options.headerBackgroundColor)) {
     paint("header", 0, headerHeight - headerBorder, color(headerColor, "FFFFFF"), 1);
-    if (defaultGradient && source) {
+    if (citrus) {
+      const shapes = part.headerShapes!;
+      const base = shapes.pop()!;
+      shapes.push(...paintCitrusCompactMasthead(
+        base, citrus, palette?.motifOpacity ?? 1, !options.headerBackgroundColor,
+      ));
+    } else if (defaultGradient && source) {
       const shape = part.headerShapes!.at(-1)!;
       const { angleDeg, middlePct } = defaultGradient;
       const first = color(defaults?.header, "FFFFFF");
@@ -263,6 +279,10 @@ export function composeSourceCompactBands(
       color(footerColor, "FFFFFF"),
       policy.footerOpacity,
     );
+  if (citrus && !options.footerBackgroundColor) {
+    const shapes = part.headerShapes!;
+    shapes.push(...paintCitrusCompactFooter(shapes.pop()!, citrus));
+  }
   if (border) {
     const colors = options.resolvedPalette?.colors ?? {};
     const edge = color(

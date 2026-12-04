@@ -310,3 +310,69 @@ export function paintNeonCompactMasthead(
     };
   });
 }
+
+/** The visible slice of the Citrus ornament stays clipped to the shared strip. */
+export function paintCitrusCompactMasthead(
+  base: DecorativeShape,
+  palette: { primary: string; secondary: string; paper: string },
+  motif: number,
+  defaultSurface: boolean,
+): DecorativeShape[] {
+  const { widthMm: width, heightMm: height } = base;
+  if (height <= 0.35 || height > 8 || width < 44)
+    throw Error("DOCX Next: Der Citrus-Kopf braucht eine geprüfte kompakte Höhe.");
+  const primary = color(palette.primary, "FB7185");
+  const secondary = color(palette.secondary, "FBBF24");
+  const paper = color(palette.paper, "FFFDF9");
+  const skin: DecorativeShape = defaultSurface ? {
+    ...base,
+    fill: { color: primary, angleDeg: 112, stops: [
+      { color: primary, offsetPct: 0 },
+      { color: primary, offsetPct: 48 },
+      { color: secondary, offsetPct: 100 },
+    ] },
+  } : base;
+  if (!motif) return [skin];
+  const arc = (radius: number) => Array.from({ length: 17 }, (_, index) => {
+    const y = (height * index) / 16;
+    return [width - 12.5 - Math.sqrt(radius ** 2 - (y - height / 2) ** 2), y] as const;
+  });
+  const ring = [...arc(21.5), ...arc(18.3).reverse()]
+    .map(([x, y], index) => `${index ? "L" : "M"} ${100 * x / width} ${100 * y / height}`)
+    .join(" ");
+  const shape = (id: string, path: string, opacity: number): DecorativeShape => ({
+    ...base, id: `${base.id}.wash:${id}`, shape: "path", path, fill: { color: paper }, opacity,
+  });
+  const radians = (24 * Math.PI) / 180;
+  const spokes = [-7, 0, 7].flatMap((shift, index) => {
+    const path = washContour({
+      rightMm: 5 - shift * Math.cos(radians),
+      topMm: height / 2 - 14 + shift * Math.sin(radians),
+      widthMm: 0.55, heightMm: 28, radii: [50, 50, 50, 50],
+      angleDeg: 24, slot: "paper", opacity: 1,
+    }, width, height);
+    return path ? [shape(`citrus-spoke-${index}`, path, motif * (shift ? 0.48 : 0.76))] : [];
+  });
+  return [skin, shape("citrus-ring", ring, motif * 0.8 * 0.82), ...spokes];
+}
+
+export function paintCitrusCompactFooter(
+  base: DecorativeShape,
+  palette: { primary: string; secondary: string; paper: string },
+): DecorativeShape[] {
+  const primary = color(palette.primary, "FB7185");
+  const secondary = color(palette.secondary, "FBBF24");
+  const paper = color(palette.paper, "FFFDF9");
+  if (base.heightMm <= 0.35)
+    throw Error("DOCX Next: Die Citrus-Fussleiste ist zu flach.");
+  return [
+    { ...base, fill: { color: secondary, endColor: primary, angleDeg: 90 } },
+    {
+      ...base, id: `${base.id}-edge`, heightMm: 0.35,
+      fill: {
+        color: compositeTextColor(paper, secondary, 0.48),
+        endColor: compositeTextColor(paper, primary, 0.48), angleDeg: 90,
+      },
+    },
+  ];
+}

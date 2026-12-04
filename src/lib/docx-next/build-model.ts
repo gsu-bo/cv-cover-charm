@@ -2350,7 +2350,9 @@ export function buildDossierDocModel(
             sheet: color(
               template.interiorPaletteSource === "dossier"
                 ? target.id === "letter"
-                  ? authoredLetterPaper
+                  ? (letterProfile?.paperCardColorSlot
+                      ? letter.design.paperColor ?? designColors[letterProfile.paperCardColorSlot] ?? authoredLetterPaper
+                      : authoredLetterPaper)
                   : cvPalette!.paper
                 : input[target.id].design.paperColor,
               theme.paper,

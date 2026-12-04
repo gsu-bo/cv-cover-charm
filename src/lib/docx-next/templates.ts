@@ -149,6 +149,7 @@ export type TemplateDefinition = {
       label: string;
       font?: "times";
       defaultPaper?: string;
+      paperCardColorSlot?: string;
       chrome?: SourceCompactBandPolicy;
       baseMotifs?: readonly TemplateMotif[];
       useResolvedMotifAccent?: true;
@@ -5058,6 +5059,22 @@ export const CITRUS: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "citrus",
+      label: "Citrus",
+      paperCardColorSlot: "bg",
+      chrome: {
+        footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, citrusChrome: true,
+      },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297,
+          fillSlot: "primary", endSlot: "secondary", angleDeg: 160, paintLayer: 1 },
+        { shape: "rect", xFraction: 12 / 210, widthFraction: 186 / 210, topMm: 12, heightMm: 273,
+          fillSlot: "sheet", cornerRadiiMm: [8, 8, 8, 8], paintLayer: 3 },
+      ],
+      motifGroupColorSlots: ["primary", "secondary"],
+      motifs: [],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
