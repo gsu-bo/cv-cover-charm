@@ -48,7 +48,8 @@ export async function captureInteriorTextMetrics(
   } = {},
 ): Promise<InteriorTextMetrics> {
   const authoredRubrics = capture.cvAuthoredRubrics === true;
-  if (authoredRubrics && !registeredAppCvProfile(source.cv.design.template)?.measureRubricPaint)
+  const authoredCv = authoredRubrics ? registeredAppCvProfile(source.cv.design.template) : undefined;
+  if (authoredRubrics && !authoredCv?.measureRubricPaint)
     throw Error("DOCX Next: Rubrikmessung braucht ein freigegebenes Classic-Profil.");
   if (
     !authoredRubrics &&
@@ -572,7 +573,10 @@ export async function captureInteriorTextMetrics(
         if (authoredRubrics) {
           const page = el.closest("[data-cv-page]")?.getBoundingClientRect();
           const surface = el.closest("[data-cv-page]")?.querySelector("[data-cv-surface]")?.getBoundingClientRect();
-          if (!page || !surface || rect.bottom > surface.top + 0.5)
+          if (authoredCv?.measuredTitleOnPaper) {
+            if (!page || !surface || rect.top < surface.top - 0.5 || rect.bottom > surface.bottom + 0.5)
+              throw Error("DOCX Next: Der CV-Titel passt nicht vollständig auf die Schreibfläche.");
+          } else if (!page || !surface || rect.bottom > surface.top + 0.5)
             throw Error("DOCX Next: Der CV-Titel passt nicht vollständig auf seine dunkle Fläche.");
         }
         const css = getComputedStyle(el);

@@ -34,6 +34,8 @@ export type SourceCompactBandPolicy = {
   paleCanopy?: true;
   neonGlowMasthead?: true;
   defaultMasthead?: CompactMastheadPolicy;
+  /** Template gradient stops apply only to the shared default surface. */
+  defaultGradient?: { angleDeg: number; middlePct: number };
   /** A distinct first-page template surface replaces the shared compact head. */
   headerContinuationOnly?: true;
 };
@@ -185,10 +187,31 @@ export function composeSourceCompactBands(
   const neonDefaultMasthead = policy.neonGlowMasthead && !options.headerBackgroundColor;
   if (neonDefaultMasthead && (headerHeight <= 0.35 || border))
     return incompatible("Das Neon-Band benötigt genügend Höhe und keine zusätzliche Trennlinie.");
+  const defaultGradient =
+    policy.defaultGradient &&
+    (!options.headerBackgroundColor ||
+      options.headerBackgroundColor.toLowerCase() === defaults?.header.toLowerCase())
+      ? policy.defaultGradient
+      : undefined;
+  const headerBorder = defaultGradient ? 0 : border;
   // CSS border-box edges replace the surface in their strip; avoid double alpha.
-  if (headerHeight > border && !(policy.paleCanopy && options.headerBackgroundColor)) {
-    paint("header", 0, headerHeight - border, color(headerColor, "FFFFFF"), 1);
-    if (neonDefaultMasthead && source) {
+  if (headerHeight > headerBorder && !(policy.paleCanopy && options.headerBackgroundColor)) {
+    paint("header", 0, headerHeight - headerBorder, color(headerColor, "FFFFFF"), 1);
+    if (defaultGradient && source) {
+      const shape = part.headerShapes!.at(-1)!;
+      const { angleDeg, middlePct } = defaultGradient;
+      const first = color(defaults?.header, "FFFFFF");
+      const fallback = color(defaults?.footer, "FFFFFF");
+      shape.fill = {
+        color: first,
+        angleDeg,
+        stops: [
+          { color: first, offsetPct: 0 },
+          { color: color(source.colors.secondary, fallback), offsetPct: middlePct },
+          { color: color(source.colors.accent, fallback), offsetPct: 100 },
+        ],
+      };
+    } else if (neonDefaultMasthead && source) {
       const shapes = part.headerShapes!;
       const band = shapes.pop()!;
       shapes.push(...paintNeonCompactMasthead(band, {
@@ -254,7 +277,7 @@ export function composeSourceCompactBands(
         }),
       "000000",
     );
-    paint("header-edge", headerHeight - border, border, edge, 1);
+    if (headerBorder) paint("header-edge", headerHeight - headerBorder, headerBorder, edge, 1);
     paint("footer-edge", part.page.heightMm - footerHeight, border, edge, policy.footerOpacity);
   }
 }

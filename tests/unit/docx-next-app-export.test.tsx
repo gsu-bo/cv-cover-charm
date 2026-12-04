@@ -737,6 +737,23 @@ test("Brief-specific plain letter flow is fail-closed without the compact profil
   ).toThrow(/Brief\/Sans/);
 });
 
+test("Aurora CV opts in only for its classic native rows", () => {
+  const { source } = setup();
+  source.cv.design.template = "aurora";
+  source.cv.design.useElements = false;
+  source.settings.cvLayout = "classic";
+  source.cv.data.sectionLayouts = {};
+  source.settings.chrome!.sync = false;
+  const chrome = source.settings.chrome!.cv;
+  chrome.headerMode = "compact";
+  chrome.headerDifferentFirstPage = false;
+  chrome.footerMode = "compact";
+  expect(() => assertAppDocxNextSource(source, "cv")).not.toThrow();
+  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+  source.settings.cvLayout = "sidebar";
+  expect(() => assertAppDocxNextSource(source, "cv")).toThrow(/klassischen Layout/);
+});
+
 test("Brief CV's standalone classic rows do not unlock other layouts or the dossier", () => {
   const { source } = setup();
   source.cv.design.template = "brief";

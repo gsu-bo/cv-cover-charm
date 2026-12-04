@@ -198,6 +198,8 @@ export type TemplateDefinition = {
       surroundingPaper?: string;
       measureClassicBody?: true;
       measureRubricPaint?: true;
+      /** Native title typography stays inside the authored light paper. */
+      measuredTitleOnPaper?: true;
       motifGroupColorSlots?: readonly string[];
       /** First-page header card measured in the classic application canvas. */
       measuredHeaderCard?: {
@@ -5578,6 +5580,23 @@ const AURORA: TemplateDefinition = {
     },
   },
   cv: {
+    appClassicFlow: {
+      owner: "aurora",
+      label: "Aurora",
+      chrome: {
+        footerOpacity: 1,
+        useResolvedPaletteDefaults: true,
+        defaultGradient: { angleDeg: 100, middlePct: 56 },
+        emptyNativeFooterAtPageEdge: true,
+      },
+      measureClassicBody: true,
+      measureRubricPaint: true,
+      measuredTitleOnPaper: true,
+      singleReferenceFlow: true,
+      // The CV overlays the old sheet with opaque independent paper. Only its
+      // running gradient masthead and shared footer remain visible.
+      motifs: [],
+    },
     sectionSpaceMm: 3.6,
     headingRule: false,
     sidebarFraction: 0.3,
