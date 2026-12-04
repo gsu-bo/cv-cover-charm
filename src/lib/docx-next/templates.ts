@@ -3784,6 +3784,7 @@ function diagonalCornerMotifs(width: number, height: number, opacity: number): r
 /** Authored corner blocks plus native asymmetric hero/callout composition. */
 export const DIAGONAL: TemplateDefinition = {
   id: "diagonal",
+  regularSameTemplateDossier: { owner: "diagonal" },
   appCoverFont: {
     owner: "diagonal", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     inlineTitlePrefix: { scale: 0.38, lineHeight: 1.15, trackingEm: 0.14, afterMm: 2 },
