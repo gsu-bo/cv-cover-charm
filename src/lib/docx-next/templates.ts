@@ -3023,6 +3023,34 @@ export const WARM_2: TemplateDefinition = {
 /** Mature organic candidate: independently rounded counter-field and two-tone stationery. */
 export const WARM_3: TemplateDefinition = {
   id: "warm3",
+  appCoverFont: {
+    owner: "warm3", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    photoTransform: { xMm: 50, yMm: -17, scale: 0.8 },
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+      name: { xMm: 0, yMm: -11 },
+      beruf: { xMm: 0, yMm: -8 },
+      lehrbeginn: { xMm: 0, yMm: -8 },
+    },
+    tonedTextBackdrop: {
+      fields: ["ortDatum"], xMm: 132, endXMm: 205, endYMm: 27,
+      slot: "secondary", behindSlot: "primary", opacity: 0.94, whiteTint: 0.012,
+    },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 72,
+        fillSlot: "primary", angleDeg: 118, cornerRadiiMm: [0, 0, 34, 0], paintLayer: 1,
+        linearVeil: { tint: "FFFFFF", stops: [
+          { offsetPct: 0, opacity: 0.03 }, { offsetPct: 50, opacity: 0.12 }, { offsetPct: 100, opacity: 0 },
+        ] } },
+      { shape: "rect", xFraction: 126 / 210, widthFraction: 84 / 210, topMm: 0, heightMm: 72,
+        fillSlot: "secondary", angleDeg: 138, cornerRadiiMm: [0, 0, 34, 34], opacity: 0.94, paintLayer: 2,
+        linearVeil: { tint: "FFFFFF", stops: [
+          { offsetPct: 0, opacity: 0.145 }, { offsetPct: 22, opacity: 0.059, shade: 0.021 },
+          { offsetPct: 50, opacity: 0, shade: 0.043 }, { offsetPct: 77, opacity: 0 }, { offsetPct: 100, opacity: 0 },
+        ] } },
+    ],
+  },
   archetype: "organic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "24312E", accent: "C86648", paper: "FBF7EF" },
