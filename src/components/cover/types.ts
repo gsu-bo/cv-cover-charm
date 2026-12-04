@@ -530,6 +530,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "verlauf",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Verlauf",
     description: "Ganzflächiger Farbverlauf, weisse Typo",
     slots: [

@@ -331,8 +331,10 @@ export async function createSavedDossierDocxNext(
     if (cover) {
       captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
       captureCoverHeaderRailAdvances(blocks, source.cover.template, cover);
-      if (source.cover.template === "human" || coverProfile?.stackedBackdrop || coverProfile?.tonedTextBackdrop) {
-        const inkBlocks = (coverProfile?.stackedBackdrop || coverProfile?.tonedTextBackdrop)
+      const measureEffectiveInk = coverProfile?.stackedBackdrop ||
+        coverProfile?.tonedTextBackdrop || coverProfile?.gradientTextBackdrop;
+      if (source.cover.template === "human" || measureEffectiveInk) {
+        const inkBlocks = measureEffectiveInk
           ? blocks.map((block) => {
               const presentation = coverTextPresentationForDocx(
                 block,

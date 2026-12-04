@@ -13,6 +13,7 @@ import { nativeTextHeightMm } from "./layouts";
 import { coverHeaderRails } from "./cover-header-rails";
 import { nextTemplate, registeredAppCoverProfile } from "./templates";
 import { compositeTextColor } from "./colors";
+import { boundedCoverGradientInkPaper } from "./cover-gradient-backdrop";
 import { coverTextMetricsKey, type CoverTextMetrics } from "@/components/cover/text-metrics";
 
 type Context = Parameters<typeof textElement>[2];
@@ -63,8 +64,9 @@ export function composeAuthoredCover(
     !graphicFamilyQa
   )
     throw Error("DOCX Next authored cover presentation is not declared for this template");
-  if (registeredAppCoverProfile(cover.template)?.inlineTitle && !graphicFamilyQa && !fontMetrics)
-    throw Error("DOCX Next authored inline cover requires fresh font metrics");
+  const authoredProfile = registeredAppCoverProfile(cover.template);
+  if ((authoredProfile?.inlineTitle || authoredProfile?.gradientTextBackdrop) && !graphicFamilyQa && !fontMetrics)
+    throw Error("DOCX Next authored cover requires fresh font metrics");
   if (cover.template === "modern" && cover.customFieldIds?.length)
     throw Error("DOCX Next Modern prototype does not yet accept custom cover elements");
   const blocks = normalizedCoverLabels(cover.blocks, cover.data.labelKontakt);
@@ -394,14 +396,20 @@ export function composeAuthoredCover(
     }
     const alignment = visual.style.align;
     const alpha = visual.style.opacity * visual.paintOpacity;
+    const gradientBacked = !graphicFamilyQa && !!registeredAppCoverProfile(cover.template)?.gradientTextBackdrop;
     let textPaper = context.paper;
     if (alpha < 1 && !graphicFamilyQa) {
       // Use a conservative ink envelope only for measured nonwrapping text.
       // Leave extra room for native Word font rounding and glyph overhang.
       const ink =
         measured?.unwrappedInkWidthMm ?? (rail ? measured!.headerRailAdvanceMm : undefined);
-      const advance =
-        ink !== undefined && Number.isFinite(ink) && ink > 0 ? Math.min(s.w, ink + 3) : s.w;
+      const art = registeredAppCoverProfile(cover.template);
+      const gradient = art?.gradientTextBackdrop;
+      const badgeInk = gradient && s.bg && measured?.badgeAdvanceMm
+        ? measured.badgeAdvanceMm + 2 * s.padX + 2
+        : undefined;
+      const advance = badgeInk ?? (ink !== undefined && Number.isFinite(ink) && ink > 0
+        ? Math.min(s.w, ink + 3) : s.w);
       const textLeft =
         s.x +
         (alignment === "right" ? s.w - advance : alignment === "center" ? (s.w - advance) / 2 : 0);
@@ -456,7 +464,37 @@ export function composeAuthoredCover(
             Math.max(pos.y, positions[other.id].y)
         );
       });
-      if (overlaps.length) {
+      if (gradient && art) {
+        const motif = art.structuralMotifs?.[0];
+        if (
+          !motif?.fillSlot || !motif.endSlot || motif.angleDeg === undefined ||
+          motif.heightMm !== page.heightMm || motif.topMm !== 0 ||
+          motif.xFraction !== 0 || motif.widthFraction !== 1 ||
+          (art.structuralMotifs?.length ?? 0) !== 1 ||
+          !measured || measured.lines !== 1 || (s.bg && !badgeInk)
+        ) throw Error("DOCX Next: Der transparente Titelblatttext ist nicht vollständig gemessen: " + id);
+        const circles = overlaps.map((block) => {
+          const shape = block.style;
+          if (
+            block.shape !== "circle" || !gradient.decorationIds.includes(block.id) ||
+            !shape.fill || shape.gradFrom || (shape.strokeWidth ?? 0) > 0 || shape.w <= 0 ||
+            (shape.ratio ?? 1) !== 1
+          ) throw Error("DOCX Next: Dieser Titelblatttext liegt auf einem nicht geprüften Motiv: " + id);
+          return {
+            x: shape.x, y: positions[block.id].y, width: shape.w, height: shape.w,
+            opacity: shape.opacity,
+            fill: context.color(cover.colors[shape.fill] ?? shape.fill, textPaper ?? "FFFFFF"),
+          };
+        });
+        const background = boundedCoverGradientInkPaper({
+          width: page.widthMm, height: page.heightMm, angle: motif.angleDeg,
+          start: context.color(cover.colors[motif.fillSlot], textPaper ?? "FFFFFF"),
+          end: context.color(cover.colors[motif.endSlot], textPaper ?? "FFFFFF"),
+        }, { left: textLeft, right: textRight, top: pos.y, bottom: pos.y + height }, circles, alpha);
+        if (!background)
+          throw Error("DOCX Next: Die Farbe hinter diesem Titelblatttext wechselt zu stark: " + id);
+        textPaper = background;
+      } else if (overlaps.length) {
         const profile = registeredAppCoverProfile(cover.template);
         const allowsStack = profile?.stackedBackdrop === true;
         const coveredIds = profile?.filledBackdropIds ?? [
@@ -542,6 +580,8 @@ export function composeAuthoredCover(
           "DOCX Next badge requires fresh single-line metrics within its authored width: " + id,
         );
       const width = advance + 2 * s.padX;
+      const badgeColor = visual.style.bg ?? s.bg;
+      const badgePaper = (gradientBacked ? textPaper : context.paper) ?? "FFFFFF";
       badge = {
         x:
           s.x +
@@ -570,11 +610,11 @@ export function composeAuthoredCover(
         fill: {
           color: flattenPaperBadge
             ? compositeTextColor(
-                context.color(cover.colors[s.bg] ?? s.bg, context.paper ?? "FFFFFF"),
-                context.paper ?? "FFFFFF",
+                context.color(cover.colors[badgeColor] ?? badgeColor, badgePaper),
+                badgePaper,
                 visual.style.opacity * visual.paintOpacity,
               )
-            : context.color(cover.colors[s.bg] ?? s.bg, context.paper ?? "FFFFFF"),
+            : context.color(cover.colors[badgeColor] ?? badgeColor, badgePaper),
         },
         stroke: { color: "000000", widthMm: 0 },
       };
@@ -620,7 +660,7 @@ export function composeAuthoredCover(
         for (const run of p.runs)
           run.style.color = compositeTextColor(
             run.style.color,
-            context.paper ?? "FFFFFF",
+            (gradientBacked ? textPaper : context.paper) ?? "FFFFFF",
             visual.style.opacity * visual.paintOpacity,
           );
     if (measured)

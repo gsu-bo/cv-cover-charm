@@ -324,7 +324,7 @@ export async function captureGalleryDocx(
     // The canonical gallery uses the unchanged Cabin cover fixture. Approved
     // Sans profiles remain blocked here for the actual font, not the template.
     expect(standalone.reason).toMatch(
-      template === "freundlich" || template === "neon" ? /Schrift «Sans»/ : /Titelblatt.*Modern/,
+      template === "freundlich" || template === "neon" || template === "verlauf" ? /Schrift «Sans»/ : /Titelblatt.*Modern/,
     );
   }
   const bytes = await page.evaluate(

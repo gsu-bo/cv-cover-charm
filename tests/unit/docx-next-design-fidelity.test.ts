@@ -267,7 +267,7 @@ test("the independent gate excludes the other audited templates and does not cha
       buildDossierDocModel(graphicCandidateFixture(template), {
         coverComposition: "authored-frames",
       }),
-    ).toThrow(template === "freundlich" ? "requires fresh font metrics" : "not declared");
+    ).toThrow("requires fresh font metrics");
   }
   expect(() =>
     buildDossierDocModel(graphicCandidateFixture("neon"), {

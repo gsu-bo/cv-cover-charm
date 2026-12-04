@@ -62,6 +62,8 @@ export type TemplateDefinition = {
       opacity: number;
       whiteTint: number;
     };
+    /** An opaque full-page gradient and explicitly reviewed translucent circles. */
+    gradientTextBackdrop?: { decorationIds: readonly string[] };
     measureCssRoles?: true;
     /** A fixed application backdrop is distinct from historical flowing preview art. */
     structuralMotifs?: readonly TemplateMotif[];
@@ -5352,6 +5354,18 @@ const VERLAUF_CARD: readonly TemplateMotif[] = [
 export const VERLAUF: TemplateDefinition = {
   ...CITRUS,
   id: "verlauf",
+  appCoverFont: {
+    owner: "verlauf",
+    font: "sans",
+    measureCssRoles: true,
+    bodyBadge: true,
+    authoredVisibleDecorationIds: ["decor-soft-circle-left", "decor-soft-circle-right"],
+    gradientTextBackdrop: { decorationIds: ["decor-soft-circle-left", "decor-soft-circle-right"] },
+    structuralMotifs: [{
+      shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297,
+      fillSlot: "primary", endSlot: "secondary", angleDeg: 160, repeat: "first", paintLayer: 1,
+    }],
+  },
   pagePaintComposition: "single-asset",
   colors: { ink: "FFFFFF", accent: "7F5AF0", paper: "FFFFFF" },
   cover: {
