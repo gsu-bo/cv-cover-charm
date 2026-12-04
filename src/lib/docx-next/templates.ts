@@ -4302,6 +4302,7 @@ const STUDIO_CV_MOTIFS: readonly TemplateMotif[] = [
 export const STUDIO: TemplateDefinition = {
   ...BRIEF,
   id: "studio",
+  regularSameTemplateDossier: { owner: "studio" },
   appCoverFont: {
     owner: "studio",
     font: "sans",
