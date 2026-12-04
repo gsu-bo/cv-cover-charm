@@ -2907,6 +2907,7 @@ const WARM_2_PAGE_MOTIFS: readonly TemplateMotif[] = [
 /** Organic candidate: shared centered native hero and quiet curved stationery. */
 export const WARM_2: TemplateDefinition = {
   id: "warm2",
+  regularSameTemplateDossier: { owner: "warm2" },
   appCoverFont: {
     owner: "warm2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
