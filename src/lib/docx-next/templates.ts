@@ -28,7 +28,10 @@ export type TemplateMotif = {
   /** A translucent stationary CSS tint, baked into gradient stops, not text. */
   gradientTint?: { tint: string; opacity: number; fadeAtPct: number };
   /** A deterministic stationary veil over one opaque palette colour. */
-  linearVeil?: { tint: string; stops: readonly { offsetPct: number; opacity: number }[] };
+  linearVeil?: {
+    tint: string;
+    stops: readonly { offsetPct: number; opacity: number; shade?: number }[];
+  };
   clipFrame?: DecorativeShape["clipFrame"];
   radialFade?: { innerPct: number; outerPct: number; placement?: { xMm: number; yMm: number; radiusMm: number } };
   opacity?: number;
@@ -64,6 +67,13 @@ export type TemplateDefinition = {
       behindSlot: string;
       opacity: number;
       whiteTint: number;
+    };
+    /** A measured, near-uniform paint zone (independent of the actual native text). */
+    readingBackdrop?: {
+      fields: readonly string[];
+      bounds: { leftMm: number; topMm: number; rightMm: number; bottomMm: number };
+      slot: string;
+      opacity: number;
     };
     /** An opaque full-page gradient and explicitly reviewed translucent circles. */
     gradientTextBackdrop?: {
@@ -1842,6 +1852,48 @@ export const RIBBON: TemplateDefinition = {
 };
 export const SUNRISE: TemplateDefinition = {
   id: "sunrise",
+  appCoverFont: {
+    owner: "sunrise", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true,
+    photoTransform: { xMm: 52, yMm: -20, scale: 0.8 },
+    photoPlaceholderFillSlot: "bg",
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+      name: { xMm: 0, yMm: -13 },
+      beruf: { xMm: 0, yMm: -10 },
+      lehrbeginn: { xMm: 0, yMm: -10 },
+    },
+    tonedTextBackdrop: {
+      fields: ["ortDatum"], xMm: 111, endXMm: 205, endYMm: 27,
+      slot: "secondary", behindSlot: "primary", opacity: 0.7, whiteTint: 0.07,
+    },
+    readingBackdrop: {
+      fields: ["kontakt", "empfaenger", "beilagen"], slot: "accent", opacity: 0.92,
+      bounds: { leftMm: 12, topMm: 246, rightMm: 198, bottomMm: 294 },
+    },
+    structuralMotifs: [
+      { shape: "path", path: "M 0 0 L 100 0 L 100 46 C 100 75.82338 75.82338 100 46 100 L 38 100 C 17.01318 100 0 82.98682 0 62 L 0 0",
+        xFraction: -12 / 210, widthFraction: 234 / 210, topMm: -14, heightMm: 101,
+        fillSlot: "primary", angleDeg: 115, paintLayer: 1,
+        linearVeil: { tint: "FFFFFF", stops: [
+          { offsetPct: 0, opacity: 0.03 }, { offsetPct: 100, opacity: 0.24 },
+        ] } },
+      { shape: "circle", xFraction: 97.04 / 210, widthFraction: 144.95 / 210,
+        topMm: -31.98, heightMm: 111.95, fillSlot: "secondary", opacity: 0.7, paintLayer: 2 },
+      { shape: "path", path: "M 0.16411 26.54934 C 0.07948 15.15147 22.20977 4.59986 49.59350 2.98165 C 76.97722 1.36344 99.26759 12.37137 99.38043 27.56854 L 99.87420 94.06771 L 0.70896 99.92774 L 0.16411 26.54934",
+        xFraction: -29 / 210, widthFraction: 246 / 210, topMm: 219.4, heightMm: 87.2,
+        fillSlot: "accent", angleDeg: 106.8, opacity: 0.92, paintLayer: 3,
+        linearVeil: { tint: "FFFFFF", stops: [
+          // Reflect the measured warm field while leaving the accent user-editable.
+          { offsetPct: 0, opacity: 0.060, shade: 0.016 },
+          { offsetPct: 20, opacity: 0.029, shade: 0.021 },
+          { offsetPct: 45, opacity: 0, shade: 0.006 },
+          { offsetPct: 70, opacity: 0.029, shade: 0.05 },
+          { offsetPct: 82, opacity: 0.075, shade: 0.046 },
+          { offsetPct: 100, opacity: 0.177, shade: 0.014 },
+        ] } },
+    ],
+  },
   archetype: "editorial",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "3A2A24", accent: "F4C76A", paper: "FFF8F2" },

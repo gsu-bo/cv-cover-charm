@@ -13,6 +13,7 @@ import { nativeTextHeightMm } from "./layouts";
 import { coverHeaderRails } from "./cover-header-rails";
 import { nextTemplate, registeredAppCoverProfile } from "./templates";
 import { compositeTextColor } from "./colors";
+import { templateLinearVeilStops } from "./template-motifs";
 import { boundedCoverGradientInkPaper } from "./cover-gradient-backdrop";
 import { coverTextMetricsKey, type CoverTextMetrics } from "@/components/cover/text-metrics";
 
@@ -466,6 +467,15 @@ export function composeAuthoredCover(
             Math.max(pos.y, positions[other.id].y)
         );
       });
+      const reading = art?.readingBackdrop;
+      if (reading?.fields.includes(b.id)) {
+        const { leftMm, rightMm, topMm, bottomMm } = reading.bounds;
+        if (!measured?.lines || textLeft - 1 < leftMm || textRight + 1 > rightMm ||
+          pos.y < topMm || pos.y + height > bottomMm || overlaps.length)
+          throw Error("DOCX Next: Faded title-page copy leaves its measured reading surface: " + id);
+        const paper = textPaper ?? "FFFFFF";
+        textPaper = compositeTextColor(context.color(cover.colors[reading.slot], paper), paper, reading.opacity);
+      }
       if (gradient?.boundedMasthead && art) {
         const motifs = art.structuralMotifs ?? [];
         const [masthead, ...overlays] = motifs;
@@ -510,10 +520,8 @@ export function composeAuthoredCover(
             start: context.color(cover.colors[masthead.fillSlot], layerPaper),
             end: context.color(cover.colors[masthead.endSlot ?? masthead.fillSlot], layerPaper),
             ...(masthead.linearVeil ? {
-              stops: masthead.linearVeil.stops.map(({ offsetPct, opacity }) => ({
-                offsetPct, color: compositeTextColor(masthead.linearVeil!.tint,
-                  context.color(cover.colors[masthead.fillSlot!], layerPaper), opacity),
-              })),
+              stops: templateLinearVeilStops(masthead.linearVeil,
+                context.color(cover.colors[masthead.fillSlot!], layerPaper)),
             } : {}),
           }, { left: textLeft, right: textRight, top: pos.y, bottom }, layers, alpha, true);
           if (!local)

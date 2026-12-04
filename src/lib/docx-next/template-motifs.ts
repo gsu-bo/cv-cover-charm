@@ -3,6 +3,13 @@ import type { TemplateMotif } from "./templates";
 import { color, compositeTextColor } from "./colors";
 import { ensureFirstHeader } from "./page-artwork";
 
+/** Convert an optional tonal shade and tint to source palette-relative stops. */
+export function templateLinearVeilStops(veil: NonNullable<TemplateMotif["linearVeil"]>, base: string) {
+  return veil.stops.map(({ offsetPct, opacity, shade }) => ({
+    offsetPct, color: compositeTextColor(veil.tint, shade ? compositeTextColor("000000", base, shade) : base, opacity),
+  }));
+}
+
 /** Configuration becomes existing paint primitives, never XML or semantic pictures. */
 export function templateMotifs(
   part: DocumentPart,
@@ -21,8 +28,9 @@ export function templateMotifs(
       if (veil && (!hasFill || tint || policy.gradientStops || policy.endSlot || policy.radialFade ||
         !/^[0-9A-F]{6}$/.test(veil.tint) || veil.stops.length < 2 || veil.stops.length > 16 ||
         veil.stops[0].offsetPct !== 0 || veil.stops[veil.stops.length - 1].offsetPct !== 100 ||
-        veil.stops.some(({ offsetPct, opacity }, i) =>
+        veil.stops.some(({ offsetPct, opacity, shade = 0 }, i) =>
           !Number.isFinite(offsetPct) || !Number.isFinite(opacity) || opacity < 0 || opacity > 1 ||
+          !Number.isFinite(shade) || shade < 0 || shade > 1 ||
           (i > 0 && offsetPct <= veil.stops[i - 1].offsetPct))))
         throw Error("DOCX Next invalid configured linear veil");
       if (
@@ -81,9 +89,7 @@ export function templateMotifs(
                     }
                   : {}),
                 ...(veil ? {
-                  stops: veil.stops.map(({ offsetPct, opacity }) => ({
-                    offsetPct, color: compositeTextColor(veil.tint, base, opacity),
-                  })),
+                  stops: templateLinearVeilStops(veil, base),
                   angleDeg: policy.angleDeg ?? 135,
                 } : {}),
                 ...(policy.gradientStops
