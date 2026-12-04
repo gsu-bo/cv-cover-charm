@@ -3405,6 +3405,10 @@ export const VERLAUF_3: TemplateDefinition = {
   cover: {
     ...VERLAUF_2.cover,
   },
+  letter: {
+    ...VERLAUF_2.letter,
+    appSourceFlow: verlaufLetterProfile("verlauf3", "Verlauf 3", 184, 17, 0.3),
+  },
   pageMotifs: {
     cover: [
       {
