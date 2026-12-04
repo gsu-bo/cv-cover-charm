@@ -16,7 +16,10 @@ type BackdropLayer = {
  * page gradient. Reject a larger colour error rather than pretending the
  * native solid ink can reproduce arbitrary transparency over artwork. */
 export function boundedCoverGradientInkPaper(
-  page: { width: number; height: number; angle: number; start: string; end: string },
+  page: {
+    width: number; height: number; angle: number; start: string; end: string;
+    stops?: readonly { offsetPct: number; color: string }[];
+  },
   bounds: Bounds,
   layers: readonly BackdropLayer[],
   alpha: number,
@@ -26,21 +29,30 @@ export function boundedCoverGradientInkPaper(
   const dx = Math.sin(angle),
     dy = -Math.cos(angle);
   const extent = Math.abs(dx) * page.width + Math.abs(dy) * page.height;
-  const baseAt = (x: number, y: number) =>
-    compositeTextColor(
-      page.end,
-      page.start,
-      Math.max(
-        0,
-        Math.min(1, 0.5 + ((x - page.width / 2) * dx + (y - page.height / 2) * dy) / extent),
-      ),
+  const baseAt = (x: number, y: number) => {
+    const fraction = Math.max(
+      0,
+      Math.min(1, 0.5 + ((x - page.width / 2) * dx + (y - page.height / 2) * dy) / extent),
     );
+    if (!page.stops) return compositeTextColor(page.end, page.start, fraction);
+    const t = 100 * fraction;
+    const right = page.stops.findIndex((stop, i) => i > 0 && stop.offsetPct >= t);
+    if (right < 0) return page.stops.at(-1)!.color;
+    const a = page.stops[right - 1], b = page.stops[right];
+    return compositeTextColor(b.color, a.color, (t - a.offsetPct) / (b.offsetPct - a.offsetPct));
+  };
   const corners = [bounds.left, bounds.right].flatMap((x) =>
     [bounds.top, bounds.bottom].map((y) => [x, y] as const),
   );
   const cx = (bounds.left + bounds.right) / 2,
     cy = (bounds.top + bounds.bottom) / 2;
   let candidates = corners.map(([x, y]) => baseAt(x, y));
+  if (page.stops) {
+    const offsets = corners.map(([x, y]) =>
+      100 * (0.5 + ((x - page.width / 2) * dx + (y - page.height / 2) * dy) / extent));
+    candidates.push(...page.stops.filter(({offsetPct}) =>
+      offsetPct > Math.min(...offsets) && offsetPct < Math.max(...offsets)).map(({ color }) => color));
+  }
   let center = baseAt(cx, cy);
   for (const circle of layers) {
     const rx = circle.width / 2,

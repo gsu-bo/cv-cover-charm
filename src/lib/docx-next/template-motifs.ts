@@ -17,6 +17,14 @@ export function templateMotifs(
     .map((policy, index) => {
       const hasFill = !!(policy.fillSlot || policy.fillColor);
       const tint = policy.gradientTint;
+      const veil = policy.linearVeil;
+      if (veil && (!hasFill || tint || policy.gradientStops || policy.endSlot || policy.radialFade ||
+        !/^[0-9A-F]{6}$/.test(veil.tint) || veil.stops.length < 2 || veil.stops.length > 16 ||
+        veil.stops[0].offsetPct !== 0 || veil.stops[veil.stops.length - 1].offsetPct !== 100 ||
+        veil.stops.some(({ offsetPct, opacity }, i) =>
+          !Number.isFinite(offsetPct) || !Number.isFinite(opacity) || opacity < 0 || opacity > 1 ||
+          (i > 0 && offsetPct <= veil.stops[i - 1].offsetPct))))
+        throw Error("DOCX Next invalid configured linear veil");
       if (
         tint &&
         (!hasFill ||
@@ -50,6 +58,7 @@ export function templateMotifs(
         ...(policy.path ? { path: policy.path } : {}),
         repeat: repeat ?? policy.repeat ?? "first",
         clipToPage: true,
+        ...(policy.clipFrame ? { clipFrame: policy.clipFrame } : {}),
         xMm: part.page.widthMm * policy.xFraction,
         yMm: policy.topMm,
         widthMm: part.page.widthMm * policy.widthFraction,
@@ -71,6 +80,12 @@ export function templateMotifs(
                       angleDeg: policy.angleDeg ?? 135,
                     }
                   : {}),
+                ...(veil ? {
+                  stops: veil.stops.map(({ offsetPct, opacity }) => ({
+                    offsetPct, color: compositeTextColor(veil.tint, base, opacity),
+                  })),
+                  angleDeg: policy.angleDeg ?? 135,
+                } : {}),
                 ...(policy.gradientStops
                   ? {
                       stops: policy.gradientStops.map((stop) => ({

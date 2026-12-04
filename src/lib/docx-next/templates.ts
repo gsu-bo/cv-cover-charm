@@ -1,7 +1,7 @@
 import { BRIEF_CHROME_COLORS } from "@/lib/dossier-chrome-colors";
 import { NEON_SHEET_FADE, NEON_SHEET_SPOTS } from "@/lib/neon-sheet-background";
 import type { SourceCompactBandPolicy } from "./compact-chrome";
-import type { Alignment, PageMargins } from "./model";
+import type { Alignment, DecorativeShape, PageMargins } from "./model";
 
 /** Page-width-relative nonsemantic geometry; absent height follows its chrome band. */
 export type TemplateMotif = {
@@ -27,6 +27,9 @@ export type TemplateMotif = {
   angleDeg?: number;
   /** A translucent stationary CSS tint, baked into gradient stops, not text. */
   gradientTint?: { tint: string; opacity: number; fadeAtPct: number };
+  /** A deterministic stationary veil over one opaque palette colour. */
+  linearVeil?: { tint: string; stops: readonly { offsetPct: number; opacity: number }[] };
+  clipFrame?: DecorativeShape["clipFrame"];
   radialFade?: { innerPct: number; outerPct: number; placement?: { xMm: number; yMm: number; radiusMm: number } };
   opacity?: number;
   repeat?: "first" | "continuation";
@@ -76,11 +79,12 @@ export type TemplateDefinition = {
     containedText?: Readonly<Record<string, { leftMm: number; topMm: number; rightMm: number; bottomMm: number }>>;
     bodyBadge?: true;
     photoTransform?: { xMm: number; yMm: number; scale: number };
+    photoPlaceholderFillSlot?: string;
     /** CSS presentation offsets after the editor resolves the saved anchoring. */
     textTransforms?: Readonly<Record<string, {
       xMm: number;
       yMm: number;
-      widthMm: number;
+      widthMm?: number;
       onlyDefaultGeometry?: true;
     }>>;
   };
@@ -1157,8 +1161,36 @@ export const GLOW: TemplateDefinition = {
   artwork: [],
 };
 /** Horizontal navy-to-blue stationery reuses the same corner/gradient/photo primitives. */
+const HORIZON_COVER_CAP = {
+  xMm: 0, yMm: 0, widthMm: 210, heightMm: 108,
+  cornerRadiiMm: [0, 0, 72, 0] as const,
+};
 export const HORIZON: TemplateDefinition = {
   id: "horizon",
+  appCoverFont: {
+    owner: "horizon", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
+    measureCssRoles: true, bodyBadge: true,
+    gradientTextBackdrop: { decorationIds: [], boundedMasthead: true },
+    photoTransform: { xMm: 48, yMm: -18, scale: 0.82 },
+    photoPlaceholderFillSlot: "bg",
+    textTransforms: {
+      eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
+      name: { xMm: 0, yMm: -10 },
+      beruf: { xMm: 0, yMm: -8 },
+      lehrbeginn: { xMm: 0, yMm: -8 },
+    },
+    structuralMotifs: [
+      { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 108,
+        fillSlot: "primary", angleDeg: 120, cornerRadiiMm: [0, 0, 72, 0], paintLayer: 1,
+        linearVeil: { tint: "FFFFFF", stops: [
+          { offsetPct: 0, opacity: 0.02 }, { offsetPct: 50, opacity: 0.16 }, { offsetPct: 100, opacity: 0 },
+        ] } },
+      { shape: "circle", xFraction: 100 / 210, widthFraction: 132 / 210, topMm: -24, heightMm: 132,
+        fillSlot: "secondary", opacity: 0.82, paintLayer: 2, clipFrame: HORIZON_COVER_CAP },
+      { shape: "circle", xFraction: 74 / 210, widthFraction: 86 / 210, topMm: 56, heightMm: 86,
+        fillSlot: "accent", opacity: 0.38, paintLayer: 3, clipFrame: HORIZON_COVER_CAP },
+    ],
+  },
   archetype: "editorial",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "152033", accent: "6FC3FF", paper: "F6F9FF" },

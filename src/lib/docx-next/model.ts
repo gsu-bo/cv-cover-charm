@@ -249,11 +249,17 @@ export type ElementSourceLayout = {
   minimumHeightMm?: number;
 };
 /** Nonsemantic shape assets. No text, SVG markup or package parts in the model. */
+export type DecorationClipFrame = {
+  xMm: number; yMm: number; widthMm: number; heightMm: number;
+  cornerRadiiMm: readonly [number, number, number, number];
+};
 export type DecorativeShape = {
   /** Explicit background stacking independent of global DrawingML identity. */
   paintLayer?: number;
   /** Explicit page intersection; only visible nonsemantic paint is rasterized. */
   clipToPage?: boolean;
+  /** Bounded opaque or translucent plane paint inside the authored cover mask. */
+  clipFrame?: DecorationClipFrame;
   repeat?: "first" | "continuation";
   kind: "decorative-shape";
   id: string;

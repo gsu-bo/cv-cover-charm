@@ -186,7 +186,12 @@ export function firstPageChromePaint(part: DocumentPart): {
         id: `${part.id}.chrome-paint.first.${zone}`,
         yMm: top,
         heightMm: bottom - top,
-        layers: layers.map((layer) => ({ ...layer, yMm: layer.yMm - top })),
+        layers: layers.map((layer) => ({
+          ...layer, yMm: layer.yMm - top,
+          ...(layer.clipFrame ? {
+            clipFrame: { ...layer.clipFrame, yMm: layer.clipFrame.yMm - top },
+          } : {}),
+        })),
       };
     }),
   };

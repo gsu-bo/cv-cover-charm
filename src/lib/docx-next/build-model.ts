@@ -651,7 +651,9 @@ export function buildDossierDocModel(
       headerDistanceMm: template.chrome.headerDistanceMm,
       footerDistanceMm: template.chrome.footerDistanceMm,
     },
-    ...(template.pagePaintOrder ? { paintOrder: template.pagePaintOrder } : {}),
+    ...(id === "cover" && structuralCoverMotifs
+      ? { paintOrder: "layer" as const }
+      : template.pagePaintOrder ? { paintOrder: template.pagePaintOrder } : {}),
     ...(id === "cover" && structuralCoverMotifs
       ? { pagePaintComposition: "single-asset" as const }
       : template.pagePaintComposition

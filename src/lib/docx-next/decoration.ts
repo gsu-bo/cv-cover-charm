@@ -233,6 +233,14 @@ export function validateDecoration(shape: DecorationPaint): void {
         (fill.startPct ?? 0) > (fill.endPct ?? 100)))
   )
     throw new Error(`DOCX Next invalid decoration ${shape.id}`);
+  const frame = shape.clipFrame;
+  if (frame && (shape.shape !== "circle" || Math.abs(shape.widthMm - shape.heightMm) > 0.001 ||
+    shape.stroke.widthMm || !fill || fill.endColor || fill.stops || fill.radialFade ||
+    ![frame.xMm, frame.yMm, frame.widthMm, frame.heightMm].every(Number.isFinite) ||
+    Math.min(frame.widthMm, frame.heightMm) <= 0 || Math.max(frame.widthMm, frame.heightMm) > 300 ||
+    frame.cornerRadiiMm.length !== 4 || frame.cornerRadiiMm.some(r =>
+      !Number.isFinite(r) || r < 0 || r > Math.min(frame.widthMm, frame.heightMm))))
+    throw new Error(`DOCX Next invalid rounded decoration clip ${shape.id}`);
   const viewport = shape.viewport;
   if (
     viewport &&
@@ -270,6 +278,13 @@ export const rasterizeDecoration: DecorationRasterizer = async (shape) => {
   context.translate(-viewport.leftMm, -viewport.topMm);
   for (const layer of shape.layers ?? [shape]) {
     context.save();
+    if (layer.clipFrame) {
+      if (!shape.layers) throw Error("DOCX Next a clipped layer requires a composite page.");
+      const frame = layer.clipFrame;
+      context.beginPath();
+      context.roundRect(frame.xMm, frame.yMm, frame.widthMm, frame.heightMm, [...frame.cornerRadiiMm]);
+      context.clip();
+    }
     if (shape.layers) context.translate(layer.xMm, layer.yMm);
     drawDecoration(context, layer);
     context.restore();

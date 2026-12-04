@@ -43,7 +43,7 @@ export function authoredCoverMeasurementBlocks(blocks: Block[], cover: DossierCo
   return blocks.map((block) => {
     const style = coverTextPresentationForDocx(block, cover.template, cover.colors).style;
     const transform = authoredTextTransform(block, cover.template);
-    return { ...block, style: transform ? { ...style, w: transform.widthMm } : style };
+    return { ...block, style: transform?.widthMm !== undefined ? { ...style, w: transform.widthMm } : style };
   });
 }
 
@@ -214,7 +214,7 @@ export function composeAuthoredCover(
       continue;
     const id = key(b);
     const offset = graphicFamilyQa ? undefined : authoredTextTransform(b, cover.template);
-    const s = offset ? { ...b.style, x: b.style.x + offset.xMm, w: offset.widthMm } : b.style;
+    const s = offset ? { ...b.style, x: b.style.x + offset.xMm, w: offset.widthMm ?? b.style.w } : b.style;
     const position = positions[b.id];
     const pos = offset ? { ...position, y: position.y + offset.yMm } : position;
     if (b.kind === "shape") {
@@ -325,6 +325,8 @@ export function composeAuthoredCover(
           .toUpperCase();
         if (!initials) continue;
         assertMeasuredTypography(id + ".initials");
+        const placeholderFill = s.fill ?? (!graphicFamilyQa
+          ? registeredAppCoverProfile(cover.template)?.photoPlaceholderFillSlot : undefined);
         result.push({
           kind: "decorative-shape",
           id: id + ".placeholder-paint",
@@ -336,8 +338,8 @@ export function composeAuthoredCover(
           heightMm: h,
           radiusMm: s.radius && s.radius < 999 ? s.radius : 0,
           opacity: 1,
-          fill: s.fill
-            ? { color: context.color(cover.colors[s.fill] ?? s.fill, context.paper ?? "FFFFFF") }
+          fill: placeholderFill
+            ? { color: context.color(cover.colors[placeholderFill] ?? placeholderFill, context.paper ?? "FFFFFF") }
             : undefined,
           stroke: {
             color: context.color(cover.colors[s.color] ?? s.color, context.ink),
@@ -469,7 +471,7 @@ export function composeAuthoredCover(
         const [masthead, ...overlays] = motifs;
         if (!masthead || masthead.shape !== "rect" || !masthead.heightMm ||
           masthead.topMm !== 0 || masthead.xFraction !== 0 || masthead.widthFraction !== 1 ||
-          !masthead.fillSlot || !masthead.endSlot || masthead.angleDeg === undefined ||
+          !masthead.fillSlot || (!masthead.endSlot && !masthead.linearVeil) || masthead.angleDeg === undefined ||
           masthead.stroke || masthead.gradientStops || masthead.radialFade || (masthead.opacity ?? 1) !== 1 || overlaps.length)
           throw Error("DOCX Next: Das Titelband kann nicht sicher vermessen werden: " + id);
         const bottom = pos.y + height, cap = masthead.heightMm;
@@ -477,7 +479,18 @@ export function composeAuthoredCover(
         const layers = overlays.flatMap((overlay) => {
           const x = overlay.xFraction * page.widthMm, width = overlay.widthFraction * page.widthMm;
           const y = overlay.topMm, h = overlay.heightMm;
-          if (!h || textLeft >= x + width || textRight <= x || pos.y >= y + h || bottom <= y) return [];
+          const clip = overlay.clipFrame;
+          if (clip && h && pos.y < cap) {
+            if (overlay.shape !== "circle" || !overlay.fillSlot || Math.abs(width - h) > 0.001 ||
+              overlay.endSlot || overlay.gradientStops || overlay.radialFade || overlay.stroke ||
+              clip.xMm !== 0 || clip.yMm !== 0 ||
+              clip.widthMm !== page.widthMm || clip.heightMm !== cap ||
+              clip.cornerRadiiMm.some((v,i) => v !== (masthead.cornerRadiiMm?.[i] ?? 0)))
+              throw Error("DOCX Next: Ungeprüfte geclipte Fläche hinter Titelblatttext: " + id);
+            return [{ x, y, width, height: h, opacity: overlay.opacity ?? 1,
+              fill: context.color(cover.colors[overlay.fillSlot], layerPaper) }];
+          }
+          if (clip || !h || textLeft >= x + width || textRight <= x || pos.y >= y + h || bottom <= y) return [];
           const radii = overlay.cornerRadiiMm ?? [0, 0, 0, 0];
           if (overlay.shape !== "rect" || !overlay.fillSlot || overlay.endSlot || overlay.stroke || overlay.gradientStops || overlay.radialFade ||
             radii.some((radius) => radius !== radii[0]) || y + h > cap)
@@ -495,7 +508,13 @@ export function composeAuthoredCover(
           const local = boundedCoverGradientInkPaper({
             width: page.widthMm, height: cap, angle: masthead.angleDeg,
             start: context.color(cover.colors[masthead.fillSlot], layerPaper),
-            end: context.color(cover.colors[masthead.endSlot], layerPaper),
+            end: context.color(cover.colors[masthead.endSlot ?? masthead.fillSlot], layerPaper),
+            ...(masthead.linearVeil ? {
+              stops: masthead.linearVeil.stops.map(({ offsetPct, opacity }) => ({
+                offsetPct, color: compositeTextColor(masthead.linearVeil!.tint,
+                  context.color(cover.colors[masthead.fillSlot!], layerPaper), opacity),
+              })),
+            } : {}),
           }, { left: textLeft, right: textRight, top: pos.y, bottom }, layers, alpha, true);
           if (!local)
             throw Error("DOCX Next: Die Farbe hinter diesem Titelbandtext wechselt zu stark: " + id);
