@@ -5004,6 +5004,7 @@ for (const template of [
   "warm3",
   "verlauf2",
   "verlauf3",
+  "ledger",
 ] as const)
   for (const length of ["short", "long"] as const) {
     const label =
@@ -5041,7 +5042,7 @@ for (const template of [
                                       ? "Studio"
                                       : template === "neon"
                                         ? "Neon"
-                                        : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : "Warm";
+                                        : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : template === "warm2" ? "Warm 2" : template === "warm3" ? "Warm 3" : template === "verlauf2" ? "Verlauf 2" : template === "verlauf3" ? "Verlauf 3" : template === "ledger" ? "Ledger" : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -5209,6 +5210,21 @@ for (const template of [
             headerHeightMm: null, footerHeightMm: null,
             headerBackgroundColor: length === "short" ? null : "#31596b",
             footerBackgroundColor: length === "short" ? null : "#764338",
+          });
+        }
+
+        if (template === "ledger") {
+          const long = length === "long";
+          Object.assign(project.letter.design, {
+            colors: long
+              ? { bg: "#fbf7ef", primary: "#284353", secondary: "#c49c79", accent: "#936237", ink: "#28323a" }
+              : { bg: "#f7f4ee", primary: "#1f2933", secondary: "#d8c9b2", accent: "#b56a43", ink: "#20262c" },
+            bgOpacity: long ? 0.76 : 1, paperColor: long ? "#fbf7ef" : null,
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null, footerHeightMm: null,
+            headerBackgroundColor: long ? "#31596b" : null,
+            footerBackgroundColor: long ? "#764338" : null,
           });
         }
         if (template === "verlauf2" || template === "verlauf3") {
@@ -5505,6 +5521,9 @@ for (const template of [
       let sunrisePalette: typeof humanPalette;
       let violetPulsePalette: typeof humanPalette;
       let studio2Palette: typeof humanPalette;
+      let ledgerLetterPaint: typeof humanPalette;
+      const ledgerLetterProbes = [[4, 1], [202, 1], [25, 5], [51, 6], [58, 6],
+        [188, 7], [25, 10], [187, 12], [15, 130], [195, 130], [95, 282], [105, 296]];
       let ownVerlaufLetterPaint: typeof humanPalette;
       const verlaufLetterProbes = [[5, 2], [202, 2], [22, 5], [110, 6], [170, 7], [170, 11],
         [197, 11], [195, 19], [200, 120], [100, 290], [110, 295]];
@@ -5618,6 +5637,14 @@ for (const template of [
           .click();
         const webPdf = info.outputPath("letter-web.pdf");
         await (await pdfRequest).saveAs(webPdf);
+        if (template === "ledger") {
+          ledgerLetterPaint = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, ledgerLetterProbes);
+          for (const paint of ledgerLetterPaint) {
+            expect(paint[2][0] - paint[4][0]).toBeGreaterThan(140);
+            expect(paint[6][0] - paint[2][0]).toBeGreaterThan(20);
+            expect(paint[10][0] - paint[11][0]).toBeGreaterThan(55);
+          }
+        }
         if (template === "verlauf2" || template === "verlauf3") {
           ownVerlaufLetterPaint = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, verlaufLetterProbes);
           for (const color of ownVerlaufLetterPaint) {
@@ -6034,6 +6061,7 @@ for (const template of [
         if (violetPulsePalette) await expectHumanInteriorPaint(initial, violetPulsePalette, violetPulseLetterProbes);
         if (studio2Palette) await expectHumanInteriorPaint(initial, studio2Palette, studio2Probes);
         if (warm2Palette) await expectHumanInteriorPaint(initial, warm2Palette, warm2Probes);        if (warm3Palette) await expectHumanInteriorPaint(initial, warm3Palette, warm3Probes);
+        if (ledgerLetterPaint) await expectHumanInteriorPaint(initial, ledgerLetterPaint, ledgerLetterProbes);
         if (ownVerlaufLetterPaint) await expectHumanInteriorPaint(initial, ownVerlaufLetterPaint, verlaufLetterProbes);
         if (glowPalette) {
           await expectHumanInteriorPaint(initial, glowPalette, glowProbes);
@@ -6084,6 +6112,7 @@ for (const template of [
           if (violetPulsePalette) await expectHumanInteriorPaint(pdf, violetPulsePalette, violetPulseLetterProbes);
           if (studio2Palette) await expectHumanInteriorPaint(pdf, studio2Palette, studio2Probes);
           if (warm2Palette) await expectHumanInteriorPaint(pdf, warm2Palette, warm2Probes);          if (warm3Palette) await expectHumanInteriorPaint(pdf, warm3Palette, warm3Probes);
+          if (ledgerLetterPaint) await expectHumanInteriorPaint(pdf, ledgerLetterPaint, ledgerLetterProbes);
           if (ownVerlaufLetterPaint) await expectHumanInteriorPaint(pdf, ownVerlaufLetterPaint, verlaufLetterProbes);
           if (glowPalette) {
             await expectHumanInteriorPaint(pdf, glowPalette, glowProbes);

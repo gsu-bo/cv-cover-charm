@@ -1648,6 +1648,19 @@ export const LEDGER: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "ledger", label: "Ledger",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      // The browser letter uses the flat two-part 8 mm cap. Its old long
+      // index rails are hidden; the separate compact header and footer win.
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 54 / 210, topMm: 0, heightMm: 8,
+          fillSlot: "secondary", opacity: 0.88 },
+        { shape: "rect", xFraction: 54 / 210, widthFraction: 156 / 210, topMm: 0, heightMm: 8,
+          fillSlot: "primary" },
+      ],
+      motifs: [],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
