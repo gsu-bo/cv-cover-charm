@@ -3893,7 +3893,7 @@ export const DIAGONAL: TemplateDefinition = {
     appClassicFlow: {
       owner: "diagonal", label: "Diagonal",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, cornerCompactChrome: true },
-      measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
+      measureClassicBody: true, measurePlainClassicFlow: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true,
       baseMotifs: diagonalCornerMotifs(30, 22, 0.96), motifs: [],
     },
@@ -5487,7 +5487,7 @@ export const EDGE: TemplateDefinition = {
         footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true,
         motifsBelowBands: true, edgeCvRail: true, emptyNativeFooterAtPageEdge: true,
       },
-      measureClassicBody: true,
+      measureClassicBody: true, measurePlainClassicFlow: true,
       measureRubricPaint: true,
       measuredTitleOnPaper: true,
       singleReferenceFlow: true,
