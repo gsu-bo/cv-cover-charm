@@ -1852,6 +1852,7 @@ export const RIBBON: TemplateDefinition = {
 };
 export const SUNRISE: TemplateDefinition = {
   id: "sunrise",
+  regularSameTemplateDossier: { owner: "sunrise" },
   appCoverFont: {
     owner: "sunrise", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
     measureCssRoles: true, bodyBadge: true,
