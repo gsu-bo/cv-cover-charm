@@ -667,7 +667,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
       if (part === "cover") source.cover.template = template;
       if (part === "letter") {
         source.letter.design.template = template;
-        if (["brief", "serioes", "human", "freundlich", "forestFlow", "studio3", "colorful", "blockig", "terracotta", "sonne", "studio", "neon", "aurora", "verlauf", "citrus", "edge", "glow"].includes(id)) {
+        if (["brief", "serioes", "human", "freundlich", "forestFlow", "studio3", "colorful", "blockig", "terracotta", "sonne", "studio", "neon", "aurora", "verlauf", "citrus", "edge", "glow", "horizon"].includes(id)) {
           source.settings.chrome!.sync = false;
           source.settings.chrome!.letter.headerMode = "compact";
           source.settings.chrome!.letter.headerDifferentFirstPage = false;
@@ -697,7 +697,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           (id === "citrus" && part !== "cv") ||
           (id === "edge" && part !== "cv") ||
           (id === "glow" && part !== "cv") ||
-          (id === "horizon" && part === "cover")
+          (id === "horizon" && part !== "cv")
         )
           expect(solo).not.toThrow();
         else if (

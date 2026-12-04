@@ -1275,6 +1275,16 @@ export const HORIZON: TemplateDefinition = {
     recipientGapMm: 12,
     fontSource: "dossier",
     keepTailTogether: true,
+    appSourceFlow: {
+      owner: "horizon", label: "Horizon",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      // The ten-mm stationery gradient stays behind the independent compact head.
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 10,
+          fillSlot: "primary", endSlot: "secondary", angleDeg: 90 },
+      ],
+      motifs: [],
+    },
   },
   chrome: {
     headerDistanceMm: 12,
