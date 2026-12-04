@@ -2811,6 +2811,20 @@ export const STUDIO_2: TemplateDefinition = {
       },
     ],
   },
+  letter: {
+    ...STUDIO_3.letter,
+    appSourceFlow: {
+      owner: "studio2", label: "Studio 2",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 22, fillSlot: "primary" },
+      ],
+      motifs: [
+        { shape: "rect", xFraction: 152 / 210, widthFraction: 58 / 210,
+          topMm: 18, heightMm: 22, fillSlot: "secondary" },
+      ],
+    },
+  },
   chrome: {
     ...STUDIO_3.chrome,
     band: {

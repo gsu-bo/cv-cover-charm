@@ -4493,6 +4493,7 @@ for (const template of [
   "horizon",
   "sunrise",
   "violetPulse",
+  "studio2",
 ] as const)
   for (const length of ["short", "long"] as const) {
     const label =
@@ -4530,7 +4531,7 @@ for (const template of [
                                       ? "Studio"
                                       : template === "neon"
                                         ? "Neon"
-                                        : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : "Warm";
+                                        : template === "aurora" ? "Aurora" : template === "verlauf" ? "Verlauf" : template === "citrus" ? "Citrus" : template === "edge" ? "Edge" : template === "glow" ? "Glow" : template === "horizon" ? "Horizon" : template === "sunrise" ? "Sunrise" : template === "violetPulse" ? "Violet Pulse" : template === "studio2" ? "Studio 2" : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -4679,6 +4680,18 @@ for (const template of [
         if (template === "violetPulse") {
           Object.assign(project.letter.design, {
             colors: { bg: "#faf7ff", primary: "#4338ca", secondary: "#7c3aed", accent: "#d946ef", ink: "#1f1733" },
+            bgOpacity: length === "short" ? 1 : 0.75,
+            paperColor: length === "short" ? null : "#fff7ec",
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null, footerHeightMm: null,
+            headerBackgroundColor: length === "short" ? null : "#31596b",
+            footerBackgroundColor: length === "short" ? null : "#764338",
+          });
+        }
+        if (template === "studio2") {
+          Object.assign(project.letter.design, {
+            colors: { bg: "#fbfbf8", primary: "#202a3b", secondary: "#f2c84b", accent: "#e78a2f", ink: "#1b2430" },
             bgOpacity: length === "short" ? 1 : 0.75,
             paperColor: length === "short" ? null : "#fff7ec",
           });
@@ -4944,6 +4957,10 @@ for (const template of [
       let horizonPalette: typeof humanPalette;
       let sunrisePalette: typeof humanPalette;
       let violetPulsePalette: typeof humanPalette;
+      let studio2Palette: typeof humanPalette;
+      const studio2Probes = [[5, 2], [200, 2], [5, 14], [160, 14], [145, 20], [185, 20],
+        [185, 35], [207, 43], [200, 120], [110, 295]];
+
       const violetPulseLetterProbes = [[5, 2], [200, 2], [100, 5], [160, 5], [186, 5], [206, 5],
         [190, 9], [200, 120], [105, 290], [110, 295]];
 
@@ -5044,6 +5061,18 @@ for (const template of [
           .click();
         const webPdf = info.outputPath("letter-web.pdf");
         await (await pdfRequest).saveAs(webPdf);
+        if (template === "studio2") {
+          studio2Palette = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, studio2Probes);
+          for (const paint of studio2Palette) {
+            expect(paint[0][0]).toBeLessThan(60);
+            expect(paint[1][0]).toBeLessThan(60);
+            expect(paint[4][0]).toBeLessThan(60);
+            expect(paint[5][0]).toBeGreaterThan(170);
+            expect(paint[6][2]).toBeLessThan(130);
+            expect(paint[7][0]).toBeGreaterThan(235);
+            expect(paint[9][0]).toBeGreaterThan(235);
+          }
+        }
         if (template === "violetPulse") {
           violetPulsePalette = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, violetPulseLetterProbes);
           for (const paint of violetPulsePalette) {
@@ -5302,7 +5331,7 @@ for (const template of [
         template === "edelDark"
       )
         expect(xml).toContain('w:ascii="Times New Roman"');
-      if (template === "forestFlow" || template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "aurora" || template === "verlauf" || template === "citrus" || template === "edge" || template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse") expect(xml).toContain('w:ascii="Arial"');
+      if (template === "forestFlow" || template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "aurora" || template === "verlauf" || template === "citrus" || template === "edge" || template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2") expect(xml).toContain('w:ascii="Arial"');
       if (template === "edelDark" && length === "short") expect(xml).toContain('w:color w:val="F3EEE5"');
       const tags = fieldTags(xml);
       const readWarmSenderFields = (path: string) => {
@@ -5412,6 +5441,7 @@ for (const template of [
         if (horizonPalette) await expectHumanInteriorPaint(initial, horizonPalette, horizonProbes);
         if (sunrisePalette) await expectHumanInteriorPaint(initial, sunrisePalette, sunriseProbes);
         if (violetPulsePalette) await expectHumanInteriorPaint(initial, violetPulsePalette, violetPulseLetterProbes);
+        if (studio2Palette) await expectHumanInteriorPaint(initial, studio2Palette, studio2Probes);
         if (glowPalette) {
           await expectHumanInteriorPaint(initial, glowPalette, glowProbes);
           await expectGlowLetterTrace(initial);
@@ -5459,6 +5489,7 @@ for (const template of [
           if (horizonPalette) await expectHumanInteriorPaint(pdf, horizonPalette, horizonProbes);
           if (sunrisePalette) await expectHumanInteriorPaint(pdf, sunrisePalette, sunriseProbes);
           if (violetPulsePalette) await expectHumanInteriorPaint(pdf, violetPulsePalette, violetPulseLetterProbes);
+          if (studio2Palette) await expectHumanInteriorPaint(pdf, studio2Palette, studio2Probes);
           if (glowPalette) {
             await expectHumanInteriorPaint(pdf, glowPalette, glowProbes);
             await expectGlowLetterTrace(pdf);
@@ -5480,7 +5511,7 @@ for (const template of [
           template === "pastell" ||
           template === "forestFlow" ||
           template === "edelDark" ||
-          template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "aurora" || template === "verlauf" || template === "citrus" || template === "edge" || template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse") &&
+          template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "aurora" || template === "verlauf" || template === "citrus" || template === "edge" || template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2") &&
         length === "long"
       ) {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
