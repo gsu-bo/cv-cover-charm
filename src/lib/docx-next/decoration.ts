@@ -161,6 +161,13 @@ export function validateDecoration(shape: DecorationPaint): void {
     throw new Error(`DOCX Next invalid decoration paint layer ${shape.id}`);
   const fill = shape.fill;
   if (
+    shape.blurMm !== undefined &&
+    (!Number.isFinite(shape.blurMm) || shape.blurMm <= 0 || shape.blurMm > 20 ||
+      shape.shape !== "circle" || Math.abs(shape.widthMm - shape.heightMm) > 0.001 ||
+      !fill || fill.endColor || fill.stops || fill.radialFade || shape.stroke.widthMm)
+  )
+    throw new Error(`DOCX Next invalid blurred light motif ${shape.id}`);
+  if (
     fill?.stops &&
     (fill.endColor ||
       fill.radialFade ||
@@ -303,6 +310,11 @@ export const rasterizeDecoration: DecorationRasterizer = async (shape) => {
       context.clip();
     }
     if (shape.layers) context.translate(layer.xMm, layer.yMm);
+    if (layer.blurMm !== undefined) {
+      if (!shape.layers) throw Error("DOCX Next a blurred motif requires composite page paint.");
+      // Canvas filters operate in device pixels, unlike the drawing coordinates.
+      context.filter = `blur(${layer.blurMm * context.getTransform().a}px)`;
+    }
     drawDecoration(context, layer);
     context.restore();
   }

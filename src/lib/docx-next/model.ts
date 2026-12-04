@@ -267,6 +267,8 @@ export type DecorativeShape = {
   id: string;
   semanticText: false;
   shape: "rect" | "circle" | "line" | "path";
+  /** Gaussian blur for nonsemantic solid light motifs on composite pages. */
+  blurMm?: number;
   path?: string;
   xMm: number;
   yMm: number;

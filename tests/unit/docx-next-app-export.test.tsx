@@ -1265,3 +1265,40 @@ test("Light Edel owns its native paper and each compact diamond independently", 
   ).toEqual(["letter.compact.header-seal", "letter.compact.footer-seal"]);
   expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
 });
+
+test.each(["left", "right", "frei"] as const)(
+  "Modern Classic keeps contact text out of the measured %s portrait rail",
+  (mode) => {
+    const { source, measured } = setup();
+    source.settings.cvLayout = "classic";
+    source.settings.cvPhotoPlacement = { mode, xMm: 150, yMm: 20, widthMm: 34, frameColor: null };
+    source.cv.design.useElements = false;
+    source.cv.design.sectionTitlePill = false;
+    source.cv.data.sectionLayouts = {};
+    measured.interior.sourceKey = JSON.stringify(source);
+    measured.interior.cvMasonryColumns = [];
+    const model = buildAppDocxNextModel(
+      source,
+      { ...measured, ...(mode !== "frei" ? { classicAutoPhotoWidth: 27 } : {}) },
+      "cv",
+    );
+    const photo = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.photo");
+    const grid = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.contact");
+    expect(photo?.kind).toBe("image");
+    expect(grid?.kind).toBe("table");
+    if (photo?.kind !== "image" || grid?.kind !== "table") throw Error("Missing Classic header");
+    if (mode === "frei") {
+      expect(photo.widthMm).toBe(34);
+      expect(grid.indentMm).toBeUndefined();
+    } else {
+      expect(photo.widthMm).toBe(27);
+      if (mode === "left") {
+        expect(grid.indentMm).toBeGreaterThanOrEqual(34);
+      } else {
+        expect(grid.indentMm).toBeUndefined();
+        const { widthMm, margins } = model.cv.page;
+        expect(grid.widthMm!).toBeLessThanOrEqual(widthMm - margins.left - margins.right - 34);
+      }
+    }
+  },
+);

@@ -23,7 +23,11 @@ export type TemplateMotif = {
     | { fixedColor: string; widthMm: number }
   );
   endSlot?: string;
-  gradientStops?: readonly { slot: string; offsetPct: number }[];
+  gradientStops?: readonly {
+    slot: string;
+    offsetPct: number;
+    blend?: { slot: string; fraction: number };
+  }[];
   angleDeg?: number;
   /** A translucent stationary CSS tint, baked into gradient stops, not text. */
   gradientTint?: { tint: string; opacity: number; fadeAtPct: number };
@@ -33,6 +37,7 @@ export type TemplateMotif = {
     stops: readonly { offsetPct: number; opacity: number; shade?: number }[];
   };
   clipFrame?: DecorativeShape["clipFrame"];
+  blurMm?: number;
   radialFade?: { innerPct: number; outerPct: number; placement?: { xMm: number; yMm: number; radiusMm: number } };
   opacity?: number;
   /** Cap a CSS-derived multiplier after the saved motif strength is applied. */
@@ -3493,14 +3498,14 @@ export const VERLAUF_2: TemplateDefinition = {
     structuralMotifs: [
       { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297,
         fillSlot: "primary", angleDeg: 148, paintLayer: 1,
-        // The actual browser PDF clamps the last CSS gradient stop to the page edge.
+        // Keep the visible CSS edge colour without extending the print stop.
         gradientStops: [{ slot: "primary", offsetPct: 2 }, { slot: "secondary", offsetPct: 68 },
-          { slot: "accent", offsetPct: 100 }] },
-      // PDF print flattens the Web filters to translucent circles; use its exact contour.
+          { slot: "accent", offsetPct: 100, blend: { slot: "secondary", fraction: 0.36 } }] },
+      // Paint the same soft light as the browser and PDF, behind editable text.
       { shape: "circle", xFraction: 116 / 210, widthFraction: 126 / 210,
-        topMm: -22, heightMm: 126, fillColor: "FFFFFF", opacity: 0.22, paintLayer: 2 },
+        topMm: -22, heightMm: 126, blurMm: 12, fillColor: "FFFFFF", opacity: 0.22, paintLayer: 2 },
       { shape: "circle", xFraction: -42 / 210, widthFraction: 142 / 210,
-        topMm: 192, heightMm: 142, fillColor: "FFFFFF", opacity: 0.14, paintLayer: 3 },
+        topMm: 192, heightMm: 142, blurMm: 10, fillColor: "FFFFFF", opacity: 0.14, paintLayer: 3 },
     ],
   },
   archetype: "graphic",
@@ -3663,14 +3668,14 @@ export const VERLAUF_3: TemplateDefinition = {
     structuralMotifs: [
       { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297,
         fillSlot: "primary", angleDeg: 162, paintLayer: 1,
-        // The actual browser PDF clamps the last CSS gradient stop to the page edge.
+        // Keep the visible CSS edge colour without extending the print stop.
         gradientStops: [{ slot: "primary", offsetPct: 0 }, { slot: "secondary", offsetPct: 72 },
-          { slot: "accent", offsetPct: 100 }] },
-      // PDF print flattens the Web filters to translucent circles; use its exact contour.
+          { slot: "accent", offsetPct: 100, blend: { slot: "secondary", fraction: 0.4717 } }] },
+      // Paint the same soft light as the browser and PDF, behind editable text.
       { shape: "circle", xFraction: -28 / 210, widthFraction: 118 / 210,
-        topMm: -30, heightMm: 118, fillColor: "FFFFFF", opacity: 0.13, paintLayer: 2 },
+        topMm: -30, heightMm: 118, blurMm: 11, fillColor: "FFFFFF", opacity: 0.13, paintLayer: 2 },
       { shape: "circle", xFraction: 126 / 210, widthFraction: 128 / 210,
-        topMm: 184, heightMm: 128, fillColor: "FFFFFF", opacity: 0.16, paintLayer: 3 },
+        topMm: 184, heightMm: 128, blurMm: 12, fillColor: "FFFFFF", opacity: 0.16, paintLayer: 3 },
     ],
   },
   colors: { ink: "FFFFFF", accent: "F4BB8A", paper: "FFF8F5" },
@@ -5067,7 +5072,7 @@ export const SONNE: TemplateDefinition = {
     appClassicFlow: {
       owner: "sonne",
       label: "Sonne",
-      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, solarSeal: true },
       measureClassicBody: true,
       documentEyebrow: true,
       documentNameScale: 1.06,
@@ -6441,6 +6446,7 @@ export const VERLAUF: TemplateDefinition = {
       motifGroupColorSlots: ["primary", "secondary"],
       baseMotifs: [
         VERLAUF_CARD[0],
+        { ...SOFT_CARD, paintLayer: 2, repeat: "first" },
         { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 46, heightMm: 251,
           fillSlot: "sheet", cornerRadiiMm: [14, 0, 0, 0], paintLayer: 3, repeat: "first" },
         { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 10, heightMm: 277,

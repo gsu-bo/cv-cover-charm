@@ -10,6 +10,26 @@ export function templateLinearVeilStops(veil: NonNullable<TemplateMotif["linearV
   }));
 }
 
+/** Resolve the same slot mixtures for native paint and editable cover ink. */
+export function resolveTemplateGradientStops(
+  stops: NonNullable<TemplateMotif["gradientStops"]>,
+  colors: Record<string, string>,
+  fallback: string,
+) {
+  return stops.map(({ slot, offsetPct, blend }) => {
+    const base = color(colors[slot], fallback);
+    if (
+      blend &&
+      (!Number.isFinite(blend.fraction) || blend.fraction < 0 || blend.fraction > 1)
+    )
+      throw Error("DOCX Next invalid gradient stop blend");
+    return {
+      offsetPct,
+      color: blend ? compositeTextColor(color(colors[blend.slot], fallback), base, blend.fraction) : base,
+    };
+  });
+}
+
 /** Configuration becomes existing paint primitives, never XML or semantic pictures. */
 export function templateMotifs(
   part: DocumentPart,
@@ -69,6 +89,7 @@ export function templateMotifs(
         id: `${part.id}.artwork.motif.${repeat ?? "first"}:${index}`,
         semanticText: false,
         shape: policy.shape,
+        ...(policy.blurMm === undefined ? {} : { blurMm: policy.blurMm }),
         ...(policy.path ? { path: policy.path } : {}),
         repeat: repeat ?? policy.repeat ?? "first",
         clipToPage: true,
@@ -100,10 +121,7 @@ export function templateMotifs(
                 } : {}),
                 ...(policy.gradientStops
                   ? {
-                      stops: policy.gradientStops.map((stop) => ({
-                        color: color(colors[stop.slot], fallback),
-                        offsetPct: stop.offsetPct,
-                      })),
+                      stops: resolveTemplateGradientStops(policy.gradientStops, colors, fallback),
                       angleDeg: policy.angleDeg ?? 135,
                     }
                   : {}),

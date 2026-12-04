@@ -138,6 +138,10 @@ export function buildAppDocxNextModel(
                 cvClassicBodyMetrics: measured.classicCvBody,
               }
             : {}),
+          ...(source.cv.design.template === "modern" &&
+          measured.classicAutoPhotoWidth !== undefined
+            ? { cvAutoPhotoWidthMm: measured.classicAutoPhotoWidth }
+            : {}),
           cvContactComposition: "compact-grid",
           ...(measured.personal ? { cvPersonalHeaderMetrics: measured.personal } : {}),
         }
@@ -482,7 +486,8 @@ export async function createSavedDossierDocxNext(
     const classicAutoPhotoWidth =
       source.cv.data.person.foto &&
       ((briefCv && classicCvPhotoPosition(source) === "right") ||
-        ((serioesCv || profileCv) && classicCvPhotoPosition(source) !== "free"))
+        ((serioesCv || profileCv || (classicCv && source.cv.design.template === "modern")) &&
+          classicCvPhotoPosition(source) !== "free"))
         ? await captureClassicCvAutoPhotoWidth(source)
         : undefined;
     const classicCvBody = profileCv?.measureClassicBody

@@ -379,6 +379,9 @@ export function buildDossierDocModel(
   // galleries use denser body rows to match the authored Web baseline spacing,
   // without fixing the line height or shrinking editable text.
   const compactGalleryEntryLineHeight = 0.88;
+  const modernClassicMeasuredPhoto =
+    cvVariant === "classic" && cv.design.template === "modern" &&
+    options.cvAutoPhotoWidthMm !== undefined;
   const compactReadingFlow =
     nativePaginationCv ||
     nativeClassicCv ||
@@ -1092,9 +1095,11 @@ export function buildDossierDocModel(
         legacyMirrored: settings.sidebarSide === "right",
       });
       const autoWidth =
-        nativeClassicCv && position !== "free" ? options.cvAutoPhotoWidthMm : undefined;
+        (nativeClassicCv || modernClassicMeasuredPhoto) && position !== "free"
+          ? options.cvAutoPhotoWidthMm
+          : undefined;
       if (
-        nativeClassicCv &&
+        (nativeClassicCv || modernClassicMeasuredPhoto) &&
         position !== "free" &&
         (autoWidth === undefined || !Number.isFinite(autoWidth) || autoWidth < 15 || autoWidth > 60)
       )
@@ -1302,22 +1307,30 @@ export function buildDossierDocModel(
             // a native table in Writer. Reserve the left portrait rail in the
             // compact gallery explicitly, using its authored width and frame.
             const galleryPhoto =
-              compactReadingFlow && options.cvReadingRhythm !== "brief-preview"
+              (modernClassicMeasuredPhoto || compactReadingFlow) &&
+              options.cvReadingRhythm !== "brief-preview"
                 ? cvPart.blocks.find(
                     (block) => block.kind === "image" && block.id === "cv.person.photo",
                   )
                 : undefined;
+            const portraitRailWidth =
+              galleryPhoto?.kind === "image"
+                ? galleryPhoto.widthMm /
+                  (modernClassicMeasuredPhoto ? (capturedInteriorMetrics?.cvFlowScale ?? 1) : 1)
+                : 0;
             const photoIndentMm =
               galleryPhoto?.kind === "image" && galleryPhoto.placement === "left"
-                ? galleryPhoto.widthMm +
+                ? portraitRailWidth +
                   (galleryPhoto.leftInsetMm ?? 0) +
                   (galleryPhoto.gapMm ?? 0) +
                   (galleryPhoto.frame?.borderWidthMm ?? 0) / 2
                 : 0;
             const contactIndentMm = Math.max(photoIndentMm, headerContentInsetLeft);
             const contactRightClearance =
-              cvClassicBody && galleryPhoto?.kind === "image" && galleryPhoto.placement === "right"
-                ? galleryPhoto.widthMm + (galleryPhoto.rightInsetMm ?? 0) + (galleryPhoto.gapMm ?? 0)
+              (cvClassicBody || modernClassicMeasuredPhoto) &&
+              galleryPhoto?.kind === "image" &&
+              galleryPhoto.placement === "right"
+                ? portraitRailWidth + (galleryPhoto.rightInsetMm ?? 0) + (galleryPhoto.gapMm ?? 0)
                 : headerContentInsetRight;
             const contentWidth =
               cvPart.page.widthMm -

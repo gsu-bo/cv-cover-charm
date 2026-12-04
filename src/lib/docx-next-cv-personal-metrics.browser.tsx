@@ -116,7 +116,7 @@ export async function captureCvPersonalHeaderMetrics(
 export async function captureClassicCvAutoPhotoWidth(source: DossierAppSnapshot): Promise<number> {
   if (
     !source.settings.chrome ||
-    (!["brief", "serioes"].includes(source.cv.design.template) &&
+    (!["brief", "serioes", "modern"].includes(source.cv.design.template) &&
       !registeredAppCvProfile(source.cv.design.template)) ||
     source.settings.cvLayout !== "classic"
   )

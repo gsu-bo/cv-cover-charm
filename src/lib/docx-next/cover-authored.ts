@@ -16,7 +16,7 @@ import { coverHeaderRails } from "./cover-header-rails";
 import { nextTemplate, registeredAppCoverProfile } from "./templates";
 import { compositeTextColor } from "./colors";
 import { coverSplitTextRuns } from "./cover-split-text";
-import { templateLinearVeilStops } from "./template-motifs";
+import { resolveTemplateGradientStops, templateLinearVeilStops } from "./template-motifs";
 import { boundedCoverGradientInkPaper } from "./cover-gradient-backdrop";
 import { coverTextMetricsKey, type CoverTextMetrics } from "@/components/cover/text-metrics";
 
@@ -612,11 +612,9 @@ export function composeAuthoredCover(
             throw Error("DOCX Next: Nicht geprüftes Lichtmotiv hinter Titelblatttext: " + id);
           }
           return { x: overlay.xFraction * page.widthMm, y: overlay.topMm, width,
-            height: overlay.heightMm, fill: overlay.fillColor, opacity };
+            height: overlay.heightMm, fill: overlay.fillColor, opacity, blurMm: overlay.blurMm };
         });
-        const stops = base.gradientStops.map(({ slot, offsetPct }) => ({
-          offsetPct, color: context.color(cover.colors[slot], paper),
-        }));
+        const stops = resolveTemplateGradientStops(base.gradientStops, cover.colors, paper);
         const background = boundedCoverGradientInkPaper({
           width: page.widthMm, height: page.heightMm, angle: base.angleDeg,
           start: stops[0].color, end: stops.at(-1)!.color, stops,

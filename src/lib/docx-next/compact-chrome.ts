@@ -18,6 +18,7 @@ import {
   paintCoveCompactFooter,
   type RuledCompactHeaderPolicy,
   paintHorizonCompactMasthead,
+  paintSolarSeal,
   paintGlowCompactMasthead,
   paintPaleCanopyMasthead,
   paintNeonCompactMasthead,
@@ -42,6 +43,7 @@ export type SourceCompactBandPolicy = {
   /** Warm-white stationery with a fine accent edge and an outlined central seal. */
   stationerySeal?: true;
   horizonBand?: true;
+  solarSeal?: true;
   paleCanopy?: true;
   neonGlowMasthead?: true;
   glowMasthead?: true;
@@ -290,6 +292,9 @@ export function composeSourceCompactBands(
         paper: cvPalette(colors).paper,
         accent: colors.accent ?? cvPalette(colors).accent,
       }));
+    } else if (!options.headerBackgroundColor && policy.solarSeal && source) {
+      const shapes = part.headerShapes!;
+      shapes.push(...paintSolarSeal(shapes.at(-1)!, source.colors, palette?.motifOpacity ?? 0.25));
     } else if (!options.headerBackgroundColor && policy.horizonBand && source) {
       const shapes = part.headerShapes!;
       const band = shapes.pop()!;
