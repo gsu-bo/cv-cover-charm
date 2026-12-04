@@ -4615,6 +4615,25 @@ export const EDGE: TemplateDefinition = {
       },
     ],
   },
+  letter: {
+    ...BRIEF.letter,
+    fontSource: "dossier",
+    keepTailTogether: true,
+    appSourceFlow: {
+      owner: "edge",
+      label: "Edge",
+      chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
+      useResolvedMotifAccent: true,
+      // The left rail is structural; only blue accents use the editor's motif opacity.
+      baseMotifs: [EDGE_PAGE_MOTIFS[0]],
+      motifs: [
+        { shape: "rect", xFraction: 7 / 210, widthFraction: 1.2 / 210,
+          topMm: 0, heightMm: 29, fillSlot: "secondary" },
+        { shape: "rect", xFraction: 7 / 210, widthFraction: 36 / 210,
+          topMm: 27.8, heightMm: 1.2, fillSlot: "accent", cornerRadiiMm: [0, 0.6, 0.6, 0] },
+      ],
+    },
+  },
   chrome: {
     ...MONO_LUXE.chrome,
     defaultContact: { heightMm: 32, gapMm: 4 },
