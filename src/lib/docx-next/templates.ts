@@ -4939,6 +4939,7 @@ export const KOLUMNE: TemplateDefinition = {
 // Citrus: one connected gradient contour exposes native paper; editable solid rows grow independently.
 export const CITRUS: TemplateDefinition = {
   id: "citrus",
+  regularSameTemplateDossier: { owner: "citrus" },
   appCoverFont: {
     owner: "citrus",
     font: "sans",

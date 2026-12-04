@@ -270,7 +270,11 @@ export async function captureGalleryDocx(
   let regular:
     | Awaited<ReturnType<typeof documentRecord>>
     | { status: "blocked"; reason: string | undefined };
-  const blockedReason = template === "freundlich" || template === "neon" || template === "verlauf" ? /Schrift «Sans»/ : undefined;
+  // Canonical parity uses the legacy font fixture. Keep the normal download
+  // blocked here even for reviewed profiles that require explicit Sans.
+  const blockedReason = ["freundlich", "neon", "verlauf", "citrus"].includes(template)
+    ? /Schrift «Sans»/
+    : undefined;
   if (template === "modern" || (template === "brief" && (await docx.isEnabled()))) {
     await expect(docx, (await designIssue.allTextContents()).join(" ")).toBeEnabled();
     await docx.click();
