@@ -187,8 +187,15 @@ export function composeAuthoredCover(
     if (b.kind === "photo" || b.kind === "image") {
       // The shared picture geometry now preserves fully rounded portrait
       // capsules; explicit user radius, crop and aspect ratio remain authoritative.
-      const source = b.kind === "photo" ? cover.data.foto : b.src,
-        h = s.w * (s.ratio ?? 1);
+      const source = b.kind === "photo" ? cover.data.foto : b.src;
+      const transform =
+        b.kind === "photo" && !graphicFamilyQa
+          ? registeredAppCoverProfile(cover.template)?.photoTransform
+          : undefined;
+      const x = s.x + (transform?.xMm ?? 0);
+      const y = pos.y + (transform?.yMm ?? 0);
+      const width = s.w * (transform?.scale ?? 1);
+      const h = width * (s.ratio ?? 1);
       if (
         graphicFamilyQa &&
         b.kind === "photo" &&
@@ -202,18 +209,18 @@ export function composeAuthoredCover(
           s.y + h > page.heightMm)
       )
         throw Error("DOCX Next saved photo requires safe absolute page coordinates");
-      check(id, s.x, pos.y, s.w, h);
-      if (s.w > page.widthMm - page.margins.left - page.margins.right)
+      check(id, x, y, width, h);
+      if (width > page.widthMm - page.margins.left - page.margins.right)
         throw Error("DOCX Next authored cover picture exceeds native content width: " + id);
       if (source) {
-        const border = s.borderWidth ?? (b.kind === "photo" ? 0.3 : 0);
+        const border = (s.borderWidth ?? (b.kind === "photo" ? 0.3 : 0)) * (transform?.scale ?? 1);
         if (border > 0) {
-          const inset = (3 * 25.4) / 96 + border / 2;
+          const inset = ((3 * 25.4) / 96) * (transform?.scale ?? 1) + border / 2;
           if (
-            s.x - inset < 0 ||
-            pos.y - inset < 0 ||
-            s.x + s.w + inset > page.widthMm ||
-            pos.y + h + inset > page.heightMm
+            x - inset < 0 ||
+            y - inset < 0 ||
+            x + width + inset > page.widthMm ||
+            y + h + inset > page.heightMm
           )
             throw Error("DOCX Next authored cover photo mat exceeds A4: " + id);
           result.push({
@@ -221,9 +228,9 @@ export function composeAuthoredCover(
             id: id + ".mat",
             semanticText: false,
             shape: s.radius && s.radius >= 999 ? "circle" : "rect",
-            xMm: s.x - inset,
-            yMm: pos.y - inset,
-            widthMm: s.w + 2 * inset,
+            xMm: x - inset,
+            yMm: y - inset,
+            widthMm: width + 2 * inset,
             heightMm: h + 2 * inset,
             radiusMm: s.radius && s.radius < 999 ? s.radius + inset : 0,
             opacity: 1,
@@ -242,13 +249,13 @@ export function composeAuthoredCover(
           id,
           source,
           alt: b.label,
-          widthMm: s.w,
+          widthMm: width,
           maxHeightMm: h,
           placement: "free",
           coordinateOrigin: "page",
           ...(graphicFamilyQa ? { wrapMode: "none" as const } : {}),
-          xMm: s.x,
-          yMm: pos.y,
+          xMm: x,
+          yMm: y,
           gapMm: 0,
           opacity: s.opacity,
           frame: {
@@ -278,9 +285,9 @@ export function composeAuthoredCover(
           id: id + ".placeholder-paint",
           semanticText: false,
           shape: s.radius && s.radius >= 999 ? "circle" : "rect",
-          xMm: s.x,
-          yMm: pos.y,
-          widthMm: s.w,
+          xMm: x,
+          yMm: y,
+          widthMm: width,
           heightMm: h,
           radiusMm: s.radius && s.radius < 999 ? s.radius : 0,
           opacity: 1,
@@ -292,7 +299,7 @@ export function composeAuthoredCover(
             widthMm: 25.4 / 96,
           },
         });
-        const pt = Math.max(14, s.w * 0.42) * cover.fontScale;
+        const pt = Math.max(14, s.w * 0.42) * (transform?.scale ?? 1) * cover.fontScale;
         const paragraphs = textElement(
           {
             ...b,
@@ -314,11 +321,11 @@ export function composeAuthoredCover(
         result.push({
           kind: "paragraph-frame",
           id: id + ".initials.frame",
-          xMm: s.x,
+          xMm: x,
           yMm: graphicFamilyQa
-            ? pos.y + h / 2 - ((pt * 25.4) / 72) * 0.58
-            : pos.y + (h - ((pt * 25.4) / 72) * 1.2) / 2,
-          widthMm: s.w,
+            ? y + h / 2 - ((pt * 25.4) / 72) * 0.58
+            : y + (h - ((pt * 25.4) / 72) * 1.2) / 2,
+          widthMm: width,
           ...(graphicFamilyQa ? { wrapMode: "none" as const } : {}),
           paragraphs,
         });
@@ -342,6 +349,7 @@ export function composeAuthoredCover(
       )
         throw Error("DOCX Next: Kopfzeilentext passt nicht in die Kopfspalte: " + id);
     }
+    const alignment = visual.style.align;
     const alpha = visual.style.opacity * visual.paintOpacity;
     let textPaper = context.paper;
     if (alpha < 1 && !graphicFamilyQa) {
@@ -353,7 +361,7 @@ export function composeAuthoredCover(
         ink !== undefined && Number.isFinite(ink) && ink > 0 ? Math.min(s.w, ink + 3) : s.w;
       const textLeft =
         s.x +
-        (s.align === "right" ? s.w - advance : s.align === "center" ? (s.w - advance) / 2 : 0);
+        (alignment === "right" ? s.w - advance : alignment === "center" ? (s.w - advance) / 2 : 0);
       const textRight = textLeft + advance;
       const height =
         ((measured?.lines ?? 1) * pos.size * visual.style.lineHeight * 25.4) / 72 +
@@ -444,14 +452,16 @@ export function composeAuthoredCover(
         advance <= 0 ||
         ![s.padX, s.padY, s.bgRadius].every((v) => Number.isFinite(v) && v >= 0) ||
         advance + 2 * s.padX > s.w ||
-        !["left", "center", "right"].includes(s.align)
+        !["left", "center", "right"].includes(alignment)
       )
         throw Error(
           "DOCX Next badge requires fresh single-line metrics within its authored width: " + id,
         );
       const width = advance + 2 * s.padX;
       badge = {
-        x: s.x + (s.align === "center" ? (s.w - width) / 2 : s.align === "right" ? s.w - width : 0),
+        x:
+          s.x +
+          (alignment === "center" ? (s.w - width) / 2 : alignment === "right" ? s.w - width : 0),
         width,
         height: (pos.size * visual.style.lineHeight * 25.4) / 72 + 2 * s.padY,
       };

@@ -374,7 +374,11 @@ div[data-dossier-document="cover"][data-dossier-template="monoLuxe"]
   text-align: left !important;
 }
 
-div[data-dossier-document="cover"][data-dossier-template="monoLuxe"] [data-block-id="name"] > div,
+div[data-dossier-document="cover"][data-dossier-template="monoLuxe"]:not(
+    [data-dossier-font-source="override"]
+  )
+  [data-block-id="name"]
+  > div,
 div[data-cv-template="monoLuxe"][data-dossier-document="cv"] [data-cv-section-title] {
   font-family: Georgia, "Times New Roman", serif !important;
 }

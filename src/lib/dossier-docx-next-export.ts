@@ -348,35 +348,34 @@ export async function createSavedDossierDocxNext(
         block.lines.some((line) => typeof line !== "string")
       ) {
         const canvas = document.createElement("canvas").getContext("2d");
-        const line = block.lines[0];
-        if (
-          !canvas ||
-          block.lines.length !== 1 ||
-          measured.lines !== 1 ||
-          typeof line === "string" ||
-          !line
-        )
+        const maxLines = coverProfile.inlineTitleMaxLines ?? 1;
+        if (!canvas || block.lines.length > maxLines || measured.lines !== block.lines.length)
           throw new DocxDownloadError(
-            "Der Berufstitel darf für dieses Word-Profil nur eine Zeile beanspruchen.",
+            maxLines === 1
+              ? "Der Berufstitel darf für dieses Word-Profil nur eine Zeile beanspruchen."
+              : "Die beiden Zeilen des Berufstitels dürfen für dieses Word-Profil nicht umbrechen.",
           );
         const style = coverTextPresentationForDocx(
           block,
           source.cover.template,
           source.cover.colors,
         ).style;
-        const inkWidth = line.reduce((sum, run) => {
-          canvas.font = `${style.italic ? "italic " : ""}${run.weight ?? style.weight} ${(sizePt * 96) / 72}px ${FONT_STACKS[style.font]}`;
-          const value = style.uppercase ? run.t.toUpperCase() : run.t;
-          return (
-            sum +
-            (canvas.measureText(value).width * 25.4) / 96 +
-            (Math.max(0, style.tracking) * value.length * sizePt * 25.4) / 72
-          );
-        }, 0);
-        if (!Number.isFinite(inkWidth) || inkWidth > block.style.w - 3)
-          throw new DocxDownloadError(
-            "Der Berufstitel ist für eine sicher passende Word-Zeile zu breit.",
-          );
+        for (const line of block.lines) {
+          const runs = typeof line === "string" ? [{ t: line, weight: style.weight }] : line;
+          const inkWidth = runs.reduce((sum, run) => {
+            canvas.font = `${style.italic ? "italic " : ""}${run.weight ?? style.weight} ${(sizePt * 96) / 72}px ${FONT_STACKS[style.font]}`;
+            const value = style.uppercase ? run.t.toUpperCase() : run.t;
+            return (
+              sum +
+              (canvas.measureText(value).width * 25.4) / 96 +
+              (Math.max(0, style.tracking) * value.length * sizePt * 25.4) / 72
+            );
+          }, 0);
+          if (!Number.isFinite(inkWidth) || inkWidth > block.style.w - 3)
+            throw new DocxDownloadError(
+              "Der Berufstitel ist für eine sicher passende Word-Zeile zu breit.",
+            );
+        }
       }
       const input = {
         text: block.lines.map(lineText).join("\n"),

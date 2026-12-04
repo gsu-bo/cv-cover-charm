@@ -38,8 +38,10 @@ export type TemplateDefinition = {
     owner: string;
     font: "times" | "sans";
     inlineTitle?: true;
+    inlineTitleMaxLines?: 2;
     stackedBackdrop?: true;
     bodyBadge?: true;
+    photoTransform?: { xMm: number; yMm: number; scale: number };
   };
   archetype: "minimal" | "organic" | "editorial" | "sidebar" | "graphic" | "dark";
   typography: { font: string; bodyPt: number; namePt: number; headingPt: number; heroPt: number };
@@ -1153,6 +1155,16 @@ export const HORIZON: TemplateDefinition = {
 /** Editorial stationery with native contact text on paper, a cap and one brass rule. */
 export const MONO_LUXE: TemplateDefinition = {
   id: "monoLuxe",
+  appCoverFont: {
+    owner: "monoLuxe",
+    font: "times",
+    inlineTitle: true,
+    inlineTitleMaxLines: 2,
+    stackedBackdrop: true,
+    bodyBadge: true,
+    // The Fresh photo still uses a top-left anchored CSS transform.
+    photoTransform: { xMm: 50, yMm: -8, scale: 0.74 },
+  },
   archetype: "editorial",
   typography: { font: "Georgia", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 26 },
   colors: { ink: "171717", accent: "8E6F42", paper: "F8F6F1" },
@@ -1203,14 +1215,14 @@ export const MONO_LUXE: TemplateDefinition = {
         xFraction: 0,
         widthFraction: 1,
         topMm: 0,
-        heightMm: 36,
+        heightMm: 32,
         fillSlot: "primary",
       },
       {
         shape: "rect",
         xFraction: 28 / 210,
         widthFraction: 154 / 210,
-        topMm: 35.2,
+        topMm: 31.2,
         heightMm: 0.55,
         fillSlot: "secondary",
         opacity: 0.82,

@@ -90,7 +90,15 @@ export function coverTextPresentationForDocx(
   colors: Record<string, string>,
 ) {
   const profile = TEMPLATES.find((item) => item.id === template)?.authoredCoverPresentation;
-  return profile === "template-values"
-    ? { style: block.style, paintOpacity: 1 }
-    : coverTextPresentation(block, template, colors);
+  if (profile === "template-values") return { style: block.style, paintOpacity: 1 };
+  const presentation = coverTextPresentation(block, template, colors);
+  // The Fresh Mono Luxe hero is left-aligned in the browser, independently
+  // of its inherited legacy body blocks. Preserve explicit element overrides.
+  if (
+    template === ("monoLuxe" as TemplateId) &&
+    ["name", "beruf", "lehrbeginn"].includes(block.id) &&
+    !hasUserStyle(block, "align")
+  )
+    presentation.style.align = "left";
+  return presentation;
 }

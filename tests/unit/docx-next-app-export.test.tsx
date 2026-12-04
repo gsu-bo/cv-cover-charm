@@ -55,7 +55,8 @@ test("native title-page descriptors and diagnostic capabilities do not imply Wor
         (["brief", "serioes", "human", "freundlich"].includes(id) && part === "cover")
       )
         expect(approve).not.toThrow();
-      else if (id === "klassisch" && part === "cover") expect(approve).toThrow(/Schrift «Times»/);
+      else if (["klassisch", "monoLuxe"].includes(id) && part === "cover")
+        expect(approve).toThrow(/Schrift «Times»/);
       else
         expect(approve, `${id} must not inherit Modern's release`).toThrow(/unterstützt.*Modern/);
     }
@@ -662,7 +663,10 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           (id === "freundlich" && part !== "cv")
         )
           expect(solo).not.toThrow();
-        else if (id === "klassisch" && (part === "cover" || part === "letter"))
+        else if (
+          (id === "klassisch" && (part === "cover" || part === "letter")) ||
+          (id === "monoLuxe" && part === "cover")
+        )
           expect(solo).toThrow(/Schrift «Times»/);
         else expect(solo, `${id}/${part}`).toThrow(/unterstützt.*Modern/);
         expect(dossier, `${id}/${part} in a mixed dossier`).toThrow(/unterstützt.*Modern/);
@@ -1098,4 +1102,14 @@ test("Warm letter keeps the native sender in the first header only and preserves
   expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
   source.letter.design.senderAlign = "right";
   expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Brief-Einstellungen/);
+});
+
+test("Mono Luxe cover accepts explicit Times without unlocking its inherited Edge or mixed dossier", () => {
+  const { source } = setup();
+  source.cover.template = "monoLuxe" as typeof source.cover.template;
+  for (const block of source.cover.blocks) block.style.font = "times";
+  expect(() => assertAppDocxNextSource(source, "cover")).not.toThrow();
+  expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+  source.cover.template = "edge" as typeof source.cover.template;
+  expect(() => assertAppDocxNextSource(source, "cover")).toThrow(/unterstützt.*Modern/);
 });

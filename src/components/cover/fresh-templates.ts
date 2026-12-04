@@ -103,6 +103,9 @@ if (typeof window !== "undefined") {
 const freshDefinitions: TemplateDefinition[] = FRESH_TEMPLATE_REGISTRY.map((definition) => ({
   id: definition.id as TemplateId,
   name: definition.name,
+  ...(definition.id === "monoLuxe"
+    ? { authoredCoverPresentation: "template-values-with-css-roles" as const }
+    : {}),
   description: definition.description,
   slots: definition.slots.map((slot) => ({ ...slot })),
 }));
