@@ -256,6 +256,10 @@ export type TemplateDefinition = {
       measurePlainClassicFlow?: true;
       /** Match supported native entry typography without replacing review-specific mastheads or rules. */
       measureClassicEntriesOnly?: true;
+      /** Use measured compact contact columns when the automatic portrait has room. */
+      measureClassicContactWithPortrait?: true;
+      /** Native gaps matching the tighter measured default classic entries. */
+      reviewedClassicEntryGapsMm?: { title: number; trailing: number; language: number };
       /** Upper bound for native vertical exclusion beneath the automatic portrait. */
       maxVerticalPortraitGapMm?: number;
       /** Additional authored sans role weights on this reviewed profile. */
@@ -3023,6 +3027,7 @@ export const STUDIO_3: TemplateDefinition = {
     appClassicFlow: {
       owner: "studio3",
       label: "Studio 3", measureClassicEntriesOnly: true,
+      reviewedClassicEntryGapsMm: { title: 0, trailing: 0.15, language: 0.18 },
       measureClassicBody: true,
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       documentEyebrow: true,
@@ -4463,7 +4468,7 @@ export const COLORFUL: TemplateDefinition = {
     ...BRIEF.cv,
     appClassicFlow: {
       owner: "colorful",
-      label: "Colorful", measureClassicEntriesOnly: true,
+      label: "Colorful", measureClassicContactWithPortrait: true, measureClassicEntriesOnly: true,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true,
       measuredHeaderCard: {

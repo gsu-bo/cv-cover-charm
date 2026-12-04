@@ -1057,10 +1057,10 @@ export function buildDossierDocModel(
       legacyMirrored: settings.sidebarSide === "right",
     });
 
-    const cvChromeForReviewedLead = settings.chrome && appCvProfile?.reviewedRubricLeadMm
+    const cvChromeForReviewedLead = settings.chrome && (appCvProfile?.reviewedRubricLeadMm || appCvProfile?.reviewedClassicEntryGapsMm)
       ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
       : undefined;
-    const reviewedRubricLead =
+    const useReviewedRhythm =
       readingRows && cvVariant === "classic" && options.cvReadingRhythm !== "native-pagination-qa" &&
       cvChromeForReviewedLead?.headerMode === "compact" && !cvChromeForReviewedLead.headerDifferentFirstPage &&
       settings.cvSectionGapMm == null && cd.sectionTitleMarginBottomPx == null &&
@@ -1073,9 +1073,9 @@ export function buildDossierDocModel(
       cvSectionOrder(data).every((key) => {
         const layout = cvSectionLayout(data, key);
         return layout.positioning === "flow" && layout.width === "full" && layout.packing === "rows";
-      })
-        ? appCvProfile?.reviewedRubricLeadMm
-        : undefined;
+      });
+    const reviewedRubricLead = useReviewedRhythm ? appCvProfile?.reviewedRubricLeadMm : undefined;
+    const reviewedEntryGaps = useReviewedRhythm ? appCvProfile?.reviewedClassicEntryGapsMm : undefined;
     const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
     // A left square anchor already pushes the glyphs out of the portrait rail.
     // A separate paragraph inset would then add the card's left padding twice.
@@ -1250,7 +1250,9 @@ export function buildDossierDocModel(
                   // Keep entry metadata with the start of its description. The final
                   // paragraph still has keepLines=false so long descriptions flow.
                   keepNext: index < fields.length - 1,
-                  afterMm: index === fields.length - 1 ? entryFlow.entryGapMm : 0.5,
+                  afterMm: index === fields.length - 1
+                    ? (reviewedEntryGaps?.trailing ?? entryFlow.entryGapMm)
+                    : key === "title" ? (reviewedEntryGaps?.title ?? 0.5) : 0.5,
 
                 },
               ),
@@ -1472,14 +1474,14 @@ export function buildDossierDocModel(
                   { ...body, bold: true },
                   {
                     keepNext: !!e.niveau,
-                    ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
+                    ...(readingRows ? { afterMm: reviewedEntryGaps?.language ?? cvFlow.entryGapMm } : {}),
                     ...(compactReadingFlow && !groupedGalleryCv ? { lineHeight: 1 } : {}),
                   },
                 ),
                 ...(e.niveau
                   ? [
                       p(`cv.entry.sprachen:${e.id}.level`, e.niveau, body, {
-                        ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
+                        ...(readingRows ? { afterMm: reviewedEntryGaps?.language ?? cvFlow.entryGapMm } : {}),
                         ...(compactReadingFlow && !groupedGalleryCv ? { lineHeight: 1 } : {}),
                       }),
                     ]

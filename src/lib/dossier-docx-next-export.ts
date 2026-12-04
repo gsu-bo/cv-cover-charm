@@ -582,8 +582,14 @@ export async function createSavedDossierDocxNext(
     const sidebar = sidebarCv
       ? await captureCvSidebarTextMetrics(source, fonts.profile, twoPageCv)
       : undefined;
+    const reviewedPortraitContact =
+      profileCv?.measureClassicContactWithPortrait &&
+      classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv && classicCvPhotoPosition(source) === "left" &&
+      !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(source.cv.elementStyles ?? {}).length;
     const personal = classicCv
-      ? modernBody && source.cv.data.person.foto
+      ? (modernBody || reviewedPortraitContact) && source.cv.data.person.foto
         ? await captureCvPersonalHeaderMetrics(source, fonts.profile, {
             allowMeasuredAutoPortrait: true,
           }).catch(() => undefined)
