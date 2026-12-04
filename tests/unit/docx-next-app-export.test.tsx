@@ -895,10 +895,20 @@ for (const [template, label] of [
     chrome.footerMode = "compact";
     source.settings.cvPhotoPlacement = { ...source.settings.cvPhotoPlacement!, mode: "left" };
     expect(source.cv.data.person.foto).toBeTruthy();
-    expect(() => buildAppDocxNextModel(source, {}, "cv")).toThrow(
+    const geometry = template === "freundlich" ? {
+      classicCvBody: {
+        firstTopMm: 20, headerHeightMm: 37, headerAfterMm: 3.2,
+        headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0, leftMm: 20, rightMm: 20,
+      },
+    } : {};
+    if (template === "freundlich") {
+      expect(() => buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv"))
+        .toThrow(/Classic-CV-Messgeometrie/);
+    }
+    expect(() => buildAppDocxNextModel(source, geometry, "cv")).toThrow(
       new RegExp(`${label}-Fotobreite`),
     );
-    const model = buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv");
+    const model = buildAppDocxNextModel(source, { ...geometry, classicAutoPhotoWidth: 30 }, "cv");
     expect(model.cv.blocks).toContainEqual(
       expect.objectContaining({ id: "cv.person.photo", placement: "left", widthMm: 30, gapMm: 7 }),
     );

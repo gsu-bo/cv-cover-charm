@@ -476,7 +476,7 @@ export const WARM: TemplateDefinition = {
     sidebarFraction: 0.3,
     // The compact CV's opaque writing surface hides the legacy 52 mm band.
     // Only its own compact header and footer are visible in the normal PDF.
-    appClassicFlow: { owner: "freundlich", label: "Warm", motifs: [] },
+    appClassicFlow: { owner: "freundlich", label: "Warm", measureClassicHeaderGap: true, measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2, motifs: [] },
   },
   artwork: [],
 };
@@ -1527,7 +1527,7 @@ export const HORIZON: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "horizon", label: "Horizon",
+      owner: "horizon", label: "Horizon", measureClassicHeaderGap: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true,
@@ -2826,7 +2826,7 @@ export const VIOLET_PULSE: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "violetPulse", label: "Violet Pulse",
+      owner: "violetPulse", label: "Violet Pulse", measureClassicHeaderGap: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
@@ -6300,7 +6300,7 @@ export const NEON: TemplateDefinition = {
     ...CITRUS.cv,
     appClassicFlow: {
       owner: "neon",
-      label: "Neon",
+      label: "Neon", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       chrome: {
         footerOpacity: 1,
         useResolvedPaletteDefaults: true,
@@ -6466,7 +6466,7 @@ export const VERLAUF: TemplateDefinition = {
     headingBadge: undefined,
     appClassicFlow: {
       owner: "verlauf",
-      label: "Verlauf",
+      label: "Verlauf", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       chrome: {
         footerOpacity: 1,
         useResolvedPaletteDefaults: true,
