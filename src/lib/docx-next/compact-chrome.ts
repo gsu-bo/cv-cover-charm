@@ -23,6 +23,8 @@ export type SourceCompactBandPolicy = {
   preserveUnsupportedChrome?: true;
   useResolvedPaletteDefaults?: true;
   motifsBelowBands?: true;
+  /** In classic CV, keep the required empty footer story outside the body reserve. */
+  emptyNativeFooterAtPageEdge?: true;
   /** The browser reserves compact chrome but deliberately suppresses its decoration. */
   geometryOnly?: true;
   /** Warm-white stationery with a fine accent edge and an outlined central seal. */
@@ -97,6 +99,12 @@ export function composeSourceCompactBands(
     return incompatible("Nichtleere Kopfzeile benötigt eine eigene Layoutprüfung.");
   part.footer = [];
   applyCvPaintedFooterReserve(part, options);
+  if (policy.emptyNativeFooterAtPageEdge && part.id === "cv" && part.layout.mode === "classic") {
+    // The painted surface is already reserved. Writer also reserves a native
+    // story's distance even if the story carries no text. Its empty, exact
+    // line stays below the visible body rather than taking space twice.
+    part.page.footerDistanceMm = 0;
+  }
   // Word PDF output can scale separately anchored shallow paint differently
   // despite equal saved extents. Reuse the existing single decorative page
   // asset so compact surfaces and their edge rules share one native transform.

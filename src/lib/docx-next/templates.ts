@@ -4408,7 +4408,24 @@ export const STUDIO: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
-  cv: { sectionSpaceMm: 3.6, headingRule: false, sidebarFraction: 0.3 },
+  cv: {
+    ...BRIEF.cv,
+    appClassicFlow: {
+      owner: "studio",
+      label: "Studio",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, emptyNativeFooterAtPageEdge: true },
+      measureClassicBody: true,
+      documentEyebrow: true,
+      documentNameScale: 1.06,
+      classicTextLineHeight: 1.02,
+      dateContentGapMm: 1.8,
+      singleReferenceFlow: true,
+      baseMotifs: [
+        { shape: "rect", xFraction: 0, widthFraction: 72 / 210, topMm: 0, heightMm: 297, fillSlot: "primary" },
+      ],
+      motifs: [],
+    },
+  },
   pageMotifs: {
     cover: [
       {
