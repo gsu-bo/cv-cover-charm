@@ -270,6 +270,7 @@ export async function captureGalleryDocx(
   let regular:
     | Awaited<ReturnType<typeof documentRecord>>
     | { status: "blocked"; reason: string | undefined };
+  const blockedReason = template === "freundlich" ? /Schrift «Sans»/ : undefined;
   if (template === "modern" || (template === "brief" && (await docx.isEnabled()))) {
     await expect(docx, (await designIssue.allTextContents()).join(" ")).toBeEnabled();
     await docx.click();
@@ -282,7 +283,7 @@ export async function captureGalleryDocx(
     regular = await documentRecord(directory, file);
     if (template === "modern") return { regular, preview: { status: "not-configured" } };
   } else {
-    await expectUnreviewedDocxBlocked(page, template === "brief" ? /Word|PDF|Sans/ : undefined);
+    await expectUnreviewedDocxBlocked(page, template === "brief" ? /Word|PDF|Sans/ : blockedReason);
     const reason = (await designIssue.textContent())?.trim();
     expect(reason).toBeTruthy();
     regular = { status: "blocked", reason };
@@ -313,7 +314,7 @@ export async function captureGalleryDocx(
   if (family) {
     // The diagnostic URL must not silently unlock either normal DOCX route.
     await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
-    await expectUnreviewedDocxBlocked(page);
+    await expectUnreviewedDocxBlocked(page, blockedReason);
     const standalone = await page.evaluate(async () => {
       const path = "/src/lib/docx-next/app-source.ts";
       const { savedAppDocxNextAvailability } = await import(path);
