@@ -671,7 +671,7 @@ test("acceptance matrix: a non-Modern part cannot enter regular DOCX via a mixed
           (id === "klassisch" && (part === "cover" || part === "letter")) ||
           (id === "monoLuxe" && (part === "cover" || part === "letter")) ||
           (id === "edel" && (part === "cover" || part === "letter")) ||
-          (id === "edelDark" && part === "cover") ||
+          (id === "edelDark" && (part === "cover" || part === "letter")) ||
           (id === "welle" && (part === "cover" || part === "letter")) ||
           (id === "pastell" && (part === "cover" || part === "letter"))
         )
@@ -1051,7 +1051,7 @@ test("Editorial cover requires the independently reviewed Times profile", () => 
   expect(() => assertAppDocxNextSource(source)).toThrow();
 });
 
-test("Editorial letter accepts only explicit Times and does not inherit into Edel Dark", () => {
+test("Editorial and Edel Dark letters independently require explicit Times", () => {
   const { source } = setup();
   source.letter.design.template = "klassisch";
   source.letter.design.colors = { bg: "#f5efe4", accent: "#8a6a3b", ink: "#111111" };
@@ -1087,7 +1087,9 @@ test("Editorial letter accepts only explicit Times and does not inherit into Ede
   source.letter.design.fontOverride = undefined;
   expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Schrift «Times»/);
   source.letter.design.template = "edelDark";
-  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Brief-Word-Download/);
+  expect(() => assertAppDocxNextSource(source, "letter")).toThrow(/Schrift «Times»/);
+  source.letter.design.fontOverride = "times";
+  expect(() => assertAppDocxNextSource(source, "letter")).not.toThrow();
 });
 
 test("Warm letter keeps the native sender in the first header only and preserves the continuation top", () => {

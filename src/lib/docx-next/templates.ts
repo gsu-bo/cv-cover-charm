@@ -17,7 +17,10 @@ export type TemplateMotif = {
   fillSlot?: string;
   /** Fixed nonsemantic paint (e.g. a white bloom), independent of editable palette slots. */
   fillColor?: string;
-  stroke?: { slot: string; widthMm: number };
+  stroke?: (
+    | { slot: string; widthMm: number }
+    | { fixedColor: string; widthMm: number }
+  );
   endSlot?: string;
   gradientStops?: readonly { slot: string; offsetPct: number }[];
   angleDeg?: number;
@@ -4162,11 +4165,44 @@ export const STUDIO: TemplateDefinition = {
     cv: STUDIO_CV_MOTIFS,
   },
 };
+const EDEL_DARK_INTERIOR_FRAME: readonly TemplateMotif[] = [
+  {
+    shape: "rect",
+    xFraction: 9 / 210,
+    widthFraction: 192 / 210,
+    topMm: 9,
+    heightMm: 279,
+    stroke: { fixedColor: "C7A35A", widthMm: 0.182 },
+    opacity: 0.24,
+  },
+  {
+    shape: "rect",
+    xFraction: 12 / 210,
+    widthFraction: 186 / 210,
+    topMm: 12,
+    heightMm: 273,
+    stroke: { slot: "accent", widthMm: 0.265 },
+    opacity: 0.46,
+  },
+];
 /** Edel's established geometry with an independently authored dark sheet palette. */
 export const EDEL_DARK: TemplateDefinition = {
   ...EDEL,
   id: "edelDark",
   appCoverFont: { owner: "edelDark", font: "times" },
+  letter: {
+    ...EDEL.letter,
+    appSourceFlow: {
+      owner: "edelDark",
+      label: "Edel Dark",
+      font: "times",
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
+      // The outside line is fixed gold in the Web sheet; only the inner one
+      // follows the editable accent and motif visibility.
+      baseMotifs: EDEL_DARK_INTERIOR_FRAME.slice(0, 1),
+      motifs: EDEL_DARK_INTERIOR_FRAME.slice(1),
+    },
+  },
   archetype: "dark",
   colors: { ink: "F3EEE5", accent: "C7A35A", paper: "171716" },
 };

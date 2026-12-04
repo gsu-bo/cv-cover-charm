@@ -2225,6 +2225,27 @@ async function expectEdelLetterMarks(
   }
 }
 
+const EDEL_DARK_PAINT_PROBES = [[105, 2], [5, 150], [50, 20], [170, 180], [100, 295]];
+
+function edelDarkColors(custom: boolean) {
+  return {
+    bg: "#171716", sheet: "#171716", ink: "#f3eee5",
+    accent: custom ? "#d9b979" : "#c7a35a",
+  };
+}
+
+async function expectEdelDarkInteriorFrame(
+  path: string, long: boolean, range?: { first: number; total: number },
+) {
+  const frame = [9, 12].flatMap((y) => [-0.5, -0.25, 0, 0.25, 0.5].map((offset) => [100, y + offset]));
+  const rows = await sampleHumanInteriorPaint(path, long ? 2 : 1, [[50, 20], ...frame], range);
+  for (const line of rows) {
+    expect(line[0][0], `dark writing paper in ${path}`).toBeLessThan(53);
+    expect(Math.max(...line.slice(1, 6).map((rgb) => rgb[0]))).toBeGreaterThan(line[0][0] + 10);
+    expect(Math.max(...line.slice(6, 11).map((rgb) => rgb[0]))).toBeGreaterThan(line[0][0] + 17);
+  }
+}
+
 for (const template of [
   "brief",
   "serioes",
@@ -2236,6 +2257,7 @@ for (const template of [
   "welle",
   "pastell",
   "forestFlow",
+  "edelDark",
 ] as const)
   for (const length of ["short", "long"] as const) {
     const label =
@@ -2257,7 +2279,9 @@ for (const template of [
                       ? "Rahmen"
                       : template === "forestFlow"
                         ? "Forest Flow"
-                        : "Warm";
+                        : template === "edelDark"
+                          ? "Edel Dark"
+                          : "Warm";
     test(`${label} letter regular DOCX stays in its own document: ${length}`, async ({
       page,
     }, info) => {
@@ -2273,7 +2297,8 @@ for (const template of [
             template === "monoLuxe" ||
             template === "edel" ||
             template === "welle" ||
-            template === "pastell"
+            template === "pastell" ||
+            template === "edelDark"
               ? "times"
               : "sans",
           fontOverride:
@@ -2281,7 +2306,8 @@ for (const template of [
             template === "monoLuxe" ||
             template === "edel" ||
             template === "welle" ||
-            template === "pastell"
+            template === "pastell" ||
+            template === "edelDark"
               ? "times"
               : "sans",
         });
@@ -2382,6 +2408,19 @@ for (const template of [
             footerBackgroundColor: length === "short" ? null : "#764338",
           });
         }
+        if (template === "edelDark") {
+          Object.assign(project.letter.design, {
+            colors: edelDarkColors(length === "long"),
+            bgOpacity: length === "short" ? 1 : 0.75,
+            paperColor: length === "short" ? null : "#273341",
+          });
+          Object.assign(project.chrome.letter, {
+            headerHeightMm: null,
+            footerHeightMm: null,
+            headerBackgroundColor: length === "short" ? null : "#715c32",
+            footerBackgroundColor: length === "short" ? null : "#5a574f",
+          });
+        }
         if (template === "edel") {
           Object.assign(project.letter.design, {
             colors: { bg: "#fcfbf8", accent: "#8d6b2d", ink: "#181817" },
@@ -2455,6 +2494,7 @@ for (const template of [
       let warmPalette: typeof humanPalette;
       let monoPalette: typeof humanPalette;
       let edelPalette: typeof humanPalette;
+      let edelDarkPalette: typeof humanPalette;
       let wellePalette: typeof humanPalette;
       let rahmenPalette: typeof humanPalette;
       let forestPalette: typeof humanPalette;
@@ -2557,6 +2597,11 @@ for (const template of [
             expect(samples[1][1]).toBeLessThan(samples[3][1] - 5);
             expect(samples[2][1]).toBeLessThan(samples[3][1] - 5);
           }
+        } else if (template === "edelDark") {
+          edelDarkPalette = await sampleHumanInteriorPaint(
+            webPdf, length === "long" ? 2 : 1, EDEL_DARK_PAINT_PROBES,
+          );
+          await expectEdelDarkInteriorFrame(webPdf, length === "long");
         } else if (template === "edel") {
           edelPalette = await sampleHumanInteriorPaint(
             webPdf,
@@ -2623,10 +2668,12 @@ for (const template of [
         template === "monoLuxe" ||
         template === "edel" ||
         template === "welle" ||
-        template === "pastell"
+        template === "pastell" ||
+        template === "edelDark"
       )
         expect(xml).toContain('w:ascii="Times New Roman"');
       if (template === "forestFlow") expect(xml).toContain('w:ascii="Arial"');
+      if (template === "edelDark" && length === "short") expect(xml).toContain('w:color w:val="F3EEE5"');
       const tags = fieldTags(xml);
       const readWarmSenderFields = (path: string) => {
         const files = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" })
@@ -2716,6 +2763,10 @@ for (const template of [
           await expectEdelLetterMarks(initial, length === "long");
         }
         if (wellePalette) await expectHumanInteriorPaint(initial, wellePalette, welleProbes);
+        if (edelDarkPalette) {
+          await expectHumanInteriorPaint(initial, edelDarkPalette, EDEL_DARK_PAINT_PROBES);
+          await expectEdelDarkInteriorFrame(initial, length === "long");
+        }
         if (rahmenPalette) await expectHumanInteriorPaint(initial, rahmenPalette, rahmenProbes);
         if (forestPalette) await expectHumanInteriorPaint(initial, forestPalette, forestProbes);
         if (monoPalette) await expectHumanInteriorPaint(initial, monoPalette, monoProbes);
@@ -2741,6 +2792,10 @@ for (const template of [
             await expectEdelLetterMarks(pdf, length === "long");
           }
           if (wellePalette) await expectHumanInteriorPaint(pdf, wellePalette, welleProbes);
+          if (edelDarkPalette) {
+            await expectHumanInteriorPaint(pdf, edelDarkPalette, EDEL_DARK_PAINT_PROBES);
+            await expectEdelDarkInteriorFrame(pdf, length === "long");
+          }
           if (rahmenPalette) await expectHumanInteriorPaint(pdf, rahmenPalette, rahmenProbes);
           if (forestPalette) await expectHumanInteriorPaint(pdf, forestPalette, forestProbes);
           if (monoPalette) await expectHumanInteriorPaint(pdf, monoPalette, monoProbes);
@@ -2757,7 +2812,8 @@ for (const template of [
           template === "edel" ||
           template === "welle" ||
           template === "pastell" ||
-          template === "forestFlow") &&
+          template === "forestFlow" ||
+          template === "edelDark") &&
         length === "long"
       ) {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
@@ -2772,10 +2828,12 @@ for (const template of [
         await (await pendingBackup).saveAs(json);
         const backup = JSON.parse(await readFile(json, "utf-8"));
         expect(backup.letter.data.text).toEqual(input.letter.data.text);
-        if (template !== "freundlich") expect(backup.letter.design.paperColor).toBe("#fff7ec");
-        expect(
-          backup.chrome[template === "human" ? "shared" : "letter"].headerBackgroundColor,
-        ).toBe("#31596b");
+        if (template !== "freundlich")
+          expect(backup.letter.design.paperColor).toBe(input.letter.design.paperColor);
+        const chromePart = template === "human" ? "shared" : "letter";
+        expect(backup.chrome[chromePart].headerBackgroundColor).toBe(
+          input.chrome[chromePart].headerBackgroundColor,
+        );
         page.once("dialog", (e) => void e.accept());
         const ready = page.waitForEvent("domcontentloaded", { timeout: 20_000 });
         await page.locator('input[type="file"][accept*="json"]').setInputFiles(json);

@@ -19,6 +19,7 @@ export function templateMotifs(
       if (
         (policy.fillSlot && policy.fillColor) ||
         (policy.fillColor && !/^[0-9A-F]{6}$/.test(policy.fillColor)) ||
+        (policy.stroke && "fixedColor" in policy.stroke && !/^[0-9A-F]{6}$/.test(policy.stroke.fixedColor)) ||
         (!hasFill && !(policy.stroke && policy.stroke.widthMm > 0)) ||
         (!hasFill && (policy.endSlot || policy.radialFade || policy.gradientStops))
       )
@@ -65,7 +66,11 @@ export function templateMotifs(
             }
           : {}),
         stroke: {
-          color: policy.stroke ? color(colors[policy.stroke.slot], fallback) : fallback,
+          color: policy.stroke
+            ? "slot" in policy.stroke
+              ? color(colors[policy.stroke.slot], fallback)
+              : color(policy.stroke.fixedColor, fallback)
+            : fallback,
           widthMm: policy.stroke?.widthMm ?? 0,
         },
       };
