@@ -834,6 +834,8 @@ export const HUMAN: TemplateDefinition = {
     headingRule: true,
     sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
       label: "Human",
       reviewedDefaultContactLeading: 1.05,
       reviewedDefaultRubricLeadTwips: { family: 42, school: 95, experience: 161, languages: 205, listOpening: 18, listFollowing: 130, references: 130 },
@@ -1954,6 +1956,8 @@ export const LEDGER: TemplateDefinition = {
     reviewedDefaultCvTitleAfterMm: 1.06,
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
       owner: "ledger", label: "Ledger",
       reviewedDefaultFirstPageLeadMm: 2 * 25.4 / 72,
       reviewedRubricLeadMm: { first: -1.05, following: 0.38, defaultPaletteOnly: true, includePlainHeadings: true },
