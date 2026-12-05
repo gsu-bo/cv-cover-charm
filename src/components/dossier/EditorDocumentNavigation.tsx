@@ -24,19 +24,10 @@ export function EditorFormToggle({
       aria-expanded={open}
       title={open ? "Formular ausblenden" : "Formular anzeigen"}
       onClick={onToggle}
-      className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-md border border-input px-2.5 text-xs font-medium hover:bg-accent sm:text-sm ${mobileOnly ? "md:hidden" : ""}`}
+      className={`inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-md border border-input px-2.5 hover:bg-accent ${mobileOnly ? "md:hidden" : ""}`}
     >
       <PanelLeft aria-hidden="true" className="h-3.5 w-3.5" />
-      <span>Formular</span>
     </button>
-  );
-}
-
-export function MobileEditorDocumentTitle({ children }: { children: string }) {
-  return (
-    <h1 className="shrink-0 border-b border-border/70 bg-background px-3 py-1.5 text-sm font-semibold sm:hidden">
-      {children}
-    </h1>
   );
 }
 

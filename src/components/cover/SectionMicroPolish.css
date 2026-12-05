@@ -66,9 +66,7 @@
   [data-editor-section-header],
   [data-editor-section-chevron],
   [data-editor-section-hint],
-  [data-editor-section-body],
-  [data-editor-panel-toolbar],
-  [data-editor-panel-toolbar] button {
+  [data-editor-section-body] {
     animation: none !important;
     transition-duration: 0.01ms !important;
   }

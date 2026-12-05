@@ -272,28 +272,30 @@ test("all three forms can scroll to the bottom in a short mobile viewport", asyn
   }
 });
 
-test("mobile titles and direct next links lead through the dossier without losing a draft", async ({
+test("mobile next links preserve drafts and leave no extra row below the toolbar", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await seed(page);
   await page.goto(`${BASE_URL}/titelblatt`, { waitUntil: "domcontentloaded" });
   const form = page.locator("[data-editor-form-scroll]");
+  await expect(form.locator("[data-editor-panel-toolbar]")).toHaveCount(0);
   const next = form.getByRole("navigation", { name: "Nächster Dossierteil" });
   const toggle = page.getByRole("button", { name: "Formular", exact: true });
+  await expect(toggle).toHaveText("");
   await expect(page.locator("button[data-editor-ready='true']").first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Titelblatt", exact: true })).toBeVisible();
+  await expect(page.locator("header + div [data-editor-form-scroll]")).toHaveCount(1);
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await toggle.click();
   await expect(form).toHaveAttribute("aria-hidden", "true");
-  await expect(page.getByRole("heading", { name: "Titelblatt", exact: true })).toBeVisible();
+  await expect(page.locator("header + div [data-editor-form-scroll]")).toHaveCount(1);
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
   await page.getByRole("combobox", { name: "Lehrberuf", exact: true }).fill("Mediamatikerin EFZ");
   await next.getByRole("link", { name: "Weiter zum Lebenslauf" }).click();
   await expect(page).toHaveURL(/\/lebenslauf$/);
-  await expect(page.getByRole("heading", { name: "Lebenslauf", exact: true })).toBeVisible();
+  await expect(page.locator("header + div [data-editor-form-scroll]")).toHaveCount(1);
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect
     .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("titelblatt:v3")!).data.beruf))
@@ -301,9 +303,9 @@ test("mobile titles and direct next links lead through the dossier without losin
 
   await next.getByRole("link", { name: "Weiter zum Motivationsschreiben" }).click();
   await expect(page).toHaveURL(/\/anschreiben$/);
-  await expect(
-    page.getByRole("heading", { name: "Motivationsschreiben", exact: true }),
-  ).toBeVisible();
+  await expect(form.locator("[data-editor-panel-toolbar]")).toHaveCount(0);
+  await expect(form.getByText(/Schreibe dein Motivationsschreiben hier/)).toHaveCount(0);
+  await expect(page.locator("header + div [data-editor-form-scroll]")).toHaveCount(1);
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
   await next.getByRole("link", { name: "Zur Dossier-Übersicht" }).click();

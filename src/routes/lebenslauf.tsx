@@ -44,7 +44,6 @@ import { useDossierNativePrint } from "@/components/dossier/useDossierNativePrin
 import {
   EditorFormToggle,
   EditorNextDocument,
-  MobileEditorDocumentTitle,
 } from "@/components/dossier/EditorDocumentNavigation";
 import { ResizableEditorPanel } from "@/components/dossier/ResizableEditorPanel";
 import {
@@ -1489,7 +1488,6 @@ function Lebenslauf() {
           </div>
         </div>
       </header>
-      <MobileEditorDocumentTitle>Lebenslauf</MobileEditorDocumentTitle>
 
       <div className="relative flex min-h-0 flex-1">
         <ResizableEditorPanel open={panelOpen}>
