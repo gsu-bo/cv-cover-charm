@@ -250,8 +250,9 @@ export async function captureClassicEntryAdvances(
   source: DossierAppSnapshot,
 ): Promise<InteriorTextMetrics["cvEntryAdvances"]> {
   const profile = registeredAppCvProfile(source.cv.design.template);
-  if (!profile?.measureDefaultEntryAdvance || (profile.font ?? "sans") !== "sans" ||
-      source.cv.design.font !== "sans" || source.settings.cvLayout !== "classic" ||
+  const measuredFont = profile?.font ?? "sans";
+  if (!profile?.measureDefaultEntryAdvance ||
+      source.cv.design.font !== measuredFont || source.settings.cvLayout !== "classic" ||
       source.cv.design.useElements || !cvSectionOrder(source.cv.data).every((key) => {
         const layout = cvSectionLayout(source.cv.data, key);
         return layout.width === "full" && layout.positioning === "flow" && layout.packing === "rows";
@@ -280,7 +281,7 @@ export async function captureClassicEntryAdvances(
           !Number.isFinite(weight) || Math.abs(parseFloat(css.letterSpacing) || 0) > 0.02) continue;
       canvas.font = `${italic ? "italic" : "normal"} ${weight} 48px ${css.fontFamily}`;
       const widthSource = canvas.measureText(text).width;
-      canvas.font = `${italic ? "italic" : "normal"} ${bold ? 700 : 400} 48px ${FONT_STACKS.sans}`;
+      canvas.font = `${italic ? "italic" : "normal"} ${bold ? 700 : 400} 48px ${FONT_STACKS[measuredFont]}`;
       if (Math.abs(widthSource - canvas.measureText(text).width) > 0.01) continue;
       result[id] = { text, sizePt, bold, italic };
     }

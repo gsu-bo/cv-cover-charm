@@ -253,11 +253,28 @@ export function buildDossierDocModel(
     Object.entries(capturedInteriorMetrics.textRoles).every(([id,role]) =>
       /^(cv\.(entry|section)\.|cv\.documentTitle$|cv\.person\.name$)/.test(id) &&
       role.style.font === "Times New Roman");
+  // This packet adjusts only the horizontal advance of editable serif body
+  // text. It never grants permission to supply layout or chrome measurements.
+  const serifEntryAdvancePacket =
+    capturedInteriorMetrics?.profile.startsWith("brief-times-v1;") &&
+    includeCv && settings.cvLayout === "classic" &&
+    options.cvContentComposition === "reading-rows" &&
+    cv.design.font === "times" && registeredAppCvProfile(cv.design.template)?.owner === "edelDark" &&
+    registeredAppCvProfile(cv.design.template)?.measureDefaultEntryAdvance &&
+    Object.keys(capturedInteriorMetrics.headers).length === 0 &&
+    Object.keys(capturedInteriorMetrics).every((key) =>
+      ["version", "sourceKey", "profile", "headers", "cvEntryAdvances"].includes(key)) &&
+    !!Object.keys(capturedInteriorMetrics.cvEntryAdvances ?? {}).length &&
+    Object.entries(capturedInteriorMetrics.cvEntryAdvances ?? {}).every(([id, v]) =>
+      id.startsWith("cv.entry.") && !id.endsWith(".date") && !!v.text.trim() &&
+      v.sizePt >= 8 && v.sizePt <= 16 &&
+      typeof v.bold === "boolean" && typeof v.italic === "boolean");
   if (
     capturedInteriorMetrics &&
     (capturedInteriorMetrics.version !== 1 ||
       capturedInteriorMetrics.sourceKey !== JSON.stringify(input) ||
-      (!capturedInteriorMetrics.profile.startsWith("brief-sans-v1;") && !serifClassicRolePacket))
+      (!capturedInteriorMetrics.profile.startsWith("brief-sans-v1;") &&
+        !serifClassicRolePacket && !serifEntryAdvancePacket))
   )
     throw Error("DOCX Next: Innenlayout-Messwerte fehlen oder sind veraltet.");
   if (options.interiorTextMetrics && options.coverComposition !== "authored-frames")
@@ -2868,7 +2885,8 @@ export function buildDossierDocModel(
       if (block.kind !== "paragraph" || !block.id.startsWith("cv.entry.") || block.runs.length !== 1) continue;
       const metric = capturedInteriorMetrics.cvEntryAdvances[block.id];
       const run = block.runs[0];
-      if (!metric || metric.text !== run.text.trim() || run.style.font !== "Arial" ||
+      const measuredFace = appCvProfile.font === "times" ? "Times New Roman" : "Arial";
+      if (!metric || metric.text !== run.text.trim() || run.style.font !== measuredFace ||
           metric.bold !== run.style.bold || metric.italic !== run.style.italic ||
           Math.abs(run.style.trackingPt ?? 0) > 0.05) continue;
       const quantizedSize = Math.round(run.style.sizePt * 2) / 2;

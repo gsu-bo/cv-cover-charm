@@ -5524,6 +5524,7 @@ export const EDEL_DARK: TemplateDefinition = {
     appClassicFlow: {
       owner: "edelDark",
       label: "Edel Dark",
+      measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
       reviewedNativeRubricBeforeTwips: { family: 0, school: 64, experience: 98, languages: 138, listOpening: 35, listFollowing: 153, references: 154 },
       reviewedDefaultEntryLeading: 1.1,
       font: "times",
