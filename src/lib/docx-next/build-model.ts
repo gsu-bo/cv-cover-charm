@@ -53,6 +53,7 @@ import { composeMeasuredHeaders } from "./interior-composition";
 import { ownFlowSurfaceSpacing } from "./flow-surface-spacing";
 import { composeCvReadingColumns } from "./cv-reading-columns";
 import { scaleCvReadingFlow } from "./cv-flow-scale";
+import { applyDatedRowGaps } from "./cv-dated-row-gaps";
 import { applyMeasuredCvHeaderGap } from "./cv-classic-header-gap";
 import type { InteriorTextMetrics, CvPersonalHeaderMetrics } from "./interior-metrics";
 import type { CoverTextMetrics } from "@/components/cover/text-metrics";
@@ -2744,6 +2745,14 @@ export function buildDossierDocModel(
       const layout = cvSectionLayout(data, key);
       return layout.width === "full" && layout.positioning === "flow" && layout.packing === "rows";
     });
+  if (includeCv && readingRows && cvVariant === "classic" && appCvProfile?.measureDefaultDatedEntryGaps) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "table" || block.position || block.rows.length !== 1 || !block.id.endsWith(".dateRail"))
+        continue;
+      const match = capturedInteriorMetrics?.cvDatedEntryGaps?.[block.id.slice(0, -9)];
+      if (match) applyDatedRowGaps(block, match, Boolean(reviewedCompactRows));
+    }
+  }
   if (includeCv && readingRows &&
       (options.compactCvReadingBoundaries || compactMeasuredLanguages || reviewedCompactRows)) {
     for (const block of walkBlocks(cvPart.blocks))

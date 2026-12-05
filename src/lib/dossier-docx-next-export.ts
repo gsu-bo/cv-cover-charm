@@ -1,3 +1,4 @@
+import { interiorMetricsKey } from "./docx-next/interior-metrics";
 import { coverInlinePrefixMetrics, measuredInlineCoverLines } from "./docx-next/cover-inline-wrap";
 import { resolveDossierChromeSnapshot } from "./dossier-resolved-chrome";
 import {
@@ -37,6 +38,7 @@ import {
   captureClassicCvAutoPhotoWidth,
   captureClassicCvBody,
   capturePlainClassicTextMetrics,
+  captureClassicDatedEntryGaps,
   captureCvPersonalHeaderMetrics,
 } from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
@@ -524,6 +526,17 @@ export async function createSavedDossierDocxNext(
             profileCv.measureClassicEntriesOnly ? { entriesOnly: true } : { includeFlowScale: true },
           ).catch(() => undefined)
         : undefined;
+    const authoredDatedEntryGaps =
+      profileCv?.measureDefaultDatedEntryGaps &&
+      classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv &&
+      !source.cv.design.paperColor && !Object.keys(source.cv.design.colors).length &&
+      (source.cv.design.bodyScale ?? 1) === 1 &&
+      !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(source.cv.elementStyles ?? {}).length &&
+      (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free")
+        ? await captureClassicDatedEntryGaps(source).catch(() => undefined)
+        : undefined;
     const modernPlainText =
       classicCv &&
       source.cv.design.template === "modern" &&
@@ -579,6 +592,12 @@ export async function createSavedDossierDocxNext(
             },
           ]),
         ),
+      };
+    }
+    if (authoredDatedEntryGaps && Object.keys(authoredDatedEntryGaps).length) {
+      interior = {
+        ...(interior ?? { version: 1, sourceKey: interiorMetricsKey(source), profile: fonts.profile, headers: {} }),
+        cvDatedEntryGaps: authoredDatedEntryGaps,
       };
     }
     const sidebar = sidebarCv

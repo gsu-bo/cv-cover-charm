@@ -194,6 +194,56 @@ export async function captureClassicCvBody(
   });
 }
 
+/** Positive, physical DOM gaps on a continuous classic two-track dated entry.
+ * The native table owns the gap, not the editor's visual scaling or text. */
+export async function captureClassicDatedEntryGaps(
+  source: DossierAppSnapshot,
+): Promise<InteriorTextMetrics["cvDatedEntryGaps"]> {
+  if (
+    !registeredAppCvProfile(source.cv.design.template)?.measureDefaultDatedEntryGaps ||
+    source.settings.cvLayout !== "classic" || source.cv.design.useElements ||
+    !cvSectionOrder(source.cv.data).every((key) => {
+      const l = cvSectionLayout(source.cv.data, key);
+      return l.width === "full" && l.positioning === "flow" && l.packing === "rows";
+    })
+  ) return;
+  return withMeasuredClassicCv(source, (host) => {
+    const result: NonNullable<InteriorTextMetrics["cvDatedEntryGaps"]> = {};
+    const visited = new Set<string>();
+    for (const row of host.querySelectorAll<HTMLElement>("[data-cv-page] [data-cv-entry]")) {
+      const css = getComputedStyle(row);
+      if (css.display !== "flex" || css.flexDirection !== "row" || row.children.length !== 2) continue;
+      const [date, content] = Array.from(row.children) as HTMLElement[];
+      const dateId = date.dataset.dossierFieldId;
+      if (!dateId?.startsWith("cv.entry.") || !dateId.endsWith(".date") || !date.textContent?.trim()) continue;
+      const id = dateId.slice(0, -5);
+      if (visited.has(id)) {
+        delete result[id];
+        continue;
+      }
+      visited.add(id);
+      const box = row.closest("[data-cv-page]")?.getBoundingClientRect();
+      if (!box?.height) continue;
+      const contentNodes = Array.from(content.children) as HTMLElement[];
+      if (!contentNodes.length || contentNodes.some((node) => !node.dataset.dossierFieldId?.startsWith(id + "."))) continue;
+      const bounds = contentNodes.map((n) => n.getBoundingClientRect());
+      const scale = 297 / box.height;
+      const rowZoom = cvDocumentZoom(row);
+      const tailMm = (parseFloat(css.marginBottom) || 0) * (25.4 / 96) * rowZoom;
+      const fields = contentNodes.map((node, index) => ({
+        id: node.dataset.dossierFieldId!,
+        text: (node.textContent ?? "").trim(),
+        afterMm: index === bounds.length - 1 ? 0 : (bounds[index + 1].top - bounds[index].bottom) * scale,
+      }));
+      if (!Number.isFinite(tailMm) || tailMm < 0 || tailMm > 5 ||
+          fields.some((f) => !f.text || !Number.isFinite(f.afterMm) || f.afterMm < -0.05 || f.afterMm > 4))
+        continue;
+      result[id] = { tailMm, fields: fields.map((f) => ({ ...f, afterMm: Math.max(0, f.afterMm) })) };
+    }
+    return result;
+  });
+}
+
 /** Character and baseline metrics from the regular Classic flow. Unsupported
  * fonts, duplicate fragments and mismatched semantic text keep native defaults. */
 export async function capturePlainClassicTextMetrics(

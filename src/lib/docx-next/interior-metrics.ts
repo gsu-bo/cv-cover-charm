@@ -1,3 +1,4 @@
+import type { DatedRowGaps } from "./cv-dated-row-gaps";
 import type { DossierAppSnapshot } from "./source";
 import type { ParagraphFrameBlock, ImageBlock, TextStyle, Paragraph } from "./model";
 
@@ -39,6 +40,7 @@ export type InteriorTextMetrics = {
       relativeLeading?: number;
     }
   >;
+  cvDatedEntryGaps?: Record<string, DatedRowGaps>;
   plainCvRules?: Record<string, NonNullable<Paragraph["flowSurface"]>>;
   rubrics?: Record<
     string,

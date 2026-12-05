@@ -258,6 +258,8 @@ export type TemplateDefinition = {
       measureClassicEntriesOnly?: true;
       /** Compact native helper paragraphs around reviewed default reading rows. */
       reviewedCompactRowBoundaries?: true;
+      /** Read the current authored flex row gaps for verified native Classic profiles. */
+      measureDefaultDatedEntryGaps?: true;
       /** This reviewed native entry treatment is enabled only for the default palette. */
       measureClassicEntriesDefaultPaletteOnly?: true;
       /** Use measured compact contact columns when the automatic portrait has room. */
@@ -6121,7 +6123,7 @@ export const CITRUS: TemplateDefinition = {
   cv: {
     appClassicFlow: {
       owner: "citrus",
-      label: "Citrus",
+      label: "Citrus", measureDefaultDatedEntryGaps: true,
       reviewedRubricLeadMm: { first: 5.35, following: -1.65, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
