@@ -256,6 +256,8 @@ export type TemplateDefinition = {
       measurePlainClassicFlow?: true;
       /** Match supported native entry typography without replacing review-specific mastheads or rules. */
       measureClassicEntriesOnly?: true;
+      /** Compact native helper paragraphs around reviewed default reading rows. */
+      reviewedCompactRowBoundaries?: true;
       /** This reviewed native entry treatment is enabled only for the default palette. */
       measureClassicEntriesDefaultPaletteOnly?: true;
       /** Use measured compact contact columns when the automatic portrait has room. */
@@ -1884,6 +1886,7 @@ export const LEDGER: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "ledger", label: "Ledger",
+      reviewedRubricLeadMm: { first: -1.05, following: 0.38, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
         ruledCompactHeader: {
@@ -3149,6 +3152,7 @@ export const STUDIO_2: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "studio2", label: "Studio 2",
+      reviewedRubricLeadMm: { first: 2.05, following: -0.7, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       measureClassicBody: true,
       measureClassicHeaderGap: true,
@@ -4485,6 +4489,7 @@ export const COLORFUL: TemplateDefinition = {
     appClassicFlow: {
       owner: "colorful",
       label: "Colorful", measureClassicContactWithPortrait: true, measureClassicEntriesOnly: true,
+      reviewedCompactRowBoundaries: true,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true,
       measuredHeaderCard: {
@@ -5891,6 +5896,7 @@ export const KOLUMNE: TemplateDefinition = {
     appClassicFlow: {
       owner: "terracotta",
       label: "Kolumne",
+      reviewedRubricLeadMm: { first: 1.45, following: -0.51, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       measureClassicBody: true,
       documentEyebrow: true,

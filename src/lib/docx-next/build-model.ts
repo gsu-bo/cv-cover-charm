@@ -2734,13 +2734,24 @@ export function buildDossierDocModel(
     applyMeasuredCvHeaderGap(cvPart.blocks, cvClassicBody?.headerAfterMm);
   if (readingRows && capturedInteriorMetrics?.cvFlowScale !== undefined)
     cvPart.blocks = scaleCvReadingFlow(cvPart, capturedInteriorMetrics.cvFlowScale);
-  if (includeCv && readingRows && (options.compactCvReadingBoundaries || compactMeasuredLanguages)) {
+  const reviewedCompactRows =
+    readingRows && cvVariant === "classic" && appCvProfile?.reviewedCompactRowBoundaries &&
+    !cd.paperColor && !Object.keys(cd.colors).length && (cd.bodyScale ?? 1) === 1 &&
+    !Object.keys(settings.margins?.cv ?? {}).length &&
+    !Object.keys(settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+    !Object.keys(cv.elementStyles ?? {}).length &&
+    cvSectionOrder(data).every((key) => {
+      const layout = cvSectionLayout(data, key);
+      return layout.width === "full" && layout.positioning === "flow" && layout.packing === "rows";
+    });
+  if (includeCv && readingRows &&
+      (options.compactCvReadingBoundaries || compactMeasuredLanguages || reviewedCompactRows)) {
     for (const block of walkBlocks(cvPart.blocks))
       if (
         block.kind === "table" &&
         block.id.startsWith("cv.entry.") &&
         (block.id.endsWith(".languageRow") ||
-          (options.compactCvReadingBoundaries && block.id.endsWith(".dateRail"))) &&
+          ((options.compactCvReadingBoundaries || reviewedCompactRows) && block.id.endsWith(".dateRail"))) &&
         !block.position
       )
         block.compactReadingBoundaries = "one-twip";
