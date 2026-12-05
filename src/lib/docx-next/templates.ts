@@ -244,13 +244,16 @@ export type TemplateDefinition = {
     reviewedDefaultCvTitleAfterMm?: number;
     /** Standard Classic masthead, without imposing these defaults on user styling. */
     reviewedDefaultCvMasthead?: {
-      nameScale: number;
-      titleAfterMm: number;
-      nameAfterMm: number;
-      contactLeading: number;
-      contactAfterMm: number;
-      personalLeadMm: number;
-      rubricBeforeMm: number;
+      nameScale?: number;
+      titleAfterMm?: number;
+      titleSizePt?: number;
+      nameAfterMm?: number;
+      contactLeading?: number;
+      contactAfterMm?: number;
+      personalLeadMm?: number;
+      rubricBeforeMm?: number;
+      firstRubricExtraMm?: number;
+      requireDefaultLeftPortrait?: true;
     };
     /** Bounded application profile for native classic flowing rows. */
     appClassicFlow?: {
@@ -2582,6 +2585,7 @@ export const FOREST_FLOW: TemplateDefinition = {
     },
   },
   cv: {
+    reviewedDefaultCvMasthead: { contactLeading: 270 / 240, contactAfterMm: (24 * 25.4) / 1440 },
     sectionSpaceMm: 3.6,
     headingRule: false,
     sidebarFraction: 0.3,
@@ -3061,6 +3065,10 @@ export const STUDIO_3: TemplateDefinition = {
     },
   },
   cv: {
+    reviewedDefaultCvMasthead: {
+      nameScale: 24.5 / 27, titleAfterMm: 0.88, titleSizePt: 10.5,
+      firstRubricExtraMm: (16 * 25.4) / 72, requireDefaultLeftPortrait: true,
+    },
     sectionSpaceMm: 3.6,
     headingRule: true,
     sidebarFraction: 0.3,

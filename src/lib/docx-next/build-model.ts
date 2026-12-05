@@ -1067,7 +1067,7 @@ export function buildDossierDocModel(
     });
 
     const cvChromeForReviewedLead = settings.chrome && (appCvProfile?.reviewedRubricLeadMm || appCvProfile?.reviewedClassicEntryGapsMm ||
-      template.cv.reviewedDefaultCvPortraitGapMm !== undefined ||
+      template.cv.reviewedDefaultCvPortraitGapMm !== undefined || template.cv.reviewedDefaultCvMasthead ||
       template.cv.reviewedDefaultCvTitleAfterMm !== undefined ||
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
@@ -1103,10 +1103,15 @@ export function buildDossierDocModel(
     const reviewedPortraitGapCap =
       nativeClassicCv && useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length
         ? template.cv.reviewedDefaultCvPortraitGapMm : undefined;
+    const mastheadProfile = template.cv.reviewedDefaultCvMasthead;
     const reviewedDefaultMasthead =
       useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length &&
-      !Object.keys(person.nameStyle ?? {}).length && (cd.titleScale ?? 1) === 1
-        ? template.cv.reviewedDefaultCvMasthead : undefined;
+      !Object.keys(person.nameStyle ?? {}).length && (cd.titleScale ?? 1) === 1 &&
+      (!mastheadProfile?.requireDefaultLeftPortrait ||
+        (person.foto && photoPosition === "left" && !!data.titel?.trim() &&
+          cd.showDocumentTitle !== false && cd.docTitleFontSizePx == null &&
+          cd.docTitleMarginBottomPx == null && !person.untertitel))
+        ? mastheadProfile : undefined;
     const defaultVisibleFlow =
       useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length;
     const reviewedDefaultContactLeading = defaultVisibleFlow
@@ -1121,12 +1126,14 @@ export function buildDossierDocModel(
         : undefined;
     if (cd.docTitleMarginBottomPx == null && template.cv.reviewedDefaultCvTitleAfterMm !== undefined)
       reviewedMeasuredTitleAfterMm = reviewedDefaultTitleAfterMm;
+    const nativeContactLeading = reviewedDefaultMasthead?.contactLeading ?? reviewedDefaultContactLeading;
     const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
     // A left square anchor already pushes the glyphs out of the portrait rail.
     // A separate paragraph inset would then add the card's left padding twice.
     const nameInsetLeft = measuredPortraitCard && person.foto && photoPosition === "left"
       ? 0 : headerContentInsetLeft;
-    const documentTitlePt = (cd.docTitleFontSizePx ?? 18) * 0.75;
+    const documentTitlePt = cd.docTitleFontSizePx == null && reviewedDefaultMasthead?.titleSizePt !== undefined
+      ? reviewedDefaultMasthead.titleSizePt : (cd.docTitleFontSizePx ?? 18) * 0.75;
     if (cd.showDocumentTitle !== false && data.titel?.trim())
       cvPart.blocks.push(
         p(
@@ -1158,7 +1165,7 @@ export function buildDossierDocModel(
         ),
       );
     const personName = name(person.vorname, person.nachname);
-    const reviewedNameScale = appCvProfile?.documentNameScale ?? reviewedDefaultMasthead?.nameScale;
+    const reviewedNameScale = reviewedDefaultMasthead?.nameScale ?? appCvProfile?.documentNameScale;
     const browserNameSize = reviewedNameScale
       ? smartNameSize(personName, "classic") * reviewedNameScale
       : undefined;
@@ -1424,9 +1431,8 @@ export function buildDossierDocModel(
                       : 0,
                   afterMm: personalMetrics || reviewedDefaultContactLeading !== undefined
                     ? 0 : (reviewedDefaultMasthead?.contactAfterMm ?? 0.6),
-                  ...(!personalMetrics &&
-                      (reviewedDefaultMasthead || reviewedDefaultContactLeading !== undefined)
-                    ? { lineHeight: (reviewedDefaultMasthead?.contactLeading ?? reviewedDefaultContactLeading)! }
+                  ...(!personalMetrics && nativeContactLeading !== undefined
+                    ? { lineHeight: nativeContactLeading }
                     : {}),
                 })),
               ),
@@ -1668,7 +1674,7 @@ export function buildDossierDocModel(
             "Word half-width sections use paired rows; independent Masonry packing requires explicit acceptance.",
         });
       const sectionHeading = heading(`cv.section.${key}.heading`, title);
-      if (key !== "person" && reviewedDefaultMasthead)
+      if (key !== "person" && reviewedDefaultMasthead?.rubricBeforeMm !== undefined)
         sectionHeading.beforeMm = reviewedDefaultMasthead.rubricBeforeMm;
       sectionHeading.indentMm =
         cvFlow.indentMm +
@@ -1773,6 +1779,8 @@ export function buildDossierDocModel(
         });
       }
       if (key !== "person" && blocks.length) {
+        if (initialBodyRubric && reviewedDefaultMasthead?.firstRubricExtraMm !== undefined)
+          sectionHeading.beforeMm += reviewedDefaultMasthead.firstRubricExtraMm;
         if (previousFamilyRubric && reviewedFamilyAndLanguageFlow)
           sectionHeading.beforeMm += reviewedFamilyAndLanguageFlow.familyAfterMm;
         previousFamilyRubric = isCustomSectionKey(key) &&
