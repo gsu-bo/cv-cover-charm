@@ -99,17 +99,15 @@ function dossierReadiness(documents: DossierDocuments): DossierReadiness {
 
 const formatMissingItems = new Intl.ListFormat("de-CH");
 
-/** Eine Kachel pro Dossierteil: direkter Einstieg und aktueller Stand. */
+/** Eine Kachel pro Dossierteil für den direkten Einstieg. */
 function DocumentCard({
   to,
   title,
-  ready,
   missing,
   art,
 }: {
   to: "/titelblatt" | "/lebenslauf" | "/anschreiben";
   title: string;
-  ready: boolean;
   missing?: string;
   art: ReactNode;
 }) {
@@ -124,11 +122,7 @@ function DocumentCard({
       <div className="flex min-w-0 flex-1 items-center gap-2 md:p-4">
         <div className="min-w-0 flex-1">
           <span className="block break-words text-base font-semibold tracking-tight">{title}</span>
-          <span
-            className={ready ? "text-xs font-medium text-primary" : "text-xs text-muted-foreground"}
-          >
-            {ready ? "Bereit" : missing ? `Offen · Fehlt: ${missing}` : "Offen"}
-          </span>
+          {missing && <span className="text-xs text-muted-foreground">Fehlt: {missing}</span>}
         </div>
         <ChevronRight
           aria-hidden="true"
@@ -482,17 +476,11 @@ function Start() {
 
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 px-4 py-5 sm:justify-center sm:gap-7 sm:px-6 sm:py-10">
         <nav aria-label="Dossierteile" className="grid grid-cols-1 gap-2.5 md:grid-cols-3 md:gap-4">
-          <DocumentCard
-            to="/titelblatt"
-            title="Titelblatt"
-            ready={readiness.cover}
-            art={<CoverArt />}
-          />
-          <DocumentCard to="/lebenslauf" title="Lebenslauf" ready={readiness.cv} art={<CvArt />} />
+          <DocumentCard to="/titelblatt" title="Titelblatt" art={<CoverArt />} />
+          <DocumentCard to="/lebenslauf" title="Lebenslauf" art={<CvArt />} />
           <DocumentCard
             to="/anschreiben"
             title="Motivationsschreiben"
-            ready={readiness.letter && !missingLetterFields}
             missing={missingLetterFields}
             art={<LetterArt />}
           />

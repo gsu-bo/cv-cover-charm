@@ -1231,7 +1231,7 @@ test.describe("M5.8 dossier regression", () => {
     await expect(body.locator(":scope > :nth-child(3)[data-letter-table] td")).toHaveCount(6);
   });
 
-  test("mobile overview shows status in the three document cards without repeated links", async ({
+  test("mobile overview shows three document cards without generic status or repeated links", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 640 });
@@ -1240,7 +1240,11 @@ test.describe("M5.8 dossier regression", () => {
     const save = page.getByRole("button", { name: "Projekt sichern", exact: true });
     const cards = page.getByRole("navigation", { name: "Dossierteile", exact: true });
     await expect(cards.getByRole("link")).toHaveCount(3);
-    await expect(cards.getByText("Offen", { exact: true })).toHaveCount(3);
+    await expect(cards.getByRole("link")).toHaveText([
+      "Titelblatt",
+      "Lebenslauf",
+      "Motivationsschreiben",
+    ]);
     await expect(cards.getByRole("link", { name: /Motivationsschreiben/ })).toBeInViewport();
     await expect(download).toBeInViewport();
     await expect(download).toBeDisabled();
@@ -1261,9 +1265,9 @@ test.describe("M5.8 dossier regression", () => {
     const dossierCard = page.getByRole("button", { name: /Gesamtdossier herunterladen/ });
     await expect(dossierCard).toBeDisabled();
     const cards = page.getByRole("navigation", { name: "Dossierteile", exact: true });
-    await expect(cards.getByRole("link", { name: /Titelblatt/ })).toContainText("Bereit");
-    await expect(cards.getByRole("link", { name: /Lebenslauf/ })).toContainText("Bereit");
-    await expect(cards.getByRole("link", { name: /Motivationsschreiben/ })).toContainText("Offen");
+    await expect(
+      cards.getByRole("link", { name: "Motivationsschreiben", exact: true }),
+    ).toBeVisible();
     const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
     await expect(dialog).toHaveCount(0);
     const [backup] = await Promise.all([
@@ -1277,7 +1281,11 @@ test.describe("M5.8 dossier regression", () => {
     }, letterPayload());
 
     await page.reload();
-    await expect(cards.getByText("Bereit", { exact: true })).toHaveCount(3);
+    await expect(cards.getByRole("link")).toHaveText([
+      "Titelblatt",
+      "Lebenslauf",
+      "Motivationsschreiben",
+    ]);
     await expect(dossierCard).toBeEnabled();
     await expect(page.locator("#dossier-download-hint")).toHaveCount(0);
     await dossierCard.click();
