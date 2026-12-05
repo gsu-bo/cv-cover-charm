@@ -30,6 +30,7 @@ import { captureDossierDocxNextSnapshot } from "./snapshot";
 import type { DossierAppSnapshot, DossierCvSource } from "./source";
 import { CV_EXPLICIT_SECOND_PAGE_ERROR, DocxDownloadError } from "./download-error";
 import { sourceLetterFlowInputIssue } from "./letter-source-flow";
+import { isBriefWordFont } from "./fonts";
 import type { DocumentPart } from "./model";
 import {
   NEXT_TEMPLATES,
@@ -204,6 +205,7 @@ export function assertAppDocxNextSource(
 ): void {
   const includes = (id: DocumentPart["id"]) => !part || part === id;
   const briefDossier = isBriefDossier(source, part);
+  const briefCover = includes("cover") && source.cover.template === "brief";
   const serioesDossier = isSerioesDossier(source, part);
   const reviewedDossier = isReviewedSameTemplateDossier(source, part);
   const coverProfile = registeredAppCoverProfile(source.cover.template)?.font;
@@ -251,37 +253,53 @@ export function assertAppDocxNextSource(
     throw new DocxDownloadError(
       "Bei «Brief» das Foto rechts oder frei platzieren, um Word herunterzuladen. Alternativ kannst du das PDF herunterladen.",
     );
-  if (
-    (includes("cv") && source.cv.design.font !== (profileCv?.font ?? "sans")) ||
-    (includes("letter") &&
-      (profileLetter
-        ? source.letter.design.fontOverride
-        : (source.letter.design.fontOverride ?? source.letter.design.font)) !==
-        (profileLetter?.font ?? "sans"))
-  )
+  const letterFont = profileLetter
+    ? source.letter.design.fontOverride
+    : (source.letter.design.fontOverride ?? source.letter.design.font);
+  const cvFontBlocked =
+    includes("cv") &&
+    (briefCv
+      ? !isBriefWordFont(source.cv.design.font)
+      : source.cv.design.font !== (profileCv?.font ?? "sans"));
+  const letterFontBlocked =
+    includes("letter") &&
+    (briefLetter ? !isBriefWordFont(letterFont) : letterFont !== (profileLetter?.font ?? "sans"));
+  if (cvFontBlocked || letterFontBlocked)
     throw new DocxDownloadError(
-      part === "cv"
-        ? `Bitte im Lebenslauf die Schrift «${profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`
-        : part === "letter"
-          ? `Bitte im Brief die Schrift «${profileLetter?.font === "times" ? "Times" : "Sans"}» wählen.`
-          : `Bitte in Brief und Lebenslauf die Schrift «${profileLetter?.font === "times" && profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`,
+      briefLetter || briefCv
+        ? `Bitte ${cvFontBlocked && letterFontBlocked ? "im Motivationsschreiben und Lebenslauf" : cvFontBlocked ? "im Lebenslauf" : "im Motivationsschreiben"} «Cabin» oder «Sans» wählen.`
+        : part === "cv"
+          ? `Bitte im Lebenslauf die Schrift «${profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`
+          : part === "letter"
+            ? `Bitte im Brief die Schrift «${profileLetter?.font === "times" ? "Times" : "Sans"}» wählen.`
+            : `Bitte in Brief und Lebenslauf die Schrift «${profileLetter?.font === "times" && profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`,
     );
   if (
     (part === "cover" || briefDossier || serioesDossier || reviewedDossier) &&
-    source.cover.blocks.some(
-      (block) =>
-        !block.style.hidden &&
-        (!["empfaenger", "anTitel"].includes(block.id) ||
-          source.cover.data.showBetriebOnCover !== false) &&
-        (!["beilagen", "beilagenTitel"].includes(block.id) ||
-          source.cover.data.showBeilagenOnCover !== false) &&
-        ((block.kind === "text" && block.lines.some((line) => lineText(line).trim())) ||
-          (block.kind === "photo" && !source.cover.data.foto)) &&
-        block.style.font !== (coverProfile ?? "sans"),
-    )
+    (() => {
+      const visibleFonts = new Set(
+        source.cover.blocks
+          .filter(
+            (block) =>
+              !block.style.hidden &&
+              (!["empfaenger", "anTitel"].includes(block.id) ||
+                source.cover.data.showBetriebOnCover !== false) &&
+              (!["beilagen", "beilagenTitel"].includes(block.id) ||
+                source.cover.data.showBeilagenOnCover !== false) &&
+              ((block.kind === "text" && block.lines.some((line) => lineText(line).trim())) ||
+                (block.kind === "photo" && !source.cover.data.foto)),
+          )
+          .map((block) => block.style.font),
+      );
+      return briefCover
+        ? visibleFonts.size > 1 || [...visibleFonts].some((font) => !isBriefWordFont(font))
+        : [...visibleFonts].some((font) => font !== (coverProfile ?? "sans"));
+    })()
   )
     throw new DocxDownloadError(
-      `Bitte auf dem Titelblatt die Schrift «${coverProfile === "times" ? "Times" : "Sans"}» wählen.`,
+      briefCover
+        ? "Bitte für das ganze Titelblatt einheitlich «Cabin» oder «Sans» wählen."
+        : `Bitte auf dem Titelblatt die Schrift «${coverProfile === "times" ? "Times" : "Sans"}» wählen.`,
     );
   if (
     includes("letter") &&
@@ -402,13 +420,7 @@ function captureSavedAppDocxNextInput(part?: DocumentPart["id"]) {
   const letter = read("letter", () =>
     letterPdfDocumentFromSaved(readStoredDossierPart(LETTER_STORAGE_KEY)),
   );
-  let hasSavedCvFont = false;
-  const cv = read("cv", () => {
-    const saved = readStoredDossierPart(CV_STORAGE_KEY);
-    const savedDesign = saved?.design as { font?: unknown } | undefined;
-    hasSavedCvFont = typeof savedDesign?.font === "string";
-    return cvPdfDocumentFromSaved(saved);
-  });
+  const cv = read("cv", () => cvPdfDocumentFromSaved(readStoredDossierPart(CV_STORAGE_KEY)));
   const ready = {
     cover: !!cover && coverPdfHasContent(cover.data),
     letter: !!letter && letterReadiness(letter.data).readyToSend,
@@ -432,22 +444,109 @@ function captureSavedAppDocxNextInput(part?: DocumentPart["id"]) {
     {},
     part,
   );
-  // A legacy draft without an explicit font can use the reviewed Word-safe Sans
-  // profile. Keep the old implicit Cabin font in the editor/PDF and never
-  // replace an explicitly chosen font.
-  const useDefaultWordCvFont =
-    (!part || part === "cv") &&
-    source.cv.design.template === "modern" &&
-    !hasSavedCvFont &&
-    supportsClassicFullRows(source);
-  const cvFontAdjusted = useDefaultWordCvFont && source.cv.design.font === "freundlich";
-  if (useDefaultWordCvFont) source.cv.design.font = "sans";
+  prepareAppWordLayout(source, part);
   assertAppDocxNextSource(source, part);
-  return { source, cvFontAdjusted };
+  return source;
+}
+
+/** Work on the detached export snapshot, not the template, preview or saved JSON.
+ * Composers still consume their validated geometry/metric profiles; the package
+ * selects Trebuchet MS for the actual editable Word text. */
+function prepareAppWordLayout(source: DossierAppSnapshot, part?: DocumentPart["id"]) {
+  const includes = (id: DocumentPart["id"]) => !part || part === id;
+  if (includes("cover")) {
+    const isBrief = source.cover.template === "brief";
+    const active = source.cover.blocks.filter(
+      (block) =>
+        !block.style.hidden &&
+        (!["empfaenger", "anTitel"].includes(block.id) ||
+          source.cover.data.showBetriebOnCover !== false) &&
+        (!["beilagen", "beilagenTitel"].includes(block.id) ||
+          source.cover.data.showBeilagenOnCover !== false) &&
+        ((block.kind === "text" && block.lines.some((line) => lineText(line).trim())) ||
+          (block.kind === "photo" && !source.cover.data.foto)),
+    );
+    const font =
+      isBrief && active.length > 0 && active.every((block) => block.style.font === "freundlich")
+        ? "freundlich"
+        : (registeredAppCoverProfile(source.cover.template)?.font ?? "sans");
+    for (const block of source.cover.blocks) block.style.font = font;
+  }
+  if (includes("letter")) {
+    const design = source.letter.design;
+    const font =
+      design.template === "brief" && design.font === "freundlich"
+        ? "freundlich"
+        : (registeredAppLetterProfile(design.template)?.font ?? "sans");
+    design.font = design.fontOverride = font;
+    for (const key of [
+      "bodyFont",
+      "dateFont",
+      "salutationFont",
+      "closingFont",
+      "signatureFont",
+      "attachmentsFont",
+    ] as const)
+      delete design[key];
+    for (const key of ["senderTypography", "recipientTypography", "subjectTypography"] as const) {
+      const style = design[key];
+      if (!style) continue;
+      delete style.font;
+      if (Object.values(style).every((value) => value == null)) delete design[key];
+    }
+  }
+  if (includes("cv")) {
+    const design = source.cv.design;
+    design.font =
+      design.template === "brief" && design.font === "freundlich"
+        ? "freundlich"
+        : (registeredAppCvProfile(design.template)?.font ?? "sans");
+  }
+  // Kolumne starts in the on-screen sidebar, whose gradient frame is not an
+  // editable Word surface. Use its native full-row stationery in Word only.
+  if (
+    includes("cv") &&
+    source.cv.design.template === "terracotta" &&
+    source.settings.cvLayout === "sidebar" &&
+    !source.cv.design.useElements
+  ) {
+    source.settings.cvLayout = "classic";
+    if (source.settings.flowPageTops) delete source.settings.flowPageTops.cv;
+  }
+
+  // These authored mastheads use a tighter native Word reserve than the
+  // generic editor default. Do not change an explicitly customised band.
+  const chrome = source.settings.chrome;
+  for (const scope of ["letter", "cv"] as const) {
+    if (!includes(scope) || !chrome) continue;
+    const id = source[scope].design.template;
+    if (id !== "citrus" && (scope !== "cv" || !["neon", "verlauf"].includes(id))) continue;
+    const options = chrome.sync ? chrome.shared : chrome[scope];
+    if (
+      options.headerMode === "compact" &&
+      !options.headerDifferentFirstPage &&
+      options.headerHeightMm === null &&
+      (options.headerGapMm ?? 12) === 12 &&
+      !options.borderEnabled &&
+      !options.headerContentOffsetYMm
+    ) {
+      Object.assign(options, { headerHeightMm: 4, headerGapMm: 4 });
+      if (source.settings.flowPageTops) {
+        delete source.settings.flowPageTops[scope];
+        if (chrome.sync && includes("letter") && includes("cv")) source.settings.flowPageTops = {};
+      }
+    }
+  }
+
+  for (const [id, style] of Object.entries(source.settings.fieldStyles ?? {})) {
+    delete style.font;
+    if (Object.values(style).every((value) => value == null))
+      delete source.settings.fieldStyles![id];
+  }
 }
 
 export function captureSavedAppDocxNextSource(part?: DocumentPart["id"]): DossierAppSnapshot {
-  return captureSavedAppDocxNextInput(part).source;
+  return captureSavedAppDocxNextInput(part);
 }
 
 export function savedAppDocxNextAvailability(part?: DocumentPart["id"]): {
@@ -455,11 +554,8 @@ export function savedAppDocxNextAvailability(part?: DocumentPart["id"]): {
   reason: string;
 } {
   try {
-    const { cvFontAdjusted } = captureSavedAppDocxNextInput(part);
-    return {
-      available: true,
-      reason: cvFontAdjusted ? "Word verwendet im Lebenslauf die Schrift Sans." : "Bereit",
-    };
+    captureSavedAppDocxNextInput(part);
+    return { available: true, reason: "Bereit" };
   } catch (error) {
     return {
       available: false,

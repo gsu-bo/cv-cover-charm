@@ -117,7 +117,6 @@ for (const [index, item] of catalog.entries()) {
         true,
       );
       await expect(wordOption()).toBeEnabled();
-      await expect(wordOption()).toContainText("Word verwendet im Lebenslauf die Schrift Sans.");
       await wordOption().click();
       const downloadingWord = page.waitForEvent("download", { timeout: 90_000 });
       await dialog.getByRole("button", { name: "DOCX herunterladen", exact: true }).click();
@@ -128,6 +127,7 @@ for (const [index, item] of catalog.entries()) {
       const xml = new TextDecoder().decode(
         entries.find((entry) => entry.name === "word/document.xml")?.bytes,
       );
+      expect(xml).toContain('w:ascii="Trebuchet MS"');
       expect(xml).toContain(input.letter.data.betreff);
       if (input.cv.data.person.foto) expect(xml).toContain('name="cv.person.photo"');
       expect(await storedParts(page)).toEqual(first);
@@ -138,9 +138,10 @@ for (const [index, item] of catalog.entries()) {
     } else {
       await expect(wordOption()).toBeDisabled();
     }
-    await dialog.getByRole("radio", { name: /Projektdatei \(JSON\)/ }).click();
+    if (await dialog.isVisible())
+      await dialog.getByRole("button", { name: "Zurück zum Bearbeiten" }).click();
     const downloading = page.waitForEvent("download");
-    await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
+    await page.getByRole("button", { name: "Projekt sichern", exact: true }).click();
     const download = await downloading;
     const savedPath = join(OUT, `${id}-saved.json`);
     await download.saveAs(savedPath);

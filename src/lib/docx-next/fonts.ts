@@ -23,6 +23,11 @@ export const WORD_FONTS: Record<FontKey, { font: string; fallback: string; reaso
   },
   plakativ: { font: "Impact", fallback: "DejaVu Sans", reason: "Preserve display face" },
 };
+/** The native Brief path preserves Arial projects and accepts the editor's Cabin default. */
+export function isBriefWordFont(key: FontKey | null | undefined) {
+  return key === "sans" || key === "freundlich";
+}
+
 export function wordFont(key: FontKey | null | undefined, fallback: string) {
   if (!key) return fontDefinition(fallback).name;
   if (!Object.hasOwn(WORD_FONTS, key)) throw new Error(`DOCX Next unsupported font key ${key}`);

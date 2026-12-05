@@ -80,9 +80,7 @@ test("CV download works with absent cover and letter and does not recreate them"
   ).toEqual([null, null]);
 });
 
-test("CV's own unsupported font remains blocked with a CV-specific explanation", async ({
-  page,
-}) => {
+test("CV uses Trebuchet MS regardless of the saved preview font", async ({ page }) => {
   await importNativeDossier(page, (project) => {
     project.cv.design.font = "serif";
   });
@@ -90,8 +88,16 @@ test("CV's own unsupported font remains blocked with a CV-specific explanation",
   await waitForNativeEditorSaved(page);
   await page.getByRole("button", { name: "Download", exact: true }).click();
   const menu = page.locator("[data-editor-download-menu]");
-  await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeDisabled();
-  await expect(menu).toContainText("Bitte im Lebenslauf die Schrift «Sans» wählen.");
+  const docx = menu.getByRole("menuitem", { name: "DOCX", exact: true });
+  await expect(docx).toBeEnabled();
+  const before = await page.evaluate(() => localStorage.getItem("lebenslauf:v1"));
+  const saved = page.waitForEvent("download");
+  await docx.click();
+  const pack = readZipEntries(await readFile((await (await saved).path())!));
+  expect(
+    new TextDecoder().decode(pack.find((item) => item.name === "word/document.xml")!.bytes),
+  ).toContain('w:ascii="Trebuchet MS"');
+  expect(await page.evaluate(() => localStorage.getItem("lebenslauf:v1"))).toBe(before);
 });
 
 test("valid dossier keeps both CV and dossier Word downloads available", async ({ page }) => {

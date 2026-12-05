@@ -333,8 +333,9 @@ export async function capturePlainClassicTextMetrics(
   options: { includeFlowScale?: true; entriesOnly?: true; rulesOnly?: true } = {},
 ): Promise<InteriorTextMetrics | undefined> {
   const classicProfile = registeredAppCvProfile(source.cv.design.template);
-  const classicFont = classicProfile?.font ?? "sans";
-  const wordFace = classicFont === "times" ? "Times New Roman" : "Arial";
+  const classicFont = source.cv.design.template === "brief" && source.cv.design.font === "freundlich"
+    ? "freundlich" : (classicProfile?.font ?? "sans");
+  const wordFace = classicFont === "freundlich" ? "Trebuchet MS" : classicFont === "times" ? "Times New Roman" : "Arial";
   if (
     (!["brief", "modern"].includes(source.cv.design.template) &&
       !classicProfile?.measurePlainClassicFlow &&
@@ -456,8 +457,8 @@ export async function capturePlainClassicTextMetrics(
         };
         if (
           // The flowing paint surface below is an Arial-only measured
-          // contract. Serif roles retain their existing native Word borders.
-          classicFont === "times" ||
+          // contract. Other fonts retain their existing native Word borders.
+          classicFont !== "sans" ||
           !node.hasAttribute("data-cv-section-title") ||
           source.cv.design.headingRule === "short" ||
           (!options.rulesOnly && source.cv.design.headingRule === "none")

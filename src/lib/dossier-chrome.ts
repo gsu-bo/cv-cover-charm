@@ -268,6 +268,9 @@ function normalizeOptions(
 function optionsFromLegacyLetter(parsed: unknown): DossierChromeOptions | null {
   if (!isRecord(parsed) || !isRecord(parsed.design)) return null;
   const design = parsed.design;
+  // Font synchronisation can create a font-only placeholder before the
+  // letter editor is visited. It carries no legacy header to migrate.
+  if (!isRecord(parsed.data) && Object.keys(design).every((key) => key === "font")) return null;
   return normalizeOptions({
     headerMode:
       design.headerMode ?? defaultHeaderModeForTemplate(String(design.template ?? "brief")),

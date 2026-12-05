@@ -33,6 +33,7 @@ type Props = {
   coverChanged: boolean;
   downloading: boolean;
   jsonAvailable?: boolean;
+  showProjectOption?: boolean;
   pdfAvailable?: boolean;
   onClose: () => void;
   onDownload: (format: DossierExportFormat, consent?: PdfAdvisoryConsent) => void | Promise<void>;
@@ -87,6 +88,7 @@ export function DossierExportDialog({
   coverChanged,
   downloading,
   jsonAvailable,
+  showProjectOption = true,
   pdfAvailable,
   onClose,
   onDownload,
@@ -158,11 +160,18 @@ export function DossierExportDialog({
     setFormat((current) => {
       if (current === "pdf" && canDownloadPdf) return current;
       if (current === "docx" && canDownloadDocx && letterState.readyToSend) return current;
-      if (current === "json") return current;
-      if (canDownloadPdf) return "pdf";
+      if (current === "json" && showProjectOption) return current;
+      if (canDownloadPdf || !showProjectOption) return "pdf";
       return "json";
     });
-  }, [canDownloadDocx, canDownloadPdf, formatSelectionEnabled, letterState.readyToSend, open]);
+  }, [
+    canDownloadDocx,
+    canDownloadPdf,
+    formatSelectionEnabled,
+    letterState.readyToSend,
+    open,
+    showProjectOption,
+  ]);
 
   useEffect(() => {
     if (!open) return;
@@ -320,27 +329,29 @@ export function DossierExportDialog({
         {formatSelectionEnabled ? (
           <div
             data-dossier-export-options
-            className="mt-3 grid gap-2 sm:grid-cols-3"
+            className={`mt-3 grid gap-2 ${showProjectOption ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
             role="radiogroup"
             aria-label="Downloadformat"
           >
-            <button
-              type="button"
-              role="radio"
-              aria-label="Projektdatei (JSON) – Projekt speichern"
-              aria-checked={format === "json"}
-              disabled={busy}
-              onClick={() => setFormat("json")}
-              className={optionClass(format === "json", busy)}
-            >
-              <span className="flex items-center gap-3">
-                <FileFormatIcon label="JSON" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">Projekt speichern (*.json)</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">Zwischenstand</span>
+            {showProjectOption ? (
+              <button
+                type="button"
+                role="radio"
+                aria-label="Projektdatei (JSON) – Projekt speichern"
+                aria-checked={format === "json"}
+                disabled={busy}
+                onClick={() => setFormat("json")}
+                className={optionClass(format === "json", busy)}
+              >
+                <span className="flex items-center gap-3">
+                  <FileFormatIcon label="JSON" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">Projekt speichern (*.json)</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">Zwischenstand</span>
+                  </span>
                 </span>
-              </span>
-            </button>
+              </button>
+            ) : null}
             <button
               type="button"
               role="radio"

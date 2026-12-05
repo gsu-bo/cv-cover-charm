@@ -19,6 +19,7 @@ import { ColorChooser } from "@/components/cover/ColorChooser";
 import { ScaledPreview } from "@/components/cover/ScaledPreview";
 import { ThemeToggle } from "@/components/cover/ThemeToggle";
 import { FolderOpen, History, MoveDiagonal2, RotateCcw, Menu, Sparkles } from "lucide-react";
+import { savedLetterReadyForDossier } from "@/lib/dossier-download-readiness";
 import { EditorDownloadMenu } from "@/components/dossier/EditorDownloadMenu";
 import { EditorMenuLabel } from "@/components/dossier/EditorMenuLabel";
 import { ElementBar } from "@/components/cover/ElementBar";
@@ -28,6 +29,11 @@ import { DossierExportDialog } from "@/components/dossier/DossierExportDialog";
 import { DossierPdfCanvas } from "@/components/dossier/DossierPdfCanvas";
 import { DossierNativePrintRoot } from "@/components/dossier/DossierNativePrintRoot";
 import { useDossierNativePrint } from "@/components/dossier/useDossierNativePrint";
+import {
+  EditorFormToggle,
+  EditorNextDocument,
+  MobileEditorDocumentTitle,
+} from "@/components/dossier/EditorDocumentNavigation";
 import { ResizableEditorPanel } from "@/components/dossier/ResizableEditorPanel";
 import {
   coverPdfHasContent,
@@ -289,9 +295,7 @@ function Titelblatt() {
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [drawing, setDrawing] = useState(false);
-  /** Zweiter Klick bestätigt das Leeren – das Formular ist sonst weg. */
-  const [confirmReset, setConfirmReset] = useState(false);
-  /** Dasselbe für "Alles zurücksetzen" im Menü oben rechts. */
+  /** Zweiter Klick bestätigt "Alles zurücksetzen" im Menü oben rechts. */
   const [confirmWipe, setConfirmWipe] = useState(false);
   /** … und für die Demo-Daten, die alle Eingaben überschreiben. */
   const [confirmDemo, setConfirmDemo] = useState(false);
@@ -355,12 +359,8 @@ function Titelblatt() {
   );
   const coverReadyForDossier = coverPdfHasContent(data, customs);
   const cvReadyForDossier = !!storedCvDocument && cvPdfHasContent(storedCvDocument.data);
-  const canDownloadDossierPdf = coverReadyForDossier && cvReadyForDossier;
-  const dossierPdfHint = !coverReadyForDossier
-    ? cvReadyForDossier
-      ? "Zuerst das Titelblatt bearbeiten."
-      : "Zuerst Titelblatt und Lebenslauf bearbeiten."
-    : "Zuerst den Lebenslauf bearbeiten.";
+  const canDownloadDossierPdf =
+    coverReadyForDossier && savedLetterReadyForDossier() && cvReadyForDossier;
 
   const toggleSection = (key: SectionKey) => setOpen((o) => ({ ...o, [key]: !o[key] }));
 
@@ -590,7 +590,6 @@ function Titelblatt() {
         setSelected(null);
         setMenuOpen(false);
         setDrawing(false);
-        setConfirmReset(false);
         setConfirmWipe(false);
         setConfirmDemo(false);
         setHistoryOpen(false);
@@ -720,34 +719,29 @@ function Titelblatt() {
   };
 
   // Entwurf sichern
-  useEffect(() => {
-    if (!restored) return;
-    // Im Hintergrund nicht speichern – sonst überschreibt ein schlafender Tab
-    // die Arbeit des aktiven Fensters.
-    if (!visible) return;
-    setSaveState("saving");
-    const id = setTimeout(() => {
-      try {
-        const text = JSON.stringify(snapshotPayload());
-        localStorage.setItem(STORAGE_KEY, text);
-        markWritten(text);
-        setSaveState("saved");
-      } catch {
-        // Speicher voll (z. B. sehr grosses Foto) – Bearbeiten geht trotzdem weiter
-        setSaveState("error");
-      }
-      // Nebenher einen Stand ohne Bilder ablegen. `pushSnapshot` bremst selbst,
-      // sonst entstünde bei jedem Tastendruck ein Eintrag.
+  const saveDraftNow = useCallback(() => {
+    if (!restored || !visible) return false;
+    try {
+      const serialized = JSON.stringify(snapshotPayload());
+      localStorage.setItem(STORAGE_KEY, serialized);
+      markWritten(serialized);
+      setSaveState("saved");
       keepSnapshot("Automatisch");
-    }, 400);
-    return () => clearTimeout(id);
-  }, [snapshotPayload, keepSnapshot, visible, markWritten, restored]);
+      return true;
+    } catch {
+      setSaveState("error");
+      return false;
+    }
+  }, [restored, visible, snapshotPayload, markWritten, keepSnapshot]);
 
-  /*
-   * Beide Knöpfe setzen auch das Layout zurück. Sonst wirkt ein frisch
-   * gefülltes Blatt kaputt: verschobene Elemente von vorher bleiben stehen und
-   * ein entfernter Fotorahmen fehlt weiter, obwohl "neu angefangen" wurde.
-   */
+  useEffect(() => {
+    if (!restored || !visible) return;
+    setSaveState("saving");
+    const timer = window.setTimeout(saveDraftNow, 400);
+    return () => window.clearTimeout(timer);
+  }, [restored, visible, saveDraftNow]);
+
+  // Demo-Daten starten mit den unverschobenen Elementen der Vorlage.
   const loadDemo = () => {
     keepSnapshot("Vor den Demo-Daten", true);
     setData(prefill({ ...DEMO_DATA, datum: "", ort: "", kicker: "" }));
@@ -756,14 +750,6 @@ function Titelblatt() {
     setConfirmDemo(false);
     setStatus({ kind: "ok", text: "Beispieldaten eingefügt, Positionen zurückgesetzt" });
   };
-  const resetForm = () => {
-    keepSnapshot("Vor dem Leeren", true);
-    setData(prefill(emptyData));
-    resetAllLayouts();
-    setConfirmReset(false);
-    setStatus({ kind: "ok", text: "Formular geleert – frühere Stände im Menü oben rechts" });
-  };
-
   /** Werkseinstellung: Eingaben, Layout, Farben, eigene Elemente, Vorlage. */
   const resetEverything = () => {
     keepSnapshot("Vor dem Zurücksetzen", true);
@@ -979,7 +965,7 @@ function Titelblatt() {
   ]);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-muted/30">
+    <div className="dossier-editor-viewport flex h-screen flex-col overflow-hidden bg-muted/30">
       <header className="z-30 shrink-0 border-b bg-background/95 backdrop-blur">
         <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
           <Link
@@ -999,25 +985,7 @@ function Titelblatt() {
             </svg>
             <span className="hidden sm:inline">Übersicht</span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setPanelOpen((v) => !v)}
-            aria-expanded={panelOpen}
-            className="inline-flex shrink-0 items-center gap-2 rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent"
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M2 3.5h12M2 8h12M2 12.5h7"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span className="hidden sm:inline">
-              {panelOpen ? "Formular schliessen" : "Formular"}
-            </span>
-          </button>
+          <EditorFormToggle open={panelOpen} onToggle={() => setPanelOpen((value) => !value)} />
 
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-sm font-semibold sm:text-base">Lehrstellen-Titelblatt</h1>
@@ -1084,7 +1052,7 @@ function Titelblatt() {
                 setDossierReviewOpen(true);
               }}
               dossierPdfDisabled={!canDownloadDossierPdf}
-              dossierPdfHint={dossierPdfHint}
+              dossierIncomplete={!canDownloadDossierPdf}
             />
             <div className="relative" ref={menuRef}>
               <button
@@ -1268,50 +1236,12 @@ function Titelblatt() {
           </div>
         </div>
       </header>
+      <MobileEditorDocumentTitle>Titelblatt</MobileEditorDocumentTitle>
 
       <div className="relative flex min-h-0 flex-1">
         {/* Formular-Panel: schiebt sich nach links raus, die Vorschau wächst nach */}
         <ResizableEditorPanel open={panelOpen}>
           <div className="flex w-[min(92vw,420px)] max-w-full flex-col gap-3 p-3 sm:w-full">
-            <div className="flex items-center justify-between gap-2 px-1">
-              {confirmReset ? (
-                <>
-                  <span className="text-xs font-medium text-destructive">
-                    Alle Eingaben löschen?
-                  </span>
-                  <span className="flex shrink-0 gap-1">
-                    <button
-                      type="button"
-                      onClick={resetForm}
-                      className="rounded-md bg-destructive px-2 py-1 text-xs font-medium text-destructive-foreground hover:bg-destructive/90"
-                    >
-                      Ja, leeren
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmReset(false)}
-                      className="rounded-md border border-input px-2 py-1 text-xs hover:bg-accent"
-                    >
-                      Abbrechen
-                    </button>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-xs text-muted-foreground">
-                    Alles ausfüllen, dann schliessen.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(true)}
-                    className="shrink-0 text-xs text-muted-foreground underline hover:text-foreground"
-                  >
-                    Formular leeren
-                  </button>
-                </>
-              )}
-            </div>
-
             <Section
               title="Bewerbung"
               open={open.bewerbung}
@@ -1501,6 +1431,7 @@ function Titelblatt() {
                 onChange={(p) => patch({ meta: { ...data.meta, ...p } })}
               />
             </Section>
+            <EditorNextDocument part="cover" onSave={saveDraftNow} />
           </div>
         </ResizableEditorPanel>
 

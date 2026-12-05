@@ -1039,7 +1039,11 @@ for (const template of ["brief", "serioes", "human", "klassisch"] as const) {
     if (!visible) throw Error("Missing a visible cover title");
     visible.style.font = "serif";
     expect(() => assertAppDocxNextSource(source)).toThrow(
-      template === "klassisch" ? /Titelblatt die Schrift «Times»/ : /Titelblatt die Schrift «Sans»/,
+      template === "brief"
+        ? /Titelblatt einheitlich «Cabin» oder «Sans»/
+        : template === "klassisch"
+          ? /Titelblatt die Schrift «Times»/
+          : /Titelblatt die Schrift «Sans»/,
     );
   });
 }

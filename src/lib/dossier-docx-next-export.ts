@@ -289,37 +289,42 @@ export async function createSavedDossierDocxNext(
         ...b,
         style: coverTextPresentationForDocx(b, source.cover.template, source.cover.colors).style,
       }));
-  const coverFontKey = coverProfile?.font;
+  const measuredCoverBlocks = !includeCover ? [] : visible.flatMap((b) => {
+    if (b.kind === "text") return [b];
+    if (b.kind !== "photo" || source.cover.data.foto) return [];
+    return [{ ...b, lines: [[source.cover.data.vorname, source.cover.data.nachname]
+      .map((name) => name?.[0]).filter(Boolean).join("").toUpperCase()] }];
+  });
+  const coverFontKey = includeCover && source.cover.template === "brief" &&
+    measuredCoverBlocks.some((block) => block.style.font === "freundlich" && block.lines.some((line) => lineText(line).trim()))
+      ? "freundlich" : coverProfile?.font;
+  const cvFontKey = briefCv && source.cv.design.font === "freundlich" ? "freundlich" : profileCv?.font;
+  const letterFontKey = briefLetter && source.letter.design.font === "freundlich" ? "freundlich" : profileLetter?.font;
+  const measuredFontKey = includeCover ? (coverFontKey ?? "sans") : (letterFontKey ?? cvFontKey);
+
   const fonts = await prepareBriefFontProfile(
-    !includeCover
-      ? []
-      : visible.flatMap((b) => {
-          if (b.kind === "text") return [b];
-          if (b.kind !== "photo" || source.cover.data.foto) return [];
-          return [
-            {
-              ...b,
-              lines: [
-                [source.cover.data.vorname, source.cover.data.nachname]
-                  .map((name) => name?.[0])
-                  .filter(Boolean)
-                  .join("")
-                  .toUpperCase(),
-              ],
-            },
-          ];
-        }),
+    measuredCoverBlocks,
     includeCover &&
       (["serioes", "human"].includes(source.cover.template) || coverProfile?.inlineTitle)
       ? [400, 500, 600, 650, 700, 800]
       : [400, 600, 650, 700, 800],
     {
       allowItalic: includeCover && (source.cover.template === "human" || coverFontKey === "times"),
-      fontKey: coverFontKey ?? profileLetter?.font ?? profileCv?.font,
+      fontKey: measuredFontKey,
       allowInlineTitle: coverProfile?.inlineTitle,
     },
   );
   try {
+    let briefCvMetricsProfile = fonts.profile;
+    if (briefCv && (cvFontKey ?? "sans") !== (measuredFontKey ?? "sans")) {
+      const cvFonts = await prepareBriefFontProfile([], undefined, { fontKey: cvFontKey });
+      try {
+        cvFonts.verify();
+        briefCvMetricsProfile = cvFonts.profile;
+      } finally {
+        cvFonts.dispose();
+      }
+    }
     unchanged();
     fonts.verify();
     if (includeLetter && profileLetter?.senderMasthead) {
@@ -491,7 +496,7 @@ export async function createSavedDossierDocxNext(
       }
     }
     let interior = briefCv
-      ? await capturePlainClassicTextMetrics(source, fonts.profile)
+      ? await capturePlainClassicTextMetrics(source, briefCvMetricsProfile)
       : profileCv?.measureRubricPaint
         ? await captureInteriorTextMetrics(source, fonts.profile, {
             scope: "cv",
@@ -697,6 +702,7 @@ export async function createSavedDossierDocxNext(
     );
     const blob = await renderDossierDocx(model, {
       part,
+      wordTextFont: "Trebuchet MS",
       allowUnacceptedModelIssues: true,
       // A cropped rounded picture saved as a Writer stretch-fill can lose
       // its source pixels and distort on re-open. Word keeps the native picture;

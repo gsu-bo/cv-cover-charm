@@ -339,6 +339,14 @@ div[data-dossier-document="cover"][data-dossier-template="modern"] [data-block-i
   margin-bottom: 1.4mm !important;
 }
 
+/* 100vh includes space behind mobile browser bars. Keep the internal form
+ * scroller inside the visible viewport as those bars expand or retract. */
+@supports (height: 100dvh) {
+  .dossier-editor-viewport {
+    height: 100dvh;
+  }
+}
+
 /*
  * Mobile dossier editors.
  *
@@ -350,6 +358,10 @@ div[data-dossier-document="cover"][data-dossier-template="modern"] [data-block-i
   [data-editor-panel] {
     width: 100% !important;
     border-right-width: 0 !important;
+  }
+
+  [data-editor-form-scroll] {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   [data-editor-panel] > aside > div {
