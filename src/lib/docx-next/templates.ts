@@ -492,7 +492,7 @@ export const WARM: TemplateDefinition = {
     sidebarFraction: 0.3,
     // The compact CV's opaque writing surface hides the legacy 52 mm band.
     // Only its own compact header and footer are visible in the normal PDF.
-    appClassicFlow: { owner: "freundlich", label: "Warm", measureClassicHeaderGap: true, measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2, motifs: [] },
+    appClassicFlow: { owner: "freundlich", label: "Warm", measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.57, includePlainHeadings: true, defaultPaletteOnly: true }, measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2, motifs: [] },
   },
   artwork: [],
 };
@@ -6122,6 +6122,7 @@ export const CITRUS: TemplateDefinition = {
     appClassicFlow: {
       owner: "citrus",
       label: "Citrus",
+      reviewedRubricLeadMm: { first: 5.35, following: -1.65, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
         citrusChrome: true, emptyNativeFooterAtPageEdge: true,
