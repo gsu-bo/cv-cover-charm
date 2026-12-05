@@ -148,7 +148,7 @@ export function EditorDownloadMenu({
         ) : null}
         {dossierIncomplete ? (
           <p className="px-3 py-2 text-xs text-muted-foreground">
-            Das ganze Dossier kannst du herunterladen, sobald Titelblatt, Motivationsschreiben und
+            Das ganze Dossier lässt sich herunterladen, wenn Titelblatt, Motivationsschreiben und
             Lebenslauf ausgefüllt sind.
           </p>
         ) : (

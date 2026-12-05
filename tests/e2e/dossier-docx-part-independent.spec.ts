@@ -159,7 +159,7 @@ for (const part of ["cover", "letter"] as const) {
 }
 
 const incompleteDossierCopy =
-  "Das ganze Dossier kannst du herunterladen, sobald Titelblatt, Motivationsschreiben und Lebenslauf ausgefüllt sind.";
+  "Das ganze Dossier lässt sich herunterladen, wenn Titelblatt, Motivationsschreiben und Lebenslauf ausgefüllt sind.";
 
 for (const route of ["titelblatt", "anschreiben", "lebenslauf"]) {
   test(`${route}: one dossier hint until all three documents are complete`, async ({ page }) => {
