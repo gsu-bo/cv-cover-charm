@@ -255,9 +255,9 @@ test("Warm gallery keeps source contact groups and gold band, shortening only CV
   expect(gallery.cover).toEqual(regular.cover);
   expect(gallery.letter).toEqual(regular.letter);
   expect(gallery.cv.artwork.find((art) => art.id === "cv.artwork.band.first")?.heightMm).toBe(32);
-  expect(
-    gallery.cv.headerShapes?.filter((shape) => shape.id.startsWith("cv.artwork.circle")),
-  ).toHaveLength(2);
+  const sun = gallery.cv.headerShapes?.filter((shape) => shape.id.startsWith("cv.artwork.motif.first"));
+  expect(sun).toHaveLength(2);
+  expect(sun?.[1]).toMatchObject({ fill: { color: "F59E0B" }, opacity: 0.9, repeat: "first" });
   const fields = (part: typeof gallery.cv) =>
     (part.firstHeader ?? part.header).flatMap((paragraph) =>
       paragraph.runs.flatMap((run) => (run.fieldId ? [run.text] : [])),

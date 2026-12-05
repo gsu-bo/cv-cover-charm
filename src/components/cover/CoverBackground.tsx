@@ -80,7 +80,7 @@ export function CoverBackground({
               backgroundColor: secondary,
             }}
           />
-          {template !== "glow" ? (
+          {String(template) !== "glow" ? (
             <div
               data-fresh-cover-field="accent"
               className="absolute"

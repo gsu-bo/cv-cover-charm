@@ -3258,6 +3258,7 @@ export function CvCanvas({
             {chrome(i)}
             <DossierHeaderFooterChrome
               scope="cv"
+              motifOpacity={design.bgOpacity}
               template={design.template}
               colors={design.colors}
               options={chromeOptions}

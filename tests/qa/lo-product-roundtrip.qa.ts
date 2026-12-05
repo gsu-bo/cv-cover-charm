@@ -6112,7 +6112,7 @@ for (const template of [
         if (template === "freundlich") {
           Object.assign(project.letter.design, {
             colors: { bg: "#fff9ef", primary: "#0f766e", secondary: "#f59e0b", ink: "#0b1f24" },
-            bgOpacity: length === "short" ? 1 : 0.75,
+            bgOpacity: length === "short" ? 0.25 : 0.75,
           });
           Object.assign(project.chrome.letter, {
             headerHeightMm: null,
@@ -6610,7 +6610,7 @@ for (const template of [
           );
           expect(warmPalette[0][3][0]).toBeLessThan(40);
           expect(warmPalette[0][4][0]).toBeGreaterThan(230);
-          expect(warmPalette[0][5][0]).toBeGreaterThan(100);
+          expectWarmGold(warmPalette[0][5], "Anschreiben PDF");
           if (length === "long") expect(warmPalette[1][2][0]).toBeGreaterThan(230);
         } else if (template === "klassisch")
           await expectEditorialInteriorPaint(webPdf, length === "long");
@@ -7034,6 +7034,13 @@ async function expectLeftPortraitContact(path: string, photo: number[], pageInde
   }
 }
 
+function expectWarmGold([red, green, blue]: number[], context: string) {
+  expect(red, context).toBeGreaterThan(205);
+  expect(green, context).toBeGreaterThan(120);
+  expect(red - green, context).toBeGreaterThan(45);
+  expect(green - blue, context).toBeGreaterThan(85);
+}
+
 async function expectWarmCvPaint(
   path: string,
   long: boolean,
@@ -7041,17 +7048,20 @@ async function expectWarmCvPaint(
 ) {
   const probes = [
     [42, 2],
-    [197, 2],
+    [185, 2],
     [42, 8],
     [192, 18],
     [70, 295],
     [4, 292],
+    [203, 9],
   ];
   const samples = await sampleHumanInteriorPaint(path, long ? 2 : 1, probes, range);
   const custom = range?.custom ?? long;
   const paper = custom ? [255, 247, 236] : [255, 249, 239];
   const head = custom ? [49, 89, 107] : [15, 118, 110];
   const foot = custom ? [118, 67, 56] : [245, 158, 11];
+  expectWarmGold(samples[0][6], `Warm Lebenslauf in ${path}`);
+  if (long) expect(samples[1][6][2]).toBeGreaterThan(210);
   for (const line of samples)
     [head, head, paper, paper, foot, paper].forEach((rgb, i) =>
       rgb.forEach((v, k) =>
@@ -8256,7 +8266,7 @@ for (const template of [
         if (template === "freundlich") {
           Object.assign(project.cv.design, {
             colors: { bg: "#fff9ef", primary: "#0f766e", secondary: "#f59e0b", ink: "#0b1f24" },
-            bgOpacity: long ? 0.75 : 1,
+            bgOpacity: long ? 0.75 : 0.25,
             paperColor: long ? "#fff7ec" : null,
           });
           Object.assign(project.chrome.cv, {

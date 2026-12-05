@@ -1,3 +1,7 @@
+import {
+  WARM_COMPACT_CV_SUN, WARM_LARGE_SUN, WARM_SUN_RING, WARM_SUN_COLOR,
+  WARM_SUN_CURVE, WARM_RING_CURVE,
+} from "@/lib/warm-interior-sun";
 import { BRIEF_CHROME_COLORS } from "@/lib/dossier-chrome-colors";
 import { NEON_INTERIOR } from "@/lib/neon-interior";
 import type { SourceCompactBandPolicy } from "./compact-chrome";
@@ -54,6 +58,15 @@ export type TemplateDefinition = {
   /** Compose nonsemantic page geometry into one behind-text asset per header story. */
   pagePaintComposition?: "single-asset";
   id: string;
+  /** Optional first-page corner signature; compact CVs keep the same narrow writing margin. */
+  interiorCornerSignature?: {
+    fallback: string;
+    compactCv: { rightMm: number; topMm: number; diameterMm: number };
+    full: { rightMm: number; topMm: number; diameterMm: number };
+    ring: { rightMm: number; topMm: number; diameterMm: number; strokeMm: number };
+    fillCurve: NonNullable<TemplateMotif["strengthCurve"]>;
+    ringCurve: NonNullable<TemplateMotif["strengthCurve"]>;
+  };
   /** Both app interior profiles and a verified authored cover may share one native dossier. */
   regularSameTemplateDossier?: { owner: string };
   /** Optional reviewed regular standalone cover font, distinct from the default Web font. */
@@ -473,6 +486,14 @@ export const BRIEF: TemplateDefinition = {
 /** Isolated stress candidate; registration does not imply Word acceptance. */
 export const WARM: TemplateDefinition = {
   id: "freundlich",
+  interiorCornerSignature: {
+    fallback: WARM_SUN_COLOR.slice(1).toUpperCase(),
+    compactCv: WARM_COMPACT_CV_SUN,
+    full: WARM_LARGE_SUN,
+    ring: WARM_SUN_RING,
+    fillCurve: WARM_SUN_CURVE,
+    ringCurve: WARM_RING_CURVE,
+  },
   regularSameTemplateDossier: { owner: "freundlich" },
   appCoverFont: {
     owner: "freundlich",
@@ -528,6 +549,7 @@ export const WARM: TemplateDefinition = {
         motifsBelowBands: true,
         headerContinuationOnly: true,
       },
+      motifs: [],
       baseMotifs: [
         {
           shape: "rect",
@@ -548,28 +570,6 @@ export const WARM: TemplateDefinition = {
           repeat: "continuation",
         },
       ],
-      motifs: [
-        {
-          shape: "circle",
-          xFraction: 142 / 210,
-          widthFraction: 92 / 210,
-          topMm: -41,
-          heightMm: 92,
-          stroke: { slot: "secondary", widthMm: 0.8 },
-          opacity: 0.78,
-          repeat: "first",
-        },
-        {
-          shape: "circle",
-          xFraction: 151 / 210,
-          widthFraction: 72 / 210,
-          topMm: -31,
-          heightMm: 72,
-          fillSlot: "secondary",
-          opacity: 0.72,
-          repeat: "first",
-        },
-      ],
     },
   },
   chrome: {
@@ -584,10 +584,6 @@ export const WARM: TemplateDefinition = {
       accentSlot: "secondary",
       compactFirstMm: 52,
       compactContinuationMm: 14,
-      circles: [
-        { rightMm: -24, topMm: -41, diameterMm: 92, opacity: 0.78, strokeMm: 0.8 },
-        { rightMm: -13, topMm: -31, diameterMm: 72, opacity: 0.72 },
-      ],
     },
   },
   cv: {

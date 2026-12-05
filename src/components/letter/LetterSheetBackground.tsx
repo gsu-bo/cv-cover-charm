@@ -9,6 +9,10 @@ import type { LetterHeaderMode, LetterTemplateId } from "./types";
 import { defaultHeaderModeForTemplate } from "@/lib/template-chrome";
 import { WARM_FIRST_PAGE_HEADER_HEIGHT_MM } from "./warm-letter-layout";
 
+import {
+  WARM_LARGE_SUN, WARM_SUN_RING, WARM_SUN_COLOR, WARM_SUN_CURVE, WARM_RING_CURVE,
+} from "@/lib/warm-interior-sun";
+
 const FRESH_STRUCTURAL_MOTIFS = new Set([
   "edge-band",
   "mono-band",
@@ -38,13 +42,16 @@ function freshRoleColor(role: FreshLetterColorRole, colors: Record<string, strin
 }
 
 /** User visibility lives on an outer layer so authored primitive opacity stays a baseline multiplier. */
-function LetterMotifLayer({ id, children }: { id: string; children: ReactNode }) {
+function LetterMotifLayer({ id, children, curve }: {
+  id: string; children: ReactNode; curve?: { gain: number; maximum: number };
+}) {
+  const strength = "var(--dossier-motif-opacity, 1)";
   return (
     <div
-      data-dossier-sheet-motif
+      data-dossier-sheet-motif={curve ? undefined : ""}
       data-letter-decorative-motif-layer={id}
       className="absolute inset-0 pointer-events-none"
-      style={{ opacity: "var(--dossier-motif-opacity, 1)" }}
+      style={{ opacity: curve ? `min(${curve.maximum}, calc(${strength} * ${curve.gain}))` : strength }}
       aria-hidden="true"
     >
       {children}
@@ -72,7 +79,7 @@ function WarmLetterBackground({
 }) {
   const palette = cvPalette(colors);
   const primary = pick(colors, "primary", "accent", "secondary", "ink");
-  const secondary = pick(colors, "secondary", "accent", "primary", "ink");
+  const secondary = colors.secondary || WARM_SUN_COLOR;
   const firstPage = pageIndex === 0;
 
   return (
@@ -98,34 +105,32 @@ function WarmLetterBackground({
 
       {firstPage && headerMode === "compact" ? (
         <>
-          <LetterMotifLayer id="warm-ring">
+          <LetterMotifLayer id="warm-ring" curve={WARM_RING_CURVE}>
             <div
               data-letter-warm-ring
               data-letter-decorative-motif="warm-ring"
               className="absolute rounded-full"
               style={{
-                right: "-24mm",
-                top: "-41mm",
-                width: "92mm",
-                height: "92mm",
-                border: `0.8mm solid ${secondary}`,
+                right: `${WARM_SUN_RING.rightMm}mm`,
+                top: `${WARM_SUN_RING.topMm}mm`,
+                width: `${WARM_SUN_RING.diameterMm}mm`,
+                height: `${WARM_SUN_RING.diameterMm}mm`,
+                border: `${WARM_SUN_RING.strokeMm}mm solid ${secondary}`,
                 boxSizing: "border-box",
-                opacity: 0.78,
               }}
             />
           </LetterMotifLayer>
-          <LetterMotifLayer id="warm-orb">
+          <LetterMotifLayer id="warm-orb" curve={WARM_SUN_CURVE}>
             <div
               data-letter-warm-orb
               data-letter-decorative-motif="warm-orb"
               className="absolute rounded-full"
               style={{
-                right: "-13mm",
-                top: "-31mm",
-                width: "72mm",
-                height: "72mm",
+                right: `${WARM_LARGE_SUN.rightMm}mm`,
+                top: `${WARM_LARGE_SUN.topMm}mm`,
+                width: `${WARM_LARGE_SUN.diameterMm}mm`,
+                height: `${WARM_LARGE_SUN.diameterMm}mm`,
                 backgroundColor: secondary,
-                opacity: 0.72,
               }}
             />
           </LetterMotifLayer>

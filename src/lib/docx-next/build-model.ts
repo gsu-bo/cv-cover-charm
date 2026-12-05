@@ -2635,6 +2635,7 @@ export function buildDossierDocModel(
       );
     }
   }
+  let signatureChrome: ReturnType<typeof resolveDossierChromeSnapshot> | undefined;
   for (const target of activeParts) {
     // The Web CV's full-width writing surface covers the old stationery
     // outside the shared chrome. Do not restore those hidden stripes in Word.
@@ -2754,6 +2755,46 @@ export function buildDossierDocModel(
             ? normalizeLetterMotifOpacity(letter.design.bgOpacity)
             : 1,
       );
+    // Follow the interior document rather than the cover in mixed dossiers.
+    const signature = target.id === "cover" ? undefined
+      : nextTemplate(input[target.id].design.template).interiorCornerSignature;
+    if (signature && target.id !== "cover" && chromeState) {
+      signatureChrome ??= resolveDossierChromeSnapshot({ cover, letter, cv }, chromeState);
+      const options = signatureChrome[target.id].options;
+      const mode = options && effectiveDossierHeaderModeForOptions(options, 0);
+      if (mode === "compact" || mode === "contact") {
+        const compactCv = mode === "compact" && target.id === "cv";
+        const geometry = compactCv ? signature.compactCv : signature.full;
+        const width = target.page.widthMm;
+        const x = (right: number, diameter: number) => (width - right - diameter) / width;
+        const strength = mode === "contact" ? 1 : target.id === "letter"
+          ? normalizeLetterMotifOpacity(letter.design.bgOpacity)
+          : Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25));
+        const gold = color(options?.resolvedPalette?.colors.secondary ?? designColors.secondary, signature.fallback);
+        const clipFrame = mode === "contact" && options
+          ? { xMm: 0, yMm: 0, widthMm: width, heightMm: dossierHeaderVisualHeightMmForOptions(options), cornerRadiiMm: [0, 0, 0, 0] as const }
+          : undefined;
+        composePageMotifs(target, [
+          ...(compactCv ? [] : [{
+            shape: "circle" as const,
+            xFraction: x(signature.ring.rightMm, signature.ring.diameterMm),
+            widthFraction: signature.ring.diameterMm / width,
+            topMm: signature.ring.topMm, heightMm: signature.ring.diameterMm,
+            stroke: { fixedColor: gold, widthMm: signature.ring.strokeMm },
+            ...(mode === "contact" ? { opacity: 0.78 } : { strengthCurve: signature.ringCurve }),
+            repeat: "first" as const, clipFrame,
+          }]),
+          {
+            shape: "circle", xFraction: x(geometry.rightMm, geometry.diameterMm),
+            widthFraction: geometry.diameterMm / width,
+            topMm: geometry.topMm, heightMm: geometry.diameterMm,
+            fillColor: gold,
+            ...(mode === "contact" ? { opacity: 0.9 } : { strengthCurve: signature.fillCurve }),
+            repeat: "first", clipFrame,
+          },
+        ], motifColors, theme.accent, strength);
+      }
+    }
     const card = cvProfile?.measuredHeaderCard;
     if (card && cvClassicBody && cvPalette) {
       const { firstTopMm: top, headerHeightMm: height, leftMm: left, rightMm: right } = cvClassicBody;
