@@ -2916,6 +2916,23 @@ export function buildDossierDocModel(
       run.style.horizontalScalePct = pct;
     }
   }
+  if (includeCv && readingRows && (appCvProfile?.reviewedDefaultRubricCasing ||
+      (serioesCv && template.cv.reviewedDefaultOnlyStraightRubrics)) &&
+      capturedInteriorMetrics?.cvRubricDisplay) {
+    for (const heading of walkBlocks(cvPart.blocks)) {
+      if (heading.kind !== "paragraph" || heading.role !== "heading" || heading.runs.length !== 1)
+        continue;
+      const measurement = capturedInteriorMetrics.cvRubricDisplay[heading.id];
+      const run = heading.runs[0];
+      if (!measurement || measurement.text !== run.text.trim() ||
+          run.style.font !== "Arial" || settings.fieldStyles?.[heading.id]) continue;
+      const style = { ...run.style, allCaps: true };
+      if (measurement.trackingPt !== undefined && Number.isFinite(measurement.trackingPt) &&
+          measurement.trackingPt >= 0 && measurement.trackingPt <= 1.6)
+        style.trackingPt = measurement.trackingPt;
+      run.style = style;
+    }
+  }
   const straightRubricLead = appCvProfile?.reviewedDefaultStraightRubricRuleLeadMm ??
     (serioesCv && template.cv.reviewedDefaultOnlyStraightRubrics ? 0 : undefined);
   if (includeCv && readingRows && straightRubricLead !== undefined &&

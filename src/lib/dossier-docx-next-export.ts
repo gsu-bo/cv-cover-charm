@@ -40,6 +40,7 @@ import {
   capturePlainClassicTextMetrics,
   captureClassicDatedEntryGaps,
   captureClassicEntryAdvances,
+  captureDefaultCvRubricDisplay,
   captureCvPersonalHeaderMetrics,
 } from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
@@ -622,6 +623,23 @@ export async function createSavedDossierDocxNext(
       };
     }
 
+    const cvRubricDisplay =
+      (profileCv?.reviewedDefaultRubricCasing ||
+        (serioesCv && classicCv && hasReviewedDefaultOnlyStraightRubrics(source.cv.design.template))) &&
+      classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv && !source.cv.design.paperColor &&
+      !Object.keys(source.cv.design.colors).length &&
+      (source.cv.design.headingScale ?? 1) === 1 &&
+      !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(source.cv.elementStyles ?? {}).length
+        ? await captureDefaultCvRubricDisplay(source).catch(() => undefined)
+        : undefined;
+    if (cvRubricDisplay && Object.keys(cvRubricDisplay).length) {
+      interior = {
+        ...(interior ?? { version: 1, sourceKey: interiorMetricsKey(source), profile: fonts.profile, headers: {} }),
+        cvRubricDisplay,
+      };
+    }
     const entryAdvances =
       profileCv?.measureDefaultEntryAdvance && classicChrome?.headerMode === "compact" &&
       !classicChrome.headerDifferentFirstPage && !source.settings.margins?.cv &&

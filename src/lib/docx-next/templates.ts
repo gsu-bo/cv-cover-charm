@@ -318,6 +318,8 @@ export type TemplateDefinition = {
       reviewedDefaultDateContentGapMm?: number;
       /** Default family-to-next-rubric and two-track language flow. */
       reviewedFamilyAndLanguageFlow?: { familyAfterMm: number; languageLevelInsetMm: number };
+      /** Native display case from measured Web headings, not a semantic text rewrite. */
+      reviewedDefaultRubricCasing?: "caps" | "caps-and-tracking";
       /** Read the current authored flex row gaps for verified native Classic profiles. */
       measureDefaultDatedEntryGaps?: true;
       /** Measure unwrapped native single-run widths without modifying line cadence. */
@@ -850,6 +852,7 @@ export const HUMAN: TemplateDefinition = {
     headingRule: true,
     sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultRubricCasing: "caps",
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       label: "Human",
@@ -1974,6 +1977,7 @@ export const LEDGER: TemplateDefinition = {
     reviewedDefaultCvTitleAfterMm: 1.06,
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultRubricCasing: "caps",
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       owner: "ledger", label: "Ledger",
@@ -4610,6 +4614,7 @@ export const COLORFUL: TemplateDefinition = {
     reviewedOpeningOptics: { openingLeadTwips: 76, nameAdvancePct: 108, nameAfterTwips: -110, firstSectionTwips: 34, personalLeadTwips: -20 },
     ...BRIEF.cv,
     appClassicFlow: {
+      reviewedDefaultRubricCasing: "caps-and-tracking",
       owner: "colorful",
       measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
       label: "Colorful", measureClassicContactWithPortrait: true, measureClassicEntriesOnly: true,
@@ -5470,6 +5475,7 @@ export const STUDIO: TemplateDefinition = {
   cv: {
     ...BRIEF.cv,
     appClassicFlow: {
+      reviewedDefaultRubricCasing: "caps",
       owner: "studio",
       reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Studio",

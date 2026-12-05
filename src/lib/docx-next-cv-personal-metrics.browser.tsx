@@ -289,6 +289,41 @@ export async function captureClassicEntryAdvances(
   });
 }
 
+/** Capture opted-in display properties without changing any printable value. */
+export async function captureDefaultCvRubricDisplay(
+  source: DossierAppSnapshot,
+): Promise<InteriorTextMetrics["cvRubricDisplay"]> {
+  const policy = registeredAppCvProfile(source.cv.design.template)?.reviewedDefaultRubricCasing ??
+    (hasReviewedDefaultOnlyStraightRubrics(source.cv.design.template) ? "caps" : undefined);
+  if (!policy || source.settings.cvLayout !== "classic" || source.cv.design.useElements ||
+      source.cv.design.sectionTitlePill || !cvSectionOrder(source.cv.data).every((key) => {
+        const shape = cvSectionLayout(source.cv.data, key);
+        return shape.positioning === "flow" && shape.packing === "rows" && shape.width === "full";
+      })) return;
+  return withMeasuredClassicCv(source, (host) => {
+    const result: NonNullable<InteriorTextMetrics["cvRubricDisplay"]> = {};
+    const seen = new Set<string>();
+    for (const node of host.querySelectorAll<HTMLElement>(
+      "[data-cv-page] [data-cv-section-title][data-dossier-field-id]",
+    )) {
+      const id = node.dataset.dossierFieldId!;
+      if (seen.has(id)) { delete result[id]; continue; }
+      seen.add(id);
+      const text = node.textContent?.trim();
+      if (!text || text.length > 40 || !briefFontTextSupported(text) || text.toUpperCase().length !== text.length)
+        continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const css = getComputedStyle(node);
+      if (css.textTransform !== "uppercase" || range.getClientRects().length !== 1) continue;
+      const trackingPt = parseFloat(css.letterSpacing) * 0.75 * cvDocumentZoom(node);
+      result[id] = { text, ...(policy === "caps-and-tracking" &&
+        Number.isFinite(trackingPt) && trackingPt >= 0 && trackingPt <= 1.6 ? { trackingPt } : {}) };
+    }
+    return result;
+  });
+}
+
 /** Character and baseline metrics from the regular Classic flow. Unsupported
  * fonts, duplicate fragments and mismatched semantic text keep native defaults. */
 export async function capturePlainClassicTextMetrics(
