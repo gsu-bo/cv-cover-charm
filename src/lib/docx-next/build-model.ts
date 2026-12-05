@@ -2821,16 +2821,6 @@ export function buildDossierDocModel(
     applyMeasuredCvHeaderGap(cvPart.blocks, cvClassicBody?.headerAfterMm);
   if (readingRows && capturedInteriorMetrics?.cvFlowScale !== undefined)
     cvPart.blocks = scaleCvReadingFlow(cvPart, capturedInteriorMetrics.cvFlowScale);
-  if (nativeRubricLeads.size) {
-    for (const block of walkBlocks(cvPart.blocks)) {
-      if (block.kind !== "paragraph" || block.role !== "heading") continue;
-      const lead = nativeRubricLeads.get(block.id);
-      if (lead === undefined) continue;
-      const surface = block.flowSurface;
-      const pad = surface && !surface.spacingOwner ? surface.paddingYMm : 0;
-      block.beforeMm = Math.max(0, lead * 25.4 / 1440 - pad);
-    }
-  }
   const straightRubricLead = appCvProfile?.reviewedDefaultStraightRubricRuleLeadMm;
   if (includeCv && readingRows && straightRubricLead !== undefined) {
     let first = true;
@@ -2853,6 +2843,16 @@ export function buildDossierDocModel(
         first = false;
       }
       delete block.ruleColor;
+    }
+  }
+  if (nativeRubricLeads.size) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || block.role !== "heading") continue;
+      const lead = nativeRubricLeads.get(block.id);
+      if (lead === undefined) continue;
+      const surface = block.flowSurface;
+      const pad = surface && !surface.spacingOwner ? surface.paddingYMm : 0;
+      block.beforeMm = Math.max(0, lead * 25.4 / 1440 - pad);
     }
   }
   const reviewedCompactRows =

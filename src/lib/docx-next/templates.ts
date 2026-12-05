@@ -1584,6 +1584,7 @@ export const HORIZON: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "horizon", label: "Horizon", measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.25 }, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedNativeRubricBeforeTwips: { family: 47, school: 93, experience: 98, languages: 102, listOpening: 81, listFollowing: 82, references: 83 },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true,
@@ -2892,6 +2893,7 @@ export const VIOLET_PULSE: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "violetPulse", label: "Violet Pulse", measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.25 }, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedNativeRubricBeforeTwips: { family: 47, school: 93, experience: 98, languages: 102, listOpening: 81, listFollowing: 82, references: 83 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
@@ -4545,6 +4547,7 @@ export const COLORFUL: TemplateDefinition = {
     appClassicFlow: {
       owner: "colorful",
       label: "Colorful", measureClassicContactWithPortrait: true, measureClassicEntriesOnly: true,
+      reviewedNativeRubricBeforeTwips: { family: 184, school: 50, experience: 59, languages: 72, listOpening: 21, listFollowing: 60, references: 59 },
       reviewedDefaultStraightRubricRuleLeadMm: 0.74,
       reviewedCompactRowBoundaries: true,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
@@ -5467,6 +5470,7 @@ export const EDEL_DARK: TemplateDefinition = {
     appClassicFlow: {
       owner: "edelDark",
       label: "Edel Dark",
+      reviewedNativeRubricBeforeTwips: { family: 0, school: 64, experience: 98, languages: 138, listOpening: 35, listFollowing: 153, references: 154 },
       reviewedDefaultEntryLeading: 1.1,
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
