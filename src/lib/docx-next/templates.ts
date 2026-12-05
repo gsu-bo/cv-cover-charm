@@ -321,6 +321,8 @@ export type TemplateDefinition = {
       reviewedDefaultNameLeadTwips?: -45 | -56 | -67;
       /** Correct the advance of the default editable name. */
       reviewedDefaultNameAdvancePct?: 97 | 112;
+      /** Move the second short practice record within its existing heading reserve. */
+      reviewedSecondPracticeLeadTwips?: 20 | 30;
       /** Transfer a small existing contact gap to the following school heading. */
       reviewedDefaultFamilyLeadTwips?: 30;
       /** Shift the stock school/practice window within its existing heading gaps. */
@@ -728,6 +730,7 @@ export const PRISM: TemplateDefinition = {
     appClassicFlow: {
       reviewedDefaultFamilyLeadTwips: 30,
       reviewedDefaultNameLeadTwips: -56,
+      reviewedSecondPracticeLeadTwips: 30,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
@@ -1074,6 +1077,7 @@ export const ORBIT: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       reviewedDefaultNameLeadTwips: -56,
+      reviewedSecondPracticeLeadTwips: 30,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
@@ -2304,6 +2308,7 @@ export const RIBBON: TemplateDefinition = {
     appClassicFlow: {
       reviewedDefaultFamilyLeadTwips: 30,
       reviewedDefaultNameLeadTwips: -56,
+      reviewedSecondPracticeLeadTwips: 30,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
@@ -3509,6 +3514,7 @@ export const WARM_2: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       reviewedDefaultNameLeadTwips: -56,
+      reviewedSecondPracticeLeadTwips: 30,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
@@ -3640,6 +3646,7 @@ export const WARM_3: TemplateDefinition = {
     appClassicFlow: {
       reviewedDefaultFamilyLeadTwips: 30,
       reviewedDefaultNameLeadTwips: -56,
+      reviewedSecondPracticeLeadTwips: 30,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
@@ -7007,6 +7014,7 @@ const AURORA: TemplateDefinition = {
   cv: {
     appClassicFlow: {
       reviewedDefaultNameLeadTwips: -45,
+      reviewedSecondPracticeLeadTwips: 20,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,

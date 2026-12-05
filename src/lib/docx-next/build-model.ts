@@ -3118,6 +3118,34 @@ export function buildDossierDocModel(
       end.beforeMm -= lead;
     }
   }
+  if (includeCv && readingRows && reviewedDefaultNameLeadTwips !== undefined &&
+      appCvProfile?.reviewedSecondPracticeLeadTwips !== undefined) {
+    const sections = cvPart.blocks.filter(b => b.kind === "section");
+    const at = sections.findIndex(b => b.id === "cv.section.erfahrung");
+    const practice = sections[at], language = sections[at + 1];
+    const lead = appCvProfile.reviewedSecondPracticeLeadTwips * 25.4 / 1440;
+    if (at >= 0 && practice.startPage === 1 && language?.id === "cv.section.sprachen" &&
+        language.startPage === 1 && language.heading &&
+        language.heading.beforeMm >= lead + 8 * 25.4 / 1440 && practice.blocks.length === 2) {
+      const rails = practice.blocks.map(b => b.kind === "entry" && b.blocks.length === 1 ? b.blocks[0] : undefined);
+      const [first, second] = rails;
+      const fitsWithoutReflow = (rail: Extract<DocBlock, { kind: "table" }>) => {
+        if (rail.position || !rail.id.endsWith(".dateRail") ||
+            rail.rows.length !== 1 || rail.rows[0].cells.length !== 2) return false;
+        const dateWidth = rail.columnWidthsMm?.[0] ?? 0;
+        const bodyWidth = cvPart.page.widthMm - cvPart.page.margins.left - cvPart.page.margins.right -
+          (practice.contentIndentMm ?? 0) - dateWidth;
+        return rail.rows[0].cells.every((cell, i) => cell.every(b =>
+          b.kind === "paragraph" && b.runs.every(t => !/[\r\n]/.test(t.text)) &&
+          nativeTextWidthMm(b) + (i === 0 ? 3 : 15) < (i === 0 ? dateWidth : bodyWidth)));
+      };
+      if (first?.kind === "table" && second?.kind === "table" &&
+          [first, second].every(fitsWithoutReflow)) {
+        first.afterMm = (first.afterMm ?? 0) + lead;
+        language.heading.beforeMm -= lead;
+      }
+    }
+  }
   if (includeCv && reviewedExperienceLeadMm > 0) {
     const sections = cvPart.blocks.filter((block) => block.kind === "section");
     const experienceIndex = sections.findIndex((block) => block.id === "cv.section.erfahrung");
