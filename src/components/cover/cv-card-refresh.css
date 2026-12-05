@@ -73,18 +73,15 @@ div[data-cv-template="citrus"][data-dossier-document="cv"][data-cv-layout="moder
 }
 
 /* -------------------------------------------------------------------------- */
-/* NEON — dark digital hero + clean reading plane + live neon edge             */
-/* -------------------------------------------------------------------------- */
+/* NEON — print-friendly editorial stationery with a quiet lavender masthead. */
+div[data-cv-template="neon"][data-dossier-document="cv"] [data-cv-surface] {
+  /* Preserve the paper-plane coordinates for editable DOCX typography capture. */
+  opacity: 0 !important;
+}
+
 div[data-cv-template="neon"][data-dossier-document="cv"]
-  :is([data-cv-page="0"], [data-cv-measure-page])
-  [data-cv-surface] {
-  left: 0 !important;
-  right: 0 !important;
-  top: 43mm !important;
-  bottom: 0 !important;
-  border-radius: 0 !important;
-  opacity: 1 !important;
-  box-shadow: none !important;
+  :is([data-cv-page="0"], [data-cv-measure-page]) [data-cv-surface] {
+  top: 64mm !important;
 }
 
 div[data-cv-template="neon"][data-dossier-document="cv"][data-cv-layout="classic"]
@@ -103,77 +100,34 @@ div[data-cv-template="neon"][data-dossier-document="cv"][data-cv-layout="modern"
   bottom: 14mm !important;
 }
 
-/* Stretch the existing user-color gradient blob into a proper hero field. */
+/* Maintain the established flow geometry and keep identity/contact text legible. */
 div[data-cv-template="neon"][data-dossier-document="cv"]
-  :is([data-cv-page="0"], [data-cv-measure-page])
-  [data-cv-background="motif"]
-  > div
-  > div:first-child {
-  left: -5mm !important;
-  top: -16mm !important;
-  width: 156mm !important;
-  height: 64mm !important;
-  border-radius: 0 0 42mm 0 !important;
-  opacity: 1 !important;
-}
-
-/* The third native neon blob becomes a slim full-height signal rail. */
-div[data-cv-template="neon"][data-dossier-document="cv"]
-  :is([data-cv-page="0"], [data-cv-measure-page])
-  [data-cv-background="motif"]
-  > div
-  > div:nth-child(3) {
-  left: auto !important;
-  right: 0 !important;
-  top: 43mm !important;
-  bottom: 0 !important;
-  width: 3.2mm !important;
-  height: auto !important;
-  border-radius: 0 !important;
-  opacity: 0.95 !important;
-  z-index: 3;
-}
-
-/* Header sits directly on the expressive hero. */
-div[data-cv-template="neon"][data-dossier-document="cv"]
-  :is([data-cv-page="0"], [data-cv-measure-page])
-  [data-cv-header] {
+  :is([data-cv-page="0"], [data-cv-measure-page]) [data-cv-header] {
   max-width: 146mm;
   margin-bottom: 8mm !important;
 }
 
-div[data-cv-template="neon"][data-dossier-document="cv"]
-  :is([data-cv-page="0"], [data-cv-measure-page])
-  [data-cv-doc-title],
-div[data-cv-template="neon"][data-dossier-document="cv"]
-  :is([data-cv-page="0"], [data-cv-measure-page])
-  [data-cv-name],
-div[data-cv-template="neon"][data-dossier-document="cv"]
-  :is([data-cv-page="0"], [data-cv-measure-page])
-  [data-cv-subtitle] {
-  color: #ffffff !important;
-  text-shadow: 0 0.5mm 2mm rgb(0 0 0 / 0.24);
+div[data-cv-template="neon"][data-dossier-document="cv"] [data-cv-doc-title]:not([data-cv-user-doc-color="true"]) {
+  color: #55248c !important;
 }
 
-div[data-cv-template="neon"][data-dossier-document="cv"]
-  :is([data-cv-page="0"], [data-cv-measure-page])
-  [data-cv-name] {
+div[data-cv-template="neon"][data-dossier-document="cv"] [data-cv-name] {
   letter-spacing: -0.025em !important;
 }
 
-/* Tech labels: the heading itself is the object; no orphan rule beside it. */
-div[data-cv-template="neon"][data-dossier-document="cv"] [data-cv-section] > div {
-  gap: 0 !important;
+/* The small violet uppercase labels carry hierarchy without UI-style pills. */
+div[data-cv-template="neon"][data-dossier-document="cv"] [data-cv-section-title] {
+  padding: 1.1mm 0 !important;
+  border: 0.28mm solid transparent;
+  border-radius: 0 !important;
+  background: transparent;
+  letter-spacing: 0.12em !important;
 }
 
-div[data-cv-template="neon"][data-dossier-document="cv"] [data-cv-section-title] {
-  display: inline-block;
-  width: fit-content;
-  padding: 1.1mm 2.8mm !important;
-  border: 0.28mm solid color-mix(in srgb, currentColor 52%, transparent);
-  border-radius: 2mm !important;
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  letter-spacing: 0.12em !important;
+div[data-cv-template="neon"][data-dossier-document="cv"]
+  [data-cv-accent="section"]:not([data-cv-user-section-color="true"]) {
+  background: #a995c4 !important;
+  height: 0.3mm !important;
 }
 
 div[data-cv-template="neon"][data-dossier-document="cv"] [data-cv-date] {

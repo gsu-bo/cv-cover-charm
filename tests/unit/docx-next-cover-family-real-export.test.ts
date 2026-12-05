@@ -324,7 +324,7 @@ test("Warm gallery keeps source contact groups and gold band, shortening only CV
   ).toContain("Eigener Kopf");
 });
 
-test("Neon letter motif uses the same neutral default and preserves explicit ground colors", () => {
+test("Neon letter keeps a quiet white ground and preserves independent paper color", () => {
   const source = graphicCandidateFixture("neon");
   source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
   source.settings.chrome.shared.headerMode = "compact";
@@ -332,11 +332,14 @@ test("Neon letter motif uses the same neutral default and preserves explicit gro
   source.letter.design.fontOverride = "sans";
   source.letter.design.bgOpacity = 0.25;
   source.letter.design.colors = {};
-  const ground = (colors: Record<string, string>) => {
-    source.letter.design.colors = colors;
+  const stationery = (paper: string | null) => {
+    source.letter.design.paperColor = paper;
     const { letter } = buildAppDocxNextModel(source, {}, "letter");
-    return letter.headerShapes?.find((s) => s.id === "letter.artwork.motif.first:0.base")?.fill?.color;
+    return {
+      paper: letter.artwork.find((s) => s.id.endsWith(".paper"))?.fill?.color ?? "FFFFFF",
+      mark: letter.headerShapes?.find((s) => s.id === "letter.artwork.motif.first:0.base")?.fill?.color,
+    };
   };
-  expect(ground({})).toBe("C4C4C4");
-  expect(ground({ bg: "#336699" })).toBe("CCD9E6");
+  expect(stationery(null)).toEqual({ paper: "FFFFFF", mark: "55248C" });
+  expect(stationery("#FFF7EC")).toEqual({ paper: "FFF7EC", mark: "55248C" });
 });

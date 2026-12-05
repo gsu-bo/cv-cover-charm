@@ -358,6 +358,7 @@ export function LetterSheetBackground({
 
   return (
     <DossierSheetBackground
+      document="letter"
       template={template}
       colors={colors}
       pageIndex={pageIndex}

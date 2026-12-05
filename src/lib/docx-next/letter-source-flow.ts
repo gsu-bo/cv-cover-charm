@@ -215,8 +215,11 @@ export function composeSourceLetterFlow(
       p.runs.forEach((r) => {
         r.style.color = muted;
       });
-    } else if (p.id === "letter.subject") set(p, 12, 1.25, 0, 8);
-    else if (p.id === "letter.salutation") set(p, 10.5, 1.48, 0, compactCalibration ? 4.5 : 5);
+    } else if (p.id === "letter.subject") {
+      const subject = profile?.subjectDefault;
+      set(p, subject?.sizePt ?? 12, 1.25, 0, 8);
+      if (subject) p.runs.forEach((run) => { run.style.color = subject.color; });
+    } else if (p.id === "letter.salutation") set(p, 10.5, 1.48, 0, compactCalibration ? 4.5 : 5);
     else if (p.id.startsWith("letter.body.paragraph:")) {
       set(p, 10.5, 1.55);
       if (compactCalibration)

@@ -58,21 +58,6 @@ div[data-cv-template="neon"][data-dossier-document="cv"][data-cv-layout="modern"
 }
 
 /*
- * Neon's refreshed first page deliberately places the white CV heading on the
- * dark gradient hero. The legacy card archetype still injected a second white
- * inner card into the motif, covering that hero and making LEBENSLAUF / name
- * disappear. Remove only that obsolete inner card on Neon page one; the shared
- * reading surface below 43 mm remains authoritative.
- */
-div[data-cv-template="neon"][data-dossier-document="cv"]
-  [data-cv-page="0"]
-  [data-cv-background="motif"]
-  [data-dossier-sheet-background="neon"]
-  > div:last-child {
-  display: none !important;
-}
-
-/*
  * Kolumne/Terracotta used to draw a thin vertical ornament beside the contact
  * block. In the compact sidebar it reads like an accidental hanging line and
  * competes with the section hierarchy, so suppress that legacy motif.

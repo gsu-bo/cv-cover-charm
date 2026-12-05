@@ -165,3 +165,21 @@
   position: relative;
   z-index: 1;
 }
+
+/* The compact interior uses the same print-friendly plum stripe as native DOCX.
+ * Contact headers and explicitly chosen chrome colors retain their own styling. */
+:is([data-dossier-document="cv"], [data-dossier-document="letter"])
+  [data-dossier-chrome][data-dossier-template-chrome="neon"][data-dossier-header-custom-surface="false"]
+  [data-dossier-compact-header],
+:is([data-dossier-document="cv"], [data-dossier-document="letter"])
+  [data-dossier-chrome][data-dossier-template-chrome="neon"][data-dossier-footer-custom-surface="false"]
+  [data-dossier-footer="compact"] {
+  background: #432657 !important;
+  box-shadow: none !important;
+}
+
+:is([data-dossier-document="cv"], [data-dossier-document="letter"])
+  [data-dossier-chrome][data-dossier-template-chrome="neon"][data-dossier-header-custom-surface="false"]
+  [data-dossier-compact-header]::before {
+  content: none !important;
+}

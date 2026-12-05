@@ -1,5 +1,5 @@
 import { BRIEF_CHROME_COLORS } from "@/lib/dossier-chrome-colors";
-import { NEON_SHEET_FADE, NEON_SHEET_SPOTS } from "@/lib/neon-sheet-background";
+import { NEON_INTERIOR } from "@/lib/neon-interior";
 import type { SourceCompactBandPolicy } from "./compact-chrome";
 import type { Alignment, DecorativeShape, PageMargins } from "./model";
 
@@ -199,6 +199,7 @@ export type TemplateDefinition = {
       owner?: string;
       label: string;
       font?: "times";
+      subjectDefault?: { sizePt: number; color: string };
       defaultPaper?: string;
       paperCardColorSlot?: string;
       clampBaseBandToContentTop?: true;
@@ -6538,32 +6539,19 @@ const SOFT_CARD: TemplateMotif = {
   cornerRadiiMm: [6, 6, 6, 6],
   paintLayer: 3,
 };
-const NEON_SURROUND: readonly TemplateMotif[] = [
-  { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297, fillSlot: "bg", paintLayer: 1 },
-  ...[...NEON_SHEET_SPOTS].reverse().map((spot, index): TemplateMotif => {
-    const x = 210 * spot.x;
-    const y = 297 * spot.y;
-    const radius = Math.hypot(Math.max(x, 210 - x), Math.max(y, 297 - y)) * NEON_SHEET_FADE;
-    return {
-      shape: "circle",
-      xFraction: (x - radius) / 210,
-      widthFraction: (2 * radius) / 210,
-      topMm: y - radius,
-      heightMm: 2 * radius,
-      fillSlot: index === 0 ? "secondary" : "primary",
-      radialFade: { innerPct: 0, outerPct: 100 },
-      paintLayer: index + 2,
-    };
-  }),
-];
-const NEON_LETTER_SURROUND: readonly TemplateMotif[] = [
-  ...NEON_SURROUND,
-  { ...SOFT_CARD, paintLayer: 4 },
-];
+const NEON_LETTER_MARK: readonly TemplateMotif[] = [{
+  shape: "rect", xFraction: NEON_INTERIOR.letterMark.leftMm / 210,
+  widthFraction: NEON_INTERIOR.letterMark.widthMm / 210,
+  topMm: NEON_INTERIOR.letterMark.topMm, heightMm: NEON_INTERIOR.letterMark.heightMm,
+  fillColor: NEON_INTERIOR.violet.slice(1), paintLayer: 2,
+}];
 const NEON_CLASSIC_CV_SURFACE: readonly TemplateMotif[] = [
-  ...NEON_SURROUND,
-  { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 56, heightMm: 241, fillSlot: "sheet", paintLayer: 4, repeat: "first" },
-  { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 10, heightMm: 277, fillSlot: "sheet", paintLayer: 4, repeat: "continuation" },
+  { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0,
+    heightMm: NEON_INTERIOR.cvMastheadMm - NEON_INTERIOR.ruleMm,
+    fillColor: NEON_INTERIOR.tint.slice(1), paintLayer: 2, repeat: "first" },
+  { shape: "rect", xFraction: 0, widthFraction: 1,
+    topMm: NEON_INTERIOR.cvMastheadMm - NEON_INTERIOR.ruleMm, heightMm: NEON_INTERIOR.ruleMm,
+    fillColor: NEON_INTERIOR.rule.slice(1), paintLayer: 2, repeat: "first" },
 ];
 export const NEON: TemplateDefinition = {
   ...CITRUS,
@@ -6630,14 +6618,13 @@ export const NEON: TemplateDefinition = {
     appSourceFlow: {
       owner: "neon",
       label: "Neon",
+      subjectDefault: { sizePt: NEON_INTERIOR.subjectPt, color: NEON_INTERIOR.violet.slice(1) },
       chrome: {
         footerOpacity: 1,
-        useResolvedPaletteDefaults: true,
+        defaultColors: { header: NEON_INTERIOR.band, footer: NEON_INTERIOR.band },
         motifsBelowBands: true,
-        neonGlowMasthead: true,
       },
-      baseMotifs: NEON_LETTER_SURROUND,
-      motifGroupColorSlots: ["bg", "primary", "secondary"],
+      baseMotifs: NEON_LETTER_MARK,
       motifs: [],
     },
   },
@@ -6652,86 +6639,19 @@ export const NEON: TemplateDefinition = {
       reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.232, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 1,
-        useResolvedPaletteDefaults: true,
+        defaultColors: { header: NEON_INTERIOR.band, footer: NEON_INTERIOR.band },
         motifsBelowBands: true,
-        neonGlowMasthead: true,
         emptyNativeFooterAtPageEdge: true,
       },
       measureClassicBody: true,
       measureClassicHeaderGap: true,
       measureRubricPaint: true,
-      motifGroupColorSlots: ["bg", "primary", "secondary"],
       singleReferenceFlow: true,
       baseMotifs: NEON_CLASSIC_CV_SURFACE,
       motifs: [],
     },
   },
-  pageMotifs: {
-    letter: [
-      {
-        shape: "rect",
-        xFraction: 0,
-        widthFraction: 1,
-        topMm: 0,
-        heightMm: 297,
-        fillSlot: "bg",
-        paintLayer: 1,
-      },
-      {
-        shape: "circle",
-        xFraction: -0.2,
-        widthFraction: 0.75,
-        topMm: -45,
-        heightMm: 150,
-        fillSlot: "primary",
-        radialFade: { innerPct: 0, outerPct: 100 },
-        paintLayer: 2,
-      },
-      {
-        shape: "circle",
-        xFraction: 0.55,
-        widthFraction: 0.75,
-        topMm: 165,
-        heightMm: 150,
-        fillSlot: "secondary",
-        radialFade: { innerPct: 0, outerPct: 100 },
-        paintLayer: 2,
-      },
-      SOFT_CARD,
-    ],
-    cv: [
-      {
-        shape: "rect",
-        xFraction: 0,
-        widthFraction: 1,
-        topMm: 0,
-        heightMm: 297,
-        fillSlot: "bg",
-        paintLayer: 1,
-      },
-      {
-        shape: "circle",
-        xFraction: -0.2,
-        widthFraction: 0.75,
-        topMm: -45,
-        heightMm: 150,
-        fillSlot: "primary",
-        radialFade: { innerPct: 0, outerPct: 100 },
-        paintLayer: 2,
-      },
-      {
-        shape: "circle",
-        xFraction: 0.55,
-        widthFraction: 0.75,
-        topMm: 165,
-        heightMm: 150,
-        fillSlot: "secondary",
-        radialFade: { innerPct: 0, outerPct: 100 },
-        paintLayer: 2,
-      },
-      SOFT_CARD,
-    ],
-  },
+  pageMotifs: { letter: NEON_LETTER_MARK, cv: NEON_CLASSIC_CV_SURFACE },
 };
 const VERLAUF_CARD: readonly TemplateMotif[] = [
   {

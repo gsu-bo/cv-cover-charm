@@ -4,7 +4,8 @@ import { cvDefaultContentBox, cvFrameFor } from "@/components/cv/archetype";
 import { cvPalette, onColorRoles } from "@/components/cv/palette";
 import type { LetterTemplateId } from "@/components/letter/types";
 import { MODERN_SHEET_CIRCLE } from "./sheet-geometry";
-import { DOSSIER_SHEET_MOTIF_FALLBACK, neonSheetBackground } from "@/lib/neon-sheet-background";
+import { DOSSIER_SHEET_MOTIF_FALLBACK } from "@/lib/neon-sheet-background";
+import { NEON_INTERIOR } from "@/lib/neon-interior";
 
 /**
  * One visual sheet background for the complete dossier. CV and Anschreiben
@@ -592,10 +593,12 @@ export function DossierSheetBackground({
   colors,
   pageIndex = 0,
   paperColor,
+  document = "cv",
 }: {
   template: LetterTemplateId;
   colors: Record<string, string>;
   pageIndex?: number;
+  document?: "cv" | "letter";
   /** Nur das Anschreiben darf die Schreibfläche unabhängig vom Template überschreiben. */
   paperColor?: string | null;
 }) {
@@ -609,6 +612,35 @@ export function DossierSheetBackground({
         style={{ backgroundColor: paperColor ?? "#ffffff" }}
         aria-hidden="true"
       />
+    );
+  }
+
+  if (template === "neon") {
+    const { cvMastheadMm, tint, rule, ruleMm, violet, letterMark } = NEON_INTERIOR;
+    return (
+      <div
+        data-dossier-sheet-background="neon"
+        data-letter-paper-override={paperColor ?? undefined}
+        className="absolute inset-0 overflow-hidden"
+        style={{ backgroundColor: paperColor ?? cvPalette(colors).paper }}
+        aria-hidden="true"
+      >
+        {document === "cv" && pageIndex === 0 ? (
+          <div className="absolute inset-x-0 top-0" style={{
+            height: `${cvMastheadMm}mm`,
+            backgroundColor: tint,
+            borderBottom: `${ruleMm}mm solid ${rule}`,
+            boxSizing: "border-box",
+          }} />
+        ) : null}
+        {document === "letter" ? (
+          <div className="absolute" style={{
+            left: `${letterMark.leftMm}mm`, top: `${letterMark.topMm}mm`,
+            width: `${letterMark.widthMm}mm`, height: `${letterMark.heightMm}mm`,
+            backgroundColor: violet,
+          }} />
+        ) : null}
+      </div>
     );
   }
 
@@ -663,17 +695,6 @@ export function DossierSheetBackground({
         aria-hidden="true"
       >
         <MotifLayer>
-          {template === "neon" && (
-            <div
-              data-dossier-neon-background
-              data-neon-primary={primary}
-              data-neon-secondary={secondary}
-              className="absolute inset-0"
-              style={{
-                background: neonSheetBackground(primary, secondary, color(colors, "bg")),
-              }}
-            />
-          )}
           {template === "verlauf" && (
             <div
               className="absolute inset-0"
