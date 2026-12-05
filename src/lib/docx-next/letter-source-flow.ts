@@ -179,20 +179,38 @@ export function composeSourceLetterFlow(
   // Word places the first ink lower than the CSS line box and rounds the
   // inter-character advances differently. Compensate only the reviewed,
   // default compact source flow. The text is still fully reflowable in Word.
-  const compactCalibration =
+  const compactOptics = profile?.compactTextOptics ??
+    (!profile?.senderMasthead
+      ? { topLeadMm: 0.6, bodyTrackingPt: 0.05, salutationGapMm: 4.5 }
+      : undefined);
+  const calibration =
     calibrateCompactBody &&
     compact &&
     !chrome.headerDifferentFirstPage &&
     !chrome.headerContentOffsetYMm &&
     !chrome.letterRecipientOffsetYMm &&
-    !profile?.senderMasthead &&
     !usesCompleteLetterFlow(data) &&
-    part.page.margins.top >= (chrome.headerHeightMm ?? 4) + 0.6;
-  if (compactCalibration) {
-    part.page.margins.top -= 0.6;
-    if (part.layout.pagination) {
-      part.layout.pagination.firstTopMarginMm -= 0.6;
-      part.layout.pagination.continuationTopMarginMm -= 0.6;
+    compactOptics &&
+    part.page.margins.top >= (chrome.headerHeightMm ?? 4) + compactOptics.topLeadMm
+      ? compactOptics
+      : undefined;
+  if (calibration) {
+    const lead = part.blocks.find((b) => b.id === "letter.measured.firstPageLead");
+    const pagination = part.layout.pagination;
+    // A masthead creates its own first-page lead. Move only that lead, not the
+    // continuation section margin, when compensating for its ink baseline.
+    if (profile?.senderMasthead && lead?.kind === "spacer" && lead.heightMm > calibration.topLeadMm) {
+      lead.heightMm -= calibration.topLeadMm;
+      if (pagination) {
+        pagination.firstTopMarginMm -= calibration.topLeadMm;
+        pagination.firstPageLeadMm -= calibration.topLeadMm;
+      }
+    } else if (!profile?.senderMasthead || !pagination) {
+      part.page.margins.top -= calibration.topLeadMm;
+      if (pagination) {
+        pagination.firstTopMarginMm -= calibration.topLeadMm;
+        pagination.continuationTopMarginMm -= calibration.topLeadMm;
+      }
     }
   }
   const attachments = paragraphs.some((p) => p.id === "letter.attachments-heading");
@@ -219,11 +237,11 @@ export function composeSourceLetterFlow(
       const subject = profile?.subjectDefault;
       set(p, subject?.sizePt ?? 12, 1.25, 0, 8);
       if (subject) p.runs.forEach((run) => { run.style.color = subject.color; });
-    } else if (p.id === "letter.salutation") set(p, 10.5, 1.48, 0, compactCalibration ? 4.5 : 5);
+    } else if (p.id === "letter.salutation") set(p, 10.5, 1.48, 0, calibration?.salutationGapMm ?? 5);
     else if (p.id.startsWith("letter.body.paragraph:")) {
       set(p, 10.5, 1.55);
-      if (compactCalibration)
-        p.runs.forEach((r) => { r.style.trackingPt = (r.style.trackingPt ?? 0) + 0.05; });
+      if (calibration?.bodyTrackingPt)
+        p.runs.forEach((r) => { r.style.trackingPt = (r.style.trackingPt ?? 0) + calibration.bodyTrackingPt; });
     }
     else if (p.id === "letter.closing") set(p, 10.5, 1.48, 4);
     else if (p.id === "letter.signature") set(p, 10.5, 1.48, 1, attachments ? 9 : 0);
@@ -259,7 +277,7 @@ export function composeSourceLetterFlow(
         id: "letter.sender.source-masthead",
         repeat: "first",
         xMm: left,
-        yMm: (policy.heightMm - mm) / 2,
+        yMm: (policy.heightMm - mm) / 2 + (calibration?.senderOffsetMm ?? 0),
         widthMm: policy.widthMm,
         wrapMode: "none",
         paragraphs: senders,

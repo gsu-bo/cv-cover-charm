@@ -46,6 +46,15 @@ describe("Forest Flow cover editability", () => {
       expect(resolved.style.anchorBottom).toBe(false);
     }
 
+    for (const id of ["name", "beruf", "lehrbeginn"]) {
+      expect(applyForestFlowCoverDefaults(forest, block(id), {}).style.align).toBe("left");
+      const edited = block(id);
+      edited.style.align = "right";
+      expect(
+        applyForestFlowCoverDefaults(forest, edited, { [id]: { align: "right" } }).style.align,
+      ).toBe("right");
+    }
+
     const photo = applyForestFlowCoverDefaults(forest, block("foto"), {});
     expect([photo.style.x, photo.style.y]).toEqual([143, 27]);
 

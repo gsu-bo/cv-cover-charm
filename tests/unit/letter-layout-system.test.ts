@@ -41,6 +41,16 @@ function designFor(
   };
 }
 
+test("Studio 2 and Studio 3 share the visible compact text insets", () => {
+  for (const template of ["studio2", "studio3"] as LetterTemplateId[]) {
+    const design = designFor(template, "compact", "compact");
+    const geometry = letterPageGeometry(DEMO_LETTER, design, { pageMargins: null });
+    expect([geometry.content.left, geometry.content.right, geometry.content.width]).toEqual([
+      25, 24, 161,
+    ]);
+  }
+});
+
 function minimumContentHeightFor(template: LetterTemplateId, headerMode: LetterHeaderMode) {
   if (template === "freundlich" && headerMode === "compact") {
     return 200;
@@ -140,8 +150,8 @@ describe("central motivation-letter layout system", () => {
 
       expect(spec).not.toBeNull();
       expect(geometry.freshTemplate).toBe(true);
-      expect(geometry.content.left).toBe(spec?.left);
-      expect(geometry.content.right).toBe(spec?.right);
+      expect(geometry.content.left).toBe(spec?.readingInsets?.left ?? spec?.left);
+      expect(geometry.content.right).toBe(spec?.readingInsets?.right ?? spec?.right);
       signatures.add(`${geometry.content.left}/${geometry.content.right}`);
     }
 

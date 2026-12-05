@@ -26,6 +26,8 @@ export type FreshLetterSpec = {
   archetype: FreshLetterArchetype;
   left: number;
   right: number;
+  /** Released text insets when later structural paint replaces a legacy motif set. */
+  readingInsets?: { left: number; right: number };
   motifs: FreshLetterMotif[];
 };
 
@@ -121,6 +123,7 @@ export const FRESH_LETTER_SPECS: Record<FreshTemplateId, FreshLetterSpec> = {
     archetype: "sidebar",
     left: 35,
     right: 23,
+    readingInsets: { left: 25, right: 24 },
     motifs: [
       rect("rail", 0, 0, 13, 297, "primary"),
       rect("signal", 0, 18, 30, 8, "secondary"),
@@ -131,6 +134,7 @@ export const FRESH_LETTER_SPECS: Record<FreshTemplateId, FreshLetterSpec> = {
     archetype: "sidebar",
     left: 34,
     right: 23,
+    readingInsets: { left: 25, right: 24 },
     motifs: [
       rect("rail", 0, 0, 12, 297, "primary"),
       rect("top-field", 12, 0, 54, 14, "secondary", { opacity: 0.92 }),

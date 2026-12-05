@@ -170,9 +170,9 @@ const FOREST_FLOW_COVER_DEFAULTS: Record<string, Partial<BlockStyle>> = {
     anchorBottom: false,
   },
   foto: { x: 143, y: 27, follows: null, above: null, anchorBottom: false },
-  name: { x: 72, y: 111, w: 112, follows: null, above: null, anchorBottom: false },
-  beruf: { x: 72, y: 137, w: 112, follows: null, above: null, anchorBottom: false },
-  lehrbeginn: { x: 72, y: 159, w: 112, follows: null, above: null, anchorBottom: false },
+  name: { x: 72, y: 111, w: 112, align: "left", follows: null, above: null, anchorBottom: false },
+  beruf: { x: 72, y: 137, w: 112, align: "left", follows: null, above: null, anchorBottom: false },
+  lehrbeginn: { x: 72, y: 159, w: 112, align: "left", follows: null, above: null, anchorBottom: false },
   kontaktTitel: {
     x: 7,
     y: 192,

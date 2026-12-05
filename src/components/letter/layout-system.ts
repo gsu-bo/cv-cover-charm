@@ -122,7 +122,7 @@ function letterDefaultHorizontalInsets(
   archetype: LetterArchetype,
   fresh: ReturnType<typeof freshLetterSpec>,
 ) {
-  if (fresh) return { left: fresh.left, right: fresh.right };
+  if (fresh) return fresh.readingInsets ?? { left: fresh.left, right: fresh.right };
   if (template === CANONICAL_DOSSIER_PRESENTATION.template) {
     const margin = CANONICAL_DOSSIER_PRESENTATION.sideMarginMm;
     return { left: margin, right: margin };

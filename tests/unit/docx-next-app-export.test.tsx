@@ -1221,7 +1221,7 @@ test("Warm letter keeps the native sender in the first header only and preserves
   const model = buildAppDocxNextModel(source, {}, "letter");
   expect(model.exportPart).toBe("letter");
   expect(model.letter.page.margins.top).toBe(24);
-  expect(model.letter.layout.pagination?.firstPageLeadMm).toBe(34);
+  expect(model.letter.layout.pagination?.firstPageLeadMm).toBe(33);
   expect(model.letter.firstPageChromePaintOwner).toBeUndefined();
   expect(model.letter.headerFrames?.map((frame) => [frame.repeat, frame.widthMm])).toEqual([
     ["first", 82],
