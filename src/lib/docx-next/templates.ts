@@ -291,6 +291,8 @@ export type TemplateDefinition = {
       /** Optical lead before experience, returned before hobbies. */
       reviewedExperienceLeadMm?: number;
       reviewedNativeRubricBeforeTwips?: NativeRubricRoles;
+      /** Narrow positive/negative native paragraph margins for verified default rubrics. */
+      reviewedRubricOpticalMargins?: Partial<Record<keyof NativeRubricRoles, { before?: number; after?: number }>>;
       /** Reviewed default native lead by semantic rubric kind (twips). */
       reviewedDefaultRubricLeadTwips?: Partial<Record<
         "family" | "school" | "experience" | "languages" | "listOpening" | "listFollowing" | "references", number
@@ -1414,6 +1416,8 @@ export const GLOW: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 2.8, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedRubricOpticalMargins: { school: { before: 30 }, experience: { before: -60 },
+        languages: { before: -38 }, listFollowing: { before: 38 }, references: { before: 30 } },
       owner: "glow", label: "Glow",
       measureDefaultEntryAdvance: true,
       chrome: {
@@ -6225,6 +6229,7 @@ export const CITRUS: TemplateDefinition = {
   },
   cv: {
     appClassicFlow: {
+      reviewedRubricOpticalMargins: { family: { before: 40 }, experience: { after: -26 }, languages: { after: -14 } },
       owner: "citrus",
       label: "Citrus", measureDefaultDatedEntryGaps: true,
       measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,

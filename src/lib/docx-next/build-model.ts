@@ -1008,6 +1008,7 @@ export function buildDossierDocModel(
   let reviewedOpeningBodyLeadMm = 0;
   let useReviewedDatedRowBoundaries = false;
   const nativeRubricLeads = new Map<string, number>();
+  const opticalRubricMargins = new Map<string, { before?: number; after?: number }>();
   const cvInk = color(cvPalette?.ink ?? cd.colors.ink, theme.ink),
     cvAccent = color(cvPalette?.accent ?? cd.colors.accent ?? cd.colors.primary, theme.accent);
   if (includeCv) {
@@ -1081,7 +1082,7 @@ export function buildDossierDocModel(
       appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
       appCvProfile?.reviewedNativeRubricBeforeTwips || appCvProfile?.reviewedDefaultFirstPageLeadMm ||
       appCvProfile?.reviewedOpeningBodyLeadMm || appCvProfile?.reviewedDatedRowBoundaries ||
-      templateRubricRhythm)
+      templateRubricRhythm || appCvProfile?.reviewedRubricOpticalMargins)
       ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
       : undefined;
     const useReviewedRhythm =
@@ -1821,6 +1822,9 @@ export function buildDossierDocModel(
             : undefined;
         const nativeLeadTwips = role ? reviewedNativeRubricBeforeTwips?.[role] : undefined;
         if (nativeLeadTwips !== undefined) nativeRubricLeads.set(sectionHeading.id, nativeLeadTwips);
+        const opticalMargins = role && defaultVisibleFlow && !cd.useElements
+          ? appCvProfile?.reviewedRubricOpticalMargins?.[role] : undefined;
+        if (opticalMargins && layout.page === 1) opticalRubricMargins.set(sectionHeading.id, opticalMargins);
         const reviewedBeforeTwips = role ? reviewedDefaultRubricLeadTwips?.[role] : undefined;
         if (reviewedBeforeTwips !== undefined)
           sectionHeading.beforeMm = (reviewedBeforeTwips * 25.4) / 1440;
@@ -2905,6 +2909,15 @@ export function buildDossierDocModel(
       const surface = block.flowSurface;
       const pad = surface && !surface.spacingOwner ? surface.paddingYMm : 0;
       block.beforeMm = Math.max(0, lead * 25.4 / 1440 - pad);
+    }
+  }
+  if (opticalRubricMargins.size) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || block.role !== "heading") continue;
+      const optical = opticalRubricMargins.get(block.id);
+      if (!optical) continue;
+      block.beforeMm = Math.max(0, block.beforeMm + (optical.before ?? 0) * 25.4 / 1440);
+      block.afterMm = Math.max(0, block.afterMm + (optical.after ?? 0) * 25.4 / 1440);
     }
   }
   if (includeCv && reviewedExperienceLeadMm > 0) {
