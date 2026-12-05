@@ -323,6 +323,8 @@ export type TemplateDefinition = {
       reviewedDefaultFamilyLeadTwips?: 30;
       /** Shift the stock school/practice window within its existing heading gaps. */
       reviewedDefaultDatedWindow?: { from: "school" | "practice" | "dated"; leadTwips: 12 | 25 | 56 };
+      /** Optical adjustment to the editable automatic portrait anchor. */
+      reviewedDefaultPhotoOffsetMm?: -1.5 | 0.8;
       /** Tighter default contact and narrower two-track entry placement. */
       reviewedDefaultContactLeading?: number;
       reviewedDefaultDateContentGapMm?: number;
@@ -2516,6 +2518,7 @@ export const SUNRISE: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultPhotoOffsetMm: 0.8,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
@@ -4687,6 +4690,7 @@ export const COLORFUL: TemplateDefinition = {
     ...BRIEF.cv,
     appClassicFlow: {
       reviewedDefaultDatedWindow: { from: "dated", leadTwips: 25 },
+      reviewedDefaultPhotoOffsetMm: -1.5,
       reviewedDefaultRubricCasing: "caps-and-tracking",
       reviewBoundedTitleAdvance: true,
       owner: "colorful",
@@ -5947,6 +5951,7 @@ export const GALLERY: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultPhotoOffsetMm: 0.8,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,

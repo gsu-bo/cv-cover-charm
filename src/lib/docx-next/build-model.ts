@@ -1105,6 +1105,7 @@ export function buildDossierDocModel(
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultNameLeadTwips !== undefined ||
       appCvProfile?.reviewedDefaultDatedWindow !== undefined ||
+      appCvProfile?.reviewedDefaultPhotoOffsetMm !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
       appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
       appCvProfile?.reviewedNativeRubricBeforeTwips || appCvProfile?.reviewedDefaultFirstPageLeadMm ||
@@ -1313,6 +1314,16 @@ export function buildDossierDocModel(
         (measuredPlainClassic && appCvProfile?.measurePlainClassicFlow) || (measuredPortraitCard && position === "left")
           ? cvClassicBody?.headerAfterMm
           : undefined;
+      const authoredPhotoOffset = cvClassicBody?.photoYOffsetMm ?? 0;
+      const photoNudge =
+        defaultVisibleFlow && !cd.useElements && (cd.bgOpacity ?? 0.25) === 0.25 &&
+        appCvProfile?.owner === cd.template && (appCvProfile.font ?? "sans") === cd.font &&
+        photoPlacement.mode === "auto" && position === "left" && autoWidth !== undefined &&
+        photoStyle.shape === "portrait" && photoStyle.zoom === 1 && photoStyle.x === 50 &&
+        photoStyle.y === 50 && !photoStyle.borderWidth && !photoPlacement.frameColor
+          ? (appCvProfile.reviewedDefaultPhotoOffsetMm ?? 0) : 0;
+      const reviewedPhotoOffset = authoredPhotoOffset + photoNudge >= 0
+        ? authoredPhotoOffset + photoNudge : authoredPhotoOffset;
       cvPart.blocks.unshift({
         kind: "image",
         id: "cv.person.photo",
@@ -1340,8 +1351,8 @@ export function buildDossierDocModel(
         ...(position === "left" && cvClassicBody?.leftPhotoInsetMm
           ? { leftInsetMm: cvClassicBody.leftPhotoInsetMm }
           : {}),
-        ...(position !== "free" && cvClassicBody?.photoYOffsetMm
-          ? { contentYOffsetMm: cvClassicBody.photoYOffsetMm }
+        ...(position !== "free" && reviewedPhotoOffset
+          ? { contentYOffsetMm: reviewedPhotoOffset }
           : {}),
         frame: {
           heightRatio: dossierPhotoRatio(photoStyle.shape),
