@@ -114,12 +114,6 @@ div[data-dossier-document="cover"][data-dossier-template="forestFlow"]
 }
 
 div[data-dossier-document="cover"][data-dossier-template="forestFlow"]
-  :is([data-block-id="name"], [data-block-id="beruf"], [data-block-id="lehrbeginn"])
-  > div {
-  text-align: left !important;
-}
-
-div[data-dossier-document="cover"][data-dossier-template="forestFlow"]
   :is(
     [data-block-id="eyebrow"],
     [data-block-id="ortDatum"],

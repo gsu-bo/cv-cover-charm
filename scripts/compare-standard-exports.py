@@ -14,6 +14,10 @@ from scipy.ndimage import binary_closing, gaussian_filter, label, uniform_filter
 from statistics import mean
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("directory", type=Path)
+parser.add_argument("--expect-count", type=int, default=39,
+                    help="expected number of complete template triads (default: 39)")
+parser.add_argument("--min-docx-dossier", type=float, metavar="PERCENT",
+                    help="optional minimum mean DOCX matching area per dossier (three equally weighted pages)")
 args = parser.parse_args()
 ROOT = args.directory.resolve()
 SOFFICE = os.environ.get("CVCC_SOFFICE", "soffice")
@@ -81,8 +85,12 @@ def scan(case):
                 if amount>.25: issues.append((marker,round(amount*100)))
         return (case.name,dict(scores=score,issues=issues,photo=photo))
 cases=[c for c in sorted(ROOT.iterdir()) if (c/'dossier.docx').exists() and (c/'app-export.pdf').exists()]
-if len(cases) != 39:
-    raise SystemExit(f"Expected 39 complete export triads, found {len(cases)}.")
+if args.expect_count <= 0:
+    parser.error("--expect-count must be positive")
+if args.min_docx_dossier is not None and not 0 <= args.min_docx_dossier <= 100:
+    parser.error("--min-docx-dossier must be between 0 and 100")
+if len(cases) != args.expect_count:
+    raise SystemExit(f"Expected {args.expect_count} complete export triads, found {len(cases)}.")
 rows={}
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as workers:
     jobs={workers.submit(scan,c):c for c in cases}
@@ -98,3 +106,13 @@ if rows:
 
 if len(rows) != len(cases):
     raise SystemExit("One or more triads could not be measured.")
+
+if args.min_docx_dossier is not None:
+    below_minimum = []
+    for name, row in sorted(rows.items()):
+        area = 100 * mean(s["docx_area"] for s in row["scores"])
+        print(f"Dossier {name}: {area:.3f}%")
+        if area < args.min_docx_dossier:
+            below_minimum.append(name)
+    if below_minimum:
+        raise SystemExit(f"Dossiers below {args.min_docx_dossier:g}%: {', '.join(below_minimum)}")
