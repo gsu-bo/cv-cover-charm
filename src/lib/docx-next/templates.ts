@@ -248,6 +248,8 @@ export type TemplateDefinition = {
     reviewedDefaultCvPortraitGapMm?: number;
     /** Straight rules for the legacy editable Classic route, not a routing flag. */
     reviewedDefaultOnlyStraightRubrics?: true;
+    /** Default legacy Classic inset for date and language value cells. */
+    reviewedDefaultLegacyValueInsetMm?: 2;
     /** Reviewed default gap between the small eyebrow and native name. */
     reviewedDefaultCvTitleAfterMm?: number;
     /** Standard Classic masthead, without imposing these defaults on user styling. */
@@ -327,6 +329,8 @@ export type TemplateDefinition = {
       reviewedDefaultFamilyLeadTwips?: 30;
       /** Shift the stock school/practice window within its existing heading gaps. */
       reviewedDefaultDatedWindow?: { from: "school" | "practice" | "dated"; leadTwips: 12 | 25 | 56 };
+      /** Match bounded default language spacing and the native value-column inset. */
+      reviewedDefaultLanguageAndValue?: { languageLeadTwips: 52; valueIndentTwips: 38 };
       /** Optical adjustment to the editable automatic portrait anchor. */
       reviewedDefaultPhotoOffsetMm?: -1.5 | 0.8;
       /** Tighter default contact and narrower two-track entry placement. */
@@ -4533,6 +4537,7 @@ export const SERIOES: TemplateDefinition = {
     classicEntryLeading: 254 / 240,
     reviewedDefaultCvPortraitGapMm: 2,
     reviewedDefaultOnlyStraightRubrics: true,
+    reviewedDefaultLegacyValueInsetMm: 2,
     reviewedDefaultCvMasthead: {
       nameScale: 1.0556, titleAfterMm: 0.53, nameAfterMm: 0,
       contactLeading: 1.12, contactAfterMm: 0.16, personalLeadMm: 0.565, rubricBeforeMm: 0.76,
@@ -6799,6 +6804,7 @@ export const VERLAUF: TemplateDefinition = {
       reviewedDefaultPortraitContact: true,
       reviewedOpeningBodyLeadMm: 3 * 25.4 / 72,
       owner: "verlauf",
+      reviewedDefaultLanguageAndValue: { languageLeadTwips: 52, valueIndentTwips: 38 },
       label: "Verlauf", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.232, defaultPaletteOnly: true },
       chrome: {

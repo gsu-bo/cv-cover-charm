@@ -1031,6 +1031,7 @@ export function buildDossierDocModel(
   let reviewedRubricPaintOffsetMm = 0;
   let reviewedDefaultNameLeadTwips: number | undefined;
   let reviewedDatedWindow: NonNullable<ReturnType<typeof registeredAppCvProfile>>["reviewedDefaultDatedWindow"];
+  let reviewedLanguageAndValue: NonNullable<ReturnType<typeof registeredAppCvProfile>>["reviewedDefaultLanguageAndValue"];
   let useReviewedDatedOpeningCadence = false;
   const nativeRubricLeads = new Map<string, number>();
   const opticalRubricMargins = new Map<string, { before?: number; after?: number }>();
@@ -1157,6 +1158,8 @@ export function buildDossierDocModel(
     if (defaultVisibleFlow && !cd.useElements && (cd.bgOpacity ?? 0.25) === 0.25 &&
         appCvProfile?.owner === cd.template && (appCvProfile.font ?? "sans") === cd.font)
       reviewedDatedWindow = appCvProfile.reviewedDefaultDatedWindow;
+    if (defaultVisibleFlow && !cd.useElements && photoPosition === "left" && !!person.foto)
+      reviewedLanguageAndValue = appCvProfile?.reviewedDefaultLanguageAndValue;
     if (defaultVisibleFlow && !cd.useElements && !person.untertitel &&
         !Object.keys(person.nameStyle ?? {}).length && (cd.titleScale ?? 1) === 1 &&
         person.foto && photoPosition === "left" &&
@@ -1195,7 +1198,9 @@ export function buildDossierDocModel(
     const reviewedDefaultContactLeading = defaultVisibleFlow
       ? appCvProfile?.reviewedDefaultContactLeading : undefined;
     const reviewedDateContentGapMm = defaultVisibleFlow
-      ? appCvProfile?.reviewedDefaultDateContentGapMm : undefined;
+      ? appCvProfile?.reviewedDefaultDateContentGapMm ??
+        (serioesCv && !cd.useElements ? template.cv.reviewedDefaultLegacyValueInsetMm : undefined)
+      : undefined;
     const reviewedFamilyAndLanguageFlow = defaultVisibleFlow
       ? appCvProfile?.reviewedFamilyAndLanguageFlow : undefined;
     const reviewedDefaultTitleAfterMm =
@@ -3099,6 +3104,36 @@ export function buildDossierDocModel(
         name?.kind === "paragraph" && name.afterMm - lift >= 10 * 25.4 / 1440) {
       name.afterMm -= lift;
       school.heading.beforeMm += lift;
+    }
+  }
+  if (includeCv && readingRows && reviewedLanguageAndValue) {
+    const sections = cvPart.blocks.filter(b => b.kind === "section");
+    const index = sections.findIndex(b => b.id === "cv.section.sprachen");
+    const languages = sections[index], hobbies = sections[index + 1];
+    const lead = reviewedLanguageAndValue.languageLeadTwips * 25.4 / 1440;
+    // Keep the content in flow and pay back the lead before the next section.
+    if (index >= 0 && languages.startPage === 1 && languages.heading &&
+        hobbies?.id === "cv.section.hobbys" && hobbies.startPage === 1 && hobbies.heading &&
+        languages.heading.beforeMm >= lead + 8 * 25.4 / 1440) {
+      languages.heading.beforeMm -= lead;
+      hobbies.heading.beforeMm += lead;
+    }
+    const indent = reviewedLanguageAndValue.valueIndentTwips * 25.4 / 1440;
+    for (const section of sections) {
+      if (!["cv.section.schule", "cv.section.erfahrung", "cv.section.sprachen"].includes(section.id) ||
+          section.startPage !== 1) continue;
+      for (const row of walkBlocks(section.blocks)) {
+        if (row.kind !== "table" || row.position || !/\.(dateRail|languageRow)$/.test(row.id) ||
+            row.rows.length !== 1 || row.rows[0].cells.length !== 2) continue;
+        const width = cvPart.page.widthMm - cvPart.page.margins.left - cvPart.page.margins.right -
+          (section.contentIndentMm ?? 0) - (row.columnWidthsMm?.[0] ?? 0) -
+          2 * (row.decoration?.paddingXMm ?? 0);
+        for (const v of row.rows[0].cells[1]) {
+          if (v.kind !== "paragraph" || v.runs.some(t => /[\r\n]/.test(t.text)) ||
+              nativeTextWidthMm(v) + (v.indentMm ?? 0) + indent + 12 >= width) continue;
+          v.indentMm = (v.indentMm ?? 0) + indent;
+        }
+      }
     }
   }
   if (includeCv && readingRows && reviewedDatedWindow) {
