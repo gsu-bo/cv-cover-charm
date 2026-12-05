@@ -1,4 +1,4 @@
-import { registeredAppCvProfile } from "./docx-next/templates";
+import { hasReviewedDefaultOnlyStraightRubrics, registeredAppCvProfile } from "./docx-next/templates";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { CvCanvas } from "@/components/cv/CvCanvas";
@@ -303,7 +303,8 @@ export async function capturePlainClassicTextMetrics(
     (!["brief", "modern"].includes(source.cv.design.template) &&
       !classicProfile?.measurePlainClassicFlow &&
       !(options.entriesOnly && classicProfile?.measureClassicEntriesOnly) &&
-      !(options.rulesOnly && classicProfile?.reviewedDefaultStraightRubricRuleLeadMm !== undefined)) ||
+      !(options.rulesOnly && (classicProfile?.reviewedDefaultStraightRubricRuleLeadMm !== undefined ||
+        hasReviewedDefaultOnlyStraightRubrics(source.cv.design.template)))) ||
     source.settings.cvLayout !== "classic" ||
     source.cv.design.useElements ||
     (!options.entriesOnly && source.cv.design.sectionTitlePill) ||

@@ -246,6 +246,8 @@ export type TemplateDefinition = {
     reviewedNativeRubricRhythm?: { owner: string; lead: NativeRubricRoles };
     /** Vertical square-wrap clearance for a verified default native Classic portrait. */
     reviewedDefaultCvPortraitGapMm?: number;
+    /** Straight rules for the legacy editable Classic route, not a routing flag. */
+    reviewedDefaultOnlyStraightRubrics?: true;
     /** Reviewed default gap between the small eyebrow and native name. */
     reviewedDefaultCvTitleAfterMm?: number;
     /** Standard Classic masthead, without imposing these defaults on user styling. */
@@ -843,6 +845,7 @@ export const HUMAN: TemplateDefinition = {
   },
   cv: {
     classicEntryLeading: 0.95,
+    reviewedDefaultOnlyStraightRubrics: true,
     sectionSpaceMm: 3.6,
     headingRule: true,
     sidebarFraction: 0.3,
@@ -851,6 +854,7 @@ export const HUMAN: TemplateDefinition = {
       reviewedEntryAdvanceMaxPct: 129,
       label: "Human",
       reviewedDefaultDatedOpeningCadence: true,
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
       reviewedDefaultContactLeading: 1.05,
       reviewedDefaultRubricLeadTwips: { family: 42, school: 95, experience: 161, languages: 205, listOpening: 18, listFollowing: 130, references: 130 },
       reviewedDefaultDateContentGapMm: 1.75,
@@ -4432,6 +4436,7 @@ export const SERIOES: TemplateDefinition = {
     ...KLASSISCH.cv,
     classicEntryLeading: 254 / 240,
     reviewedDefaultCvPortraitGapMm: 2,
+    reviewedDefaultOnlyStraightRubrics: true,
     reviewedDefaultCvMasthead: {
       nameScale: 1.0556, titleAfterMm: 0.53, nameAfterMm: 0,
       contactLeading: 1.12, contactAfterMm: 0.16, personalLeadMm: 0.565, rubricBeforeMm: 0.76,
@@ -7013,6 +7018,11 @@ export function registeredAppCvProfile(id: string) {
     ? NEXT_TEMPLATES[id].cv.appClassicFlow
     : undefined;
   return profile && (profile.owner === undefined || profile.owner === id) ? profile : undefined;
+}
+
+/** This opt-in concerns decorative measurements only. It never grants export access. */
+export function hasReviewedDefaultOnlyStraightRubrics(id: string) {
+  return Object.hasOwn(NEXT_TEMPLATES, id) && NEXT_TEMPLATES[id].cv.reviewedDefaultOnlyStraightRubrics === true;
 }
 
 export function registeredAppDossierProfile(id: string) {

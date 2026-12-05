@@ -2916,8 +2916,10 @@ export function buildDossierDocModel(
       run.style.horizontalScalePct = pct;
     }
   }
-  const straightRubricLead = appCvProfile?.reviewedDefaultStraightRubricRuleLeadMm;
-  if (includeCv && readingRows && straightRubricLead !== undefined) {
+  const straightRubricLead = appCvProfile?.reviewedDefaultStraightRubricRuleLeadMm ??
+    (serioesCv && template.cv.reviewedDefaultOnlyStraightRubrics ? 0 : undefined);
+  if (includeCv && readingRows && straightRubricLead !== undefined &&
+      (!template.cv.reviewedDefaultOnlyStraightRubrics || cd.headingRule == null)) {
     let first = true;
     for (const block of walkBlocks(cvPart.blocks)) {
       if (block.kind !== "paragraph" || block.role !== "heading" ||

@@ -45,7 +45,7 @@ import {
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
 import { captureInteriorTextMetrics } from "./docx-next-interior-metrics.browser";
 import { authoredCoverMeasurementBlocks } from "./docx-next/cover-authored";
-import { registeredAppCoverProfile } from "./docx-next/templates";
+import { hasReviewedDefaultOnlyStraightRubrics, registeredAppCoverProfile } from "./docx-next/templates";
 import { buildDossierDocModel } from "./docx-next/build-model";
 import { renderDossierDocx } from "./docx-next/renderer";
 import { walkBlocks, type DossierDocModel, type DocumentPart } from "./docx-next/model";
@@ -539,7 +539,9 @@ export async function createSavedDossierDocxNext(
         ? await captureClassicDatedEntryGaps(source).catch(() => undefined)
         : undefined;
     const reviewedStraightRules =
-      profileCv?.reviewedDefaultStraightRubricRuleLeadMm !== undefined &&
+      (profileCv?.reviewedDefaultStraightRubricRuleLeadMm !== undefined ||
+        (serioesCv && classicCv && hasReviewedDefaultOnlyStraightRubrics(source.cv.design.template))) &&
+      (!hasReviewedDefaultOnlyStraightRubrics(source.cv.design.template) || source.cv.design.headingRule == null) &&
       classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
       !source.settings.margins?.cv &&
       !source.cv.design.paperColor && !Object.keys(source.cv.design.colors).length &&
