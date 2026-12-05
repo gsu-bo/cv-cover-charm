@@ -1004,6 +1004,7 @@ export function buildDossierDocModel(
     person = data.person;
   let reviewedMeasuredTitleAfterMm: number | undefined;
   let reviewedFirstPageLeadMm = 0;
+  let reviewedExperienceLeadMm = 0;
   let reviewedOpeningBodyLeadMm = 0;
   let useReviewedDatedRowBoundaries = false;
   const nativeRubricLeads = new Map<string, number>();
@@ -1125,6 +1126,7 @@ export function buildDossierDocModel(
       useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length;
     if (defaultVisibleFlow && !cd.useElements && photoPosition === "left" && !!person.foto) {
       reviewedFirstPageLeadMm = appCvProfile?.reviewedDefaultFirstPageLeadMm ?? 0;
+      reviewedExperienceLeadMm = appCvProfile?.reviewedExperienceLeadMm ?? 0;
       reviewedOpeningBodyLeadMm = appCvProfile?.reviewedOpeningBodyLeadMm ?? 0;
     }
     useReviewedDatedRowBoundaries = Boolean(defaultVisibleFlow && !cd.useElements &&
@@ -2455,7 +2457,10 @@ export function buildDossierDocModel(
       // The descriptor only calibrates the editable opening line. Retain the
       // actual continuation geometry and every explicit saved setting.
       const initialLead = target.id === "cv" ? reviewedFirstPageLeadMm : 0;
-      applyFlowPageTops(target, { ...tops, firstMm: firstMm + initialLead });
+      const calibratedFirstMm = initialLead < 0 && firstMm >= tops.continuationMm
+        ? Math.max(tops.continuationMm, firstMm + initialLead)
+        : firstMm + initialLead;
+      applyFlowPageTops(target, { ...tops, firstMm: calibratedFirstMm });
     }
   }
   if (includeCv && !settings.flowPageTops?.cv && !capturedInteriorMetrics?.headers.cv)
@@ -2900,6 +2905,19 @@ export function buildDossierDocModel(
       const surface = block.flowSurface;
       const pad = surface && !surface.spacingOwner ? surface.paddingYMm : 0;
       block.beforeMm = Math.max(0, lead * 25.4 / 1440 - pad);
+    }
+  }
+  if (includeCv && reviewedExperienceLeadMm > 0) {
+    const sections = cvPart.blocks.filter((block) => block.kind === "section");
+    const experienceIndex = sections.findIndex((block) => block.id === "cv.section.erfahrung");
+    const hobbiesIndex = sections.findIndex((block) => block.id === "cv.section.hobbys");
+    const experience = sections[experienceIndex], hobbies = sections[hobbiesIndex];
+    if (experienceIndex >= 0 && hobbiesIndex > experienceIndex &&
+        experience.startPage === 1 && hobbies.startPage === 1 &&
+        experience.heading && hobbies.heading &&
+        hobbies.heading.beforeMm >= reviewedExperienceLeadMm) {
+      experience.heading.beforeMm += reviewedExperienceLeadMm;
+      hobbies.heading.beforeMm -= reviewedExperienceLeadMm;
     }
   }
   const reviewedCompactRows =

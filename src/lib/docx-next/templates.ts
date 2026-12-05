@@ -288,6 +288,8 @@ export type TemplateDefinition = {
       /** Reviewed physical lead at native rubrics, after document-flow scaling. */
       /** Physical first-page lead for the uncustomised, editable Classic flow. */
       reviewedDefaultFirstPageLeadMm?: number;
+      /** Optical lead before experience, returned before hobbies. */
+      reviewedExperienceLeadMm?: number;
       reviewedNativeRubricBeforeTwips?: NativeRubricRoles;
       /** Reviewed default native lead by semantic rubric kind (twips). */
       reviewedDefaultRubricLeadTwips?: Partial<Record<
@@ -546,7 +548,7 @@ export const WARM: TemplateDefinition = {
     sidebarFraction: 0.3,
     // The compact CV's opaque writing surface hides the legacy 52 mm band.
     // Only its own compact header and footer are visible in the normal PDF.
-    appClassicFlow: { owner: "freundlich", label: "Warm", measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.57, includePlainHeadings: true, defaultPaletteOnly: true }, measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2, motifs: [] },
+    appClassicFlow: { owner: "freundlich", label: "Warm", reviewedDefaultFirstPageLeadMm: 2 * 25.4 / 72, measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.57, includePlainHeadings: true, defaultPaletteOnly: true }, measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2, motifs: [] },
   },
   artwork: [],
 };
@@ -2432,6 +2434,8 @@ export const SUNRISE: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultFirstPageLeadMm: -2 * 25.4 / 72,
+      reviewedExperienceLeadMm: 1.75 * 25.4 / 72,
       owner: "sunrise", label: "Sunrise",
       measureClassicEntriesOnly: true,
       measureClassicEntriesDefaultPaletteOnly: true,
@@ -5802,6 +5806,8 @@ export const GALLERY: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultFirstPageLeadMm: -2 * 25.4 / 72,
+      reviewedExperienceLeadMm: 1.75 * 25.4 / 72,
       owner: "gallery", label: "Gallery",
       measureClassicEntriesOnly: true,
       reviewedRubricLeadMm: { first: -2.8, following: 0.63, portraitGapCap: 2, defaultPaletteOnly: true },
