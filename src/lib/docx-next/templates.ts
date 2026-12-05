@@ -275,6 +275,10 @@ export type TemplateDefinition = {
       measureClassicEntriesOnly?: true;
       /** Compact native helper paragraphs around reviewed default reading rows. */
       reviewedCompactRowBoundaries?: true;
+      /** Reviewed default native lead by semantic rubric kind (twips). */
+      reviewedDefaultRubricLeadTwips?: Partial<Record<
+        "family" | "school" | "experience" | "languages" | "listOpening" | "listFollowing" | "references", number
+      >>;
       /** Use the measured horizontal rule, preserving its native spacing. */
       reviewedDefaultStraightRubricRuleLeadMm?: number;
       /** Tighter default contact and narrower two-track entry placement. */
@@ -290,7 +294,7 @@ export type TemplateDefinition = {
       measureClassicContactWithPortrait?: true;
       /** Native gaps matching the tighter measured default classic entries. */
       reviewedClassicEntryGapsMm?: {
-        title: number; trailing: number; language: number; defaultPaletteOnly?: true;
+        title: number; trailing: number; language: number; list?: number; defaultPaletteOnly?: true;
       };
       /** Upper bound for native vertical exclusion beneath the automatic portrait. */
       maxVerticalPortraitGapMm?: number;
@@ -804,6 +808,7 @@ export const HUMAN: TemplateDefinition = {
     appClassicFlow: {
       label: "Human",
       reviewedDefaultContactLeading: 1.05,
+      reviewedDefaultRubricLeadTwips: { family: 42, school: 95, experience: 161, languages: 205, listOpening: 18, listFollowing: 130, references: 130 },
       reviewedDefaultDateContentGapMm: 1.75,
       quietPaperOverlay: true,
       motifs: [
@@ -3186,6 +3191,8 @@ export const STUDIO_2: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "studio2", label: "Studio 2",
+      reviewedDefaultRubricLeadTwips: { family: 250, school: 58, experience: 0, languages: 0,
+        listOpening: 0, listFollowing: 0, references: 69 },
       reviewedRubricLeadMm: { first: 2.05, following: -0.7, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       measureClassicBody: true,
@@ -5942,6 +5949,7 @@ export const KOLUMNE: TemplateDefinition = {
       owner: "terracotta",
       label: "Kolumne",
       reviewedFamilyAndLanguageFlow: { familyAfterMm: 1.36, languageLevelInsetMm: 1.79 },
+      reviewedDefaultRubricLeadTwips: { family: 206, school: 111, experience: 13, languages: 39, listOpening: 31, listFollowing: 91, references: 92 },
       reviewedRubricLeadMm: { first: 1.45, following: -0.51, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       measureClassicBody: true,
@@ -6168,6 +6176,7 @@ export const CITRUS: TemplateDefinition = {
     appClassicFlow: {
       owner: "citrus",
       label: "Citrus", measureDefaultDatedEntryGaps: true,
+      reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.368, list: 0.329, defaultPaletteOnly: true },
       reviewedRubricLeadMm: { first: 5.35, following: -1.65, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,

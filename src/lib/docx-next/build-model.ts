@@ -1071,7 +1071,7 @@ export function buildDossierDocModel(
       template.cv.reviewedDefaultCvTitleAfterMm !== undefined ||
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
-      appCvProfile?.reviewedFamilyAndLanguageFlow)
+      appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips)
       ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
       : undefined;
     const useReviewedRhythm =
@@ -1127,6 +1127,8 @@ export function buildDossierDocModel(
     if (cd.docTitleMarginBottomPx == null && template.cv.reviewedDefaultCvTitleAfterMm !== undefined)
       reviewedMeasuredTitleAfterMm = reviewedDefaultTitleAfterMm;
     const nativeContactLeading = reviewedDefaultMasthead?.contactLeading ?? reviewedDefaultContactLeading;
+    const reviewedDefaultRubricLeadTwips = defaultVisibleFlow
+      ? appCvProfile?.reviewedDefaultRubricLeadTwips : undefined;
     const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
     // A left square anchor already pushes the glyphs out of the portrait rail.
     // A separate paragraph inset would then add the card's left padding twice.
@@ -1599,7 +1601,7 @@ export function buildDossierDocModel(
                   ? {
                       list: "bullet",
                       listGroupId: `cv.section.${key}.list`,
-                      afterMm: cvFlow.entryGapMm,
+                      afterMm: reviewedEntryGaps?.list ?? cvFlow.entryGapMm,
                     }
                   : {}),
               }),
@@ -1783,13 +1785,25 @@ export function buildDossierDocModel(
         if (previousBodySection === "sprachen" && (key === "hobbys" || key === "staerken") &&
             reviewedRubricLead?.betweenLanguagesAndLists !== undefined)
           sectionHeading.beforeMm = Math.max(0, sectionHeading.beforeMm + reviewedRubricLead.betweenLanguagesAndLists);
-        previousBodySection = key;
         if (initialBodyRubric && reviewedDefaultMasthead?.firstRubricExtraMm !== undefined)
           sectionHeading.beforeMm += reviewedDefaultMasthead.firstRubricExtraMm;
         if (previousFamilyRubric && reviewedFamilyAndLanguageFlow)
           sectionHeading.beforeMm += reviewedFamilyAndLanguageFlow.familyAfterMm;
         previousFamilyRubric = isCustomSectionKey(key) &&
           customSectionForKey(data, key)?.preset === "familie";
+        const role = previousFamilyRubric ? "family"
+          : key === "schule" ? "school"
+          : key === "erfahrung" ? "experience"
+          : key === "sprachen" ? "languages"
+          : key === "referenzen" ? "references"
+          : key === "hobbys" || key === "staerken"
+            ? (previousBodySection === "hobbys" || previousBodySection === "staerken"
+              ? "listFollowing" : "listOpening")
+            : undefined;
+        const reviewedBeforeTwips = role ? reviewedDefaultRubricLeadTwips?.[role] : undefined;
+        if (reviewedBeforeTwips !== undefined)
+          sectionHeading.beforeMm = (reviewedBeforeTwips * 25.4) / 1440;
+        previousBodySection = key;
         initialBodyRubric = false;
       }
       cvPart.blocks.push({
