@@ -171,7 +171,10 @@ test.describe("M1 dossier sending truth", () => {
 
     const card = page.getByRole("button", { name: /Gesamtdossier herunterladen/ });
     await expect(card).toBeDisabled();
-    await expect(card).toContainText("Im Motivationsschreiben fehlen: Betreff.");
+    const letterCard = page
+      .getByRole("navigation", { name: "Dossierteile" })
+      .getByRole("link", { name: /Motivationsschreiben/ });
+    await expect(letterCard).toContainText("Offen · Fehlt: Betreff");
     await expect(page.getByRole("dialog", { name: "Dossier herunterladen" })).toHaveCount(0);
 
     await page.evaluate(

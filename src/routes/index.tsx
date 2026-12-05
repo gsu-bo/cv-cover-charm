@@ -1,3 +1,4 @@
+import { ChevronRight, Download } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   useCallback,
@@ -96,99 +97,44 @@ function dossierReadiness(documents: DossierDocuments): DossierReadiness {
   };
 }
 
-const DOSSIER_PARTS = [
-  { key: "cover", label: "Titelblatt", to: "/titelblatt" },
-  { key: "letter", label: "Motivationsschreiben", to: "/anschreiben" },
-  { key: "cv", label: "Lebenslauf", to: "/lebenslauf" },
-] as const;
 const formatMissingItems = new Intl.ListFormat("de-CH");
 
-/** Eine Kachel des Startbildschirms. */
-function Card({
+/** Eine Kachel pro Dossierteil: direkter Einstieg und aktueller Stand. */
+function DocumentCard({
   to,
-  onClick,
   title,
-  text,
-  hint,
+  ready,
+  missing,
   art,
-  details,
-  actions,
-  disabled = false,
 }: {
-  to?: string;
-  onClick?: () => void;
+  to: "/titelblatt" | "/lebenslauf" | "/anschreiben";
   title: string;
-  text: string;
-  hint: string;
+  ready: boolean;
+  missing?: string;
   art: ReactNode;
-  details?: string;
-  actions?: ReactNode;
-  disabled?: boolean;
 }) {
-  const content = (
-    <>
-      {/* Kleine Vorschau statt eines Symbols – man sieht, was einen erwartet. */}
-      <div className="relative flex h-44 items-center justify-center overflow-hidden border-b border-border/70 bg-gradient-to-br from-primary/[0.06] via-muted/25 to-background p-4">
-        <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-primary/45 to-transparent opacity-70" />
-        <div className="relative h-full transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-[1.035]">
-          {art}
-        </div>
-      </div>
-      <div className="flex flex-1 flex-col gap-1.5 p-5">
-        <span className="text-lg font-semibold tracking-tight">{title}</span>
-        <span className="text-sm leading-relaxed text-muted-foreground">{text}</span>
-        <span
-          className={`mt-auto w-fit pt-4 text-sm font-semibold transition-[transform,color] duration-200 ${
-            disabled ? "text-muted-foreground" : "text-primary group-hover:translate-x-0.5"
-          }`}
-        >
-          {hint}
-        </span>
-        {details ? <span className="text-sm text-muted-foreground">{details}</span> : null}
-      </div>
-    </>
-  );
-
-  const className =
-    "group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card text-left shadow-sm transition-[transform,box-shadow,border-color] duration-300 ease-out hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
-
-  if (onClick && disabled) {
-    return (
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
-        <button
-          type="button"
-          disabled
-          className="flex flex-1 cursor-not-allowed flex-col text-left"
-        >
-          {content}
-        </button>
-        {actions}
-      </div>
-    );
-  }
-
-  if (!to && !onClick) {
-    return (
-      <div
-        className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card text-left opacity-75 shadow-sm"
-        aria-disabled="true"
-      >
-        {content}
-      </div>
-    );
-  }
-
-  if (onClick) {
-    return (
-      <button type="button" onClick={onClick} className={className}>
-        {content}
-      </button>
-    );
-  }
-
   return (
-    <Link to={to!} className={className}>
-      {content}
+    <Link
+      to={to}
+      className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/80 bg-card p-3 text-left shadow-sm transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex-col md:items-stretch md:gap-0 md:p-0"
+    >
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-muted/50 p-1.5 md:h-36 md:w-full md:rounded-none md:rounded-t-xl md:border-b md:border-border/70 md:p-3">
+        {art}
+      </div>
+      <div className="flex min-w-0 flex-1 items-center gap-2 md:p-4">
+        <div className="min-w-0 flex-1">
+          <span className="block break-words text-base font-semibold tracking-tight">{title}</span>
+          <span
+            className={ready ? "text-xs font-medium text-primary" : "text-xs text-muted-foreground"}
+          >
+            {ready ? "Bereit" : missing ? `Offen · Fehlt: ${missing}` : "Offen"}
+          </span>
+        </div>
+        <ChevronRight
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary"
+        />
+      </div>
     </Link>
   );
 }
@@ -367,63 +313,6 @@ function LetterArt() {
   );
 }
 
-/** Miniatur des Gesamtdossiers: mehrere zusammengehörige A4-Seiten. */
-function DossierArt() {
-  return (
-    <svg viewBox="0 0 92 105" className="h-full w-auto drop-shadow-md" aria-hidden="true">
-      <rect
-        x="28"
-        y="7"
-        width="56"
-        height="88"
-        rx="2"
-        fill="var(--color-muted)"
-        stroke="var(--color-border)"
-      />
-      <rect
-        x="18"
-        y="11"
-        width="56"
-        height="88"
-        rx="2"
-        fill="var(--color-background)"
-        stroke="var(--color-border)"
-      />
-      <rect
-        x="8"
-        y="15"
-        width="56"
-        height="88"
-        rx="2"
-        fill="var(--color-background)"
-        stroke="var(--color-border)"
-      />
-      <rect x="15" y="25" width="10" height="2.5" rx="1" fill="var(--color-primary)" />
-      <rect x="15" y="32" width="34" height="5" rx="1" fill="var(--color-foreground)" />
-      {[48, 54, 60, 70, 76, 82].map((y, index) => (
-        <rect
-          key={y}
-          x="15"
-          y={y}
-          width={index === 2 || index === 5 ? 30 : 40}
-          height="2"
-          rx="1"
-          fill="var(--color-foreground)"
-          opacity="0.28"
-        />
-      ))}
-      <path
-        d="M67 68v17m0 0-6-6m6 6 6-6"
-        fill="none"
-        stroke="var(--color-primary)"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function Start() {
   const chromeState = useSyncExternalStore(
     subscribeDossierChrome,
@@ -470,13 +359,8 @@ function Start() {
   }, [refreshDocuments]);
 
   const readiness = useMemo(() => dossierReadiness(documents), [documents]);
-  const missingParts = DOSSIER_PARTS.filter((part) => !readiness[part.key]);
-  const missingLinks = DOSSIER_PARTS.filter(
-    (part) =>
-      !readiness[part.key] || (part.key === "letter" && readiness.missingLetterFields.length),
-  );
-  const missingLetterNote = readiness.missingLetterFields.length
-    ? `Im Motivationsschreiben fehlen: ${formatMissingItems.format(readiness.missingLetterFields)}.`
+  const missingLetterFields = readiness.missingLetterFields.length
+    ? formatMissingItems.format(readiness.missingLetterFields)
     : undefined;
   const projectAvailable = !!(documents.cover || documents.letter || documents.cv);
 
@@ -596,72 +480,40 @@ function Start() {
         <ThemeToggle />
       </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-6 px-4 py-10 sm:px-6">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Was möchtest du machen?
-          </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Titelblatt, Motivationsschreiben und Lebenslauf gehören zusammen und verwenden dieselbe
-            Designsprache.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Card
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 px-4 py-5 sm:justify-center sm:gap-7 sm:px-6 sm:py-10">
+        <nav aria-label="Dossierteile" className="grid grid-cols-1 gap-2.5 md:grid-cols-3 md:gap-4">
+          <DocumentCard
             to="/titelblatt"
             title="Titelblatt"
-            text="Das Deckblatt deiner Bewerbung – mit Foto, Beruf und Empfänger."
-            hint="Titelblatt gestalten →"
+            ready={readiness.cover}
             art={<CoverArt />}
           />
-          <Card
-            to="/lebenslauf"
-            title="Lebenslauf"
-            text="Schule, Praktika, Sprachen und Hobbys – im gleichen Design."
-            hint="Lebenslauf gestalten →"
-            art={<CvArt />}
-          />
-          <Card
+          <DocumentCard to="/lebenslauf" title="Lebenslauf" ready={readiness.cv} art={<CvArt />} />
+          <DocumentCard
             to="/anschreiben"
             title="Motivationsschreiben"
-            text="Dein persönliches Motivationsschreiben – passend zu Titelblatt und Lebenslauf."
-            hint="Motivationsschreiben verfassen →"
+            ready={readiness.letter && !missingLetterFields}
+            missing={missingLetterFields}
             art={<LetterArt />}
           />
-          <Card
-            onClick={openDossierReview}
-            title="Gesamtdossier herunterladen"
-            text="Das fertige Dossier als PDF oder Word-Datei herunterladen."
-            hint={
-              readiness.complete
-                ? "Format wählen →"
-                : missingParts.length
-                  ? `Noch offen: ${formatMissingItems.format(missingParts.map((part) => part.label))}`
-                  : (missingLetterNote ?? "")
-            }
-            details={missingParts.length ? missingLetterNote : undefined}
+        </nav>
+
+        <div className="flex flex-col items-start gap-2 border-t border-border/70 pt-4">
+          <button
+            type="button"
             disabled={!readiness.complete}
-            actions={
-              missingLinks.length ? (
-                <nav
-                  aria-label="Offene Dossierteile bearbeiten"
-                  className="flex flex-wrap gap-x-4 gap-y-1 px-5 pb-5 text-sm"
-                >
-                  {missingLinks.map((part) => (
-                    <Link
-                      key={part.key}
-                      to={part.to}
-                      className="rounded-sm py-1 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {part.label} bearbeiten
-                    </Link>
-                  ))}
-                </nav>
-              ) : undefined
-            }
-            art={<DossierArt />}
-          />
+            aria-describedby={readiness.complete ? undefined : "dossier-download-hint"}
+            onClick={openDossierReview}
+            className="inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+          >
+            <Download aria-hidden="true" className="h-4 w-4" />
+            Gesamtdossier herunterladen
+          </button>
+          {!readiness.complete && (
+            <p id="dossier-download-hint" className="text-xs text-muted-foreground">
+              Das Dossier lässt sich herunterladen, wenn alle drei Dokumente ausgefüllt sind.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
