@@ -640,7 +640,9 @@ export async function createSavedDossierDocxNext(
       ? await captureCvSidebarTextMetrics(source, fonts.profile, twoPageCv)
       : undefined;
     const reviewedPortraitContact =
-      profileCv?.measureClassicContactWithPortrait &&
+      (profileCv?.measureClassicContactWithPortrait ||
+        (profileCv?.reviewedDefaultPortraitContact && !source.cv.design.paperColor &&
+          !Object.keys(source.cv.design.colors).length && (source.cv.design.bodyScale ?? 1) === 1)) &&
       classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
       !source.settings.margins?.cv && classicCvPhotoPosition(source) === "left" &&
       !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&

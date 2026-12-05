@@ -322,6 +322,7 @@ export type TemplateDefinition = {
       measureClassicEntriesDefaultPaletteOnly?: true;
       /** Use measured compact contact columns when the automatic portrait has room. */
       measureClassicContactWithPortrait?: true;
+      reviewedDefaultPortraitContact?: true;
       /** Native gaps matching the tighter measured default classic entries. */
       reviewedClassicEntryGapsMm?: {
         title: number; trailing: number; language: number; list?: number; defaultPaletteOnly?: true;
@@ -6482,6 +6483,7 @@ export const NEON: TemplateDefinition = {
   cv: {
     ...CITRUS.cv,
     appClassicFlow: {
+      reviewedDefaultPortraitContact: true,
       reviewedOpeningBodyLeadMm: 3 * 25.4 / 72,
       owner: "neon",
       label: "Neon", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
@@ -6650,6 +6652,7 @@ export const VERLAUF: TemplateDefinition = {
     ...CITRUS.cv,
     headingBadge: undefined,
     appClassicFlow: {
+      reviewedDefaultPortraitContact: true,
       reviewedOpeningBodyLeadMm: 3 * 25.4 / 72,
       owner: "verlauf",
       label: "Verlauf", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
