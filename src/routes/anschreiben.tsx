@@ -1112,6 +1112,222 @@ function Anschreiben() {
               </div>
             ) : null}
 
+            <Section title="Briefinhalt" open={open.brief} onToggle={() => toggle("brief")}>
+              <div className="grid gap-3">
+                <Field
+                  label="Titel / Betreff"
+                  fieldId={LETTER_FIELD_IDS.betreff}
+                  value={data.betreff}
+                  onChange={(value) => patch({ betreff: value })}
+                  placeholder="Bewerbung um eine Lehrstelle als …"
+                />
+                {data.bodyMode === "legacy-import-v1" && (
+                  <p className="text-sm text-muted-foreground" role="status">
+                    Dieser importierte Brief bleibt wegen individueller Formatierung, Abstände oder
+                    platzierter Bilder im bisherigen Modus. So bleibt sein Layout erhalten.
+                  </p>
+                )}
+                {completeBody ? (
+                  <p className="text-sm font-medium">Brieftext (inkl. Anrede und Gruss)</p>
+                ) : (
+                  <Field
+                    label="Anrede"
+                    fieldId={LETTER_FIELD_IDS.anrede}
+                    value={data.anrede}
+                    onChange={(value) => patch({ anrede: value })}
+                  />
+                )}
+                <LetterRichTextEditor
+                  {...editorBody}
+                  completeBody={completeBody}
+                  onChange={({ text, richTextHtml }) => {
+                    if (
+                      text === editorBody.text &&
+                      richTextHtml === (editorBody.richTextHtml ?? "")
+                    )
+                      return;
+                    patch({
+                      text,
+                      richTextHtml,
+                      ...(completeBody
+                        ? {
+                            bodyMode: "unified-v1",
+                            importedBody: undefined,
+                            anrede: "",
+                            gruss: "",
+                            unterschrift: "",
+                          }
+                        : {}),
+                    });
+                  }}
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <Field
+                    label="Ort"
+                    fieldId={LETTER_FIELD_IDS.ort}
+                    value={data.ort}
+                    onChange={(value) => patch({ ort: value })}
+                  />
+                  <Field
+                    label="Datum"
+                    fieldId={LETTER_FIELD_IDS.datum}
+                    value={data.datum}
+                    onChange={(value) => patch({ datum: value })}
+                    placeholder="25.08.2026"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed p-2.5">
+                  <label className="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-xs font-medium hover:bg-accent">
+                    + Foto
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(event) => {
+                        void addLetterImage(event.target.files?.[0]);
+                        event.target.value = "";
+                      }}
+                    />
+                  </label>
+                  <span className="text-[11px] leading-relaxed text-muted-foreground">
+                    Bild frei verschieben und proportional skalieren. Der Text weicht automatisch
+                    aus.
+                  </span>
+                </div>
+                {!completeBody && (
+                  <>
+                    <Field
+                      label="Grussformel"
+                      fieldId={LETTER_FIELD_IDS.gruss}
+                      value={data.gruss}
+                      onChange={(value) => patch({ gruss: value })}
+                    />
+                    <Field
+                      label="Name unter der Unterschrift"
+                      fieldId={LETTER_FIELD_IDS.unterschrift}
+                      value={data.unterschrift}
+                      onChange={(value) => patch({ unterschrift: value })}
+                    />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <MillimeterField
+                        label="Abstand vor Gruss"
+                        value={data.grussAbstandMm}
+                        fallback={DEFAULT_LETTER_CLOSING_GAP_MM}
+                        onChange={(value) => patch({ grussAbstandMm: value })}
+                      />
+                      <MillimeterField
+                        label="Platz für Unterschrift"
+                        value={data.unterschriftAbstandMm}
+                        fallback={DEFAULT_LETTER_SIGNATURE_GAP_MM}
+                        onChange={(value) => patch({ unterschriftAbstandMm: value })}
+                      />
+                    </div>
+                  </>
+                )}
+                <details className="rounded-md border border-input bg-background">
+                  <summary className="cursor-pointer rounded-md px-2.5 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    Typografie
+                  </summary>
+                  <div className="grid gap-3 px-2.5 pb-2.5">
+                    <div
+                      data-letter-context-font-sizes="brief"
+                      className="grid gap-2 rounded-md border bg-muted/20 p-2.5"
+                    >
+                      <LetterFontSizeControl
+                        label="Ort & Datum"
+                        value={design.dateFontSizePt}
+                        font={design.dateFont}
+                        fallbackSize={9.5}
+                        onChange={(dateFontSizePt) =>
+                          setDesign((current) => ({ ...current, dateFontSizePt }))
+                        }
+                        onFontChange={(dateFont) =>
+                          setDesign((current) => ({ ...current, dateFont }))
+                        }
+                      />
+                      <LetterFontSizeControl
+                        label="Titel / Betreff"
+                        value={design.subjectTypography?.fontSizePt}
+                        font={design.subjectTypography?.font}
+                        fallbackSize={12}
+                        onChange={(fontSizePt) =>
+                          setDesign((current) => ({
+                            ...current,
+                            subjectTypography: withLetterRoleFontSize(
+                              current.subjectTypography,
+                              fontSizePt,
+                            ),
+                          }))
+                        }
+                        onFontChange={(font) =>
+                          setDesign((current) => ({
+                            ...current,
+                            subjectTypography: withLetterRoleFont(current.subjectTypography, font),
+                          }))
+                        }
+                      />
+                      {!completeBody && (
+                        <>
+                          <LetterFontSizeControl
+                            label="Anrede"
+                            value={design.salutationFontSizePt}
+                            font={design.salutationFont}
+                            fallbackSize={10.5}
+                            onChange={(salutationFontSizePt) =>
+                              setDesign((current) => ({ ...current, salutationFontSizePt }))
+                            }
+                            onFontChange={(salutationFont) =>
+                              setDesign((current) => ({ ...current, salutationFont }))
+                            }
+                          />
+                        </>
+                      )}
+                      <LetterFontSizeControl
+                        label="Fliesstext"
+                        value={design.bodyFontSizePt}
+                        font={design.bodyFont}
+                        fallbackSize={10.5}
+                        onChange={(bodyFontSizePt) =>
+                          setDesign((current) => ({ ...current, bodyFontSizePt }))
+                        }
+                        onFontChange={(bodyFont) =>
+                          setDesign((current) => ({ ...current, bodyFont }))
+                        }
+                      />
+                      {!completeBody && (
+                        <>
+                          <LetterFontSizeControl
+                            label="Grussformel"
+                            value={design.closingFontSizePt}
+                            font={design.closingFont}
+                            fallbackSize={10.5}
+                            onChange={(closingFontSizePt) =>
+                              setDesign((current) => ({ ...current, closingFontSizePt }))
+                            }
+                            onFontChange={(closingFont) =>
+                              setDesign((current) => ({ ...current, closingFont }))
+                            }
+                          />
+                          <LetterFontSizeControl
+                            label="Unterschrift / Name"
+                            value={design.signatureFontSizePt}
+                            font={design.signatureFont}
+                            fallbackSize={10.5}
+                            onChange={(signatureFontSizePt) =>
+                              setDesign((current) => ({ ...current, signatureFontSizePt }))
+                            }
+                            onFontChange={(signatureFont) =>
+                              setDesign((current) => ({ ...current, signatureFont }))
+                            }
+                          />
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </Section>
+
             <Section
               title="Vom Dossier übernehmen"
               open={open.uebernehmen}
@@ -1266,217 +1482,6 @@ function Anschreiben() {
                   >
                     {transferNote.text}
                   </div>
-                )}
-              </div>
-            </Section>
-
-            <Section title="Briefinhalt" open={open.brief} onToggle={() => toggle("brief")}>
-              <div className="grid gap-3">
-                <div
-                  data-letter-context-font-sizes="brief"
-                  className="grid gap-2 rounded-md border bg-muted/20 p-2.5"
-                >
-                  <div>
-                    <div className="text-xs font-semibold">Typografie</div>
-                    <div className="text-[11px] text-muted-foreground">
-                      Schriftart und Grösse lassen sich für jede Textrolle separat einstellen.
-                    </div>
-                  </div>
-                  <LetterFontSizeControl
-                    label="Ort & Datum"
-                    value={design.dateFontSizePt}
-                    font={design.dateFont}
-                    fallbackSize={9.5}
-                    onChange={(dateFontSizePt) =>
-                      setDesign((current) => ({ ...current, dateFontSizePt }))
-                    }
-                    onFontChange={(dateFont) => setDesign((current) => ({ ...current, dateFont }))}
-                  />
-                  <LetterFontSizeControl
-                    label="Titel / Betreff"
-                    value={design.subjectTypography?.fontSizePt}
-                    font={design.subjectTypography?.font}
-                    fallbackSize={12}
-                    onChange={(fontSizePt) =>
-                      setDesign((current) => ({
-                        ...current,
-                        subjectTypography: withLetterRoleFontSize(
-                          current.subjectTypography,
-                          fontSizePt,
-                        ),
-                      }))
-                    }
-                    onFontChange={(font) =>
-                      setDesign((current) => ({
-                        ...current,
-                        subjectTypography: withLetterRoleFont(current.subjectTypography, font),
-                      }))
-                    }
-                  />
-                  {!completeBody && (
-                    <>
-                      <LetterFontSizeControl
-                        label="Anrede"
-                        value={design.salutationFontSizePt}
-                        font={design.salutationFont}
-                        fallbackSize={10.5}
-                        onChange={(salutationFontSizePt) =>
-                          setDesign((current) => ({ ...current, salutationFontSizePt }))
-                        }
-                        onFontChange={(salutationFont) =>
-                          setDesign((current) => ({ ...current, salutationFont }))
-                        }
-                      />
-                    </>
-                  )}
-                  <LetterFontSizeControl
-                    label="Fliesstext"
-                    value={design.bodyFontSizePt}
-                    font={design.bodyFont}
-                    fallbackSize={10.5}
-                    onChange={(bodyFontSizePt) =>
-                      setDesign((current) => ({ ...current, bodyFontSizePt }))
-                    }
-                    onFontChange={(bodyFont) => setDesign((current) => ({ ...current, bodyFont }))}
-                  />
-                  {!completeBody && (
-                    <>
-                      <LetterFontSizeControl
-                        label="Grussformel"
-                        value={design.closingFontSizePt}
-                        font={design.closingFont}
-                        fallbackSize={10.5}
-                        onChange={(closingFontSizePt) =>
-                          setDesign((current) => ({ ...current, closingFontSizePt }))
-                        }
-                        onFontChange={(closingFont) =>
-                          setDesign((current) => ({ ...current, closingFont }))
-                        }
-                      />
-                      <LetterFontSizeControl
-                        label="Unterschrift / Name"
-                        value={design.signatureFontSizePt}
-                        font={design.signatureFont}
-                        fallbackSize={10.5}
-                        onChange={(signatureFontSizePt) =>
-                          setDesign((current) => ({ ...current, signatureFontSizePt }))
-                        }
-                        onFontChange={(signatureFont) =>
-                          setDesign((current) => ({ ...current, signatureFont }))
-                        }
-                      />
-                    </>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Field
-                    label="Ort"
-                    fieldId={LETTER_FIELD_IDS.ort}
-                    value={data.ort}
-                    onChange={(value) => patch({ ort: value })}
-                  />
-                  <Field
-                    label="Datum"
-                    fieldId={LETTER_FIELD_IDS.datum}
-                    value={data.datum}
-                    onChange={(value) => patch({ datum: value })}
-                    placeholder="25.08.2026"
-                  />
-                </div>
-                <Field
-                  label="Titel / Betreff"
-                  fieldId={LETTER_FIELD_IDS.betreff}
-                  value={data.betreff}
-                  onChange={(value) => patch({ betreff: value })}
-                  placeholder="Bewerbung um eine Lehrstelle als …"
-                />
-                {data.bodyMode === "legacy-import-v1" && (
-                  <p className="text-sm text-muted-foreground" role="status">
-                    Dieser importierte Brief bleibt wegen individueller Formatierung, Abstände oder
-                    platzierter Bilder im bisherigen Modus. So bleibt sein Layout erhalten.
-                  </p>
-                )}
-                {completeBody ? (
-                  <p className="text-sm font-medium">Brieftext (inkl. Anrede und Gruss)</p>
-                ) : (
-                  <Field
-                    label="Anrede"
-                    fieldId={LETTER_FIELD_IDS.anrede}
-                    value={data.anrede}
-                    onChange={(value) => patch({ anrede: value })}
-                  />
-                )}
-                <LetterRichTextEditor
-                  {...editorBody}
-                  completeBody={completeBody}
-                  onChange={({ text, richTextHtml }) => {
-                    if (
-                      text === editorBody.text &&
-                      richTextHtml === (editorBody.richTextHtml ?? "")
-                    )
-                      return;
-                    patch({
-                      text,
-                      richTextHtml,
-                      ...(completeBody
-                        ? {
-                            bodyMode: "unified-v1",
-                            importedBody: undefined,
-                            anrede: "",
-                            gruss: "",
-                            unterschrift: "",
-                          }
-                        : {}),
-                    });
-                  }}
-                />
-                <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed p-2.5">
-                  <label className="cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-xs font-medium hover:bg-accent">
-                    + Foto
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(event) => {
-                        void addLetterImage(event.target.files?.[0]);
-                        event.target.value = "";
-                      }}
-                    />
-                  </label>
-                  <span className="text-[11px] leading-relaxed text-muted-foreground">
-                    Bild frei verschieben und proportional skalieren. Der Text weicht automatisch
-                    aus.
-                  </span>
-                </div>
-                {!completeBody && (
-                  <>
-                    <Field
-                      label="Grussformel"
-                      fieldId={LETTER_FIELD_IDS.gruss}
-                      value={data.gruss}
-                      onChange={(value) => patch({ gruss: value })}
-                    />
-                    <Field
-                      label="Name unter der Unterschrift"
-                      fieldId={LETTER_FIELD_IDS.unterschrift}
-                      value={data.unterschrift}
-                      onChange={(value) => patch({ unterschrift: value })}
-                    />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <MillimeterField
-                        label="Abstand vor Gruss"
-                        value={data.grussAbstandMm}
-                        fallback={DEFAULT_LETTER_CLOSING_GAP_MM}
-                        onChange={(value) => patch({ grussAbstandMm: value })}
-                      />
-                      <MillimeterField
-                        label="Platz für Unterschrift"
-                        value={data.unterschriftAbstandMm}
-                        fallback={DEFAULT_LETTER_SIGNATURE_GAP_MM}
-                        onChange={(value) => patch({ unterschriftAbstandMm: value })}
-                      />
-                    </div>
-                  </>
                 )}
               </div>
             </Section>

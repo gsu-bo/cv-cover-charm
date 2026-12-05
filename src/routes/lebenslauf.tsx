@@ -1511,6 +1511,208 @@ function Lebenslauf() {
 
             <div data-cv-content-editor className="flex flex-col gap-3">
               <Section
+                title="Persönliche Angaben"
+                open={open.person}
+                onToggle={() => toggle("person")}
+                order={editorSectionOrder("person")}
+                rubricTone={editorSectionOrder("person")}
+                hint={data.person.vorname || data.person.nachname ? "gesetzt" : "leer"}
+              >
+                <div className="flex flex-col gap-3">
+                  <FormCvPerson
+                    designControls={
+                      <>
+                        <SectionLayoutControls
+                          section="person"
+                          layout={cvSectionLayout(data, "person")}
+                          onLayout={(patch) => setSectionLayout("person", patch)}
+                        />
+
+                        <label className="flex flex-col gap-1 text-xs">
+                          <span className="text-muted-foreground">Titel des Dokuments</span>
+                          <input
+                            type="text"
+                            data-dossier-field-id="cv.documentTitle"
+                            value={data.titel ?? ""}
+                            placeholder={DEFAULT_CV_TITLE}
+                            onChange={(e) => patchData({ titel: e.target.value })}
+                            className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                          />
+                          <span className="text-muted-foreground/80">
+                            Steht über dem Namen. Die Sichtbarkeit lässt sich separat schalten.
+                          </span>
+                        </label>
+
+                        <label className="flex items-center gap-2 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={design.showDocumentTitle !== false}
+                            onChange={(event) =>
+                              setDesign((current) => ({
+                                ...current,
+                                showDocumentTitle: event.target.checked,
+                              }))
+                            }
+                          />
+                          Dokumenttitel im Lebenslauf anzeigen
+                        </label>
+
+                        <div className="grid gap-3 rounded-md border bg-muted/20 p-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="text-xs font-semibold">Dokumenttitel gestalten</div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDesign((current) => ({
+                                  ...current,
+                                  docTitleFontSizePx: undefined,
+                                  docTitleColor: undefined,
+                                  docTitleBold: undefined,
+                                  docTitleItalic: undefined,
+                                  docTitleUnderline: undefined,
+                                  docTitleMarginBottomPx: undefined,
+                                }))
+                              }
+                              className="text-xs text-muted-foreground underline hover:text-foreground"
+                            >
+                              Vorlage
+                            </button>
+                          </div>
+                          <label className="flex flex-col gap-1 text-xs">
+                            <span className="text-muted-foreground">
+                              Schriftgrösse{" "}
+                              {design.docTitleFontSizePx ?? CV_DOC_TITLE_DEFAULTS.fontSizePx} px
+                            </span>
+                            <input
+                              type="range"
+                              min={CV_DOC_TITLE_FONT_SIZE_MIN}
+                              max={CV_DOC_TITLE_FONT_SIZE_MAX}
+                              step={1}
+                              value={design.docTitleFontSizePx ?? CV_DOC_TITLE_DEFAULTS.fontSizePx}
+                              onChange={(event) =>
+                                setDesign((current) => ({
+                                  ...current,
+                                  docTitleFontSizePx: Number(event.target.value),
+                                }))
+                              }
+                              className="w-full accent-primary"
+                              aria-label="Schriftgrösse Dokumenttitel"
+                            />
+                          </label>
+
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="text-muted-foreground">Schriftfarbe</span>
+                            <input
+                              type="color"
+                              value={design.docTitleColor ?? "#6b7280"}
+                              onChange={(event) =>
+                                setDesign((current) => ({
+                                  ...current,
+                                  docTitleColor: event.target.value,
+                                }))
+                              }
+                              className="h-7 w-10 cursor-pointer rounded border border-input bg-background"
+                              aria-label="Schriftfarbe Dokumenttitel"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDesign((current) => ({ ...current, docTitleColor: undefined }))
+                              }
+                              className="text-muted-foreground underline hover:text-foreground"
+                            >
+                              Standardfarbe
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-1">
+                            {(
+                              [
+                                ["docTitleBold", "Fett", CV_DOC_TITLE_DEFAULTS.bold, "font-bold"],
+                                [
+                                  "docTitleItalic",
+                                  "Kursiv",
+                                  CV_DOC_TITLE_DEFAULTS.italic,
+                                  "italic",
+                                ],
+                                [
+                                  "docTitleUnderline",
+                                  "Unterstrichen",
+                                  CV_DOC_TITLE_DEFAULTS.underline,
+                                  "underline",
+                                ],
+                              ] as const
+                            ).map(([key, label, fallback, textClass]) => {
+                              const active = design[key] ?? fallback;
+                              return (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() =>
+                                    setDesign((current) => ({
+                                      ...current,
+                                      [key]: !(current[key] ?? fallback),
+                                    }))
+                                  }
+                                  className={`rounded-md border px-2 py-1.5 text-xs ${textClass} ${
+                                    active
+                                      ? "border-foreground bg-accent"
+                                      : "border-input hover:border-foreground/40"
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <label className="flex flex-col gap-1 text-xs">
+                            <span className="text-muted-foreground">
+                              Abstand nach unten{" "}
+                              {design.docTitleMarginBottomPx ??
+                                CV_DOC_TITLE_DEFAULTS.marginBottomPx}{" "}
+                              px
+                            </span>
+                            <input
+                              type="range"
+                              min={0}
+                              max={CV_DOC_TITLE_MARGIN_BOTTOM_MAX}
+                              step={1}
+                              value={
+                                design.docTitleMarginBottomPx ??
+                                CV_DOC_TITLE_DEFAULTS.marginBottomPx
+                              }
+                              onChange={(event) =>
+                                setDesign((current) => ({
+                                  ...current,
+                                  docTitleMarginBottomPx: Number(event.target.value),
+                                }))
+                              }
+                              className="w-full accent-primary"
+                              aria-label="Abstand unter Dokumenttitel"
+                            />
+                          </label>
+                        </div>
+                      </>
+                    }
+                    person={data.person}
+                    onChange={patchPerson}
+                    contactLabel={data.labels.kontakt ?? ""}
+                    onContactLabel={(v) => setLabel("kontakt", v)}
+                    personalInfoColons={design.personalInfoColons !== false}
+                    onPersonalInfoColons={(personalInfoColons) =>
+                      setDesign((current) => ({ ...current, personalInfoColons }))
+                    }
+                    personalInfoAligned={design.personalInfoAligned !== false}
+                    onPersonalInfoAligned={(personalInfoAligned) =>
+                      setDesign((current) => ({ ...current, personalInfoAligned }))
+                    }
+                  />
+                </div>
+              </Section>
+
+              <Section
                 title="Vom Dossier übernehmen"
                 open={open.uebernehmen}
                 onToggle={() => toggle("uebernehmen")}
@@ -1614,197 +1816,6 @@ function Lebenslauf() {
                       </label>
                     </div>
                   </details>
-                </div>
-              </Section>
-
-              <Section
-                title="Persönliche Angaben"
-                open={open.person}
-                onToggle={() => toggle("person")}
-                order={editorSectionOrder("person")}
-                rubricTone={editorSectionOrder("person")}
-                hint={data.person.vorname || data.person.nachname ? "gesetzt" : "leer"}
-              >
-                <div className="flex flex-col gap-3">
-                  <SectionLayoutControls
-                    section="person"
-                    layout={cvSectionLayout(data, "person")}
-                    onLayout={(patch) => setSectionLayout("person", patch)}
-                  />
-
-                  <label className="flex flex-col gap-1 text-xs">
-                    <span className="text-muted-foreground">Titel des Dokuments</span>
-                    <input
-                      type="text"
-                      data-dossier-field-id="cv.documentTitle"
-                      value={data.titel ?? ""}
-                      placeholder={DEFAULT_CV_TITLE}
-                      onChange={(e) => patchData({ titel: e.target.value })}
-                      className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                    />
-                    <span className="text-muted-foreground/80">
-                      Steht über dem Namen. Die Sichtbarkeit lässt sich separat schalten.
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-2 text-xs">
-                    <input
-                      type="checkbox"
-                      checked={design.showDocumentTitle !== false}
-                      onChange={(event) =>
-                        setDesign((current) => ({
-                          ...current,
-                          showDocumentTitle: event.target.checked,
-                        }))
-                      }
-                    />
-                    Dokumenttitel im Lebenslauf anzeigen
-                  </label>
-
-                  <div className="grid gap-3 rounded-md border bg-muted/20 p-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs font-semibold">Dokumenttitel gestalten</div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDesign((current) => ({
-                            ...current,
-                            docTitleFontSizePx: undefined,
-                            docTitleColor: undefined,
-                            docTitleBold: undefined,
-                            docTitleItalic: undefined,
-                            docTitleUnderline: undefined,
-                            docTitleMarginBottomPx: undefined,
-                          }))
-                        }
-                        className="text-xs text-muted-foreground underline hover:text-foreground"
-                      >
-                        Vorlage
-                      </button>
-                    </div>
-                    <label className="flex flex-col gap-1 text-xs">
-                      <span className="text-muted-foreground">
-                        Schriftgrösse{" "}
-                        {design.docTitleFontSizePx ?? CV_DOC_TITLE_DEFAULTS.fontSizePx} px
-                      </span>
-                      <input
-                        type="range"
-                        min={CV_DOC_TITLE_FONT_SIZE_MIN}
-                        max={CV_DOC_TITLE_FONT_SIZE_MAX}
-                        step={1}
-                        value={design.docTitleFontSizePx ?? CV_DOC_TITLE_DEFAULTS.fontSizePx}
-                        onChange={(event) =>
-                          setDesign((current) => ({
-                            ...current,
-                            docTitleFontSizePx: Number(event.target.value),
-                          }))
-                        }
-                        className="w-full accent-primary"
-                        aria-label="Schriftgrösse Dokumenttitel"
-                      />
-                    </label>
-
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">Schriftfarbe</span>
-                      <input
-                        type="color"
-                        value={design.docTitleColor ?? "#6b7280"}
-                        onChange={(event) =>
-                          setDesign((current) => ({
-                            ...current,
-                            docTitleColor: event.target.value,
-                          }))
-                        }
-                        className="h-7 w-10 cursor-pointer rounded border border-input bg-background"
-                        aria-label="Schriftfarbe Dokumenttitel"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDesign((current) => ({ ...current, docTitleColor: undefined }))
-                        }
-                        className="text-muted-foreground underline hover:text-foreground"
-                      >
-                        Standardfarbe
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-1">
-                      {(
-                        [
-                          ["docTitleBold", "Fett", CV_DOC_TITLE_DEFAULTS.bold, "font-bold"],
-                          ["docTitleItalic", "Kursiv", CV_DOC_TITLE_DEFAULTS.italic, "italic"],
-                          [
-                            "docTitleUnderline",
-                            "Unterstrichen",
-                            CV_DOC_TITLE_DEFAULTS.underline,
-                            "underline",
-                          ],
-                        ] as const
-                      ).map(([key, label, fallback, textClass]) => {
-                        const active = design[key] ?? fallback;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() =>
-                              setDesign((current) => ({
-                                ...current,
-                                [key]: !(current[key] ?? fallback),
-                              }))
-                            }
-                            className={`rounded-md border px-2 py-1.5 text-xs ${textClass} ${
-                              active
-                                ? "border-foreground bg-accent"
-                                : "border-input hover:border-foreground/40"
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <label className="flex flex-col gap-1 text-xs">
-                      <span className="text-muted-foreground">
-                        Abstand nach unten{" "}
-                        {design.docTitleMarginBottomPx ?? CV_DOC_TITLE_DEFAULTS.marginBottomPx} px
-                      </span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={CV_DOC_TITLE_MARGIN_BOTTOM_MAX}
-                        step={1}
-                        value={
-                          design.docTitleMarginBottomPx ?? CV_DOC_TITLE_DEFAULTS.marginBottomPx
-                        }
-                        onChange={(event) =>
-                          setDesign((current) => ({
-                            ...current,
-                            docTitleMarginBottomPx: Number(event.target.value),
-                          }))
-                        }
-                        className="w-full accent-primary"
-                        aria-label="Abstand unter Dokumenttitel"
-                      />
-                    </label>
-                  </div>
-
-                  <FormCvPerson
-                    person={data.person}
-                    onChange={patchPerson}
-                    contactLabel={data.labels.kontakt ?? ""}
-                    onContactLabel={(v) => setLabel("kontakt", v)}
-                    personalInfoColons={design.personalInfoColons !== false}
-                    onPersonalInfoColons={(personalInfoColons) =>
-                      setDesign((current) => ({ ...current, personalInfoColons }))
-                    }
-                    personalInfoAligned={design.personalInfoAligned !== false}
-                    onPersonalInfoAligned={(personalInfoAligned) =>
-                      setDesign((current) => ({ ...current, personalInfoAligned }))
-                    }
-                  />
                 </div>
               </Section>
 
