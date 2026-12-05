@@ -321,6 +321,8 @@ export type TemplateDefinition = {
       reviewedDefaultNameLeadTwips?: -45 | -56 | -67;
       /** Transfer a small existing contact gap to the following school heading. */
       reviewedDefaultFamilyLeadTwips?: 30;
+      /** Shift the stock school/practice window within its existing heading gaps. */
+      reviewedDefaultDatedWindow?: { from: "school" | "practice" | "dated"; leadTwips: 12 | 25 | 56 };
       /** Tighter default contact and narrower two-track entry placement. */
       reviewedDefaultContactLeading?: number;
       reviewedDefaultDateContentGapMm?: number;
@@ -4684,6 +4686,7 @@ export const COLORFUL: TemplateDefinition = {
     reviewedOpeningOptics: { openingLeadTwips: 76, nameAdvancePct: 108, nameAfterTwips: -110, firstSectionTwips: 34, personalLeadTwips: -20 },
     ...BRIEF.cv,
     appClassicFlow: {
+      reviewedDefaultDatedWindow: { from: "dated", leadTwips: 25 },
       reviewedDefaultRubricCasing: "caps-and-tracking",
       reviewBoundedTitleAdvance: true,
       owner: "colorful",
@@ -4797,6 +4800,7 @@ export const BLOCKIG: TemplateDefinition = {
   cv: {
     ...BRIEF.cv,
     appClassicFlow: {
+      reviewedDefaultDatedWindow: { from: "school", leadTwips: 12 },
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
@@ -5550,6 +5554,7 @@ export const STUDIO: TemplateDefinition = {
   cv: {
     ...BRIEF.cv,
     appClassicFlow: {
+      reviewedDefaultDatedWindow: { from: "practice", leadTwips: 12 },
       reviewedDefaultColumnPaint: true,
       reviewedDefaultRubricPaintOffsetPt: 1,
       reviewedDefaultRubricCasing: "caps",
@@ -5633,6 +5638,7 @@ export const EDEL_DARK: TemplateDefinition = {
     ...EDEL.cv,
     classicEntryLeading: undefined,
     appClassicFlow: {
+      reviewedDefaultDatedWindow: { from: "dated", leadTwips: 56 },
       measureDefaultEntryDateAdvance: true,
       reviewBoundedTitleAdvance: true,
       owner: "edelDark",

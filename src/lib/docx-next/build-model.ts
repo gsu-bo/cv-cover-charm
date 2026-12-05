@@ -1030,6 +1030,7 @@ export function buildDossierDocModel(
   let useReviewedDatedRowBoundaries = false;
   let reviewedRubricPaintOffsetMm = 0;
   let reviewedDefaultNameLeadTwips: number | undefined;
+  let reviewedDatedWindow: NonNullable<ReturnType<typeof registeredAppCvProfile>>["reviewedDefaultDatedWindow"];
   let useReviewedDatedOpeningCadence = false;
   const nativeRubricLeads = new Map<string, number>();
   const opticalRubricMargins = new Map<string, { before?: number; after?: number }>();
@@ -1103,6 +1104,7 @@ export function buildDossierDocModel(
       template.cv.reviewedDefaultCvTitleAfterMm !== undefined || template.cv.reviewedOpeningOptics ||
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultNameLeadTwips !== undefined ||
+      appCvProfile?.reviewedDefaultDatedWindow !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
       appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
       appCvProfile?.reviewedNativeRubricBeforeTwips || appCvProfile?.reviewedDefaultFirstPageLeadMm ||
@@ -1150,6 +1152,9 @@ export function buildDossierDocModel(
         ? mastheadProfile : undefined;
     const defaultVisibleFlow =
       useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length;
+    if (defaultVisibleFlow && !cd.useElements && (cd.bgOpacity ?? 0.25) === 0.25 &&
+        appCvProfile?.owner === cd.template && (appCvProfile.font ?? "sans") === cd.font)
+      reviewedDatedWindow = appCvProfile.reviewedDefaultDatedWindow;
     if (defaultVisibleFlow && !cd.useElements && !person.untertitel &&
         !Object.keys(person.nameStyle ?? {}).length && (cd.titleScale ?? 1) === 1 &&
         person.foto && photoPosition === "left" &&
@@ -3071,6 +3076,23 @@ export function buildDossierDocModel(
         name?.kind === "paragraph" && name.afterMm - lift >= 10 * 25.4 / 1440) {
       name.afterMm -= lift;
       school.heading.beforeMm += lift;
+    }
+  }
+  if (includeCv && readingRows && reviewedDatedWindow) {
+    const blocks = cvPart.blocks.filter(b => b.kind === "section");
+    const i = blocks.findIndex(b => b.id === "cv.section.schule");
+    const [school, experience, languages] = blocks.slice(Math.max(0, i), i + 3);
+    const lead = reviewedDatedWindow.leadTwips * 25.4 / 1440;
+    const first = (reviewedDatedWindow.from === "practice" ? experience : school)?.heading;
+    const end = (reviewedDatedWindow.from === "school" ? experience : languages)?.heading;
+    // Shift only these adjoining textbook rows. Preserve total height and
+    // leave custom ordering, a later start page or a tight gap untouched.
+    if (i >= 0 && first && end && experience?.id === "cv.section.erfahrung" &&
+        languages?.id === "cv.section.sprachen" &&
+        [school, experience, languages].every(b => b.startPage === 1) &&
+        end.beforeMm >= lead + 8 * 25.4 / 1440) {
+      first.beforeMm += lead;
+      end.beforeMm -= lead;
     }
   }
   if (includeCv && reviewedExperienceLeadMm > 0) {
