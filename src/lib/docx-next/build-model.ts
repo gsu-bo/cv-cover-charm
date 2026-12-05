@@ -2881,7 +2881,7 @@ export function buildDossierDocModel(
   if (includeCv && readingRows && straightRubricLead !== undefined) {
     let first = true;
     for (const block of walkBlocks(cvPart.blocks)) {
-      if (block.kind !== "paragraph" || block.role !== "heading" || !block.ruleColor ||
+      if (block.kind !== "paragraph" || block.role !== "heading" ||
           block.leadingRule || block.flowSurface || block.align !== "left" || !block.runs.length ||
           block.runs.some((run) => run.style.font !== "Arial")) continue;
       const rule = capturedInteriorMetrics?.reviewedStraightCvRules?.[block.id];
@@ -2893,7 +2893,7 @@ export function buildDossierDocModel(
       block.flowSurface = { ...rule, rowWidthMm: width };
       // Native straight borders consume 2pt gap and 0.5pt stroke. The
       // line-relative, non-text surface consumes neither, so keep that space.
-      block.afterMm += (2.5 * 25.4) / 72;
+      if (block.ruleColor) block.afterMm += (2.5 * 25.4) / 72;
       if (first) {
         block.beforeMm += straightRubricLead;
         first = false;

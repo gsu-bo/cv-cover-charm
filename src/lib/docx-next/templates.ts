@@ -5446,6 +5446,7 @@ export const STUDIO: TemplateDefinition = {
     ...BRIEF.cv,
     appClassicFlow: {
       owner: "studio",
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Studio",
       reviewedNativeRubricBeforeTwips: { family: 0, school: 52, experience: 67, languages: 87, listOpening: 23, listFollowing: 69, references: 70 },
       reviewedRubricLeadMm: { first: -0.9, following: 0, portraitGapCap: 2, defaultPaletteOnly: true, includePlainHeadings: true },
@@ -6013,6 +6014,7 @@ export const KOLUMNE: TemplateDefinition = {
     sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "terracotta",
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Kolumne",
       reviewedFamilyAndLanguageFlow: { familyAfterMm: 1.36, languageLevelInsetMm: 1.79 },
       reviewedDefaultRubricLeadTwips: { family: 206, school: 111, experience: 13, languages: 39, listOpening: 31, listFollowing: 91, references: 92 },

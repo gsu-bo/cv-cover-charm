@@ -539,7 +539,7 @@ export async function createSavedDossierDocxNext(
         ? await captureClassicDatedEntryGaps(source).catch(() => undefined)
         : undefined;
     const reviewedStraightRules =
-      profileCv?.reviewedDefaultStraightRubricRuleLeadMm &&
+      profileCv?.reviewedDefaultStraightRubricRuleLeadMm !== undefined &&
       classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
       !source.settings.margins?.cv &&
       !source.cv.design.paperColor && !Object.keys(source.cv.design.colors).length &&

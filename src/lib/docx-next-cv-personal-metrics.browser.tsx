@@ -302,7 +302,7 @@ export async function capturePlainClassicTextMetrics(
     (!["brief", "modern"].includes(source.cv.design.template) &&
       !classicProfile?.measurePlainClassicFlow &&
       !(options.entriesOnly && classicProfile?.measureClassicEntriesOnly) &&
-      !(options.rulesOnly && classicProfile?.reviewedDefaultStraightRubricRuleLeadMm)) ||
+      !(options.rulesOnly && classicProfile?.reviewedDefaultStraightRubricRuleLeadMm !== undefined)) ||
     source.settings.cvLayout !== "classic" ||
     source.cv.design.useElements ||
     (!options.entriesOnly && source.cv.design.sectionTitlePill) ||
