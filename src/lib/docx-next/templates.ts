@@ -293,6 +293,8 @@ export type TemplateDefinition = {
       reviewedCompactRowBoundaries?: true;
       /** Preserve editable dated rows while lowering native table terminators. */
       reviewedDatedRowBoundaries?: "half-point";
+      /** Distribute stock opening entry spacing within its existing native flow. */
+      reviewedDefaultDatedOpeningCadence?: true;
       /** Reviewed physical lead at native rubrics, after document-flow scaling. */
       /** Physical first-page lead for the uncustomised, editable Classic flow. */
       reviewedDefaultFirstPageLeadMm?: number;
@@ -848,6 +850,7 @@ export const HUMAN: TemplateDefinition = {
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       label: "Human",
+      reviewedDefaultDatedOpeningCadence: true,
       reviewedDefaultContactLeading: 1.05,
       reviewedDefaultRubricLeadTwips: { family: 42, school: 95, experience: 161, languages: 205, listOpening: 18, listFollowing: 130, references: 130 },
       reviewedDefaultDateContentGapMm: 1.75,

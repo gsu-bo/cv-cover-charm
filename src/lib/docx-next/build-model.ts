@@ -1026,6 +1026,7 @@ export function buildDossierDocModel(
   let reviewedOpeningBodyLeadMm = 0;
   let useReviewedDatedRowBoundaries = false;
   let reviewedRubricPaintOffsetMm = 0;
+  let useReviewedDatedOpeningCadence = false;
   const nativeRubricLeads = new Map<string, number>();
   const opticalRubricMargins = new Map<string, { before?: number; after?: number }>();
   const cvInk = color(cvPalette?.ink ?? cd.colors.ink, theme.ink),
@@ -1148,6 +1149,8 @@ export function buildDossierDocModel(
         appCvProfile?.owner === template.id) {
       reviewedRubricPaintOffsetMm = (appCvProfile.reviewedDefaultRubricPaintOffsetPt ?? 0) * 25.4 / 72;
     }
+    useReviewedDatedOpeningCadence = defaultVisibleFlow && !!appCvProfile?.reviewedDefaultDatedOpeningCadence &&
+      !cd.useElements && photoPosition === "left" && !!person.foto;
     if (defaultVisibleFlow && !cd.useElements && photoPosition === "left" && !!person.foto) {
       reviewedFirstPageLeadMm = appCvProfile?.reviewedDefaultFirstPageLeadMm ?? 0;
       reviewedExperienceLeadMm = appCvProfile?.reviewedExperienceLeadMm ?? 0;
@@ -3019,6 +3022,36 @@ export function buildDossierDocModel(
         continue;
       const match = capturedInteriorMetrics?.cvDatedEntryGaps?.[block.id.slice(0, -9)];
       if (match) applyDatedRowGaps(block, match, Boolean(reviewedCompactRows));
+    }
+  }
+  if (useReviewedDatedOpeningCadence) {
+    const schoolIndex = cvPart.blocks.findIndex((b) => b.kind === "section" && b.id === "cv.section.schule");
+    const opening = cvPart.blocks.slice(Math.max(0, schoolIndex), schoolIndex + 3);
+    // This redistributes spacing only inside the stock dated opening. A
+    // displaced/custom flow or a potentially wrapping record is unchanged.
+    if (schoolIndex >= 0 &&
+        opening[1]?.id === "cv.section.erfahrung" && opening[2]?.id === "cv.section.sprachen" &&
+        opening.every((b) => b.kind === "section" && b.startPage === 1)) {
+      const mm = (pt: number) => pt * 25.4 / 72;
+      for (let i = 0; i < 2; i++) {
+        const section = opening[i], next = opening[i + 1];
+        if (section?.kind !== "section" || next?.kind !== "section" || !next.heading) continue;
+        const first = section.blocks[0];
+        const row = first?.kind === "entry" ? first.blocks[0] : undefined;
+        if (row?.kind !== "table" || row.position || !row.id.endsWith(".dateRail") ||
+            row.rows.length !== 1 || row.rows[0].cells.length !== 2) continue;
+        const [, body] = row.rows[0].cells;
+        const usable = cvPart.page.widthMm - cvPart.page.margins.left - cvPart.page.margins.right -
+          (section.contentIndentMm ?? 0) - (row.columnWidthsMm?.[0] ?? 0) - 2 * (row.decoration?.paddingXMm ?? 0);
+        if (body.length < 2 || body.length > 3 || !body.every((p): p is Paragraph =>
+          p.kind === "paragraph" && p.runs.every((r) => !/[\r\n]/.test(r.text)) &&
+          nativeTextWidthMm(p) * 1.18 + (p.indentMm ?? 0) + 15 < usable)) continue;
+        const cost = mm(body.length - 1 + 2.1);
+        if (next.heading.beforeMm < cost) continue;
+        for (const paragraph of body.slice(0, -1)) paragraph.afterMm += mm(1);
+        row.afterMm = (row.afterMm ?? 0) + mm(2.1);
+        next.heading.beforeMm -= cost;
+      }
     }
   }
   if (includeCv && readingRows &&
