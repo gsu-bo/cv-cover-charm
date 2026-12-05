@@ -3217,6 +3217,9 @@ export const STUDIO_3: TemplateDefinition = {
     sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "studio3",
+      reviewedDefaultRubricCasing: "caps-and-tracking",
+      measureDefaultStraightRubricInk: true,
+      reviewedDefaultRubricPaintOffsetPt: 1,
       reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Studio 3", measureClassicEntriesOnly: true,
       reviewedClassicEntryGapsMm: { title: 0, trailing: 0.15, language: 0.18 },
