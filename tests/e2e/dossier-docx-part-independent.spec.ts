@@ -15,12 +15,19 @@ async function stored(page: Page) {
     keys,
   );
 }
-async function downloadOnly(page: Page, part: "cover" | "letter", filename: string) {
+async function downloadOnly(
+  page: Page,
+  part: "cover" | "letter",
+  filename: string,
+  dossierAvailable = false,
+) {
   const before = await stored(page);
   await page.getByRole("button", { name: "Download", exact: true }).click();
   const menu = page.locator("[data-editor-download-menu]");
   await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeEnabled();
-  await expect(menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true })).toBeDisabled();
+  const dossier = menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true });
+  if (dossierAvailable) await expect(dossier).toBeEnabled();
+  else await expect(dossier).toBeDisabled();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     menu.getByRole("menuitem", { name: "DOCX", exact: true }).click(),
@@ -34,6 +41,7 @@ async function downloadOnly(page: Page, part: "cover" | "letter", filename: stri
   const xml = new TextDecoder().decode(pkg.find((p) => p.name === "word/document.xml")!.bytes);
   expect((xml.match(/<w:sectPr>/g) ?? []).length).toBe(1);
   expect(xml).toContain(`${part}.`);
+  expect(xml).toContain('w:ascii="Trebuchet MS"');
   for (const other of ["cover", "letter", "cv"].filter((id) => id !== part)) {
     expect(xml).not.toContain(`${other}.`);
     expect(pkg.some((entry) => entry.name.startsWith(`word/${other}-header`))).toBe(false);
@@ -129,7 +137,7 @@ for (const part of ["cover", "letter"] as const) {
     if (part === "cover") {
       await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeEnabled();
       await page.keyboard.press("Escape");
-      await downloadOnly(page, part, "cover-with-independent-preview-font");
+      await downloadOnly(page, part, "cover-with-independent-preview-font", true);
     } else {
       await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeDisabled();
       await expect(menu).toContainText("formatierten Brieftext");

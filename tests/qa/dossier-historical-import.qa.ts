@@ -117,7 +117,6 @@ for (const [index, item] of catalog.entries()) {
         true,
       );
       await expect(wordOption()).toBeEnabled();
-      await expect(wordOption()).toContainText("Word verwendet im Lebenslauf die Schrift Sans.");
       await wordOption().click();
       const downloadingWord = page.waitForEvent("download", { timeout: 90_000 });
       await dialog.getByRole("button", { name: "DOCX herunterladen", exact: true }).click();
@@ -128,6 +127,7 @@ for (const [index, item] of catalog.entries()) {
       const xml = new TextDecoder().decode(
         entries.find((entry) => entry.name === "word/document.xml")?.bytes,
       );
+      expect(xml).toContain('w:ascii="Trebuchet MS"');
       expect(xml).toContain(input.letter.data.betreff);
       if (input.cv.data.person.foto) expect(xml).toContain('name="cv.person.photo"');
       expect(await storedParts(page)).toEqual(first);
