@@ -1231,6 +1231,8 @@ export const COVE: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "cove", label: "Cove",
+      measureDefaultEntryAdvance: true,
+      reviewedRubricOpticalMargins: { listOpening: { before: 40 } },
       reviewedRubricLeadMm: { first: -2.4, following: 0.64, portraitGapCap: 2, defaultPaletteOnly: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, coveCompactChrome: "cv" },
       measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
@@ -3603,6 +3605,8 @@ function verlaufCvProfile(
 ): NonNullable<TemplateDefinition["cv"]["appClassicFlow"]> {
   return {
     owner, label, useResolvedMotifAccent: true,
+    reviewedDefaultFirstPageLeadMm: -2 * 25.4 / 72,
+    reviewedExperienceLeadMm: 2 * 25.4 / 72,
     chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
     measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
     measureClassicEntriesOnly: true,
@@ -4838,6 +4842,7 @@ export const WELLE: TemplateDefinition = {
     classicEntryLeading: 1,
     appClassicFlow: {
       owner: "welle",
+      reviewedDefaultFirstPageLeadMm: 2 * 25.4 / 72,
       label: "Horizont", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       reviewedClassicEntryGapsMm: { title: 0.2, trailing: 0.25, language: 0.35, defaultPaletteOnly: true },
       font: "times",
