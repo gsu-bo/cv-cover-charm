@@ -1,5 +1,5 @@
 import { CoverElementImport } from "@/components/dossier/CoverElementImport";
-import { copyCoverElements } from "@/components/dossier/cover-element-copy";
+import { copyCoverElements, coverCopyChoices } from "@/components/dossier/cover-element-copy";
 import { importDossierProjectSafely } from "@/lib/dossier-import";
 import { confirmDossierProjectImport, parseLegacyDossierPart } from "@/lib/dossier-project-file";
 import { useDossierChromePalette } from "@/lib/dossier-chrome-palette.browser";
@@ -114,6 +114,7 @@ import {
 } from "@/components/cv/types";
 import {
   coverDraftFingerprint,
+  coverDraftHasTransferData,
   emptyCoverDraft,
   personFilled,
   readCoverDraft,
@@ -282,7 +283,7 @@ function Lebenslauf() {
       template: d.template,
       colors: d.colors,
       paperColor: null,
-      font: "freundlich",
+      font: DEFAULTS.DOCUMENT_FONT,
       bgOpacity: DEFAULT_BG_OPACITY,
       useElements: false,
     };
@@ -1175,6 +1176,8 @@ function Lebenslauf() {
 
   const selectedSectionLayout = selectedSection ? cvSectionLayout(data, selectedSection) : null;
   const selectedSectionLabel = selectedSection ? sectionDisplayLabel(selectedSection) : "";
+  const canTakeCoverData = coverDraftHasTransferData(cover);
+  const hasCoverElements = coverCopyChoices(storedCoverDocument).length > 0;
   const currentCoverFingerprint = useMemo(() => coverDraftFingerprint(cover), [cover]);
   const coverChanged =
     !!currentCoverFingerprint && currentCoverFingerprint !== lastCoverFingerprint;
@@ -1712,112 +1715,110 @@ function Lebenslauf() {
                 </div>
               </Section>
 
-              <Section
-                title="Vom Dossier übernehmen"
-                open={open.uebernehmen}
-                onToggle={() => toggle("uebernehmen")}
-                order={0}
-                hint={cover ? "Titelblatt bereit" : "nichts verfügbar"}
-              >
-                <div className="flex flex-col gap-3 rounded-md border border-dashed p-2.5">
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Gemeinsame Angaben und Design kommen im Lebenslauf aus dem Titelblatt. Deine
-                    CV-eigenen Inhalte wie Schule und Erfahrung bleiben erhalten.
-                  </p>
+              {(canTakeCoverData || hasCoverElements) && (
+                <Section
+                  title="Vom Dossier übernehmen"
+                  open={open.uebernehmen}
+                  onToggle={() => toggle("uebernehmen")}
+                  order={0}
+                >
+                  <div className="flex flex-col gap-3 rounded-md border border-dashed p-2.5">
+                    {canTakeCoverData && (
+                      <>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          Gemeinsame Angaben und Design kommen im Lebenslauf aus dem Titelblatt.
+                          Deine CV-eigenen Inhalte wie Schule und Erfahrung bleiben erhalten.
+                        </p>
 
-                  <button
-                    type="button"
-                    onClick={syncAllFromCover}
-                    disabled={!cover}
-                    className="w-full rounded-md bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    Alles übernehmen
-                  </button>
+                        <button
+                          type="button"
+                          onClick={syncAllFromCover}
+                          disabled={!cover}
+                          className="w-full rounded-md bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          Alles übernehmen
+                        </button>
+                      </>
+                    )}
+                    {hasCoverElements && (
+                      <CoverElementImport
+                        target="Lebenslauf"
+                        willRevealExisting={!design.useElements && elements.length > 0}
+                        onImport={(source, ids) => {
+                          const copies = copyCoverElements(source, ids, elements);
+                          if (!copies.length) return;
+                          setElements((current) => [
+                            ...current,
+                            ...copies.map(({ field }) => field),
+                          ]);
+                          setElementStyles((current) => ({
+                            ...current,
+                            ...Object.fromEntries(
+                              copies.map(({ field, style }) => [field.id, style]),
+                            ),
+                          }));
+                          setDesign((current) => ({ ...current, useElements: true }));
+                          setSelectedSection(null);
+                          setSelected(copies[0].field.id);
+                          setStatus({
+                            kind: "ok",
+                            text: `${copies.length} vom Titelblatt kopiert`,
+                          });
+                        }}
+                      />
+                    )}
+                    {canTakeCoverData && (
+                      <>
+                        {coverChanged ? (
+                          <div
+                            role="status"
+                            className="rounded-md border border-sky-300/70 bg-sky-50 p-2.5 text-sky-950 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100"
+                          >
+                            <div className="text-xs font-semibold">Titelblatt wurde geändert</div>
+                            <p className="mt-1 text-[11px] leading-relaxed opacity-80">
+                              Du kannst alles neu übernehmen oder unten nur die gewünschte Auswahl.
+                            </p>
+                          </div>
+                        ) : null}
 
-                  <CoverElementImport
-                    target="Lebenslauf"
-                    willRevealExisting={!design.useElements && elements.length > 0}
-                    onImport={(source, ids) => {
-                      const copies = copyCoverElements(source, ids, elements);
-                      if (!copies.length) return;
-                      setElements((current) => [...current, ...copies.map(({ field }) => field)]);
-                      setElementStyles((current) => ({
-                        ...current,
-                        ...Object.fromEntries(copies.map(({ field, style }) => [field.id, style])),
-                      }));
-                      setDesign((current) => ({ ...current, useElements: true }));
-                      setSelectedSection(null);
-                      setSelected(copies[0].field.id);
-                      setStatus({ kind: "ok", text: `${copies.length} vom Titelblatt kopiert` });
-                    }}
-                  />
+                        <details className="rounded-md border bg-background">
+                          <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium">
+                            Auswahl anpassen
+                          </summary>
+                          <div className="grid gap-2 border-t p-3">
+                            {TAKEOVER_LABELS.map(({ key, label, hint }) => (
+                              <label key={key} className="flex items-start gap-2 text-xs">
+                                <input
+                                  type="checkbox"
+                                  className="mt-0.5"
+                                  checked={takeover[key]}
+                                  disabled={!cover}
+                                  onChange={(e) =>
+                                    setTakeover((t) => ({ ...t, [key]: e.target.checked }))
+                                  }
+                                />
+                                <span>
+                                  <span className="block font-medium">{label}</span>
+                                  <span className="block text-muted-foreground">{hint}</span>
+                                </span>
+                              </label>
+                            ))}
 
-                  {coverChanged ? (
-                    <div
-                      role="status"
-                      className="rounded-md border border-sky-300/70 bg-sky-50 p-2.5 text-sky-950 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100"
-                    >
-                      <div className="text-xs font-semibold">Titelblatt wurde geändert</div>
-                      <p className="mt-1 text-[11px] leading-relaxed opacity-80">
-                        Du kannst alles neu übernehmen oder unten nur die gewünschte Auswahl.
-                      </p>
-                    </div>
-                  ) : null}
-
-                  <details className="rounded-md border bg-background">
-                    <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium">
-                      Auswahl anpassen
-                    </summary>
-                    <div className="grid gap-2 border-t p-3">
-                      {TAKEOVER_LABELS.map(({ key, label, hint }) => (
-                        <label key={key} className="flex items-start gap-2 text-xs">
-                          <input
-                            type="checkbox"
-                            className="mt-0.5"
-                            checked={takeover[key]}
-                            disabled={!cover}
-                            onChange={(e) =>
-                              setTakeover((t) => ({ ...t, [key]: e.target.checked }))
-                            }
-                          />
-                          <span>
-                            <span className="block font-medium">{label}</span>
-                            <span className="block text-muted-foreground">{hint}</span>
-                          </span>
-                        </label>
-                      ))}
-
-                      <button
-                        type="button"
-                        onClick={syncFromCover}
-                        disabled={!cover}
-                        className="mt-1 self-start rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50"
-                      >
-                        Auswahl übernehmen
-                      </button>
-
-                      <label className="mt-1 flex items-start gap-2 border-t pt-2 text-xs">
-                        <input
-                          type="checkbox"
-                          className="mt-0.5"
-                          checked={design.useElements}
-                          onChange={(e) =>
-                            setDesign((d) => ({ ...d, useElements: e.target.checked }))
-                          }
-                        />
-                        <span>
-                          Übernommene Formen anzeigen
-                          <span className="block text-muted-foreground">
-                            {elements.length > 0
-                              ? `${elements.length} übernommen.`
-                              : "Noch keine übernommen."}
-                          </span>
-                        </span>
-                      </label>
-                    </div>
-                  </details>
-                </div>
-              </Section>
+                            <button
+                              type="button"
+                              onClick={syncFromCover}
+                              disabled={!cover}
+                              className="mt-1 self-start rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50"
+                            >
+                              Auswahl übernehmen
+                            </button>
+                          </div>
+                        </details>
+                      </>
+                    )}
+                  </div>
+                </Section>
+              )}
 
               <Section
                 title={sectionLabel("schule")}
@@ -2226,6 +2227,21 @@ function Lebenslauf() {
 
               <Section title="Layout" open={open.layout} onToggle={() => toggle("layout")}>
                 <div className="flex flex-col gap-3">
+                  {elements.length > 0 && (
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={design.useElements}
+                        onChange={(event) =>
+                          setDesign((current) => ({
+                            ...current,
+                            useElements: event.target.checked,
+                          }))
+                        }
+                      />
+                      Freie Elemente anzeigen
+                    </label>
+                  )}
                   <CvPageMarginsControl design={design} chromeOptions={chromeOptions} />
 
                   <label className="flex flex-col gap-1 text-xs">

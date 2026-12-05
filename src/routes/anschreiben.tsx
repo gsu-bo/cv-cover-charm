@@ -1,6 +1,6 @@
 import { letterReadiness } from "@/components/letter/preflight";
 import { CoverElementImport } from "@/components/dossier/CoverElementImport";
-import { copyCoverElements } from "@/components/dossier/cover-element-copy";
+import { copyCoverElements, coverCopyChoices } from "@/components/dossier/cover-element-copy";
 import { useLetterElementTools } from "@/components/letter/LetterElementTools";
 import { EMPTY_LETTER_ELEMENTS, type LetterElements } from "@/components/letter/free-elements";
 import {
@@ -827,6 +827,7 @@ function Anschreiben() {
   };
 
   const anySource = dossierHasMeaningfulSource(source);
+  const hasCoverElements = coverCopyChoices(storedCoverDocument).length > 0;
 
   return (
     <div className="dossier-editor-viewport flex h-screen min-h-0 flex-col overflow-hidden bg-background">
@@ -1328,163 +1329,181 @@ function Anschreiben() {
               </div>
             </Section>
 
-            <Section
-              title="Vom Dossier übernehmen"
-              open={open.uebernehmen}
-              onToggle={() => toggle("uebernehmen")}
-              hint={anySource ? "bereit" : "nichts verfügbar"}
-            >
-              <div className="grid gap-3 rounded-md border border-dashed p-2.5">
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Das Dossier nimmt persönliche Angaben bevorzugt vom Titelblatt, sonst aus dem
-                  Lebenslauf. Betriebsdaten kommen vom Titelblatt; Design vom Titelblatt, sonst aus
-                  dem Lebenslauf. Dein Brieftext wird nie überschrieben.
-                </p>
+            {(anySource || hasCoverElements) && (
+              <Section
+                title="Vom Dossier übernehmen"
+                open={open.uebernehmen}
+                onToggle={() => toggle("uebernehmen")}
+              >
+                <div className="grid gap-3 rounded-md border border-dashed p-2.5">
+                  {anySource && (
+                    <>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        Das Dossier nimmt persönliche Angaben bevorzugt vom Titelblatt, sonst aus
+                        dem Lebenslauf. Betriebsdaten kommen vom Titelblatt; Design vom Titelblatt,
+                        sonst aus dem Lebenslauf. Dein Brieftext wird nie überschrieben.
+                      </p>
 
-                <button
-                  type="button"
-                  onClick={syncAllFromDossier}
-                  disabled={!anySource}
-                  className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Alles übernehmen
-                </button>
-
-                <CoverElementImport
-                  target="Anschreiben"
-                  onImport={(source, ids) => {
-                    const copies = copyCoverElements(source, ids, design.freeElements?.items ?? []);
-                    if (!copies.length) return;
-                    setDesign((current) => ({
-                      ...current,
-                      freeElements: {
-                        items: [
-                          ...(current.freeElements?.items ?? []),
-                          ...copies.map(({ field }) => ({ ...field, page: 1 })),
-                        ],
-                        styles: {
-                          ...current.freeElements?.styles,
-                          ...Object.fromEntries(
-                            copies.map(({ field, style }) => [field.id, style]),
-                          ),
-                        },
-                      },
-                    }));
-                    letterElements.editor.onSelect(copies[0].field.id);
-                    setTransferNote({
-                      kind: "ok",
-                      text: `${copies.length} vom Titelblatt kopiert`,
-                    });
-                  }}
-                />
-
-                <div className="grid gap-1 text-[11px] text-muted-foreground">
-                  <span>
-                    Persönliche Angaben: {source?.personalSource ?? "noch nicht verfügbar"}
-                  </span>
-                  <span>
-                    Betrieb und Bewerbung: {source?.applicationSource ?? "noch nicht verfügbar"}
-                  </span>
-                  <span>Design: {source?.designSource ?? "noch nicht verfügbar"}</span>
-                </div>
-
-                <details className="rounded-md border bg-background">
-                  <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium">
-                    Auswahl anpassen
-                  </summary>
-                  <div className="grid gap-2.5 border-t p-3">
-                    <label className="flex items-start gap-2 rounded-md border p-2.5 text-xs">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5"
-                        checked={takeover.personal}
-                        disabled={!source?.hasPersonal}
-                        onChange={(event) =>
-                          setTakeover((current) => ({
-                            ...current,
-                            personal: event.target.checked,
-                          }))
-                        }
-                      />
-                      <span>
-                        <span className="block font-medium">Persönliche Angaben</span>
-                        <span className="text-muted-foreground">
-                          Name, Adresse und Kontakt
-                          {source?.personalSource
-                            ? ` · aus ${source.personalSource}`
-                            : " · noch leer"}
+                      <button
+                        type="button"
+                        onClick={syncAllFromDossier}
+                        disabled={!anySource}
+                        className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Alles übernehmen
+                      </button>
+                    </>
+                  )}
+                  {hasCoverElements && (
+                    <CoverElementImport
+                      target="Anschreiben"
+                      onImport={(source, ids) => {
+                        const copies = copyCoverElements(
+                          source,
+                          ids,
+                          design.freeElements?.items ?? [],
+                        );
+                        if (!copies.length) return;
+                        setDesign((current) => ({
+                          ...current,
+                          freeElements: {
+                            items: [
+                              ...(current.freeElements?.items ?? []),
+                              ...copies.map(({ field }) => ({ ...field, page: 1 })),
+                            ],
+                            styles: {
+                              ...current.freeElements?.styles,
+                              ...Object.fromEntries(
+                                copies.map(({ field, style }) => [field.id, style]),
+                              ),
+                            },
+                          },
+                        }));
+                        letterElements.editor.onSelect(copies[0].field.id);
+                        setTransferNote({
+                          kind: "ok",
+                          text: `${copies.length} vom Titelblatt kopiert`,
+                        });
+                      }}
+                    />
+                  )}
+                  {anySource && (
+                    <>
+                      <div className="grid gap-1 text-[11px] text-muted-foreground">
+                        <span>
+                          Persönliche Angaben: {source?.personalSource ?? "noch nicht verfügbar"}
                         </span>
-                      </span>
-                    </label>
-
-                    <label className="flex items-start gap-2 rounded-md border p-2.5 text-xs">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5"
-                        checked={takeover.application}
-                        disabled={!source?.hasApplication}
-                        onChange={(event) =>
-                          setTakeover((current) => ({
-                            ...current,
-                            application: event.target.checked,
-                          }))
-                        }
-                      />
-                      <span>
-                        <span className="block font-medium">Betrieb und Bewerbung</span>
-                        <span className="text-muted-foreground">
-                          Empfänger, Ort, Datum und Betreff
-                          {source?.applicationSource
-                            ? ` · aus ${source.applicationSource}`
-                            : " · noch leer"}
+                        <span>
+                          Betrieb und Bewerbung:{" "}
+                          {source?.applicationSource ?? "noch nicht verfügbar"}
                         </span>
-                      </span>
-                    </label>
+                        <span>Design: {source?.designSource ?? "noch nicht verfügbar"}</span>
+                      </div>
 
-                    <label className="flex items-start gap-2 rounded-md border p-2.5 text-xs">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5"
-                        checked={takeover.design}
-                        disabled={!source?.hasDesign}
-                        onChange={(event) =>
-                          setTakeover((current) => ({ ...current, design: event.target.checked }))
-                        }
-                      />
-                      <span>
-                        <span className="block font-medium">Design</span>
-                        <span className="text-muted-foreground">
-                          Vorlage, Farben und Schrift
-                          {source?.designSource ? ` · aus ${source.designSource}` : " · noch leer"}
-                        </span>
-                      </span>
-                    </label>
+                      <details className="rounded-md border bg-background">
+                        <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium">
+                          Auswahl anpassen
+                        </summary>
+                        <div className="grid gap-2.5 border-t p-3">
+                          <label className="flex items-start gap-2 rounded-md border p-2.5 text-xs">
+                            <input
+                              type="checkbox"
+                              className="mt-0.5"
+                              checked={takeover.personal}
+                              disabled={!source?.hasPersonal}
+                              onChange={(event) =>
+                                setTakeover((current) => ({
+                                  ...current,
+                                  personal: event.target.checked,
+                                }))
+                              }
+                            />
+                            <span>
+                              <span className="block font-medium">Persönliche Angaben</span>
+                              <span className="text-muted-foreground">
+                                Name, Adresse und Kontakt
+                                {source?.personalSource
+                                  ? ` · aus ${source.personalSource}`
+                                  : " · noch leer"}
+                              </span>
+                            </span>
+                          </label>
 
-                    <button
-                      type="button"
-                      onClick={syncFromDossier}
-                      disabled={!anySource}
-                      className="mt-1 rounded-md border border-input px-3 py-2 text-xs font-semibold hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                          <label className="flex items-start gap-2 rounded-md border p-2.5 text-xs">
+                            <input
+                              type="checkbox"
+                              className="mt-0.5"
+                              checked={takeover.application}
+                              disabled={!source?.hasApplication}
+                              onChange={(event) =>
+                                setTakeover((current) => ({
+                                  ...current,
+                                  application: event.target.checked,
+                                }))
+                              }
+                            />
+                            <span>
+                              <span className="block font-medium">Betrieb und Bewerbung</span>
+                              <span className="text-muted-foreground">
+                                Empfänger, Ort, Datum und Betreff
+                                {source?.applicationSource
+                                  ? ` · aus ${source.applicationSource}`
+                                  : " · noch leer"}
+                              </span>
+                            </span>
+                          </label>
+
+                          <label className="flex items-start gap-2 rounded-md border p-2.5 text-xs">
+                            <input
+                              type="checkbox"
+                              className="mt-0.5"
+                              checked={takeover.design}
+                              disabled={!source?.hasDesign}
+                              onChange={(event) =>
+                                setTakeover((current) => ({
+                                  ...current,
+                                  design: event.target.checked,
+                                }))
+                              }
+                            />
+                            <span>
+                              <span className="block font-medium">Design</span>
+                              <span className="text-muted-foreground">
+                                Vorlage, Farben und Schrift
+                                {source?.designSource
+                                  ? ` · aus ${source.designSource}`
+                                  : " · noch leer"}
+                              </span>
+                            </span>
+                          </label>
+
+                          <button
+                            type="button"
+                            onClick={syncFromDossier}
+                            disabled={!anySource}
+                            className="mt-1 rounded-md border border-input px-3 py-2 text-xs font-semibold hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            Auswahl übernehmen
+                          </button>
+                        </div>
+                      </details>
+                    </>
+                  )}
+                  {transferNote && (
+                    <div
+                      role="status"
+                      className={`rounded-md border px-3 py-2 text-xs ${
+                        transferNote.kind === "error"
+                          ? "border-destructive/40 text-destructive"
+                          : "border-border bg-muted/40 text-muted-foreground"
+                      }`}
                     >
-                      Auswahl übernehmen
-                    </button>
-                  </div>
-                </details>
-
-                {transferNote && (
-                  <div
-                    role="status"
-                    className={`rounded-md border px-3 py-2 text-xs ${
-                      transferNote.kind === "error"
-                        ? "border-destructive/40 text-destructive"
-                        : "border-border bg-muted/40 text-muted-foreground"
-                    }`}
-                  >
-                    {transferNote.text}
-                  </div>
-                )}
-              </div>
-            </Section>
+                      {transferNote.text}
+                    </div>
+                  )}
+                </div>
+              </Section>
+            )}
 
             <Section
               title="Meine Kontaktdaten"

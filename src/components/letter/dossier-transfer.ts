@@ -19,6 +19,9 @@ import {
   type LetterDesign,
 } from "./types";
 
+import { CV_DEFAULT_BG_OPACITY } from "@/components/cv/design";
+import { DEFAULTS } from "@/default-config";
+
 type RecordLike = Record<string, unknown>;
 
 export type LetterDossierSource = {
@@ -139,6 +142,11 @@ function cvDesign(raw: RecordLike | undefined): LetterDesign | null {
     fontOverride: explicitFont,
     ...(bgOpacity !== undefined ? { bgOpacity } : {}),
   };
+}
+
+function hasChangedPalette(design: LetterDesign): boolean {
+  const defaults = TEMPLATES.find(({ id }) => id === design.template)?.slots ?? [];
+  return defaults.some(({ key, default: value }) => design.colors[key] !== value);
 }
 
 /**
@@ -277,8 +285,29 @@ export function readLetterDossierSource(): LetterDossierSource {
 
   const hasPersonal = Object.values(personalData).some((value) => !!value);
   const hasApplication = Object.values(applicationData).some((value) => !!value);
-  const fromCover = coverDesign(cover);
-  const fromCv = cvDesign(cv);
+  const coverStyle = coverDesign(cover);
+  const cvStyle = cvDesign(cv);
+  // Default settings written by autosave are not a source by themselves.
+  const fromCover =
+    coverStyle &&
+    (personalFromCover ||
+      hasApplication ||
+      coverStyle.template !== DEFAULTS.TEMPLATE ||
+      (coverStyle.fontOverride != null && coverStyle.fontOverride !== DEFAULTS.DOCUMENT_FONT) ||
+      hasChangedPalette(coverStyle))
+      ? coverStyle
+      : null;
+  const cvHasContact =
+    !!cvName || ["adresse", "plzOrt", "telefon", "email"].some((key) => !!text(cvPerson, key));
+  const fromCv =
+    cvStyle &&
+    (cvHasContact ||
+      cvStyle.template !== DEFAULTS.TEMPLATE ||
+      (cvStyle.fontOverride != null && cvStyle.fontOverride !== DEFAULTS.DOCUMENT_FONT) ||
+      (cvStyle.bgOpacity != null && cvStyle.bgOpacity !== CV_DEFAULT_BG_OPACITY) ||
+      hasChangedPalette(cvStyle))
+      ? cvStyle
+      : null;
   const design = fromCover
     ? {
         ...fromCover,
