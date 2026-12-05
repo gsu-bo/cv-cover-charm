@@ -317,6 +317,8 @@ export type TemplateDefinition = {
       reviewedDefaultColumnPaint?: true;
       /** Native rule paint offset inside its existing line; never moves editable text. */
       reviewedDefaultRubricPaintOffsetPt?: 1;
+      /** Move the default native name up inside the adjoining title gaps. */
+      reviewedDefaultNameLeadTwips?: -45 | -56 | -67;
       /** Tighter default contact and narrower two-track entry placement. */
       reviewedDefaultContactLeading?: number;
       reviewedDefaultDateContentGapMm?: number;
@@ -716,6 +718,7 @@ export const PRISM: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -56,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
@@ -1061,6 +1064,7 @@ export const ORBIT: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -56,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
@@ -1269,6 +1273,7 @@ export const COVE: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -56,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
       reviewBoundedTitleAdvance: true,
@@ -1460,6 +1465,7 @@ export const GLOW: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 2.8, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -67,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
       reviewBoundedTitleAdvance: true,
@@ -2287,6 +2293,7 @@ export const RIBBON: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -56,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
@@ -3488,6 +3495,7 @@ export const WARM_2: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -56,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
@@ -3617,6 +3625,7 @@ export const WARM_3: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -56,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
@@ -5760,6 +5769,7 @@ export const EDGE: TemplateDefinition = {
   cv: {
     ...MONO_LUXE.cv,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -67,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
@@ -6974,6 +6984,7 @@ const AURORA: TemplateDefinition = {
   },
   cv: {
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -45,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,

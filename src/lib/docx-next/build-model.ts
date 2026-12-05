@@ -1029,6 +1029,7 @@ export function buildDossierDocModel(
   let reviewedOpeningBodyLeadMm = 0;
   let useReviewedDatedRowBoundaries = false;
   let reviewedRubricPaintOffsetMm = 0;
+  let reviewedDefaultNameLeadTwips: number | undefined;
   let useReviewedDatedOpeningCadence = false;
   const nativeRubricLeads = new Map<string, number>();
   const opticalRubricMargins = new Map<string, { before?: number; after?: number }>();
@@ -1101,6 +1102,7 @@ export function buildDossierDocModel(
       template.cv.reviewedDefaultCvPortraitGapMm !== undefined || template.cv.reviewedDefaultCvMasthead ||
       template.cv.reviewedDefaultCvTitleAfterMm !== undefined || template.cv.reviewedOpeningOptics ||
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
+      appCvProfile?.reviewedDefaultNameLeadTwips !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
       appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
       appCvProfile?.reviewedNativeRubricBeforeTwips || appCvProfile?.reviewedDefaultFirstPageLeadMm ||
@@ -1148,6 +1150,16 @@ export function buildDossierDocModel(
         ? mastheadProfile : undefined;
     const defaultVisibleFlow =
       useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length;
+    if (defaultVisibleFlow && !cd.useElements && !person.untertitel &&
+        !Object.keys(person.nameStyle ?? {}).length && (cd.titleScale ?? 1) === 1 &&
+        person.foto && photoPosition === "left" &&
+        appCvProfile?.owner === cd.template && (appCvProfile.font ?? "sans") === "sans" &&
+        cd.font === "sans" && Array.from(name(person.vorname, person.nachname)).length <= 28 &&
+        cd.showDocumentTitle !== false && !!data.titel?.trim() &&
+        cd.docTitleFontSizePx == null && cd.docTitleMarginBottomPx == null &&
+        cd.docTitleBold == null && cd.docTitleItalic == null && cd.docTitleUnderline == null &&
+        (cd.bgOpacity ?? 0.25) === 0.25)
+      reviewedDefaultNameLeadTwips = appCvProfile.reviewedDefaultNameLeadTwips;
     if (defaultVisibleFlow && !cd.useElements && cd.headingRule == null &&
         appCvProfile?.owner === template.id) {
       reviewedRubricPaintOffsetMm = (appCvProfile.reviewedDefaultRubricPaintOffsetPt ?? 0) * 25.4 / 72;
@@ -3008,6 +3020,19 @@ export function buildDossierDocModel(
       if (!surface?.rule || surface.heightMm - surface.rule.heightMm < 2 * reviewedRubricPaintOffsetMm)
         continue;
       surface.rule = { ...surface.rule, opticalOffsetMm: reviewedRubricPaintOffsetMm };
+    }
+  }
+  if (includeCv && readingRows && reviewedDefaultNameLeadTwips !== undefined) {
+    const titleIndex = cvPart.blocks.findIndex((b) => b.kind === "paragraph" && b.id === "cv.documentTitle");
+    const title = cvPart.blocks[titleIndex], name = cvPart.blocks[titleIndex + 1];
+    const nudge = reviewedDefaultNameLeadTwips * 25.4 / 1440;
+    // Borrow only from the adjoining existing title spacing. Keep the name and
+    // contact in flow; preserve their combined height and every editable run.
+    if (titleIndex >= 0 && title?.kind === "paragraph" && name?.kind === "paragraph" &&
+        name.id === "cv.person.name" && name.beforeMm === 0 &&
+        title.afterMm + nudge >= 18 * 25.4 / 1440) {
+      title.afterMm += nudge;
+      name.afterMm -= nudge;
     }
   }
   if (nativeRubricLeads.size) {
