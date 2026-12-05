@@ -996,7 +996,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
     expect(xml).toMatch(/<w:i\b/);
-    expect(xml).toContain('w:ascii="Times New Roman"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -1158,7 +1158,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
     expect(xml).toMatch(/<w:i\b/);
-    expect(xml).toContain('w:ascii="Times New Roman"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -1310,7 +1310,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
     expect(xml).toMatch(/<w:i\b/);
-    expect(xml).toContain('w:ascii="Times New Roman"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -1453,7 +1453,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
     expect(xml).toContain('w:color w:val="D7E0DD"');
-    expect(xml).toContain('w:ascii="Arial"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -1664,7 +1664,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
-    expect(xml).toContain('w:ascii="Arial"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -1830,7 +1830,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
-    expect(xml).toContain('w:ascii="Arial"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -1999,7 +1999,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
-    expect(xml).toContain('w:ascii="Arial"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -2168,7 +2168,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
-    expect(xml).toContain('w:ascii="Arial"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -2337,7 +2337,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
-    expect(xml).toContain('w:ascii="Arial"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -2508,7 +2508,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
-    expect(xml).toContain('w:ascii="Arial"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -4624,7 +4624,7 @@ for (const variant of ["photo", "no photo", "long title"] as const) {
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
-    expect(xml).toContain('w:ascii="Arial"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -4749,7 +4749,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
-    expect(xml).toContain('w:ascii="Arial"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -4903,7 +4903,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
     expect(xml).toContain("cover.profession");
-    expect(xml).toContain('w:ascii="Times New Roman"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -5266,7 +5266,7 @@ for (const withPhoto of [true, false]) {
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
     expect(tags).toContain("cover.beilagen");
-    expect(xml).toContain('w:ascii="Times New Roman"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (withPhoto) expect(tags).not.toContain("cover.ortDatum");
     else expect(tags).toContain("cover.ortDatum");
     if (!withPhoto) expect(tags).toContain("cover.photo.initials");
@@ -6650,16 +6650,7 @@ for (const template of [
       const source = info.outputPath(`${template}-letter.docx`);
       await result.saveAs(source);
       const xml = await readDocxDocument(source);
-      if (
-        template === "klassisch" ||
-        template === "monoLuxe" ||
-        template === "edel" ||
-        template === "welle" ||
-        template === "pastell" ||
-        template === "edelDark"
-      )
-        expect(xml).toContain('w:ascii="Times New Roman"');
-      if (template === "forestFlow" || template === "studio3" || template === "colorful" || template === "blockig" || template === "terracotta" || template === "sonne" || template === "studio" || template === "neon" || template === "aurora" || template === "verlauf" || template === "citrus" || template === "edge" || template === "glow" || template === "horizon" || template === "sunrise" || template === "violetPulse" || template === "studio2" || template === "warm2" || template === "warm3" || template === "verlauf2" || template === "verlauf3") expect(xml).toContain('w:ascii="Arial"');
+      expect(xml).toContain('w:ascii="Trebuchet MS"');
       if (template === "edelDark" && length === "short") expect(xml).toContain('w:color w:val="F3EEE5"');
       const tags = fieldTags(xml);
       const readWarmSenderFields = (path: string) => {
@@ -8537,37 +8528,24 @@ for (const template of [
       const xml = await readDocxDocument(source);
       const tags = fieldTags(xml);
       expect(tags).toContain("cv.person.name");
-      if (
-        template === "klassisch" ||
-        template === "monoLuxe" ||
-        template === "edel" ||
-        template === "welle" ||
-        template === "pastell"
-      )
-        expect(xml).toContain('w:ascii="Times New Roman"');
+      expect(xml).toContain('w:ascii="Trebuchet MS"');
       if (template === "forestFlow") {
-        expect(xml).toContain('w:ascii="Arial"');
         expect(xml).toMatch(/<w:left w:val="single" w:sz="18" w:space="7" w:color="2E8B7F"/);
       }
       if (template === "edelDark") {
-        expect(xml).toContain('w:ascii="Times New Roman"');
         if (!long) expect(xml).toContain('w:color w:val="F3EEE5"');
       }
       if (template === "aurora" || template === "verlauf" || template === "citrus" || template === "edge" || template === "glow") {
-        expect(xml).toContain('w:ascii="Arial"');
         expect(tags).toContain("cv.section.custom:familie.heading");
       }
       if (template === "neon") {
-        expect(xml).toContain('w:ascii="Arial"');
         expect(xml).toContain('w:color w:val="55248C"');
         expect(tags).toContain("cv.section.custom:familie.heading");
       }
       if (template === "studio") {
-        expect(xml).toContain('w:ascii="Arial"');
         expect(xml).toMatch(/<w:pgMar[^>]* w:footer="0"/);
       }
       if (template === "studio3") {
-        expect(xml).toContain('w:ascii="Arial"');
         expect(xml).toMatch(/<w:left w:val="single" w:sz="25" w:space="7" w:color="5EC6B6"/);
       }
       for (const marker of markers) expect(xml).toContain(marker);
@@ -10145,14 +10123,11 @@ for (const [template, long] of [
     const tags = fieldTags(xml);
     expect(tags).toContain("cover.fullName");
     expect(tags).toContain("cover.lehrbeginn");
-    if (editorial || mono || edel || welle || rahmen || edelDark) expect(xml).toContain('w:ascii="Times New Roman"');
-    if (colorful || blockig || kolumne || sonne || studio || neon || aurora || verlauf || citrus || edge || glow || horizon || sunrise || violetPulse || studio2 || warm2 || warm3 || verlauf2 || verlauf3 || ledger || prism || orbit || cove || ribbon || diagonal || gallery) expect(xml).toContain('w:ascii="Arial"');
+    expect(xml).toContain('w:ascii="Trebuchet MS"');
     if (studio3) {
-      expect(xml).toContain('w:ascii="Arial"');
       expect(xml).toMatch(/<w:left w:val="single" w:sz="25" w:space="7" w:color="5EC6B6"/);
     }
     if (forest) {
-      expect(xml).toContain('w:ascii="Arial"');
       expect(xml).toMatch(/<w:left w:val="single" w:sz="18" w:space="7" w:color="2E8B7F"/);
     }
     if (measuredLeftPhoto && long) expect(tags).toContain("cover.ortDatum");

@@ -702,6 +702,7 @@ export async function createSavedDossierDocxNext(
     );
     const blob = await renderDossierDocx(model, {
       part,
+      wordTextFont: "Trebuchet MS",
       allowUnacceptedModelIssues: true,
       // A cropped rounded picture saved as a Writer stretch-fill can lose
       // its source pixels and distort on re-open. Word keeps the native picture;

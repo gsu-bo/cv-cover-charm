@@ -115,7 +115,9 @@ for (const part of ["cover", "letter"] as const) {
     await downloadOnly(page, part, `${part}-unreadable-other-structures`);
   });
 
-  test(`${part} keeps its own unsupported setting blocked`, async ({ page }) => {
+  test(`${part} handles an independent preview font without enabling rich-text layouts`, async ({
+    page,
+  }) => {
     await importNativeDossier(page, (project) => {
       if (part === "cover") project.cover.font = "serif";
       else project.letter.data.richTextHtml = "<p><strong>Formatierter Brief</strong></p>";
@@ -124,10 +126,14 @@ for (const part of ["cover", "letter"] as const) {
     await waitForNativeEditorSaved(page);
     await page.getByRole("button", { name: "Download", exact: true }).click();
     const menu = page.locator("[data-editor-download-menu]");
-    await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeDisabled();
-    await expect(menu).toContainText(
-      part === "cover" ? "Titelblatt die Schrift «Sans»" : "formatierten Brieftext",
-    );
+    if (part === "cover") {
+      await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeEnabled();
+      await page.keyboard.press("Escape");
+      await downloadOnly(page, part, "cover-with-independent-preview-font");
+    } else {
+      await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeDisabled();
+      await expect(menu).toContainText("formatierten Brieftext");
+    }
   });
 
   test(`${part} cannot download an empty selected document`, async ({ page }) => {

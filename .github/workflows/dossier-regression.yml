@@ -103,6 +103,10 @@ jobs:
               tests/e2e/dossier-docx-studio3.spec.ts
               tests/e2e/dossier-docx-family-gallery.spec.ts
               tests/e2e/dossier-docx-v2-shadow.spec.ts
+          - group: word-trebuchet-matrix
+            files: >-
+              --fully-parallel
+              tests/e2e/dossier-docx-trebuchet-matrix.spec.ts
           - group: pdf-consent
             # Direct dev pushes do not trigger the opt-in preflight matrix.
             # This focused suite owns Vite through its existing QA config.
