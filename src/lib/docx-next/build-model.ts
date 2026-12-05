@@ -1,3 +1,4 @@
+import { PAGE } from "@/default-config";
 import { DOSSIER_SHEET_MOTIF_FALLBACK } from "@/lib/neon-sheet-background";
 import { normalizeLetterMotifOpacity } from "@/components/letter/motif-opacity";
 import { usesCompleteLetterFlow } from "@/components/letter/complete-body";
@@ -2647,6 +2648,22 @@ export function buildDossierDocModel(
           };
     if (profile?.baseMotifs) {
       const baseColors = { ...motifColors };
+      const defaultColumnPaint = target.id === "cv" && cvProfile?.reviewedDefaultColumnPaint &&
+        settings.cvLayout === "classic" && !cv.design.useElements &&
+        !cv.design.paperColor && !Object.keys(cv.design.colors).length &&
+        (cv.design.bgOpacity ?? 0.25) === 0.25;
+      const reviewedBaseMotifs = defaultColumnPaint
+        ? profile.baseMotifs.map((motif) => {
+            if (motif.shape !== "rect" || motif.xFraction !== 0 || motif.topMm !== 0 ||
+                motif.heightMm !== 297 || motif.fillSlot !== "primary") return motif;
+            // The column meets an opaque paper plane in the Web preview. Keep
+            // its inner edge on the inner preview pixel before baking the rail.
+            const pxPerMm = 96 / 25.4;
+            const cssPixelWidth = Math.round(motif.widthFraction * 210 * pxPerMm) - 1;
+            return { ...motif, fillSlot: undefined, widthFraction: cssPixelWidth / PAGE.WIDTH,
+              fillColor: compositeTextColor(color(baseColors.primary, theme.accent), "FFFFFF", 0.96) };
+          })
+        : profile.baseMotifs;
       // Blending each input colour with the same underlay commutes with
       // composing the gradient group. Keep the opaque writing card outside it.
       const motifGroup = letterProfile?.motifGroupColorSlots ?? cvProfile?.motifGroupColorSlots;
@@ -2660,7 +2677,7 @@ export function buildDossierDocModel(
         );
       }
       const baseMotifs = letterProfile?.clampBaseBandToContentTop
-        ? profile.baseMotifs.flatMap((motif) =>
+        ? reviewedBaseMotifs.flatMap((motif) =>
             (["first", "continuation"] as const).flatMap((repeat) => {
               if (motif.repeat && motif.repeat !== repeat) return [];
               const tops = settings.flowPageTops?.letter;
@@ -2671,7 +2688,7 @@ export function buildDossierDocModel(
               return heightMm > 0 ? [{ ...motif, repeat, heightMm }] : [];
             }),
           )
-        : profile.baseMotifs;
+        : reviewedBaseMotifs;
       composePageMotifs(target, baseMotifs, baseColors, theme.accent, 1, true);
     }
     if (policies)

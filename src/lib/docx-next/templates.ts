@@ -313,6 +313,8 @@ export type TemplateDefinition = {
       reviewedDefaultStraightRubricRuleLeadMm?: number;
       /** Use verified single-run Arial advances instead of the generic glyph budget. */
       measureDefaultStraightRubricInk?: true;
+      /** Match the default Web column paint edge; it never changes the text frame. */
+      reviewedDefaultColumnPaint?: true;
       /** Native rule paint offset inside its existing line; never moves editable text. */
       reviewedDefaultRubricPaintOffsetPt?: 1;
       /** Tighter default contact and narrower two-track entry placement. */
@@ -5532,6 +5534,7 @@ export const STUDIO: TemplateDefinition = {
   cv: {
     ...BRIEF.cv,
     appClassicFlow: {
+      reviewedDefaultColumnPaint: true,
       reviewedDefaultRubricPaintOffsetPt: 1,
       reviewedDefaultRubricCasing: "caps",
       measureDefaultEntryAdvance: true,
@@ -6116,6 +6119,7 @@ export const KOLUMNE: TemplateDefinition = {
     headingRule: false,
     sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultColumnPaint: true,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
