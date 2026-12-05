@@ -133,12 +133,6 @@ test("Modern default chrome exports through normal PDF, Word and JSON downloads"
       "DOCX herunterladen",
       "01_Modern_Sidebar_Standard-Kopf-Fuss.docx",
     ],
-    [
-      "json",
-      /Projektdatei \(JSON\)/,
-      "Projekt speichern",
-      "01_Modern_Sidebar_Standard-Kopf-Fuss_Projekt.json",
-    ],
   ] as const) {
     if (!(await dialog.isVisible()))
       await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
@@ -181,6 +175,13 @@ test("Modern default chrome exports through normal PDF, Word and JSON downloads"
         expect(Number(band.match(/<wp:extent cx="\d+" cy="(\d+)"/)![1]) / 36000).toBeLessThan(4.1);
     }
   }
+  if (await dialog.isVisible())
+    await dialog.getByRole("button", { name: "Zurück zum Bearbeiten" }).click();
+  const [backup] = await Promise.all([
+    page.waitForEvent("download", { timeout: 90_000 }),
+    page.getByRole("button", { name: "Projekt sichern", exact: true }).click(),
+  ]);
+  await backup.saveAs(join(out, "01_Modern_Sidebar_Standard-Kopf-Fuss_Projekt.json"));
   expect(
     await page.evaluate(() =>
       JSON.stringify({

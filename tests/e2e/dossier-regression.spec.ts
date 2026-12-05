@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile, stat } from "node:fs/promises";
-import { expectUnreviewedDocxBlocked } from "./support/native-docx-fixture";
 
 async function extractPdfPages(path: string): Promise<string[]> {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -1232,36 +1231,59 @@ test.describe("M5.8 dossier regression", () => {
     await expect(body.locator(":scope > :nth-child(3)[data-letter-table] td")).toHaveCount(6);
   });
 
-  test("start screen keeps JSON available, unlocks complete PDF and retains the Word profile gate", async ({
+  test("mobile overview links to missing documents without opening a download dialog", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    const card = page.getByRole("button", { name: /Gesamtdossier herunterladen/ });
+    const save = page.getByRole("button", { name: "Projekt sichern", exact: true });
+    const missing = page.getByRole("navigation", { name: "Offene Dossierteile bearbeiten" });
+    await expect(card).toBeDisabled();
+    await expect(card).toContainText("Titelblatt, Motivationsschreiben und Lebenslauf");
+    await expect(save).toBeDisabled();
+    await expect(missing.getByRole("link")).toHaveText([
+      "Titelblatt bearbeiten",
+      "Motivationsschreiben bearbeiten",
+      "Lebenslauf bearbeiten",
+    ]);
+    await expect(page.getByRole("dialog", { name: "Dossier herunterladen" })).toHaveCount(0);
+    await missing.getByRole("link", { name: "Lebenslauf bearbeiten" }).click();
+    await expect(page).toHaveURL(/\/lebenslauf$/);
+  });
+
+  test("start screen saves incomplete projects and unlocks PDF and Word when complete", async ({
     page,
   }) => {
     await seedCoreDossier(page);
 
-    await expect(page.getByText(/Die JSON-Projektdatei kannst du jederzeit sichern/)).toBeVisible();
-
     const dossierCard = page.getByRole("button", { name: /Gesamtdossier herunterladen/ });
-    await dossierCard.click();
-    let dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
-    await expect(dialog).toBeVisible();
-
-    const jsonOption = dialog.getByRole("radio", { name: /Projektdatei \(JSON\)/ });
-    const pdfOption = dialog.getByRole("radio", { name: /Fertiges Dossier \(PDF\)/ });
-    const docxOption = dialog.getByRole("radio", { name: /Bearbeitbares Dossier \(DOCX\)/ });
-    await expect(jsonOption).toBeEnabled();
-    await expect(pdfOption).toBeDisabled();
-    await expect(docxOption).toBeDisabled();
-    await dialog.getByRole("button", { name: "Zurück zum Bearbeiten" }).click();
+    await expect(dossierCard).toBeDisabled();
+    await expect(dossierCard).toContainText("Noch offen: Motivationsschreiben");
+    await expect(
+      page.getByRole("navigation", { name: "Offene Dossierteile bearbeiten" }).getByRole("link"),
+    ).toHaveAttribute("href", "/anschreiben");
+    const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
+    await expect(dialog).toHaveCount(0);
+    const [backup] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Projekt sichern", exact: true }).click(),
+    ]);
+    expect(backup.suggestedFilename()).toMatch(/\.json$/);
 
     await page.evaluate((letter) => {
       localStorage.setItem("anschreiben:v1", JSON.stringify(letter));
     }, letterPayload());
 
+    await page.reload();
     await dossierCard.click();
-    dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("radio")).toHaveCount(2);
 
     const readyPdfOption = dialog.getByRole("radio", { name: /Fertiges Dossier \(PDF\)/ });
-    await expectUnreviewedDocxBlocked(page);
+    await expect(
+      dialog.getByRole("radio", { name: "Bearbeitbares Dossier (DOCX)", exact: true }),
+    ).toBeEnabled();
 
     await expect
       .poll(() =>

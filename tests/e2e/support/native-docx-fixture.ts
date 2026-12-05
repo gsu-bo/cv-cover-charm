@@ -45,7 +45,7 @@ export async function expectUnreviewedDocxBlocked(
   await expect(page.getByRole("radio", { name: /Bearbeitbares Dossier \(DOCX\)/ })).toBeDisabled();
   await expect(page.locator("[data-dossier-export-check]")).toContainText(reason);
   // An unsupported Word profile must not prevent PDF or lossless project backup.
-  await expect(page.getByRole("radio", { name: /Projektdatei \(JSON\)/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Projekt sichern", exact: true })).toBeEnabled();
   await expect(page.getByRole("radio", { name: /Fertiges Dossier \(PDF\)/ })).toBeEnabled();
 }
 

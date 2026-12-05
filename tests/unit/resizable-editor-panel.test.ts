@@ -41,6 +41,9 @@ describe("Resizable editor panel", () => {
 
     expect(cv).toContain("bg-foreground/20 md:hidden");
     expect(cover).toContain("bg-foreground/20 md:hidden");
-    expect(letter).toContain("text-xs font-medium md:hidden");
+    expect(letter).toMatch(/<EditorFormToggle[\s\S]*?mobileOnly\s*\/>/);
+    const navigation = read("src/components/dossier/EditorDocumentNavigation.tsx");
+    expect(navigation).toContain('mobileOnly ? "md:hidden"');
+    expect(navigation).toContain("aria-expanded={open}");
   });
 });

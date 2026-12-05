@@ -41,6 +41,11 @@ import { DossierExportDialog } from "@/components/dossier/DossierExportDialog";
 import { DossierPdfCanvas } from "@/components/dossier/DossierPdfCanvas";
 import { DossierNativePrintRoot } from "@/components/dossier/DossierNativePrintRoot";
 import { useDossierNativePrint } from "@/components/dossier/useDossierNativePrint";
+import {
+  EditorFormToggle,
+  EditorNextDocument,
+  MobileEditorDocumentTitle,
+} from "@/components/dossier/EditorDocumentNavigation";
 import { ResizableEditorPanel } from "@/components/dossier/ResizableEditorPanel";
 import {
   coverPdfDocumentFromSaved,
@@ -612,23 +617,27 @@ function Lebenslauf() {
     [payload],
   );
 
-  useEffect(() => {
-    if (!restored) return;
-    if (!visible) return;
-    setSaveState("saving");
-    const id = setTimeout(() => {
-      try {
-        const text = JSON.stringify(payload());
-        localStorage.setItem(STORAGE_KEY, text);
-        markWritten(text);
-        setSaveState("saved");
-      } catch {
-        setSaveState("error");
-      }
+  const saveDraftNow = useCallback(() => {
+    if (!restored || !visible) return false;
+    try {
+      const serialized = JSON.stringify(payload());
+      localStorage.setItem(STORAGE_KEY, serialized);
+      markWritten(serialized);
+      setSaveState("saved");
       keepSnapshot("Automatisch");
-    }, 400);
-    return () => clearTimeout(id);
-  }, [payload, keepSnapshot, visible, markWritten, restored]);
+      return true;
+    } catch {
+      setSaveState("error");
+      return false;
+    }
+  }, [restored, visible, payload, markWritten, keepSnapshot]);
+
+  useEffect(() => {
+    if (!restored || !visible) return;
+    setSaveState("saving");
+    const timer = window.setTimeout(saveDraftNow, 400);
+    return () => window.clearTimeout(timer);
+  }, [restored, visible, saveDraftNow]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -1242,25 +1251,7 @@ function Lebenslauf() {
             </svg>
             <span className="hidden sm:inline">Übersicht</span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setPanelOpen((v) => !v)}
-            aria-expanded={panelOpen}
-            className="inline-flex shrink-0 items-center gap-2 rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent"
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M2 3.5h12M2 8h12M2 12.5h7"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span className="hidden sm:inline">
-              {panelOpen ? "Formular schliessen" : "Formular"}
-            </span>
-          </button>
+          <EditorFormToggle open={panelOpen} onToggle={() => setPanelOpen((value) => !value)} />
 
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-sm font-semibold sm:text-base">Lebenslauf</h1>
@@ -1498,6 +1489,7 @@ function Lebenslauf() {
           </div>
         </div>
       </header>
+      <MobileEditorDocumentTitle>Lebenslauf</MobileEditorDocumentTitle>
 
       <div className="relative flex min-h-0 flex-1">
         <ResizableEditorPanel open={panelOpen}>
@@ -2599,6 +2591,7 @@ function Lebenslauf() {
                 </div>
               </Section>
             </div>
+            <EditorNextDocument part="cv" onSave={saveDraftNow} />
           </div>
         </ResizableEditorPanel>
 

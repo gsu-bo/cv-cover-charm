@@ -255,9 +255,9 @@ test("mixed JSON roundtrip preserves its template and keeps the PDF fallback usa
       ["titelblatt:v3", "lebenslauf:v1", "anschreiben:v1"].map((key) => localStorage.getItem(key)),
     );
   const before = await snapshot();
-  await dialog.getByRole("radio", { name: /^Projektdatei \(JSON\)/ }).click();
+  await dialog.getByRole("button", { name: "Zurück zum Bearbeiten" }).click();
   const stored = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
+  await page.getByRole("button", { name: "Projekt sichern", exact: true }).click();
   const backup = await stored;
   expect(backup.suggestedFilename()).toMatch(/\.json$/);
   const backupBytes = await readFile((await backup.path())!);
@@ -6852,13 +6852,9 @@ for (const template of [
         length === "long"
       ) {
         await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
-        const open = page.getByRole("button", { name: /Gesamtdossier herunterladen/ });
-        await open.click();
-        const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
-        await expect(dialog.getByRole("radio", { name: /^Bearbeitbares Dossier/ })).toBeDisabled();
-        await dialog.getByRole("radio", { name: /^Projektdatei/ }).click();
+        await expect(page.getByRole("button", { name: /Gesamtdossier herunterladen/ })).toBeDisabled();
         const pendingBackup = page.waitForEvent("download");
-        await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
+        await page.getByRole("button", { name: "Projekt sichern", exact: true }).click();
         const json = info.outputPath(`${template}-letter-backup.json`);
         await (await pendingBackup).saveAs(json);
         const backup = JSON.parse(await readFile(json, "utf-8"));
@@ -6873,7 +6869,7 @@ for (const template of [
         const ready = page.waitForEvent("domcontentloaded", { timeout: 20_000 });
         await page.locator('input[type="file"][accept*="json"]').setInputFiles(json);
         await ready;
-        await expect(open).toBeEnabled();
+        await expect(page.getByRole("button", { name: "Projekt sichern", exact: true })).toBeEnabled();
         await page.goto("http://127.0.0.1:4173/anschreiben", { waitUntil: "networkidle" });
         await waitForNativeEditorSaved(page);
         await page.getByRole("button", { name: "Download", exact: true }).click();
@@ -11075,10 +11071,8 @@ for (const [template, long] of [
     }
     if (measuredLeftPhoto && long) {
       const open = () => page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
-      await open();
-      await dialog.getByRole("radio", { name: /Projektdatei \(JSON\)/ }).click();
       const pendingJson = page.waitForEvent("download");
-      await dialog.getByRole("button", { name: /Projekt speichern/ }).click();
+      await page.getByRole("button", { name: "Projekt sichern", exact: true }).click();
       const json = info.outputPath(`${template}-backup.json`);
       await (await pendingJson).saveAs(json);
       const data = JSON.parse(await readFile(json, "utf8"));

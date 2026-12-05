@@ -130,19 +130,19 @@ const routes = [
     path: "/titelblatt",
     name: "Titelblatt",
     preview: "main [data-cover-template]",
-    mobileToggle: "header button[aria-expanded]",
+    mobileToggle: 'header button[aria-label="Formular"][aria-expanded]',
   },
   {
     path: "/lebenslauf",
     name: "Lebenslauf",
     preview: "main [data-cv-page]",
-    mobileToggle: "header button[aria-expanded]",
+    mobileToggle: 'header button[aria-label="Formular"][aria-expanded]',
   },
   {
     path: "/anschreiben",
     name: "Motivationsschreiben",
     preview: "main [data-letter-page]",
-    mobileToggle: "header button[aria-pressed]",
+    mobileToggle: 'header button[aria-label="Formular"][aria-expanded]',
   },
 ] as const;
 
@@ -270,4 +270,43 @@ test("all three forms can scroll to the bottom in a short mobile viewport", asyn
   } finally {
     await context.close();
   }
+});
+
+test("mobile titles and direct next links lead through the dossier without losing a draft", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await seed(page);
+  await page.goto(`${BASE_URL}/titelblatt`, { waitUntil: "domcontentloaded" });
+  const form = page.locator("[data-editor-form-scroll]");
+  const next = form.getByRole("navigation", { name: "Nächster Dossierteil" });
+  const toggle = page.getByRole("button", { name: "Formular", exact: true });
+  await expect(page.locator("button[data-editor-ready='true']").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Titelblatt", exact: true })).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(form).toHaveAttribute("aria-hidden", "true");
+  await expect(page.getByRole("heading", { name: "Titelblatt", exact: true })).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+  await page.getByRole("combobox", { name: "Lehrberuf", exact: true }).fill("Mediamatikerin EFZ");
+  await next.getByRole("link", { name: "Weiter zum Lebenslauf" }).click();
+  await expect(page).toHaveURL(/\/lebenslauf$/);
+  await expect(page.getByRole("heading", { name: "Lebenslauf", exact: true })).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("titelblatt:v3")!).data.beruf))
+    .toBe("Mediamatikerin EFZ");
+
+  await next.getByRole("link", { name: "Weiter zum Motivationsschreiben" }).click();
+  await expect(page).toHaveURL(/\/anschreiben$/);
+  await expect(
+    page.getByRole("heading", { name: "Motivationsschreiben", exact: true }),
+  ).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+  await next.getByRole("link", { name: "Zur Dossier-Übersicht" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/`);
+  await expect(page.getByRole("heading", { name: "Bewerbungsdossier" })).toBeVisible();
 });

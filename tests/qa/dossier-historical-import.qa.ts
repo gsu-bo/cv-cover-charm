@@ -138,9 +138,10 @@ for (const [index, item] of catalog.entries()) {
     } else {
       await expect(wordOption()).toBeDisabled();
     }
-    await dialog.getByRole("radio", { name: /Projektdatei \(JSON\)/ }).click();
+    if (await dialog.isVisible())
+      await dialog.getByRole("button", { name: "Zurück zum Bearbeiten" }).click();
     const downloading = page.waitForEvent("download");
-    await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
+    await page.getByRole("button", { name: "Projekt sichern", exact: true }).click();
     const download = await downloading;
     const savedPath = join(OUT, `${id}-saved.json`);
     await download.saveAs(savedPath);

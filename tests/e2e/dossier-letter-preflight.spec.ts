@@ -169,16 +169,10 @@ test.describe("M1 dossier sending truth", () => {
   }) => {
     await seedDossier(page, letterPayload(LONG_FITTING_BODY, { betreff: "" }));
 
-    let dialog = await openReview(page);
-    const readiness = dialog.locator("[data-dossier-letter-readiness]");
-    await expect(readiness).toContainText("noch nicht versandbereit");
-    await expect(readiness).toContainText("Betreff");
-    let downloadButton = dialog.getByRole("button", {
-      name: "PDF herunterladen",
-      exact: true,
-    });
-    await expect(downloadButton).toBeDisabled();
-    await dialog.getByRole("button", { name: "Zurück zum Bearbeiten" }).click();
+    const card = page.getByRole("button", { name: /Gesamtdossier herunterladen/ });
+    await expect(card).toBeDisabled();
+    await expect(card).toContainText("Im Motivationsschreiben fehlen: Betreff.");
+    await expect(page.getByRole("dialog", { name: "Dossier herunterladen" })).toHaveCount(0);
 
     await page.evaluate(
       ({ hugeBody, letterKey }) => {
@@ -193,7 +187,7 @@ test.describe("M1 dossier sending truth", () => {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
 
-    dialog = await openReview(page);
+    let dialog = await openReview(page);
     let documentRoot = page.locator("[data-dossier-document='letter'] [data-letter-document-root]");
     await expect(documentRoot).toHaveAttribute("data-letter-pagination-ready", "true", {
       timeout: 20_000,
@@ -202,7 +196,7 @@ test.describe("M1 dossier sending truth", () => {
       .poll(() => documentRoot.locator("[data-letter-page]").count(), { timeout: 20_000 })
       .toBeGreaterThan(1);
     await expect(dialog.locator("[data-dossier-letter-overflow]")).toHaveCount(0);
-    downloadButton = dialog.getByRole("button", { name: "PDF herunterladen", exact: true });
+    let downloadButton = dialog.getByRole("button", { name: "PDF herunterladen", exact: true });
     await expect(downloadButton).toBeEnabled({ timeout: 20_000 });
 
     const [multiDownload] = await Promise.all([

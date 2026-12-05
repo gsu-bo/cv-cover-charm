@@ -116,10 +116,8 @@ test("letter: real editor, fixed page, JSON round-trip and two PDF entry points"
   await page.goto(base, { waitUntil: "networkidle" });
   const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
   const open = () => page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
-  await open();
-  await dialog.getByRole("radio", { name: "Projektdatei (JSON)" }).click();
   const pending = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
+  await page.getByRole("button", { name: "Projekt sichern", exact: true }).click();
   const file = (await (await pending).path())!;
   expect(JSON.parse(await readFile(file, "utf8")).letter.design.freeElements).toEqual(expected);
   await page.keyboard.press("Escape");
@@ -319,11 +317,8 @@ for (const target of ["lebenslauf", "anschreiben"] as const) {
     await standalone.destroy();
 
     await page.goto(base, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
-    const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
-    await dialog.getByRole("radio", { name: "Projektdatei (JSON)" }).click();
     const downloaded = page.waitForEvent("download");
-    await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
+    await page.getByRole("button", { name: "Projekt sichern", exact: true }).click();
     const file = (await (await downloaded).path())!;
     const parsed = JSON.parse(await readFile(file, "utf8"));
     expect(parsed.cover.customs).toEqual(fixtures);

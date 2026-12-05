@@ -29,6 +29,11 @@ import { DossierExportDialog } from "@/components/dossier/DossierExportDialog";
 import { DossierPdfCanvas } from "@/components/dossier/DossierPdfCanvas";
 import { DossierNativePrintRoot } from "@/components/dossier/DossierNativePrintRoot";
 import { useDossierNativePrint } from "@/components/dossier/useDossierNativePrint";
+import {
+  EditorFormToggle,
+  EditorNextDocument,
+  MobileEditorDocumentTitle,
+} from "@/components/dossier/EditorDocumentNavigation";
 import { ResizableEditorPanel } from "@/components/dossier/ResizableEditorPanel";
 import {
   coverPdfHasContent,
@@ -714,28 +719,27 @@ function Titelblatt() {
   };
 
   // Entwurf sichern
-  useEffect(() => {
-    if (!restored) return;
-    // Im Hintergrund nicht speichern – sonst überschreibt ein schlafender Tab
-    // die Arbeit des aktiven Fensters.
-    if (!visible) return;
-    setSaveState("saving");
-    const id = setTimeout(() => {
-      try {
-        const text = JSON.stringify(snapshotPayload());
-        localStorage.setItem(STORAGE_KEY, text);
-        markWritten(text);
-        setSaveState("saved");
-      } catch {
-        // Speicher voll (z. B. sehr grosses Foto) – Bearbeiten geht trotzdem weiter
-        setSaveState("error");
-      }
-      // Nebenher einen Stand ohne Bilder ablegen. `pushSnapshot` bremst selbst,
-      // sonst entstünde bei jedem Tastendruck ein Eintrag.
+  const saveDraftNow = useCallback(() => {
+    if (!restored || !visible) return false;
+    try {
+      const serialized = JSON.stringify(snapshotPayload());
+      localStorage.setItem(STORAGE_KEY, serialized);
+      markWritten(serialized);
+      setSaveState("saved");
       keepSnapshot("Automatisch");
-    }, 400);
-    return () => clearTimeout(id);
-  }, [snapshotPayload, keepSnapshot, visible, markWritten, restored]);
+      return true;
+    } catch {
+      setSaveState("error");
+      return false;
+    }
+  }, [restored, visible, snapshotPayload, markWritten, keepSnapshot]);
+
+  useEffect(() => {
+    if (!restored || !visible) return;
+    setSaveState("saving");
+    const timer = window.setTimeout(saveDraftNow, 400);
+    return () => window.clearTimeout(timer);
+  }, [restored, visible, saveDraftNow]);
 
   // Demo-Daten starten mit den unverschobenen Elementen der Vorlage.
   const loadDemo = () => {
@@ -981,25 +985,7 @@ function Titelblatt() {
             </svg>
             <span className="hidden sm:inline">Übersicht</span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setPanelOpen((v) => !v)}
-            aria-expanded={panelOpen}
-            className="inline-flex shrink-0 items-center gap-2 rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent"
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M2 3.5h12M2 8h12M2 12.5h7"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span className="hidden sm:inline">
-              {panelOpen ? "Formular schliessen" : "Formular"}
-            </span>
-          </button>
+          <EditorFormToggle open={panelOpen} onToggle={() => setPanelOpen((value) => !value)} />
 
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-sm font-semibold sm:text-base">Lehrstellen-Titelblatt</h1>
@@ -1250,6 +1236,7 @@ function Titelblatt() {
           </div>
         </div>
       </header>
+      <MobileEditorDocumentTitle>Titelblatt</MobileEditorDocumentTitle>
 
       <div className="relative flex min-h-0 flex-1">
         {/* Formular-Panel: schiebt sich nach links raus, die Vorschau wächst nach */}
@@ -1444,6 +1431,7 @@ function Titelblatt() {
                 onChange={(p) => patch({ meta: { ...data.meta, ...p } })}
               />
             </Section>
+            <EditorNextDocument part="cover" onSave={saveDraftNow} />
           </div>
         </ResizableEditorPanel>
 

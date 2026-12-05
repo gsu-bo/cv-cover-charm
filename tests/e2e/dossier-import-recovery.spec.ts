@@ -1079,15 +1079,25 @@ async function expectRestoredParts(
 const dossierFormats = {
   pdf: ["Fertiges Dossier (PDF)", "PDF herunterladen"],
   docx: ["Bearbeitbares Dossier (DOCX)", "DOCX herunterladen"],
-  json: ["Projektdatei (JSON) – Projekt speichern", "Projekt speichern"],
 } as const;
 
 async function downloadRestoredDossier(
   page: Page,
-  format: keyof typeof dossierFormats,
+  format: keyof typeof dossierFormats | "json",
   phase: string,
   word: boolean,
 ) {
+  if (format === "json") {
+    const [backup] = await Promise.all([
+      page.waitForEvent("download", { timeout: 60_000 }),
+      page.getByRole("button", { name: "Projekt sichern", exact: true }).click(),
+    ]);
+    const path = test.info().outputPath(`${phase}.json`);
+    await backup.saveAs(path);
+    const filename = backup.suggestedFilename();
+    expect(filename).toMatch(/\.json$/i);
+    return { bytes: await readFile(path), filename };
+  }
   await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
   const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
   if (!word)
