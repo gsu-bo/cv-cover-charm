@@ -2638,6 +2638,7 @@ export const FOREST_FLOW: TemplateDefinition = {
     sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "forestFlow",
+      measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
       label: "Forest Flow",
       reviewedRubricLeadMm: { first: -1.05, following: 0.52, portraitGapCap: 2, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: {
@@ -4585,6 +4586,7 @@ export const COLORFUL: TemplateDefinition = {
     ...BRIEF.cv,
     appClassicFlow: {
       owner: "colorful",
+      measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
       label: "Colorful", measureClassicContactWithPortrait: true, measureClassicEntriesOnly: true,
       reviewedNativeRubricBeforeTwips: { family: 184, school: 50, experience: 59, languages: 72, listOpening: 21, listFollowing: 60, references: 59 },
       reviewedDefaultStraightRubricRuleLeadMm: 0.74,
