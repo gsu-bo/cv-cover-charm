@@ -712,6 +712,7 @@ export const PRISM: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       reviewBoundedTitleAdvance: true,
@@ -1056,6 +1057,7 @@ export const ORBIT: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       reviewBoundedTitleAdvance: true,
@@ -2271,6 +2273,7 @@ export const RIBBON: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       reviewBoundedTitleAdvance: true,
@@ -3467,6 +3470,7 @@ export const WARM_2: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
@@ -3595,6 +3599,7 @@ export const WARM_3: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
@@ -5507,6 +5512,7 @@ export const STUDIO: TemplateDefinition = {
   cv: {
     ...BRIEF.cv,
     appClassicFlow: {
+      reviewedDefaultRubricPaintOffsetPt: 1,
       reviewedDefaultRubricCasing: "caps",
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
