@@ -8,48 +8,6 @@
   scrollbar-gutter: stable;
 }
 
-/* The sticky toolbar is flat at the top and gains real elevation only after
- * form content has moved underneath it. */
-[data-editor-panel-toolbar] {
-  box-shadow: 0 1px 0 rgb(15 23 42 / 0.04);
-  transition:
-    box-shadow 180ms ease,
-    border-color 180ms ease,
-    background-color 180ms ease;
-}
-
-[data-editor-panel-toolbar][data-scrolled="true"] {
-  border-bottom-color: color-mix(in srgb, var(--color-primary) 12%, var(--color-border));
-  box-shadow:
-    0 1px 0 rgb(15 23 42 / 0.05),
-    0 7px 18px rgb(15 23 42 / 0.09);
-}
-
-[data-editor-panel-toolbar] button {
-  border-color: color-mix(in srgb, var(--color-border) 72%, transparent);
-  background: color-mix(in srgb, var(--color-background) 92%, var(--color-muted));
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
-}
-
-[data-editor-panel-toolbar] button:hover {
-  border-color: color-mix(in srgb, var(--color-primary) 26%, var(--color-border));
-  box-shadow: 0 2px 7px rgb(15 23 42 / 0.075);
-}
-
-.dark [data-editor-panel-toolbar] {
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.035);
-}
-
-.dark [data-editor-panel-toolbar][data-scrolled="true"] {
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.045),
-    0 7px 18px rgb(0 0 0 / 0.28);
-}
-
-.dark [data-editor-panel-toolbar] button {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.22);
-}
-
 /* The three routes historically used slightly different wrapper widths,
  * desktop padding and bottom spacing. The shared panel now owns those values.
  */

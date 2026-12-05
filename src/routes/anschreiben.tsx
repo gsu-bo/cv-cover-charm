@@ -40,7 +40,6 @@ import { DEFAULTS } from "@/default-config";
 import {
   EditorFormToggle,
   EditorNextDocument,
-  MobileEditorDocumentTitle,
 } from "@/components/dossier/EditorDocumentNavigation";
 import { ResizableEditorPanel } from "@/components/dossier/ResizableEditorPanel";
 import { AttachmentListEditor } from "@/components/dossier/AttachmentListEditor";
@@ -1089,16 +1088,10 @@ function Anschreiben() {
           ) : null}
         </div>
       </header>
-      <MobileEditorDocumentTitle>Motivationsschreiben</MobileEditorDocumentTitle>
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <ResizableEditorPanel open={panelOpen}>
           <div className="flex flex-col gap-3 p-3 pb-12 sm:p-4">
-            <div className="rounded-lg border bg-background p-3 text-xs leading-relaxed text-muted-foreground">
-              Schreibe dein Motivationsschreiben hier. Das Layout bleibt bewusst ruhiger als beim
-              Lebenslauf, damit längerer Text gut lesbar bleibt.
-            </div>
-
             {letterPagination.issue ? (
               <div
                 role="alert"
