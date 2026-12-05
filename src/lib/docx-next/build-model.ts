@@ -1100,13 +1100,16 @@ export function buildDossierDocModel(
 
     const rhythm = template.cv.reviewedNativeRubricRhythm;
     const templateRubricRhythm = rhythm?.owner === template.id ? rhythm.lead : undefined;
+    const legacyDated = options.cvReadingRhythm === "brief-preview" &&
+      template.cv.reviewedLegacyDatedWindow?.owner === cd.template
+        ? template.cv.reviewedLegacyDatedWindow : undefined;
     const cvChromeForReviewedLead = settings.chrome && (appCvProfile?.reviewedRubricLeadMm || appCvProfile?.reviewedClassicEntryGapsMm ||
       template.cv.reviewedDefaultCvPortraitGapMm !== undefined || template.cv.reviewedDefaultCvMasthead ||
       template.cv.reviewedDefaultCvTitleAfterMm !== undefined || template.cv.reviewedOpeningOptics ||
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultNameLeadTwips !== undefined ||
       appCvProfile?.reviewedDefaultNameAdvancePct !== undefined ||
-      appCvProfile?.reviewedDefaultDatedWindow !== undefined ||
+      appCvProfile?.reviewedDefaultDatedWindow !== undefined || legacyDated !== undefined ||
       appCvProfile?.reviewedDefaultPhotoOffsetMm !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
       appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
@@ -1158,6 +1161,9 @@ export function buildDossierDocModel(
     if (defaultVisibleFlow && !cd.useElements && (cd.bgOpacity ?? 0.25) === 0.25 &&
         appCvProfile?.owner === cd.template && (appCvProfile.font ?? "sans") === cd.font)
       reviewedDatedWindow = appCvProfile.reviewedDefaultDatedWindow;
+    if (legacyDated && defaultVisibleFlow && !cd.useElements && cd.font === "sans" &&
+        (cd.bgOpacity ?? 0.25) === 0.25)
+      reviewedDatedWindow = { from: "dated", leadTwips: legacyDated.leadTwips };
     if (defaultVisibleFlow && !cd.useElements && photoPosition === "left" && !!person.foto)
       reviewedLanguageAndValue = appCvProfile?.reviewedDefaultLanguageAndValue;
     if (defaultVisibleFlow && !cd.useElements && !person.untertitel &&

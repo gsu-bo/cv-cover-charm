@@ -248,6 +248,8 @@ export type TemplateDefinition = {
     reviewedDefaultCvPortraitGapMm?: number;
     /** Straight rules for the legacy editable Classic route, not a routing flag. */
     reviewedDefaultOnlyStraightRubrics?: true;
+    /** Default spacing in the reviewed legacy Classic reading route. */
+    reviewedLegacyDatedWindow?: { owner: "brief"; leadTwips: 20 };
     /** Default legacy Classic inset for date and language value cells. */
     reviewedDefaultLegacyValueInsetMm?: 2;
     /** Reviewed default gap between the small eyebrow and native name. */
@@ -328,7 +330,7 @@ export type TemplateDefinition = {
       /** Transfer a small existing contact gap to the following school heading. */
       reviewedDefaultFamilyLeadTwips?: 30;
       /** Shift the stock school/practice window within its existing heading gaps. */
-      reviewedDefaultDatedWindow?: { from: "school" | "practice" | "dated"; leadTwips: 12 | 25 | 56 };
+      reviewedDefaultDatedWindow?: { from: "school" | "practice" | "dated"; leadTwips: 12 | 20 | 25 | 56 };
       /** Match bounded default language spacing and the native value-column inset. */
       reviewedDefaultLanguageAndValue?: { languageLeadTwips: 52; valueIndentTwips: 38 };
       /** Optical adjustment to the editable automatic portrait anchor. */
@@ -458,6 +460,7 @@ export const BRIEF: TemplateDefinition = {
     },
   },
   cv: {
+    reviewedLegacyDatedWindow: { owner: "brief", leadTwips: 20 },
     sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
     reviewedNativeRubricRhythm: {
       owner: "brief",
@@ -1684,6 +1687,7 @@ export const HORIZON: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultDatedWindow: { from: "dated", leadTwips: 20 },
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
@@ -3026,6 +3030,7 @@ export const VIOLET_PULSE: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultDatedWindow: { from: "dated", leadTwips: 20 },
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
