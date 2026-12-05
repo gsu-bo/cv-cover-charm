@@ -276,6 +276,8 @@ export type TemplateDefinition = {
       /** Compact native helper paragraphs around reviewed default reading rows. */
       reviewedCompactRowBoundaries?: true;
       /** Reviewed physical lead at native rubrics, after document-flow scaling. */
+      /** Physical first-page lead for the uncustomised, editable Classic flow. */
+      reviewedDefaultFirstPageLeadMm?: number;
       reviewedNativeRubricBeforeTwips?: Partial<Record<
         "family" | "school" | "experience" | "languages" | "listOpening" | "listFollowing" | "references", number
       >>;
@@ -1926,6 +1928,7 @@ export const LEDGER: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "ledger", label: "Ledger",
+      reviewedDefaultFirstPageLeadMm: 2 * 25.4 / 72,
       reviewedRubricLeadMm: { first: -1.05, following: 0.38, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,

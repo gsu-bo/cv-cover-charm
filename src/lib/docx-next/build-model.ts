@@ -1003,6 +1003,7 @@ export function buildDossierDocModel(
     cd = cv.design,
     person = data.person;
   let reviewedMeasuredTitleAfterMm: number | undefined;
+  let reviewedFirstPageLeadMm = 0;
   const nativeRubricLeads = new Map<string, number>();
   const cvInk = color(cvPalette?.ink ?? cd.colors.ink, theme.ink),
     cvAccent = color(cvPalette?.accent ?? cd.colors.accent ?? cd.colors.primary, theme.accent);
@@ -1073,7 +1074,7 @@ export function buildDossierDocModel(
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
       appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
-      appCvProfile?.reviewedNativeRubricBeforeTwips)
+      appCvProfile?.reviewedNativeRubricBeforeTwips || appCvProfile?.reviewedDefaultFirstPageLeadMm)
       ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
       : undefined;
     const useReviewedRhythm =
@@ -1116,6 +1117,8 @@ export function buildDossierDocModel(
         ? mastheadProfile : undefined;
     const defaultVisibleFlow =
       useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length;
+    if (defaultVisibleFlow && !cd.useElements && (photoPosition === "left" && !!person.foto))
+      reviewedFirstPageLeadMm = appCvProfile?.reviewedDefaultFirstPageLeadMm ?? 0;
     const reviewedDefaultContactLeading = defaultVisibleFlow
       ? appCvProfile?.reviewedDefaultContactLeading : undefined;
     const reviewedDateContentGapMm = defaultVisibleFlow
@@ -2439,7 +2442,10 @@ export function buildDossierDocModel(
           : Math.abs(measuredFirst - tops.continuationMm) <= 0.05
             ? tops.continuationMm
             : measuredFirst;
-      applyFlowPageTops(target, { ...tops, firstMm });
+      // The descriptor only calibrates the editable opening line. Retain the
+      // actual continuation geometry and every explicit saved setting.
+      const initialLead = target.id === "cv" ? reviewedFirstPageLeadMm : 0;
+      applyFlowPageTops(target, { ...tops, firstMm: firstMm + initialLead });
     }
   }
   if (includeCv && !settings.flowPageTops?.cv && !capturedInteriorMetrics?.headers.cv)
