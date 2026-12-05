@@ -10,6 +10,7 @@ import { DEFAULT_DOSSIER_CHROME_STATE } from "@/lib/dossier-chrome";
 import { onColorRoles } from "@/components/cv/palette";
 import { ensureFirstHeader } from "./page-artwork";
 import { color } from "./colors";
+import { isBriefWordFont, wordFont } from "./fonts";
 import { registeredAppLetterProfile } from "./templates";
 
 const MAX_KEPT_LETTER_FLOW_MM = 80;
@@ -43,10 +44,9 @@ export function sourceLetterFlowInputIssue(
   if (
     design.template !== template ||
     (template === "brief"
-      ? design.font
-      : profile
-        ? design.fontOverride
-        : (design.fontOverride ?? design.font)) !== (profile?.font ?? "sans") ||
+      ? !isBriefWordFont(design.font) || !isBriefWordFont(design.fontOverride ?? design.font)
+      : (profile ? design.fontOverride : (design.fontOverride ?? design.font)) !==
+        (profile?.font ?? "sans")) ||
     customised ||
     !data.text.trim() ||
     !data.betreff.trim() ||
@@ -127,6 +127,12 @@ export function composeSourceLetterFlow(
   const bodies = paragraphs.filter((p) => p.id.startsWith("letter.body.paragraph:"));
   const geometry = letterPageGeometry(data, design, { chromeOptions: chrome, pageMargins: null });
   const { left, right, width, bottom, top } = geometry.content;
+  const expectedFace =
+    template === "brief"
+      ? wordFont(design.font, "Arial")
+      : profile?.font === "times"
+        ? "Times New Roman"
+        : "Arial";
   if (
     !recipients.length ||
     !bodies.length ||
@@ -134,9 +140,7 @@ export function composeSourceLetterFlow(
     paragraphs.some(
       (p) =>
         (!compact && p.id.startsWith("letter.sender.")) ||
-        p.runs.some(
-          (r) => r.style.font !== (profile?.font === "times" ? "Times New Roman" : "Arial"),
-        ),
+        p.runs.some((r) => r.style.font !== expectedFace),
     ) ||
     [...recipients, ...senders].some((p) => p.runs.some((r) => /[\n\t]/.test(r.text)))
   )
@@ -179,7 +183,8 @@ export function composeSourceLetterFlow(
   // Word places the first ink lower than the CSS line box and rounds the
   // inter-character advances differently. Compensate only the reviewed,
   // default compact source flow. The text is still fully reflowable in Word.
-  const compactOptics = profile?.compactTextOptics ??
+  const compactOptics =
+    profile?.compactTextOptics ??
     (!profile?.senderMasthead
       ? { topLeadMm: 0.6, bodyTrackingPt: 0.05, salutationGapMm: 4.5 }
       : undefined);
@@ -199,7 +204,11 @@ export function composeSourceLetterFlow(
     const pagination = part.layout.pagination;
     // A masthead creates its own first-page lead. Move only that lead, not the
     // continuation section margin, when compensating for its ink baseline.
-    if (profile?.senderMasthead && lead?.kind === "spacer" && lead.heightMm > calibration.topLeadMm) {
+    if (
+      profile?.senderMasthead &&
+      lead?.kind === "spacer" &&
+      lead.heightMm > calibration.topLeadMm
+    ) {
       lead.heightMm -= calibration.topLeadMm;
       if (pagination) {
         pagination.firstTopMarginMm -= calibration.topLeadMm;
@@ -236,14 +245,19 @@ export function composeSourceLetterFlow(
     } else if (p.id === "letter.subject") {
       const subject = profile?.subjectDefault;
       set(p, subject?.sizePt ?? 12, 1.25, 0, 8);
-      if (subject) p.runs.forEach((run) => { run.style.color = subject.color; });
-    } else if (p.id === "letter.salutation") set(p, 10.5, 1.48, 0, calibration?.salutationGapMm ?? 5);
+      if (subject)
+        p.runs.forEach((run) => {
+          run.style.color = subject.color;
+        });
+    } else if (p.id === "letter.salutation")
+      set(p, 10.5, 1.48, 0, calibration?.salutationGapMm ?? 5);
     else if (p.id.startsWith("letter.body.paragraph:")) {
       set(p, 10.5, 1.55);
       if (calibration?.bodyTrackingPt)
-        p.runs.forEach((r) => { r.style.trackingPt = (r.style.trackingPt ?? 0) + calibration.bodyTrackingPt; });
-    }
-    else if (p.id === "letter.closing") set(p, 10.5, 1.48, 4);
+        p.runs.forEach((r) => {
+          r.style.trackingPt = (r.style.trackingPt ?? 0) + calibration.bodyTrackingPt;
+        });
+    } else if (p.id === "letter.closing") set(p, 10.5, 1.48, 4);
     else if (p.id === "letter.signature") set(p, 10.5, 1.48, 1, attachments ? 9 : 0);
     else if (p.id === "letter.attachments-heading") set(p, 10, 1.45, 0, 1.5);
     else if (p.id.startsWith("letter.attachment:")) set(p, 10, 1.45);

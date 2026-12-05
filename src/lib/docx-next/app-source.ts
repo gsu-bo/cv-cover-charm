@@ -30,6 +30,7 @@ import { captureDossierDocxNextSnapshot } from "./snapshot";
 import type { DossierAppSnapshot, DossierCvSource } from "./source";
 import { CV_EXPLICIT_SECOND_PAGE_ERROR, DocxDownloadError } from "./download-error";
 import { sourceLetterFlowInputIssue } from "./letter-source-flow";
+import { isBriefWordFont } from "./fonts";
 import type { DocumentPart } from "./model";
 import {
   NEXT_TEMPLATES,
@@ -204,6 +205,7 @@ export function assertAppDocxNextSource(
 ): void {
   const includes = (id: DocumentPart["id"]) => !part || part === id;
   const briefDossier = isBriefDossier(source, part);
+  const briefCover = includes("cover") && source.cover.template === "brief";
   const serioesDossier = isSerioesDossier(source, part);
   const reviewedDossier = isReviewedSameTemplateDossier(source, part);
   const coverProfile = registeredAppCoverProfile(source.cover.template)?.font;
@@ -251,37 +253,53 @@ export function assertAppDocxNextSource(
     throw new DocxDownloadError(
       "Bei «Brief» das Foto rechts oder frei platzieren, um Word herunterzuladen. Alternativ kannst du das PDF herunterladen.",
     );
-  if (
-    (includes("cv") && source.cv.design.font !== (profileCv?.font ?? "sans")) ||
-    (includes("letter") &&
-      (profileLetter
-        ? source.letter.design.fontOverride
-        : (source.letter.design.fontOverride ?? source.letter.design.font)) !==
-        (profileLetter?.font ?? "sans"))
-  )
+  const letterFont = profileLetter
+    ? source.letter.design.fontOverride
+    : (source.letter.design.fontOverride ?? source.letter.design.font);
+  const cvFontBlocked =
+    includes("cv") &&
+    (briefCv
+      ? !isBriefWordFont(source.cv.design.font)
+      : source.cv.design.font !== (profileCv?.font ?? "sans"));
+  const letterFontBlocked =
+    includes("letter") &&
+    (briefLetter ? !isBriefWordFont(letterFont) : letterFont !== (profileLetter?.font ?? "sans"));
+  if (cvFontBlocked || letterFontBlocked)
     throw new DocxDownloadError(
-      part === "cv"
-        ? `Bitte im Lebenslauf die Schrift «${profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`
-        : part === "letter"
-          ? `Bitte im Brief die Schrift «${profileLetter?.font === "times" ? "Times" : "Sans"}» wählen.`
-          : `Bitte in Brief und Lebenslauf die Schrift «${profileLetter?.font === "times" && profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`,
+      briefLetter || briefCv
+        ? `Bitte ${cvFontBlocked && letterFontBlocked ? "im Motivationsschreiben und Lebenslauf" : cvFontBlocked ? "im Lebenslauf" : "im Motivationsschreiben"} «Cabin» oder «Sans» wählen.`
+        : part === "cv"
+          ? `Bitte im Lebenslauf die Schrift «${profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`
+          : part === "letter"
+            ? `Bitte im Brief die Schrift «${profileLetter?.font === "times" ? "Times" : "Sans"}» wählen.`
+            : `Bitte in Brief und Lebenslauf die Schrift «${profileLetter?.font === "times" && profileCv?.font === "times" ? "Times" : "Sans"}» wählen.`,
     );
   if (
     (part === "cover" || briefDossier || serioesDossier || reviewedDossier) &&
-    source.cover.blocks.some(
-      (block) =>
-        !block.style.hidden &&
-        (!["empfaenger", "anTitel"].includes(block.id) ||
-          source.cover.data.showBetriebOnCover !== false) &&
-        (!["beilagen", "beilagenTitel"].includes(block.id) ||
-          source.cover.data.showBeilagenOnCover !== false) &&
-        ((block.kind === "text" && block.lines.some((line) => lineText(line).trim())) ||
-          (block.kind === "photo" && !source.cover.data.foto)) &&
-        block.style.font !== (coverProfile ?? "sans"),
-    )
+    (() => {
+      const visibleFonts = new Set(
+        source.cover.blocks
+          .filter(
+            (block) =>
+              !block.style.hidden &&
+              (!["empfaenger", "anTitel"].includes(block.id) ||
+                source.cover.data.showBetriebOnCover !== false) &&
+              (!["beilagen", "beilagenTitel"].includes(block.id) ||
+                source.cover.data.showBeilagenOnCover !== false) &&
+              ((block.kind === "text" && block.lines.some((line) => lineText(line).trim())) ||
+                (block.kind === "photo" && !source.cover.data.foto)),
+          )
+          .map((block) => block.style.font),
+      );
+      return briefCover
+        ? visibleFonts.size > 1 || [...visibleFonts].some((font) => !isBriefWordFont(font))
+        : [...visibleFonts].some((font) => font !== (coverProfile ?? "sans"));
+    })()
   )
     throw new DocxDownloadError(
-      `Bitte auf dem Titelblatt die Schrift «${coverProfile === "times" ? "Times" : "Sans"}» wählen.`,
+      briefCover
+        ? "Bitte für das ganze Titelblatt einheitlich «Cabin» oder «Sans» wählen."
+        : `Bitte auf dem Titelblatt die Schrift «${coverProfile === "times" ? "Times" : "Sans"}» wählen.`,
     );
   if (
     includes("letter") &&
