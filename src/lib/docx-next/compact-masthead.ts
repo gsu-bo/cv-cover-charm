@@ -274,6 +274,7 @@ export function paintGlowCompactMasthead(
 export function paintHorizonCompactMasthead(
   base: DecorativeShape,
   palette: { secondary: string; paper: string },
+  motifOpacity = 1,
 ): DecorativeShape[] {
   if (!base.fill || base.widthMm <= 36 || base.heightMm < 3.63)
     throw Error("DOCX Next: Der kompakte Horizont-Kopf braucht mindestens 3,63 mm Höhe.");
@@ -306,7 +307,7 @@ export function paintHorizonCompactMasthead(
         color: compositeTextColor(
           tint,
           at((100 * (xMm + (widthMm * offsetPct) / 100)) / base.widthMm),
-          alpha,
+          alpha * Math.max(0, Math.min(1, motifOpacity)),
         ),
         offsetPct,
       })),

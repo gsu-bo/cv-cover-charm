@@ -300,10 +300,15 @@ export function composeSourceCompactBands(
       const band = shapes.pop()!;
       const colors = source.colors;
       shapes.push(
-        ...paintHorizonCompactMasthead(band, {
-          secondary: colors.secondary ?? defaults?.footer ?? cvPalette(colors).accent,
-          paper: colors.bg ?? cvPalette(colors).paper,
-        }),
+        ...paintHorizonCompactMasthead(
+          band,
+          {
+            secondary: colors.secondary ?? defaults?.footer ?? cvPalette(colors).accent,
+            paper: colors.bg ?? cvPalette(colors).paper,
+          },
+          // Match the authored CV motif opacity without changing letter paint.
+          part.id === "cv" ? (palette?.motifOpacity ?? 1) : 1,
+        ),
       );
     } else if (!options.headerBackgroundColor && policy.cornerCompactChrome) {
       const shapes = part.headerShapes!;
