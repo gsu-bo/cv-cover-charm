@@ -261,6 +261,14 @@ export type TemplateDefinition = {
       firstRubricExtraMm?: number;
       requireDefaultLeftPortrait?: true;
     };
+    /** Optical spacing for an otherwise unmodified Classic opening. */
+    reviewedOpeningOptics?: {
+      openingLeadTwips?: number;
+      nameAdvancePct: number;
+      nameAfterTwips: number;
+      firstSectionTwips: number;
+      personalLeadTwips?: number;
+    };
     /** Bounded application profile for native classic flowing rows. */
     appClassicFlow?: {
       owner?: string;
@@ -2633,6 +2641,7 @@ export const FOREST_FLOW: TemplateDefinition = {
     },
   },
   cv: {
+    reviewedOpeningOptics: { nameAdvancePct: 112, nameAfterTwips: -38, firstSectionTwips: 40 },
     reviewedDefaultCvMasthead: { contactLeading: 270 / 240, contactAfterMm: (24 * 25.4) / 1440 },
     sectionSpaceMm: 3.6,
     headingRule: false,
@@ -4586,6 +4595,7 @@ export const COLORFUL: TemplateDefinition = {
     },
   },
   cv: {
+    reviewedOpeningOptics: { openingLeadTwips: 76, nameAdvancePct: 108, nameAfterTwips: -110, firstSectionTwips: 34, personalLeadTwips: -20 },
     ...BRIEF.cv,
     appClassicFlow: {
       owner: "colorful",

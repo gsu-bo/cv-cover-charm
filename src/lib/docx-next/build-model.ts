@@ -1021,6 +1021,7 @@ export function buildDossierDocModel(
     person = data.person;
   let reviewedMeasuredTitleAfterMm: number | undefined;
   let reviewedFirstPageLeadMm = 0;
+  let reviewedOpeningOptics: typeof template.cv.reviewedOpeningOptics;
   let reviewedExperienceLeadMm = 0;
   let reviewedOpeningBodyLeadMm = 0;
   let useReviewedDatedRowBoundaries = false;
@@ -1093,7 +1094,7 @@ export function buildDossierDocModel(
     const templateRubricRhythm = rhythm?.owner === template.id ? rhythm.lead : undefined;
     const cvChromeForReviewedLead = settings.chrome && (appCvProfile?.reviewedRubricLeadMm || appCvProfile?.reviewedClassicEntryGapsMm ||
       template.cv.reviewedDefaultCvPortraitGapMm !== undefined || template.cv.reviewedDefaultCvMasthead ||
-      template.cv.reviewedDefaultCvTitleAfterMm !== undefined ||
+      template.cv.reviewedDefaultCvTitleAfterMm !== undefined || template.cv.reviewedOpeningOptics ||
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
       appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
@@ -1146,6 +1147,18 @@ export function buildDossierDocModel(
       reviewedFirstPageLeadMm = appCvProfile?.reviewedDefaultFirstPageLeadMm ?? 0;
       reviewedExperienceLeadMm = appCvProfile?.reviewedExperienceLeadMm ?? 0;
       reviewedOpeningBodyLeadMm = appCvProfile?.reviewedOpeningBodyLeadMm ?? 0;
+      const ordered = cvSectionOrder(data);
+      if (!person.untertitel && !Object.keys(person.nameStyle ?? {}).length &&
+          cd.font === "sans" && (cd.titleScale ?? 1) === 1 &&
+          Array.from(name(person.vorname, person.nachname)).length <= 32 &&
+          cd.showDocumentTitle !== false && !!data.titel?.trim() &&
+          cd.docTitleFontSizePx == null && cd.docTitleMarginBottomPx == null &&
+          cd.personalInfoAligned !== false && cvPersonalInfoRows(person).length > 0 &&
+          ordered[0] === "person" && ordered[1] &&
+          cvSectionLayout(data, "person").page === 1 &&
+          cvSectionLayout(data, ordered[1]).page === 1)
+        reviewedOpeningOptics = template.cv.reviewedOpeningOptics;
+      reviewedFirstPageLeadMm += (reviewedOpeningOptics?.openingLeadTwips ?? 0) * 25.4 / 1440;
     }
     useReviewedDatedRowBoundaries = Boolean(defaultVisibleFlow && !cd.useElements &&
       appCvProfile?.reviewedDatedRowBoundaries);
@@ -2956,6 +2969,25 @@ export function buildDossierDocModel(
       experience.heading.beforeMm += reviewedExperienceLeadMm;
       hobbies.heading.beforeMm -= reviewedExperienceLeadMm;
     }
+  }
+  if (includeCv && reviewedOpeningOptics) {
+    const optics = reviewedOpeningOptics;
+    const mmFromTwips = (twips: number) => twips * 25.4 / 1440;
+    const personalDetails = cvPersonalInfoRows(person)[0]?.key;
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph") continue;
+      if (block.id === "cv.person.name" && block.runs.every((run) => run.style.font === "Arial")) {
+        for (const run of block.runs) run.style.horizontalScalePct = optics.nameAdvancePct;
+        block.afterMm = Math.max(0.04, block.afterMm + mmFromTwips(optics.nameAfterTwips));
+      } else if (personalDetails && optics.personalLeadTwips !== undefined &&
+        [`cv.person.${personalDetails}`, `cv.person.${personalDetails}.label`].includes(block.id)) {
+        block.beforeMm = Math.max(0.04, block.beforeMm + mmFromTwips(optics.personalLeadTwips));
+      }
+    }
+    const firstBody = cvPart.blocks.find((block) =>
+      block.kind === "section" && block.id !== "cv.section.person" && block.startPage === 1);
+    if (firstBody?.kind === "section" && firstBody.heading)
+      firstBody.heading.beforeMm += mmFromTwips(optics.firstSectionTwips);
   }
   const reviewedCompactRows =
     readingRows && cvVariant === "classic" && appCvProfile?.reviewedCompactRowBoundaries &&
