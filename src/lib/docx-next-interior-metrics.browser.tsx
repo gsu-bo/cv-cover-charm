@@ -510,8 +510,16 @@ export async function captureInteriorTextMetrics(
             color.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/);
           return a ? Number(a[1]) : 1;
         };
-        const rule = el.parentElement?.querySelector<HTMLElement>("[data-cv-accent='section']"),
-          rs = rule ? getComputedStyle(rule) : null;
+        const rule = el.parentElement?.querySelector<HTMLElement>("[data-cv-accent='section']");
+        const candidateRuleStyle = rule ? getComputedStyle(rule) : null;
+        // Glow intentionally hides compact rubric separators with CSS unless
+        // the author opts into them. The element still has a CSS height when
+        // hidden, so reading the height alone fabricates a Word separator.
+        // Keep the existing title metrics and explicit visible rules intact.
+        const rs = authoredCv?.owner === "glow" &&
+          candidateRuleStyle && (candidateRuleStyle.display === "none" ||
+            candidateRuleStyle.visibility !== "visible" || !rule?.getClientRects().length)
+          ? null : candidateRuleStyle;
         const softOutline = authoredCv?.softSolidRubric &&
           style.boxShadow.includes("inset") && alpha(style.backgroundColor) > 0;
         let gradientFill: readonly { color: string; offsetPct: number }[] | undefined;
@@ -531,8 +539,16 @@ export async function captureInteriorTextMetrics(
             { color: paper, offsetPct: 100 },
           ];
         }
+        const section = authoredCv?.measureRubricLead
+          ? el.closest<HTMLElement>("[data-cv-section]:not([data-cv-user-section-margin='true'])")
+          : null;
+        const sectionLeadMm = section
+          ? mm(parseFloat(getComputedStyle(section).marginTop))
+          : undefined;
         result.rubrics![id] = {
           text,
+          ...(sectionLeadMm !== undefined && Number.isFinite(sectionLeadMm) &&
+          sectionLeadMm >= 0 && sectionLeadMm <= 12 ? { sectionLeadMm } : {}),
           style: {
             font: "Arial",
             sizePt,

@@ -1,3 +1,4 @@
+import { interiorMetricsKey } from "./docx-next/interior-metrics";
 import { coverInlinePrefixMetrics, measuredInlineCoverLines } from "./docx-next/cover-inline-wrap";
 import { resolveDossierChromeSnapshot } from "./dossier-resolved-chrome";
 import {
@@ -8,7 +9,8 @@ import {
   normalizedCoverLabels,
   coverTextPresentationForDocx,
 } from "@/components/cover/presentation";
-import { captureCoverTextMetrics } from "@/components/cover/resolve";
+import { captureCoverAnchorFlow, captureCoverTextMetrics } from "@/components/cover/resolve";
+import { cvSectionLayout, cvSectionOrder } from "@/components/cv/types";
 import { FONT_STACKS, lineText } from "@/components/cover/types";
 import { measureLines } from "./text-fit";
 import { downloadBlob, safeFileName } from "./download";
@@ -35,12 +37,16 @@ import {
 import {
   captureClassicCvAutoPhotoWidth,
   captureClassicCvBody,
+  capturePlainClassicTextMetrics,
+  captureClassicDatedEntryGaps,
+  captureClassicEntryAdvances,
+  captureDefaultCvRubricDisplay,
   captureCvPersonalHeaderMetrics,
 } from "./docx-next-cv-personal-metrics.browser";
 import { captureCvSidebarTextMetrics } from "./docx-next-sidebar-metrics.browser";
 import { captureInteriorTextMetrics } from "./docx-next-interior-metrics.browser";
 import { authoredCoverMeasurementBlocks } from "./docx-next/cover-authored";
-import { registeredAppCoverProfile } from "./docx-next/templates";
+import { hasReviewedDefaultOnlyStraightRubrics, registeredAppCoverProfile } from "./docx-next/templates";
 import { buildDossierDocModel } from "./docx-next/build-model";
 import { renderDossierDocx } from "./docx-next/renderer";
 import { walkBlocks, type DossierDocModel, type DocumentPart } from "./docx-next/model";
@@ -53,6 +59,14 @@ import type {
   CvPersonalHeaderMetrics,
   InteriorTextMetrics,
 } from "./docx-next/interior-metrics";
+
+/** Standard full-width CV profiles where native row separators were checked. */
+const COMPACT_CV_TABLE_BOUNDARIES = new Set([
+  "aurora", "cove", "diagonal", "edge", "forestFlow", "gallery", "horizon", "ledger",
+  "modern", "monoLuxe", "orbit", "prism", "ribbon", "studio", "sunrise", "verlauf2",
+  "edel", "freundlich", "human", "klassisch", "pastell", "serioes", "welle",
+  "verlauf3", "violetPulse", "warm2", "warm3",
+]);
 
 export function buildAppDocxNextModel(
   source: DossierAppSnapshot,
@@ -128,6 +142,13 @@ export function buildAppDocxNextModel(
     ...(classicCv
       ? {
           cvContentComposition: "reading-rows",
+          ...(COMPACT_CV_TABLE_BOUNDARIES.has(source.cv.design.template) &&
+             cvSectionOrder(source.cv.data).every((key) => {
+               const layout = cvSectionLayout(source.cv.data, key);
+               return layout.width === "full" && layout.positioning === "flow" && layout.packing === "rows";
+             })
+            ? { compactCvReadingBoundaries: true as const }
+            : {}),
           ...(briefCv ? { cvReadingRhythm: "brief-preview" as const } : {}),
           ...(serioesCv || profileCv
             ? {
@@ -138,6 +159,13 @@ export function buildAppDocxNextModel(
                 cvClassicBodyMetrics: measured.classicCvBody,
               }
             : {}),
+          ...(source.cv.design.template === "modern" && measured.classicCvBody
+            ? { cvClassicBodyMetrics: measured.classicCvBody }
+            : {}),
+          ...(source.cv.design.template === "modern" &&
+          measured.classicAutoPhotoWidth !== undefined
+            ? { cvAutoPhotoWidthMm: measured.classicAutoPhotoWidth }
+            : {}),
           cvContactComposition: "compact-grid",
           ...(measured.personal ? { cvPersonalHeaderMetrics: measured.personal } : {}),
         }
@@ -147,6 +175,7 @@ export function buildAppDocxNextModel(
     chromeFirstPageIdentity: "distinct-stories",
     ...(includeLetter
       ? {
+          calibrateCompactLetterBody: true,
           letterFlowComposition: briefDossier
             ? "brief-dossier-source-lines"
             : briefLetter
@@ -330,6 +359,8 @@ export async function createSavedDossierDocxNext(
         )
       : undefined;
     if (cover) {
+      if (coverProfile?.previewAnchorFlow)
+        cover.anchorFlow = captureCoverAnchorFlow(blocks, source.cover.fontScale);
       captureCoverBadgeAdvances(blocks, source.cover.template, source.cover.colors, cover);
       captureCoverHeaderRailAdvances(blocks, source.cover.template, cover);
       const measureEffectiveInk = coverProfile?.stackedBackdrop ||
@@ -459,35 +490,203 @@ export async function createSavedDossierDocxNext(
         measured.lines = safe.lines;
       }
     }
-    const interior = profileCv?.measureRubricPaint
-      ? await captureInteriorTextMetrics(source, fonts.profile, { scope: "cv", cvAuthoredRubrics: true })
-      : (includeLetter || includeCv) &&
-        !briefLetter &&
-        !serioesLetter &&
-        !profileLetter &&
-        !briefCv &&
-        !serioesCv &&
-        !profileCv
+    let interior = briefCv
+      ? await capturePlainClassicTextMetrics(source, fonts.profile)
+      : profileCv?.measureRubricPaint
         ? await captureInteriorTextMetrics(source, fonts.profile, {
-            ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
-            ...(part === "cv" || part === "letter" ? { scope: part } : {}),
+            scope: "cv",
+            cvAuthoredRubrics: true,
           })
+        : (includeLetter || includeCv) &&
+            !briefLetter &&
+            !serioesLetter &&
+            !profileLetter &&
+            !briefCv &&
+            !serioesCv &&
+            !profileCv
+          ? await captureInteriorTextMetrics(source, fonts.profile, {
+              ...(classicCv ? { cvMasonry: "whole-pages" } : { headersOnly: true }),
+              ...(part === "cv" || part === "letter" ? { scope: part } : {}),
+            })
+          : undefined;
+    const classicChrome = source.settings.chrome
+      ? resolveDossierChromeSnapshot(source, source.settings.chrome).cv.options
+      : undefined;
+    const appPlainText =
+      profileCv?.measureClassicBody &&
+      (profileCv.measurePlainClassicFlow || profileCv.measureClassicEntriesOnly) &&
+      (!profileCv.measureClassicEntriesDefaultPaletteOnly ||
+        (!source.cv.design.paperColor && !Object.keys(source.cv.design.colors).length)) &&
+      classicChrome?.headerMode === "compact" &&
+      !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv &&
+      (!profileCv.measureClassicEntriesOnly ||
+        (!Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+          !Object.keys(source.cv.elementStyles ?? {}).length)) &&
+      (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free")
+        ? await capturePlainClassicTextMetrics(source, fonts.profile,
+            profileCv.measureClassicEntriesOnly ? { entriesOnly: true } : { includeFlowScale: true },
+          ).catch(() => undefined)
         : undefined;
+    const authoredDatedEntryGaps =
+      profileCv?.measureDefaultDatedEntryGaps &&
+      classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv &&
+      !source.cv.design.paperColor && !Object.keys(source.cv.design.colors).length &&
+      (source.cv.design.bodyScale ?? 1) === 1 &&
+      !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(source.cv.elementStyles ?? {}).length &&
+      (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free")
+        ? await captureClassicDatedEntryGaps(source).catch(() => undefined)
+        : undefined;
+    const reviewedStraightRules =
+      (profileCv?.reviewedDefaultStraightRubricRuleLeadMm !== undefined ||
+        (serioesCv && classicCv && hasReviewedDefaultOnlyStraightRubrics(source.cv.design.template))) &&
+      (!hasReviewedDefaultOnlyStraightRubrics(source.cv.design.template) || source.cv.design.headingRule == null) &&
+      classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv &&
+      !source.cv.design.paperColor && !Object.keys(source.cv.design.colors).length &&
+      (source.cv.design.bodyScale ?? 1) === 1 && (source.cv.design.headingScale ?? 1) === 1 &&
+      !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(source.cv.elementStyles ?? {}).length &&
+      (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free")
+        ? await capturePlainClassicTextMetrics(source, fonts.profile, { rulesOnly: true })
+            .catch(() => undefined)
+        : undefined;
+    const modernPlainText =
+      classicCv &&
+      source.cv.design.template === "modern" &&
+      classicChrome?.headerMode === "compact" &&
+      !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv &&
+      (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free") &&
+      interior?.cvFlowScale !== undefined
+        ? await capturePlainClassicTextMetrics(source, fonts.profile)
+        : undefined;
+    // Plain Modern already has a valid native export. If its optional
+    // first-page geometry is unavailable, preserve that established route.
+    const modernBody = modernPlainText
+      ? await captureClassicCvBody(source).catch(() => undefined)
+      : undefined;
+    const plainText = modernBody ? modernPlainText : appPlainText;
+    if (plainText) {
+      const basis = interior ?? plainText;
+      // Classic reading rows are scaled once after model construction.
+      // Convert these already-physical browser measurements back to row units.
+      const scale = basis.cvFlowScale ?? 1;
+      interior = {
+        ...basis,
+        textRoles: {
+          ...(interior?.textRoles ?? {}),
+          ...Object.fromEntries(
+            Object.entries(plainText.textRoles ?? {}).map(([id, value]) => [
+              id,
+              {
+                ...value,
+                lineHeightPt: value.lineHeightPt / scale,
+                style: {
+                  ...value.style,
+                  sizePt: value.style.sizePt / scale,
+                  trackingPt: (value.style.trackingPt ?? 0) / scale,
+                },
+              },
+            ]),
+          ),
+        },
+        plainCvRules: Object.fromEntries(
+          Object.entries(plainText.plainCvRules ?? {}).map(([id, value]) => [
+            id,
+            {
+              ...value,
+              widthMm: value.widthMm / scale,
+              heightMm: value.heightMm / scale,
+              rule: value.rule && {
+                ...value.rule,
+                gapMm: value.rule.gapMm / scale,
+                heightMm: value.rule.heightMm / scale,
+              },
+            },
+          ]),
+        ),
+      };
+    }
+    if (authoredDatedEntryGaps && Object.keys(authoredDatedEntryGaps).length) {
+      interior = {
+        ...(interior ?? { version: 1, sourceKey: interiorMetricsKey(source), profile: fonts.profile, headers: {} }),
+        cvDatedEntryGaps: authoredDatedEntryGaps,
+      };
+    }
+    if (reviewedStraightRules?.plainCvRules && Object.keys(reviewedStraightRules.plainCvRules).length) {
+      interior = {
+        ...(interior ?? { version: 1, sourceKey: interiorMetricsKey(source), profile: fonts.profile, headers: {} }),
+        reviewedStraightCvRules: reviewedStraightRules.plainCvRules,
+        ...(reviewedStraightRules.reviewedStraightCvRuleInk
+          ? { reviewedStraightCvRuleInk: reviewedStraightRules.reviewedStraightCvRuleInk }
+          : {}),
+      };
+    }
+
+    const cvRubricDisplay =
+      (profileCv?.reviewedDefaultRubricCasing ||
+        (serioesCv && classicCv && hasReviewedDefaultOnlyStraightRubrics(source.cv.design.template))) &&
+      classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv && !source.cv.design.paperColor &&
+      !Object.keys(source.cv.design.colors).length &&
+      (source.cv.design.headingScale ?? 1) === 1 &&
+      !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(source.cv.elementStyles ?? {}).length
+        ? await captureDefaultCvRubricDisplay(source).catch(() => undefined)
+        : undefined;
+    if (cvRubricDisplay && Object.keys(cvRubricDisplay).length) {
+      interior = {
+        ...(interior ?? { version: 1, sourceKey: interiorMetricsKey(source), profile: fonts.profile, headers: {} }),
+        cvRubricDisplay,
+      };
+    }
+    const entryAdvances =
+      profileCv?.measureDefaultEntryAdvance && classicChrome?.headerMode === "compact" &&
+      !classicChrome.headerDifferentFirstPage && !source.settings.margins?.cv &&
+      !source.cv.design.paperColor && !Object.keys(source.cv.design.colors).length &&
+      (source.cv.design.bodyScale ?? 1) === 1 &&
+      !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(source.cv.elementStyles ?? {}).length &&
+      (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free")
+        ? await captureClassicEntryAdvances(source).catch(() => undefined)
+        : undefined;
+    if (entryAdvances && Object.keys(entryAdvances).length) {
+      interior = {
+        ...(interior ?? { version: 1, sourceKey: interiorMetricsKey(source), profile: fonts.profile, headers: {} }),
+        cvEntryAdvances: entryAdvances,
+      };
+    }
     const sidebar = sidebarCv
       ? await captureCvSidebarTextMetrics(source, fonts.profile, twoPageCv)
       : undefined;
+    const reviewedPortraitContact =
+      (profileCv?.measureClassicContactWithPortrait ||
+        (profileCv?.reviewedDefaultPortraitContact && !source.cv.design.paperColor &&
+          !Object.keys(source.cv.design.colors).length && (source.cv.design.bodyScale ?? 1) === 1)) &&
+      classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv && classicCvPhotoPosition(source) === "left" &&
+      !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(source.cv.elementStyles ?? {}).length;
     const personal = classicCv
-      ? await captureCvPersonalHeaderMetrics(source, fonts.profile)
+      ? (modernBody || reviewedPortraitContact) && source.cv.data.person.foto
+        ? await captureCvPersonalHeaderMetrics(source, fonts.profile, {
+            allowMeasuredAutoPortrait: true,
+          }).catch(() => undefined)
+        : await captureCvPersonalHeaderMetrics(source, fonts.profile)
       : undefined;
     const classicAutoPhotoWidth =
       source.cv.data.person.foto &&
       ((briefCv && classicCvPhotoPosition(source) === "right") ||
-        ((serioesCv || profileCv) && classicCvPhotoPosition(source) !== "free"))
+        ((serioesCv || profileCv || (classicCv && source.cv.design.template === "modern")) &&
+          classicCvPhotoPosition(source) !== "free"))
         ? await captureClassicCvAutoPhotoWidth(source)
         : undefined;
     const classicCvBody = profileCv?.measureClassicBody
       ? await captureClassicCvBody(source)
-      : undefined;
+      : modernBody;
     unchanged();
     fonts.verify();
     const model = buildAppDocxNextModel(

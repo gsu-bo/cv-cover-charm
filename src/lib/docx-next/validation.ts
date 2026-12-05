@@ -221,7 +221,7 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           part.id !== "cv" ||
           part.layout.mode !== "classic" ||
           block.role !== "heading" ||
-          block.flowSurface ||
+          (block.flowSurface && block.flowSurface.variant !== "rule") ||
           block.bottomRule ||
           block.ruleColor ||
           block.list ||
@@ -286,6 +286,9 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           (![s.rule.gapMm, s.rule.heightMm, s.rule.opacity].every(Number.isFinite) ||
             s.rule.gapMm < 0 ||
             s.rule.heightMm <= 0 ||
+            (s.rule.opticalOffsetMm !== undefined &&
+              (!Number.isFinite(s.rule.opticalOffsetMm) ||
+                Math.abs(s.rule.opticalOffsetMm) > (s.heightMm - s.rule.heightMm) / 2)) ||
             s.rule.opacity < 0 ||
             s.rule.opacity > 1 ||
             !/^[0-9A-F]{6}$/.test(s.rule.color))
@@ -540,6 +543,13 @@ export function validateDossierDocModel(model: DossierDocModel): void {
               block.leftInsetMm < 0 ||
               block.leftInsetMm + block.widthMm >
                 part.page.widthMm - part.page.margins.left - part.page.margins.right)) ||
+          (block.verticalWrapGapMm !== undefined &&
+            (part.id !== "cv" ||
+              block.id !== "cv.person.photo" ||
+              !["left", "right"].includes(block.placement) ||
+              !Number.isFinite(block.verticalWrapGapMm) ||
+              block.verticalWrapGapMm < 0 ||
+              block.verticalWrapGapMm > block.gapMm)) ||
           (block.contentYOffsetMm !== undefined &&
             (!["left", "right"].includes(block.placement) ||
               !Number.isFinite(block.contentYOffsetMm) ||
@@ -547,6 +557,17 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           block.maxHeightMm <= 0)
       )
         throw new Error(`DOCX Next invalid image geometry ${block.id}`);
+      if (
+        block.kind === "table" &&
+        block.compactReadingBoundaries !== undefined &&
+        ((block.compactReadingBoundaries !== "one-twip" &&
+          (block.compactReadingBoundaries !== "half-point" || !block.id.endsWith(".dateRail"))) ||
+          part.id !== "cv" ||
+          part.layout.mode !== "classic" ||
+          block.position ||
+          !/^cv\.entry\..+\.(dateRail|languageRow)$/.test(block.id))
+      )
+        throw Error("DOCX Next invalid compact CV table boundaries");
       if (
         block.kind === "table" &&
         (!block.widths.length ||

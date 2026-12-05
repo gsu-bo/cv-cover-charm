@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { buildDossierDocModel } from "../../src/lib/docx-next/build-model";
 import { validateDecoration } from "../../src/lib/docx-next/decoration";
+import { coverTextPresentationForDocx } from "../../src/components/cover/presentation";
+import { withUserStyleKeys } from "../../src/components/cover/user-style-precedence";
 import { GLOW_FIXTURES, glowFixture } from "../fixtures/docx-next/glow";
 describe("Glow generic luminous stationery", () => {
   test("scenarios preserve editable semantic models and portable identities", () => {
@@ -75,4 +77,19 @@ describe("Glow generic luminous stationery", () => {
       ),
     ).toBe(true);
   });
+});
+
+test("Glow's native cover shares the default left alignment without discarding an authored choice", () => {
+  const { cover } = glowFixture();
+  for (const id of ["name", "beruf", "lehrbeginn"]) {
+    const field = cover.blocks.find((b) => b.id === id)!;
+    expect(coverTextPresentationForDocx(field, "glow", cover.colors).style.align).toBe("left");
+    expect(
+      coverTextPresentationForDocx(
+        withUserStyleKeys({ ...field, style: { ...field.style, align: "right" } }, { align: "right" }),
+        "glow",
+        cover.colors,
+      ).style.align,
+    ).toBe("right");
+  }
 });

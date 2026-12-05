@@ -1,3 +1,5 @@
+import { PAGE } from "@/default-config";
+import { DOSSIER_SHEET_MOTIF_FALLBACK } from "@/lib/neon-sheet-background";
 import { normalizeLetterMotifOpacity } from "@/components/letter/motif-opacity";
 import { usesCompleteLetterFlow } from "@/components/letter/complete-body";
 import {
@@ -52,6 +54,8 @@ import { composeMeasuredHeaders } from "./interior-composition";
 import { ownFlowSurfaceSpacing } from "./flow-surface-spacing";
 import { composeCvReadingColumns } from "./cv-reading-columns";
 import { scaleCvReadingFlow } from "./cv-flow-scale";
+import { applyDatedRowGaps } from "./cv-dated-row-gaps";
+import { applyMeasuredCvHeaderGap } from "./cv-classic-header-gap";
 import type { InteriorTextMetrics, CvPersonalHeaderMetrics } from "./interior-metrics";
 import type { CoverTextMetrics } from "@/components/cover/text-metrics";
 import { composeCover } from "./cover-composition";
@@ -95,7 +99,7 @@ import { letterPageGeometry } from "@/components/letter/layout-system";
 import { resolveCvPalette } from "@/components/cv/cv-paper";
 
 import type { DossierAppSnapshot } from "./source";
-import { DOSSIER_LETTER_BODY_PT } from "@/lib/dossier-reading-settings";
+import { DOSSIER_CV_RUBRIC_PX, DOSSIER_LETTER_BODY_PT } from "@/lib/dossier-reading-settings";
 export type { DossierAppSnapshot } from "./source";
 const name = (first: string, last: string) => [first, last].filter(Boolean).join(" ");
 
@@ -113,8 +117,11 @@ export type BuildModelOptions = {
     | "template-app-source-lines"
     | "serioes-source-lines"
     | "serioes-dossier-source-lines";
+  /** Calibrate editable compact application letters to the live text baselines. */
+  calibrateCompactLetterBody?: true;
   /** Shared flowing-CV trial: native date/language rows and semantic lists. */
   cvContentComposition?: "reading-rows";
+  compactCvReadingBoundaries?: true;
   /** Compact native spacing in explicitly selected QA reading previews only. */
   cvReadingRhythm?:
     | "brief-preview"
@@ -228,11 +235,49 @@ export function buildDossierDocModel(
       ))
   )
     throw Error("DOCX Next: Persönliche Header-Messwerte fehlen oder sind veraltet.");
+  // A declared serif Classic profile may carry only editable CV text roles.
+  // Existing native rubric borders stay authoritative. Serif data cannot
+  // authorize chrome, letter, Sidebar or Masonry measurements.
+  const serifClassicRolePacket =
+    capturedInteriorMetrics?.profile.startsWith("brief-times-v1;") &&
+    includeCv && settings.cvLayout === "classic" &&
+    options.cvContentComposition === "reading-rows" &&
+    cv.design.font === "times" &&
+    registeredAppCvProfile(cv.design.template)?.font === "times" &&
+    registeredAppCvProfile(cv.design.template)?.measurePlainClassicFlow &&
+    !!capturedInteriorMetrics.plainCvRules &&
+    Object.keys(capturedInteriorMetrics.plainCvRules).length === 0 &&
+    !!capturedInteriorMetrics.textRoles &&
+    Object.keys(capturedInteriorMetrics.headers).length === 0 &&
+    !capturedInteriorMetrics.cvMasonryColumns &&
+    !capturedInteriorMetrics.rubrics &&
+    Object.entries(capturedInteriorMetrics.textRoles).every(([id,role]) =>
+      /^(cv\.(entry|section)\.|cv\.documentTitle$|cv\.person\.name$)/.test(id) &&
+      role.style.font === "Times New Roman");
+  // This packet adjusts only the horizontal advance of editable serif body
+  // text. It never grants permission to supply layout or chrome measurements.
+  const serifEntryAdvancePacket =
+    capturedInteriorMetrics?.profile.startsWith("brief-times-v1;") &&
+    includeCv && settings.cvLayout === "classic" &&
+    options.cvContentComposition === "reading-rows" &&
+    cv.design.font === "times" && registeredAppCvProfile(cv.design.template)?.font === "times" &&
+    registeredAppCvProfile(cv.design.template)?.measureDefaultEntryAdvance &&
+    Object.keys(capturedInteriorMetrics.headers).length === 0 &&
+    Object.keys(capturedInteriorMetrics).every((key) =>
+      ["version", "sourceKey", "profile", "headers", "cvEntryAdvances"].includes(key)) &&
+    !!Object.keys(capturedInteriorMetrics.cvEntryAdvances ?? {}).length &&
+    Object.entries(capturedInteriorMetrics.cvEntryAdvances ?? {}).every(([id, v]) =>
+      id.startsWith("cv.entry.") &&
+      (!id.endsWith(".date") || registeredAppCvProfile(cv.design.template)?.measureDefaultEntryDateAdvance) &&
+      !!v.text.trim() &&
+      v.sizePt >= 8 && v.sizePt <= 16 &&
+      typeof v.bold === "boolean" && typeof v.italic === "boolean");
   if (
     capturedInteriorMetrics &&
     (capturedInteriorMetrics.version !== 1 ||
       capturedInteriorMetrics.sourceKey !== JSON.stringify(input) ||
-      !capturedInteriorMetrics.profile.startsWith("brief-sans-v1;"))
+      (!capturedInteriorMetrics.profile.startsWith("brief-sans-v1;") &&
+        !serifClassicRolePacket && !serifEntryAdvancePacket))
   )
     throw Error("DOCX Next: Innenlayout-Messwerte fehlen oder sind veraltet.");
   if (options.interiorTextMetrics && options.coverComposition !== "authored-frames")
@@ -367,8 +412,17 @@ export function buildDossierDocModel(
       : undefined;
   const nativeClassicCv = serioesCv || !!appCvProfile;
   const cvClassicBody = options.cvClassicBodyMetrics;
+  const measuredModernClassic =
+    cv.design.template === "modern" &&
+    cvVariant === "classic" &&
+    readingRows &&
+    !!capturedInteriorMetrics?.plainCvRules;
+  const measuredPlainClassic =
+    measuredModernClassic ||
+    options.cvReadingRhythm === "brief-preview" ||
+    (!!appCvProfile?.measurePlainClassicFlow && !!capturedInteriorMetrics?.plainCvRules);
   if (
-    Boolean(appCvProfile?.measureClassicBody) !== Boolean(cvClassicBody) ||
+    Boolean(appCvProfile?.measureClassicBody || measuredModernClassic) !== Boolean(cvClassicBody) ||
     (cvClassicBody &&
       (Object.values(cvClassicBody).some((value) => !Number.isFinite(value) || value < 0 || value > 120) ||
         cvClassicBody.leftMm + cvClassicBody.rightMm > 100))
@@ -379,6 +433,9 @@ export function buildDossierDocModel(
   // galleries use denser body rows to match the authored Web baseline spacing,
   // without fixing the line height or shrinking editable text.
   const compactGalleryEntryLineHeight = 0.88;
+  const modernClassicMeasuredPhoto =
+    cvVariant === "classic" && cv.design.template === "modern" &&
+    options.cvAutoPhotoWidthMm !== undefined;
   const compactReadingFlow =
     nativePaginationCv ||
     nativeClassicCv ||
@@ -537,6 +594,19 @@ export function buildDossierDocModel(
       color: color(result.color, theme.ink),
     };
   };
+  // These Classic templates use denser CSS baseline spacing for editable body
+  // entries. Calibrate the native font's proportional leading, not font scale
+  // or the height of any paragraph, contact header, or rubric heading.
+  const standardEntryLeading =
+    readingRows && appCvProfile?.reviewedDefaultEntryLeading &&
+    !cv.design.paperColor && !Object.keys(cv.design.colors).length &&
+    (cv.design.bodyScale ?? 1) === 1 && !Object.keys(cv.elementStyles ?? {}).length &&
+    !Object.keys(settings.margins?.cv ?? {}).length &&
+    !Object.keys(settings.fieldStyles ?? {}).some((id) => id.startsWith("cv."))
+      ? appCvProfile.reviewedDefaultEntryLeading : undefined;
+  const classicEntryLeading = readingRows && (nativeClassicCv || appCvProfile)
+    ? (standardEntryLeading ?? template.cv.classicEntryLeading)
+    : undefined;
   const p = (
     id: string,
     text: string,
@@ -553,7 +623,9 @@ export function buildDossierDocModel(
     lineHeight:
       id.startsWith("cv.") && appCvProfile?.classicTextLineHeight !== undefined
         ? appCvProfile.classicTextLineHeight
-        : (groupedGalleryCv || warmVariantsGalleryCv || nativePaginationCv) &&
+        : classicEntryLeading !== undefined && /^(cv\.(entry\.|line\.|hobbys|staerken))/.test(id)
+          ? classicEntryLeading
+          : (groupedGalleryCv || warmVariantsGalleryCv || nativePaginationCv) &&
             id.startsWith("cv.entry.")
           ? compactGalleryEntryLineHeight
           : 1.2,
@@ -637,11 +709,11 @@ export function buildDossierDocModel(
       margins: {
         ...template.margins,
         ...(id === "cover" ? template.cover.margins : settings.margins?.[id]),
-        ...(id === "cv" && nativeCvContentBox
+        ...(id === "cv" && (nativeCvContentBox || cvClassicBody)
           ? {
-              left: cvClassicBody?.leftMm ?? nativeCvContentBox.left,
-              right: cvClassicBody?.rightMm ?? nativeCvContentBox.right,
-              ...(appCvProfile ? { top: nativeCvContentBox.top } : {}),
+              left: cvClassicBody?.leftMm ?? nativeCvContentBox?.left ?? template.margins.left,
+              right: cvClassicBody?.rightMm ?? nativeCvContentBox?.right ?? template.margins.right,
+              ...(appCvProfile && nativeCvContentBox ? { top: nativeCvContentBox.top } : {}),
             }
           : {}),
         ...(id === "letter" && nativeLetterContentBox
@@ -950,6 +1022,19 @@ export function buildDossierDocModel(
   const data = cv.data,
     cd = cv.design,
     person = data.person;
+  let reviewedMeasuredTitleAfterMm: number | undefined;
+  let reviewedFirstPageLeadMm = 0;
+  let reviewedOpeningOptics: typeof template.cv.reviewedOpeningOptics;
+  let reviewedExperienceLeadMm = 0;
+  let reviewedOpeningBodyLeadMm = 0;
+  let useReviewedDatedRowBoundaries = false;
+  let reviewedRubricPaintOffsetMm = 0;
+  let reviewedDefaultNameLeadTwips: number | undefined;
+  let reviewedDatedWindow: NonNullable<ReturnType<typeof registeredAppCvProfile>>["reviewedDefaultDatedWindow"];
+  let reviewedLanguageAndValue: NonNullable<ReturnType<typeof registeredAppCvProfile>>["reviewedDefaultLanguageAndValue"];
+  let useReviewedDatedOpeningCadence = false;
+  const nativeRubricLeads = new Map<string, number>();
+  const opticalRubricMargins = new Map<string, { before?: number; after?: number }>();
   const cvInk = color(cvPalette?.ink ?? cd.colors.ink, theme.ink),
     cvAccent = color(cvPalette?.accent ?? cd.colors.accent ?? cd.colors.primary, theme.accent);
   if (includeCv) {
@@ -1006,7 +1091,142 @@ export function buildDossierDocModel(
       );
     const headerContentInsetLeft = cvClassicBody?.headerContentInsetLeftMm ?? 0;
     const headerContentInsetRight = cvClassicBody?.headerContentInsetRightMm ?? 0;
-    const documentTitlePt = (cd.docTitleFontSizePx ?? 18) * 0.75;
+    const photoPlacement = normalizeCvPhotoPlacement(settings.cvPhotoPlacement);
+    const photoPosition = resolveCvPhotoPosition(photoPlacement, {
+      template: template.id,
+      layout: cvPart.layout.mode === "sidebar" ? "modern" : "classic",
+      legacyMirrored: settings.sidebarSide === "right",
+    });
+
+    const rhythm = template.cv.reviewedNativeRubricRhythm;
+    const templateRubricRhythm = rhythm?.owner === template.id ? rhythm.lead : undefined;
+    const legacyDated = options.cvReadingRhythm === "brief-preview" &&
+      template.cv.reviewedLegacyDatedWindow?.owner === cd.template
+        ? template.cv.reviewedLegacyDatedWindow : undefined;
+    const cvChromeForReviewedLead = settings.chrome && (appCvProfile?.reviewedRubricLeadMm || appCvProfile?.reviewedClassicEntryGapsMm ||
+      template.cv.reviewedDefaultCvPortraitGapMm !== undefined || template.cv.reviewedDefaultCvMasthead ||
+      template.cv.reviewedDefaultCvTitleAfterMm !== undefined || template.cv.reviewedOpeningOptics ||
+      appCvProfile?.reviewedDefaultContactLeading !== undefined ||
+      appCvProfile?.reviewedDefaultNameLeadTwips !== undefined ||
+      appCvProfile?.reviewedDefaultNameAdvancePct !== undefined ||
+      appCvProfile?.reviewedDefaultDatedWindow !== undefined || legacyDated !== undefined ||
+      appCvProfile?.reviewedDefaultPhotoOffsetMm !== undefined ||
+      appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
+      appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
+      appCvProfile?.reviewedNativeRubricBeforeTwips || appCvProfile?.reviewedDefaultFirstPageLeadMm ||
+      appCvProfile?.reviewedOpeningBodyLeadMm || appCvProfile?.reviewedDatedRowBoundaries ||
+      templateRubricRhythm || appCvProfile?.reviewedRubricOpticalMargins)
+      ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
+      : undefined;
+    const useReviewedRhythm =
+      readingRows && cvVariant === "classic" && options.cvReadingRhythm !== "native-pagination-qa" &&
+      cvChromeForReviewedLead?.headerMode === "compact" && !cvChromeForReviewedLead.headerDifferentFirstPage &&
+      settings.cvSectionGapMm == null && cd.sectionTitleMarginBottomPx == null &&
+      (cd.sectionTitleFontSizePx ?? DOSSIER_CV_RUBRIC_PX) === DOSSIER_CV_RUBRIC_PX &&
+      (cd.headingScale ?? 1) === 1 && (cd.bodyScale ?? 1) === 1 &&
+      !Object.keys(settings.margins?.cv ?? {}).length &&
+      !Object.keys(settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(cv.elementStyles ?? {}).length &&
+      photoPosition !== "free" &&
+      cvSectionOrder(data).every((key) => {
+        const layout = cvSectionLayout(data, key);
+        return layout.positioning === "flow" && layout.width === "full" && layout.packing === "rows";
+      });
+    const rubricLeadProfile = appCvProfile?.reviewedRubricLeadMm;
+    const reviewedRubricLead =
+      useReviewedRhythm &&
+      (!rubricLeadProfile?.defaultPaletteOnly || (!cd.paperColor && !Object.keys(cd.colors).length))
+        ? rubricLeadProfile
+        : undefined;
+    const entryGapProfile = appCvProfile?.reviewedClassicEntryGapsMm;
+    const reviewedEntryGaps =
+      useReviewedRhythm &&
+      (!entryGapProfile?.defaultPaletteOnly || (!cd.paperColor && !Object.keys(cd.colors).length))
+        ? entryGapProfile
+        : undefined;
+    const reviewedPortraitGapCap =
+      nativeClassicCv && useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length
+        ? template.cv.reviewedDefaultCvPortraitGapMm : undefined;
+    const mastheadProfile = template.cv.reviewedDefaultCvMasthead;
+    const reviewedDefaultMasthead =
+      useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length &&
+      !Object.keys(person.nameStyle ?? {}).length && (cd.titleScale ?? 1) === 1 &&
+      (!mastheadProfile?.requireDefaultLeftPortrait ||
+        (person.foto && photoPosition === "left" && !!data.titel?.trim() &&
+          cd.showDocumentTitle !== false && cd.docTitleFontSizePx == null &&
+          cd.docTitleMarginBottomPx == null && !person.untertitel))
+        ? mastheadProfile : undefined;
+    const defaultVisibleFlow =
+      useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length;
+    if (defaultVisibleFlow && !cd.useElements && (cd.bgOpacity ?? 0.25) === 0.25 &&
+        appCvProfile?.owner === cd.template && (appCvProfile.font ?? "sans") === cd.font)
+      reviewedDatedWindow = appCvProfile.reviewedDefaultDatedWindow;
+    if (legacyDated && defaultVisibleFlow && !cd.useElements && cd.font === "sans" &&
+        (cd.bgOpacity ?? 0.25) === 0.25)
+      reviewedDatedWindow = { from: "dated", leadTwips: legacyDated.leadTwips };
+    if (defaultVisibleFlow && !cd.useElements && photoPosition === "left" && !!person.foto)
+      reviewedLanguageAndValue = appCvProfile?.reviewedDefaultLanguageAndValue;
+    if (defaultVisibleFlow && !cd.useElements && !person.untertitel &&
+        !Object.keys(person.nameStyle ?? {}).length && (cd.titleScale ?? 1) === 1 &&
+        person.foto && photoPosition === "left" &&
+        appCvProfile?.owner === cd.template && (appCvProfile.font ?? "sans") === "sans" &&
+        cd.font === "sans" && Array.from(name(person.vorname, person.nachname)).length <= 28 &&
+        cd.showDocumentTitle !== false && !!data.titel?.trim() &&
+        cd.docTitleFontSizePx == null && cd.docTitleMarginBottomPx == null &&
+        cd.docTitleBold == null && cd.docTitleItalic == null && cd.docTitleUnderline == null &&
+        (cd.bgOpacity ?? 0.25) === 0.25)
+      reviewedDefaultNameLeadTwips = appCvProfile.reviewedDefaultNameLeadTwips;
+    if (defaultVisibleFlow && !cd.useElements && cd.headingRule == null &&
+        appCvProfile?.owner === template.id) {
+      reviewedRubricPaintOffsetMm = (appCvProfile.reviewedDefaultRubricPaintOffsetPt ?? 0) * 25.4 / 72;
+    }
+    useReviewedDatedOpeningCadence = defaultVisibleFlow && !!appCvProfile?.reviewedDefaultDatedOpeningCadence &&
+      !cd.useElements && photoPosition === "left" && !!person.foto;
+    if (defaultVisibleFlow && !cd.useElements && photoPosition === "left" && !!person.foto) {
+      reviewedFirstPageLeadMm = appCvProfile?.reviewedDefaultFirstPageLeadMm ?? 0;
+      reviewedExperienceLeadMm = appCvProfile?.reviewedExperienceLeadMm ?? 0;
+      reviewedOpeningBodyLeadMm = appCvProfile?.reviewedOpeningBodyLeadMm ?? 0;
+      const ordered = cvSectionOrder(data);
+      if (!person.untertitel && !Object.keys(person.nameStyle ?? {}).length &&
+          cd.font === "sans" && (cd.titleScale ?? 1) === 1 &&
+          Array.from(name(person.vorname, person.nachname)).length <= 32 &&
+          cd.showDocumentTitle !== false && !!data.titel?.trim() &&
+          cd.docTitleFontSizePx == null && cd.docTitleMarginBottomPx == null &&
+          cd.personalInfoAligned !== false && cvPersonalInfoRows(person).length > 0 &&
+          ordered[0] === "person" && ordered[1] &&
+          cvSectionLayout(data, "person").page === 1 &&
+          cvSectionLayout(data, ordered[1]).page === 1)
+        reviewedOpeningOptics = template.cv.reviewedOpeningOptics;
+      reviewedFirstPageLeadMm += (reviewedOpeningOptics?.openingLeadTwips ?? 0) * 25.4 / 1440;
+    }
+    useReviewedDatedRowBoundaries = Boolean(defaultVisibleFlow && !cd.useElements &&
+      appCvProfile?.reviewedDatedRowBoundaries);
+    const reviewedDefaultContactLeading = defaultVisibleFlow
+      ? appCvProfile?.reviewedDefaultContactLeading : undefined;
+    const reviewedDateContentGapMm = defaultVisibleFlow
+      ? appCvProfile?.reviewedDefaultDateContentGapMm ??
+        (serioesCv && !cd.useElements ? template.cv.reviewedDefaultLegacyValueInsetMm : undefined)
+      : undefined;
+    const reviewedFamilyAndLanguageFlow = defaultVisibleFlow
+      ? appCvProfile?.reviewedFamilyAndLanguageFlow : undefined;
+    const reviewedDefaultTitleAfterMm =
+      useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length
+        ? reviewedDefaultMasthead?.titleAfterMm ?? template.cv.reviewedDefaultCvTitleAfterMm
+        : undefined;
+    if (cd.docTitleMarginBottomPx == null && template.cv.reviewedDefaultCvTitleAfterMm !== undefined)
+      reviewedMeasuredTitleAfterMm = reviewedDefaultTitleAfterMm;
+    const nativeContactLeading = reviewedDefaultMasthead?.contactLeading ?? reviewedDefaultContactLeading;
+    const reviewedDefaultRubricLeadTwips = defaultVisibleFlow
+      ? appCvProfile?.reviewedDefaultRubricLeadTwips : undefined;
+    const reviewedNativeRubricBeforeTwips = defaultVisibleFlow
+      ? appCvProfile?.reviewedNativeRubricBeforeTwips ?? templateRubricRhythm : undefined;
+    const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
+    // A left square anchor already pushes the glyphs out of the portrait rail.
+    // A separate paragraph inset would then add the card's left padding twice.
+    const nameInsetLeft = measuredPortraitCard && person.foto && photoPosition === "left"
+      ? 0 : headerContentInsetLeft;
+    const documentTitlePt = cd.docTitleFontSizePx == null && reviewedDefaultMasthead?.titleSizePt !== undefined
+      ? reviewedDefaultMasthead.titleSizePt : (cd.docTitleFontSizePx ?? 18) * 0.75;
     if (cd.showDocumentTitle !== false && data.titel?.trim())
       cvPart.blocks.push(
         p(
@@ -1030,17 +1250,29 @@ export function buildDossierDocModel(
           {
             role: "title",
             keepNext: true,
-            afterMm: ((cd.docTitleMarginBottomPx ?? 10) * 25.4) / 96,
-            indentMm: cvFlow.indentMm + headerContentInsetLeft,
+            afterMm: cd.docTitleMarginBottomPx == null && reviewedDefaultTitleAfterMm !== undefined
+              ? reviewedDefaultTitleAfterMm : ((cd.docTitleMarginBottomPx ?? 10) * 25.4) / 96,
+            indentMm: cvFlow.indentMm + nameInsetLeft,
             ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
           },
         ),
       );
     const personName = name(person.vorname, person.nachname);
-    const browserNameSize = appCvProfile?.documentNameScale
-      ? smartNameSize(personName, "classic") * appCvProfile.documentNameScale
+    const reviewedNameScale = reviewedDefaultMasthead?.nameScale ?? appCvProfile?.documentNameScale;
+    const browserNameSize = reviewedNameScale
+      ? smartNameSize(personName, "classic") * reviewedNameScale
       : undefined;
     const personNamePt = (browserNameSize ?? template.typography.namePt) * (cd.titleScale ?? 1);
+    const reviewedNameAdvance = defaultVisibleFlow && !cd.useElements &&
+      photoPosition === "left" && !!person.foto &&
+      cd.font === (appCvProfile?.font ?? "sans") &&
+      theme.font === (cd.font === "times" ? "Times New Roman" : "Arial") && !person.untertitel &&
+      cd.showDocumentTitle !== false && !!data.titel?.trim() &&
+      cd.docTitleFontSizePx == null && cd.docTitleMarginBottomPx == null &&
+      cd.docTitleBold == null && cd.docTitleItalic == null && cd.docTitleUnderline == null &&
+      (cd.titleScale ?? 1) === 1 && !Object.keys(person.nameStyle ?? {}).length &&
+      Array.from(personName).length <= 28 && (cd.bgOpacity ?? 0.25) === 0.25
+        ? appCvProfile?.reviewedDefaultNameAdvancePct : undefined;
     cvPart.blocks.push(
       compound(
         p(
@@ -1051,6 +1283,7 @@ export function buildDossierDocModel(
             bold: true,
             sizePt: personNamePt,
             ...(browserNameSize ? { trackingPt: -0.02 * personNamePt } : {}),
+            ...(reviewedNameAdvance ? { horizontalScalePct: reviewedNameAdvance } : {}),
             ...person.nameStyle,
             font: wordFont(person.nameStyle?.font, theme.font),
             ...(person.nameStyle?.fontSizePt !== undefined
@@ -1060,9 +1293,9 @@ export function buildDossierDocModel(
           {
             role: "heading",
             keepNext: !!person.untertitel,
-            indentMm: cvFlow.indentMm + headerContentInsetLeft,
+            indentMm: cvFlow.indentMm + nameInsetLeft,
             ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
-            afterMm: person.untertitel ? 1.5 : cvFlow.headerGapMm,
+            afterMm: person.untertitel ? 1.5 : (reviewedDefaultMasthead?.nameAfterMm ?? cvFlow.headerGapMm),
           },
         ),
         [
@@ -1075,7 +1308,7 @@ export function buildDossierDocModel(
     if (person.untertitel)
       cvPart.blocks.push(
         p("cv.person.subtitle", person.untertitel, body, {
-          indentMm: cvFlow.indentMm + headerContentInsetLeft,
+          indentMm: cvFlow.indentMm + nameInsetLeft,
             ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
           afterMm: cvFlow.headerGapMm,
         }),
@@ -1085,20 +1318,35 @@ export function buildDossierDocModel(
       const photoStyle = normalizeDossierPhotoStyle(
         settings.cvPhotoStyle ?? dossierPhotoStyleFromBlockStyle(coverPhoto?.style),
       );
-      const photoPlacement = normalizeCvPhotoPlacement(settings.cvPhotoPlacement);
-      const position = resolveCvPhotoPosition(photoPlacement, {
-        template: template.id,
-        layout: cvPart.layout.mode === "sidebar" ? "modern" : "classic",
-        legacyMirrored: settings.sidebarSide === "right",
-      });
+      const position = photoPosition;
       const autoWidth =
-        nativeClassicCv && position !== "free" ? options.cvAutoPhotoWidthMm : undefined;
+        (nativeClassicCv || modernClassicMeasuredPhoto) && position !== "free"
+          ? options.cvAutoPhotoWidthMm
+          : undefined;
       if (
-        nativeClassicCv &&
+        (nativeClassicCv || modernClassicMeasuredPhoto) &&
         position !== "free" &&
         (autoWidth === undefined || !Number.isFinite(autoWidth) || autoWidth < 15 || autoWidth > 60)
       )
         throw Error(`DOCX Next: Gemessene ${appCvProfile?.label ?? "Seriös"}-Fotobreite fehlt.`);
+      const portraitGapMm = autoWidth === undefined ? 3 : 7;
+      // Keep the Web's shorter vertical clearance for a measured heading. A
+      // wider horizontal Word exclusion otherwise indents the first heading
+      // without moving its separately painted inline rule.
+      const measuredPortraitClearance =
+        (measuredPlainClassic && appCvProfile?.measurePlainClassicFlow) || (measuredPortraitCard && position === "left")
+          ? cvClassicBody?.headerAfterMm
+          : undefined;
+      const authoredPhotoOffset = cvClassicBody?.photoYOffsetMm ?? 0;
+      const photoNudge =
+        defaultVisibleFlow && !cd.useElements && (cd.bgOpacity ?? 0.25) === 0.25 &&
+        appCvProfile?.owner === cd.template && (appCvProfile.font ?? "sans") === cd.font &&
+        photoPlacement.mode === "auto" && position === "left" && autoWidth !== undefined &&
+        photoStyle.shape === "portrait" && photoStyle.zoom === 1 && photoStyle.x === 50 &&
+        photoStyle.y === 50 && !photoStyle.borderWidth && !photoPlacement.frameColor
+          ? (appCvProfile.reviewedDefaultPhotoOffsetMm ?? 0) : 0;
+      const reviewedPhotoOffset = authoredPhotoOffset + photoNudge >= 0
+        ? authoredPhotoOffset + photoNudge : authoredPhotoOffset;
       cvPart.blocks.unshift({
         kind: "image",
         id: "cv.person.photo",
@@ -1110,15 +1358,24 @@ export function buildDossierDocModel(
         coordinateOrigin: position === "free" ? "page" : "content",
         xMm: photoPlacement.xMm,
         yMm: position === "free" ? photoPlacement.yMm : 0,
-        gapMm: autoWidth === undefined ? 3 : 7,
+        gapMm: portraitGapMm,
+        ...(position === "free" ? {} : measuredModernClassic
+          ? { verticalWrapGapMm: 1 }
+          : reviewedPortraitGapCap !== undefined
+            ? { verticalWrapGapMm: Math.min(portraitGapMm, reviewedPortraitGapCap) }
+            : reviewedRubricLead?.portraitGapCap !== undefined
+            ? { verticalWrapGapMm: Math.min(portraitGapMm, measuredPortraitClearance ?? portraitGapMm, reviewedRubricLead.portraitGapCap) }
+          : measuredPortraitClearance === undefined
+            ? {}
+            : { verticalWrapGapMm: Math.min(portraitGapMm, measuredPortraitClearance, appCvProfile?.maxVerticalPortraitGapMm ?? portraitGapMm) }),
         ...(position === "right" && cvClassicBody?.rightPhotoInsetMm
           ? { rightInsetMm: cvClassicBody.rightPhotoInsetMm }
           : {}),
         ...(position === "left" && cvClassicBody?.leftPhotoInsetMm
           ? { leftInsetMm: cvClassicBody.leftPhotoInsetMm }
           : {}),
-        ...(position !== "free" && cvClassicBody?.photoYOffsetMm
-          ? { contentYOffsetMm: cvClassicBody.photoYOffsetMm }
+        ...(position !== "free" && reviewedPhotoOffset
+          ? { contentYOffsetMm: reviewedPhotoOffset }
           : {}),
         frame: {
           heightRatio: dossierPhotoRatio(photoStyle.shape),
@@ -1131,9 +1388,10 @@ export function buildDossierDocModel(
         },
       });
     }
+    const dateContentGapMm = reviewedDateContentGapMm ?? appCvProfile?.dateContentGapMm;
     const entryFlow =
-      cvFlow.dateRail && appCvProfile?.dateContentGapMm !== undefined
-        ? { ...cvFlow, dateRail: { ...cvFlow.dateRail, contentGapMm: appCvProfile.dateContentGapMm } }
+      cvFlow.dateRail && dateContentGapMm !== undefined
+        ? { ...cvFlow, dateRail: { ...cvFlow.dateRail, contentGapMm: dateContentGapMm } }
         : cvFlow;
     const entries = (values: CvEntry[], section: CvLayoutSectionKey): DocBlock[] =>
       values.filter(entryFilled).map((entry) => {
@@ -1163,7 +1421,9 @@ export function buildDossierDocModel(
                   // Keep entry metadata with the start of its description. The final
                   // paragraph still has keepLines=false so long descriptions flow.
                   keepNext: index < fields.length - 1,
-                  afterMm: index === fields.length - 1 ? entryFlow.entryGapMm : 0.5,
+                  afterMm: index === fields.length - 1
+                    ? (reviewedEntryGaps?.trailing ?? entryFlow.entryGapMm)
+                    : key === "title" ? (reviewedEntryGaps?.title ?? 0.5) : 0.5,
 
                 },
               ),
@@ -1181,6 +1441,9 @@ export function buildDossierDocModel(
       : undefined;
     if (measuredMasonryColumns)
       cvSections.sort((a, b) => cvSectionLayout(data, a).page - cvSectionLayout(data, b).page);
+    let initialBodyRubric = true;
+    let previousFamilyRubric = false;
+    let previousBodySection: CvLayoutSectionKey | undefined;
     for (const key of cvSections) {
       let blocks: DocBlock[] = [],
         title = "";
@@ -1279,9 +1542,13 @@ export function buildDossierDocModel(
                   ...paragraph,
                   beforeMm:
                     index === contactPairs.length && contactPairs.length
-                      ? (personalMetrics?.personalGapMm ?? 1.35)
+                      ? (personalMetrics?.personalGapMm ?? reviewedDefaultMasthead?.personalLeadMm ?? 1.35)
                       : 0,
-                  afterMm: personalMetrics ? 0 : 0.6,
+                  afterMm: personalMetrics || reviewedDefaultContactLeading !== undefined
+                    ? 0 : (reviewedDefaultMasthead?.contactAfterMm ?? 0.6),
+                  ...(!personalMetrics && nativeContactLeading !== undefined
+                    ? { lineHeight: nativeContactLeading }
+                    : {}),
                 })),
               ),
               keepTogether: false,
@@ -1302,22 +1569,30 @@ export function buildDossierDocModel(
             // a native table in Writer. Reserve the left portrait rail in the
             // compact gallery explicitly, using its authored width and frame.
             const galleryPhoto =
-              compactReadingFlow && options.cvReadingRhythm !== "brief-preview"
+              (modernClassicMeasuredPhoto || compactReadingFlow) &&
+              options.cvReadingRhythm !== "brief-preview"
                 ? cvPart.blocks.find(
                     (block) => block.kind === "image" && block.id === "cv.person.photo",
                   )
                 : undefined;
+            const portraitRailWidth =
+              galleryPhoto?.kind === "image"
+                ? galleryPhoto.widthMm /
+                  (modernClassicMeasuredPhoto ? (capturedInteriorMetrics?.cvFlowScale ?? 1) : 1)
+                : 0;
             const photoIndentMm =
               galleryPhoto?.kind === "image" && galleryPhoto.placement === "left"
-                ? galleryPhoto.widthMm +
+                ? portraitRailWidth +
                   (galleryPhoto.leftInsetMm ?? 0) +
                   (galleryPhoto.gapMm ?? 0) +
                   (galleryPhoto.frame?.borderWidthMm ?? 0) / 2
                 : 0;
             const contactIndentMm = Math.max(photoIndentMm, headerContentInsetLeft);
             const contactRightClearance =
-              cvClassicBody && galleryPhoto?.kind === "image" && galleryPhoto.placement === "right"
-                ? galleryPhoto.widthMm + (galleryPhoto.rightInsetMm ?? 0) + (galleryPhoto.gapMm ?? 0)
+              (cvClassicBody || modernClassicMeasuredPhoto) &&
+              galleryPhoto?.kind === "image" &&
+              galleryPhoto.placement === "right"
+                ? portraitRailWidth + (galleryPhoto.rightInsetMm ?? 0) + (galleryPhoto.gapMm ?? 0)
                 : headerContentInsetRight;
             const contentWidth =
               cvPart.page.widthMm -
@@ -1376,14 +1651,14 @@ export function buildDossierDocModel(
                   { ...body, bold: true },
                   {
                     keepNext: !!e.niveau,
-                    ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
+                    ...(readingRows ? { afterMm: reviewedEntryGaps?.language ?? cvFlow.entryGapMm } : {}),
                     ...(compactReadingFlow && !groupedGalleryCv ? { lineHeight: 1 } : {}),
                   },
                 ),
                 ...(e.niveau
                   ? [
                       p(`cv.entry.sprachen:${e.id}.level`, e.niveau, body, {
-                        ...(readingRows ? { afterMm: cvFlow.entryGapMm } : {}),
+                        ...(readingRows ? { afterMm: reviewedEntryGaps?.language ?? cvFlow.entryGapMm } : {}),
                         ...(compactReadingFlow && !groupedGalleryCv ? { lineHeight: 1 } : {}),
                       }),
                     ]
@@ -1401,13 +1676,18 @@ export function buildDossierDocModel(
                   {
                     kind: "table",
                     id: `${entry.id}.languageRow`,
+                    ...(reviewedFamilyAndLanguageFlow
+                      ? { compactReadingBoundaries: "one-twip" as const }
+                      : {}),
                     widths: [1, 1],
                     columnWidthsMm: [cvSectionLayout(data, key).width === "half" ? 24 : 27, null],
                     rows: [
                       {
                         cells: [
                           [{ ...language, keepNext: false }],
-                          [{ ...level, indentMm: 5, keepNext: false }],
+                          [{ ...level,
+                            indentMm: reviewedFamilyAndLanguageFlow?.languageLevelInsetMm ?? reviewedDateContentGapMm ?? 5,
+                            keepNext: false }],
                         ],
                         keepTogether: false,
                       },
@@ -1433,7 +1713,7 @@ export function buildDossierDocModel(
                   ? {
                       list: "bullet",
                       listGroupId: `cv.section.${key}.list`,
-                      afterMm: cvFlow.entryGapMm,
+                      afterMm: reviewedEntryGaps?.list ?? cvFlow.entryGapMm,
                     }
                   : {}),
               }),
@@ -1509,6 +1789,8 @@ export function buildDossierDocModel(
             "Word half-width sections use paired rows; independent Masonry packing requires explicit acceptance.",
         });
       const sectionHeading = heading(`cv.section.${key}.heading`, title);
+      if (key !== "person" && reviewedDefaultMasthead?.rubricBeforeMm !== undefined)
+        sectionHeading.beforeMm = reviewedDefaultMasthead.rubricBeforeMm;
       sectionHeading.indentMm =
         cvFlow.indentMm +
         (layout.width === "half" ? Math.max(0, rubric.horizontalMm) : rubric.horizontalMm);
@@ -1551,6 +1833,19 @@ export function buildDossierDocModel(
             ...run,
             style: { ...measured.style },
           }));
+          // The first body rubric follows the independently measured masthead.
+          // Use the live section-to-section lead for subsequent heading rows.
+          if (
+            appCvProfile?.measureRubricLead && !initialBodyRubric &&
+            settings.cvSectionGapMm == null &&
+            measured.sectionLeadMm !== undefined && Number.isFinite(measured.sectionLeadMm) &&
+            measured.sectionLeadMm >= 0 && measured.sectionLeadMm <= 12
+          ) sectionHeading.beforeMm = measured.sectionLeadMm;
+          if (key !== "person" && reviewedRubricLead) {
+            const adjustment = initialBodyRubric ? reviewedRubricLead.first : reviewedRubricLead.following;
+            if (adjustment !== undefined)
+              sectionHeading.beforeMm = Math.max(0, (sectionHeading.beforeMm ?? 0) + adjustment);
+          }
           sectionHeading.minimumLineHeightPt = measured.lineHeightPt;
           sectionHeading.lineHeight = measured.lineHeightPt / measured.style.sizePt;
           sectionHeading.flowSurface = {
@@ -1580,6 +1875,10 @@ export function buildDossierDocModel(
             .toUpperCase();
         }
       }
+      if (key !== "person" && !sectionHeading.flowSurface && reviewedRubricLead?.includePlainHeadings) {
+        const lead = initialBodyRubric ? reviewedRubricLead.first : reviewedRubricLead.following;
+        if (lead !== undefined) sectionHeading.beforeMm = Math.max(0, sectionHeading.beforeMm + lead);
+      }
       if (cd.headingRule === "short" && !sectionHeading.flowSurface && !sideRule) {
         const afterMm = sectionHeading.afterMm;
         sectionHeading.afterMm = 0;
@@ -1593,6 +1892,36 @@ export function buildDossierDocModel(
           keepNext: true,
           indentMm: (sectionHeading.indentMm ?? 0) - cvFlow.indentMm - rubric.contentIndentMm,
         });
+      }
+      if (key !== "person" && blocks.length) {
+        if (previousBodySection === "sprachen" && (key === "hobbys" || key === "staerken") &&
+            reviewedRubricLead?.betweenLanguagesAndLists !== undefined)
+          sectionHeading.beforeMm = Math.max(0, sectionHeading.beforeMm + reviewedRubricLead.betweenLanguagesAndLists);
+        if (initialBodyRubric && reviewedDefaultMasthead?.firstRubricExtraMm !== undefined)
+          sectionHeading.beforeMm += reviewedDefaultMasthead.firstRubricExtraMm;
+        if (previousFamilyRubric && reviewedFamilyAndLanguageFlow)
+          sectionHeading.beforeMm += reviewedFamilyAndLanguageFlow.familyAfterMm;
+        previousFamilyRubric = isCustomSectionKey(key) &&
+          customSectionForKey(data, key)?.preset === "familie";
+        const role = previousFamilyRubric ? "family"
+          : key === "schule" ? "school"
+          : key === "erfahrung" ? "experience"
+          : key === "sprachen" ? "languages"
+          : key === "referenzen" ? "references"
+          : key === "hobbys" || key === "staerken"
+            ? (previousBodySection === "hobbys" || previousBodySection === "staerken"
+              ? "listFollowing" : "listOpening")
+            : undefined;
+        const nativeLeadTwips = role ? reviewedNativeRubricBeforeTwips?.[role] : undefined;
+        if (nativeLeadTwips !== undefined) nativeRubricLeads.set(sectionHeading.id, nativeLeadTwips);
+        const opticalMargins = role && defaultVisibleFlow && !cd.useElements
+          ? appCvProfile?.reviewedRubricOpticalMargins?.[role] : undefined;
+        if (opticalMargins && layout.page === 1) opticalRubricMargins.set(sectionHeading.id, opticalMargins);
+        const reviewedBeforeTwips = role ? reviewedDefaultRubricLeadTwips?.[role] : undefined;
+        if (reviewedBeforeTwips !== undefined)
+          sectionHeading.beforeMm = (reviewedBeforeTwips * 25.4) / 1440;
+        previousBodySection = key;
+        initialBodyRubric = false;
       }
       cvPart.blocks.push({
         kind: "section",
@@ -2221,7 +2550,13 @@ export function buildDossierDocModel(
           : Math.abs(measuredFirst - tops.continuationMm) <= 0.05
             ? tops.continuationMm
             : measuredFirst;
-      applyFlowPageTops(target, { ...tops, firstMm });
+      // The descriptor only calibrates the editable opening line. Retain the
+      // actual continuation geometry and every explicit saved setting.
+      const initialLead = target.id === "cv" ? reviewedFirstPageLeadMm : 0;
+      const calibratedFirstMm = initialLead < 0 && firstMm >= tops.continuationMm
+        ? Math.max(tops.continuationMm, firstMm + initialLead)
+        : firstMm + initialLead;
+      applyFlowPageTops(target, { ...tops, firstMm: calibratedFirstMm });
     }
   }
   if (includeCv && !settings.flowPageTops?.cv && !capturedInteriorMetrics?.headers.cv)
@@ -2364,19 +2699,48 @@ export function buildDossierDocModel(
           };
     if (profile?.baseMotifs) {
       const baseColors = { ...motifColors };
+      const defaultColumnPaint = target.id === "cv" && cvProfile?.reviewedDefaultColumnPaint &&
+        settings.cvLayout === "classic" && !cv.design.useElements &&
+        !cv.design.paperColor && !Object.keys(cv.design.colors).length &&
+        (cv.design.bgOpacity ?? 0.25) === 0.25;
+      const reviewedBaseMotifs = defaultColumnPaint
+        ? profile.baseMotifs.map((motif) => {
+            if (motif.shape !== "rect" || motif.xFraction !== 0 || motif.topMm !== 0 ||
+                motif.heightMm !== 297 || motif.fillSlot !== "primary") return motif;
+            // The column meets an opaque paper plane in the Web preview. Keep
+            // its inner edge on the inner preview pixel before baking the rail.
+            const pxPerMm = 96 / 25.4;
+            const cssPixelWidth = Math.round(motif.widthFraction * 210 * pxPerMm) - 1;
+            return { ...motif, fillSlot: undefined, widthFraction: cssPixelWidth / PAGE.WIDTH,
+              fillColor: compositeTextColor(color(baseColors.primary, theme.accent), "FFFFFF", 0.96) };
+          })
+        : profile.baseMotifs;
       // Blending each input colour with the same underlay commutes with
       // composing the gradient group. Keep the opaque writing card outside it.
       const motifGroup = letterProfile?.motifGroupColorSlots ?? cvProfile?.motifGroupColorSlots;
       for (const slot of motifGroup ?? []) {
         baseColors[slot] = compositeTextColor(
-          color(baseColors[slot], theme.accent),
+          color(baseColors[slot], slot === "bg" ? color(DOSSIER_SHEET_MOTIF_FALLBACK, theme.accent) : theme.accent),
           color(input[target.id === "cv" ? "cv" : "letter"].design.paperColor, "FFFFFF"),
           target.id === "cv"
             ? Math.min(1, Math.max(0, cv.design.bgOpacity ?? 0.25))
             : normalizeLetterMotifOpacity(letter.design.bgOpacity),
         );
       }
-      composePageMotifs(target, profile.baseMotifs, baseColors, theme.accent, 1, true);
+      const baseMotifs = letterProfile?.clampBaseBandToContentTop
+        ? reviewedBaseMotifs.flatMap((motif) =>
+            (["first", "continuation"] as const).flatMap((repeat) => {
+              if (motif.repeat && motif.repeat !== repeat) return [];
+              const tops = settings.flowPageTops?.letter;
+              const topMm =
+                (repeat === "first" ? tops?.firstMm : tops?.continuationMm) ??
+                target.page.margins.top;
+              const heightMm = Math.min(motif.heightMm ?? topMm, topMm);
+              return heightMm > 0 ? [{ ...motif, repeat, heightMm }] : [];
+            }),
+          )
+        : reviewedBaseMotifs;
+      composePageMotifs(target, baseMotifs, baseColors, theme.accent, 1, true);
     }
     if (policies)
       composePageMotifs(
@@ -2540,7 +2904,12 @@ export function buildDossierDocModel(
   for (const block of walkBlocks(cvPart.blocks)) {
     if (block.kind !== "paragraph" || block.flowSurface || block.role === "contact") continue;
     const role = capturedInteriorMetrics?.textRoles?.[block.id];
-    if (!role || !block.id.startsWith("cv.")) continue;
+    if (
+      !role ||
+      !block.id.startsWith("cv.") ||
+      (measuredPlainClassic && settings.fieldStyles?.[block.id])
+    )
+      continue;
     const nativeText = block.runs
       .map((run) => run.text)
       .join("")
@@ -2549,12 +2918,375 @@ export function buildDossierDocModel(
     if (block.runs.some((run) => JSON.stringify(run.style) !== JSON.stringify(block.runs[0].style)))
       continue;
     for (const run of block.runs) run.style = { ...role.style };
-    block.minimumLineHeightPt = role.lineHeightPt;
-    block.lineHeight = role.lineHeightPt / role.style.sizePt;
+    if (
+      measuredPlainClassic &&
+      role.relativeLeading !== undefined &&
+      role.relativeLeading >= 0.75 &&
+      role.relativeLeading <= 1.5
+    ) {
+      delete block.minimumLineHeightPt;
+      block.lineHeight = role.relativeLeading;
+    } else {
+      block.minimumLineHeightPt = role.lineHeightPt;
+      block.lineHeight = role.lineHeightPt / role.style.sizePt;
+    }
     if (role.afterMm !== undefined) block.afterMm = role.afterMm;
+    if (block.id === "cv.documentTitle" && reviewedMeasuredTitleAfterMm !== undefined)
+      block.afterMm = reviewedMeasuredTitleAfterMm;
+    const plainRule = capturedInteriorMetrics?.plainCvRules?.[block.id];
+    const flowWidthMm =
+      cvPart.page.widthMm - cvPart.page.margins.left - cvPart.page.margins.right -
+      (block.indentMm ?? 0);
+    if (
+      measuredPlainClassic &&
+      cvVariant === "classic" &&
+      plainRule &&
+      block.ruleColor &&
+      block.align === "left" &&
+      Math.abs(plainRule.rowWidthMm - flowWidthMm) < 0.6
+    ) {
+      block.flowSurface = plainRule;
+      delete block.ruleColor;
+    }
   }
+  const compactMeasuredLanguages =
+    includeCv && readingRows && appCvProfile?.measureClassicHeaderGap &&
+    applyMeasuredCvHeaderGap(cvPart.blocks, cvClassicBody?.headerAfterMm);
   if (readingRows && capturedInteriorMetrics?.cvFlowScale !== undefined)
     cvPart.blocks = scaleCvReadingFlow(cvPart, capturedInteriorMetrics.cvFlowScale);
+  if (includeCv && reviewedOpeningBodyLeadMm > 0) {
+    const [personal, family, school, experience] = cvPart.blocks.filter((b) => b.kind === "section");
+    const familyKey = family?.id?.slice("cv.section.".length) as CvLayoutSectionKey | undefined;
+    const contact = personal?.blocks.at(-1);
+    // Change only the normal authored sequence, not custom positions or the
+    // remainder of the multi-page flow.
+    if (personal?.id === "cv.section.person" &&
+        familyKey && isCustomSectionKey(familyKey) && customSectionForKey(data, familyKey)?.preset === "familie" &&
+        school?.id === "cv.section.schule" && experience?.id === "cv.section.erfahrung" &&
+        [personal, family, school, experience].every((block) => block?.startPage === 1) &&
+        contact?.kind === "table" && contact.id === "cv.person.contact" && !contact.position &&
+        experience?.heading && experience.heading.beforeMm >= reviewedOpeningBodyLeadMm) {
+      contact.afterMm = (contact.afterMm ?? 0) + reviewedOpeningBodyLeadMm;
+      experience.heading.beforeMm -= reviewedOpeningBodyLeadMm;
+    }
+  }
+  if (includeCv && readingRows && appCvProfile?.measureDefaultEntryAdvance &&
+      capturedInteriorMetrics?.cvEntryAdvances) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || !block.id.startsWith("cv.entry.") || block.runs.length !== 1) continue;
+      if (appCvProfile.measureDefaultEntryTitlesOnly && !/^cv\.entry\.(schule|erfahrung):.+\.title$/.test(block.id)) continue;
+      const metric = capturedInteriorMetrics.cvEntryAdvances[block.id];
+      const run = block.runs[0];
+      const measuredFace = appCvProfile.font === "times" ? "Times New Roman" : "Arial";
+      if (!metric || metric.text !== run.text.trim() || run.style.font !== measuredFace ||
+          metric.bold !== run.style.bold || metric.italic !== run.style.italic ||
+          Math.abs(run.style.trackingPt ?? 0) > 0.05) continue;
+      const quantizedSize = Math.round(run.style.sizePt * 2) / 2;
+      const requested = Math.round((metric.sizePt / quantizedSize) * 100);
+      const maximum = appCvProfile.reviewedEntryAdvanceMaxPct ?? 113;
+      const pct = appCvProfile.reviewBoundedTitleAdvance && block.id.endsWith(".title") &&
+        requested <= 148 ? Math.min(requested, maximum) : requested;
+      if (!Number.isFinite(pct) || pct < 90 || pct > maximum || pct === 100) continue;
+      run.style.horizontalScalePct = pct;
+    }
+  }
+  if (includeCv && readingRows && (appCvProfile?.reviewedDefaultRubricCasing ||
+      (serioesCv && template.cv.reviewedDefaultOnlyStraightRubrics)) &&
+      capturedInteriorMetrics?.cvRubricDisplay) {
+    for (const heading of walkBlocks(cvPart.blocks)) {
+      if (heading.kind !== "paragraph" || heading.role !== "heading" || heading.runs.length !== 1)
+        continue;
+      const measurement = capturedInteriorMetrics.cvRubricDisplay[heading.id];
+      const run = heading.runs[0];
+      if (!measurement || measurement.text !== run.text.trim() ||
+          run.style.font !== "Arial" || settings.fieldStyles?.[heading.id]) continue;
+      const style = { ...run.style, allCaps: true };
+      if (measurement.trackingPt !== undefined && Number.isFinite(measurement.trackingPt) &&
+          measurement.trackingPt >= 0 && measurement.trackingPt <= 1.6)
+        style.trackingPt = measurement.trackingPt;
+      run.style = style;
+    }
+  }
+  const straightRubricLead = appCvProfile?.reviewedDefaultStraightRubricRuleLeadMm ??
+    (serioesCv && template.cv.reviewedDefaultOnlyStraightRubrics ? 0 : undefined);
+  if (includeCv && readingRows && straightRubricLead !== undefined &&
+      (!template.cv.reviewedDefaultOnlyStraightRubrics || cd.headingRule == null)) {
+    let first = true;
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || block.role !== "heading" ||
+          block.flowSurface || block.align !== "left" || !block.runs.length ||
+          block.runs.some((run) => run.style.font !== "Arial")) continue;
+      const rule = capturedInteriorMetrics?.reviewedStraightCvRules?.[block.id];
+      const width = cvPart.page.widthMm - cvPart.page.margins.left -
+        cvPart.page.margins.right - (block.indentMm ?? 0);
+      // The native leading border reserves its own width and gap; the
+      // measured Web rule row may still include that leading strip.
+      const leadingWidth = block.leadingRule
+        ? block.leadingRule.widthMm + block.leadingRule.gapMm
+        : 0;
+      const authored = appCvProfile?.measureDefaultStraightRubricInk
+        ? capturedInteriorMetrics?.reviewedStraightCvRuleInk?.[block.id] : undefined;
+      const run = block.runs[0];
+      const measuredValue = authored && block.runs.length === 1 && !run.style.italic &&
+        authored.text === run.text.trim()
+          ? (run.style.allCaps ? (run.style.bold ? authored.capsBoldMm : authored.capsMm)
+            : (run.style.bold ? authored.boldMm : authored.regularMm))
+          : undefined;
+      const inkWidth = measuredValue !== undefined && Number.isFinite(measuredValue) &&
+          measuredValue > 0 && measuredValue < width
+        ? measuredValue * (Math.round(run.style.sizePt * 2) / 20) *
+            ((run.style.horizontalScalePct ?? 100) / 100) +
+          (Math.max(0, run.style.trackingPt ?? 0) * Array.from(run.text).length * 25.4 / 72) + 0.75
+        : nativeTextWidthMm(block);
+      if (rule?.variant !== "rule" || !rule.rule || rule.widthMm + rule.rule.gapMm >= width ||
+          Math.min(Math.abs(rule.rowWidthMm - width),
+            Math.abs(rule.rowWidthMm - width - leadingWidth)) > 2 ||
+          inkWidth > rule.widthMm + rule.rule.gapMm) continue;
+      block.flowSurface = { ...rule, rowWidthMm: width };
+      // Native straight borders consume 2pt gap and 0.5pt stroke. The
+      // line-relative, non-text surface consumes neither, so keep that space.
+      if (block.ruleColor) block.afterMm += (2.5 * 25.4) / 72;
+      if (first) {
+        block.beforeMm += straightRubricLead;
+        first = false;
+      }
+      delete block.ruleColor;
+    }
+  }
+  if (reviewedRubricPaintOffsetMm > 0) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || block.role !== "heading") continue;
+      const surface = block.flowSurface;
+      if (!surface?.rule || surface.heightMm - surface.rule.heightMm < 2 * reviewedRubricPaintOffsetMm)
+        continue;
+      surface.rule = { ...surface.rule, opticalOffsetMm: reviewedRubricPaintOffsetMm };
+    }
+  }
+  if (includeCv && readingRows && reviewedDefaultNameLeadTwips !== undefined) {
+    const titleIndex = cvPart.blocks.findIndex((b) => b.kind === "paragraph" && b.id === "cv.documentTitle");
+    const title = cvPart.blocks[titleIndex], name = cvPart.blocks[titleIndex + 1];
+    const nudge = reviewedDefaultNameLeadTwips * 25.4 / 1440;
+    // Borrow only from the adjoining existing title spacing. Keep the name and
+    // contact in flow; preserve their combined height and every editable run.
+    if (titleIndex >= 0 && title?.kind === "paragraph" && name?.kind === "paragraph" &&
+        name.id === "cv.person.name" && name.beforeMm === 0 &&
+        title.afterMm + nudge >= 18 * 25.4 / 1440) {
+      title.afterMm += nudge;
+      name.afterMm -= nudge;
+    }
+  }
+  if (nativeRubricLeads.size) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || block.role !== "heading") continue;
+      const lead = nativeRubricLeads.get(block.id);
+      if (lead === undefined) continue;
+      const surface = block.flowSurface;
+      const pad = surface && !surface.spacingOwner ? surface.paddingYMm : 0;
+      block.beforeMm = Math.max(0, lead * 25.4 / 1440 - pad);
+    }
+  }
+  if (opticalRubricMargins.size) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || block.role !== "heading") continue;
+      const optical = opticalRubricMargins.get(block.id);
+      if (!optical) continue;
+      block.beforeMm = Math.max(0, block.beforeMm + (optical.before ?? 0) * 25.4 / 1440);
+      block.afterMm = Math.max(0, block.afterMm + (optical.after ?? 0) * 25.4 / 1440);
+    }
+  }
+  if (includeCv && readingRows && reviewedDefaultNameLeadTwips !== undefined &&
+      appCvProfile?.reviewedDefaultFamilyLeadTwips !== undefined) {
+    const [personal, family, school] = cvPart.blocks.filter(b => b.kind === "section");
+    const familyKey = family?.id?.slice("cv.section.".length) as CvLayoutSectionKey | undefined;
+    const name = cvPart.blocks.find(b => b.kind === "paragraph" && b.id === "cv.person.name");
+    const contact = personal?.blocks.at(-1);
+    const lift = appCvProfile.reviewedDefaultFamilyLeadTwips * 25.4 / 1440;
+    // The stock contact and family occupy adjoining rows. Move only that
+    // opening interval and give the same space back before the next section.
+    if (personal?.id === "cv.section.person" &&
+        familyKey && isCustomSectionKey(familyKey) && customSectionForKey(data, familyKey)?.preset === "familie" &&
+        school?.id === "cv.section.schule" && school.heading &&
+        [personal, family, school].every(b => b?.startPage === 1) &&
+        contact?.kind === "table" && contact.id === "cv.person.contact" && !contact.position &&
+        name?.kind === "paragraph" && name.afterMm - lift >= 10 * 25.4 / 1440) {
+      name.afterMm -= lift;
+      school.heading.beforeMm += lift;
+    }
+  }
+  if (includeCv && readingRows && reviewedLanguageAndValue) {
+    const sections = cvPart.blocks.filter(b => b.kind === "section");
+    const index = sections.findIndex(b => b.id === "cv.section.sprachen");
+    const languages = sections[index], hobbies = sections[index + 1];
+    const lead = reviewedLanguageAndValue.languageLeadTwips * 25.4 / 1440;
+    // Keep the content in flow and pay back the lead before the next section.
+    if (index >= 0 && languages.startPage === 1 && languages.heading &&
+        hobbies?.id === "cv.section.hobbys" && hobbies.startPage === 1 && hobbies.heading &&
+        languages.heading.beforeMm >= lead + 8 * 25.4 / 1440) {
+      languages.heading.beforeMm -= lead;
+      hobbies.heading.beforeMm += lead;
+    }
+    const indent = reviewedLanguageAndValue.valueIndentTwips * 25.4 / 1440;
+    for (const section of sections) {
+      if (!["cv.section.schule", "cv.section.erfahrung", "cv.section.sprachen"].includes(section.id) ||
+          section.startPage !== 1) continue;
+      for (const row of walkBlocks(section.blocks)) {
+        if (row.kind !== "table" || row.position || !/\.(dateRail|languageRow)$/.test(row.id) ||
+            row.rows.length !== 1 || row.rows[0].cells.length !== 2) continue;
+        const width = cvPart.page.widthMm - cvPart.page.margins.left - cvPart.page.margins.right -
+          (section.contentIndentMm ?? 0) - (row.columnWidthsMm?.[0] ?? 0) -
+          2 * (row.decoration?.paddingXMm ?? 0);
+        for (const v of row.rows[0].cells[1]) {
+          if (v.kind !== "paragraph" || v.runs.some(t => /[\r\n]/.test(t.text)) ||
+              nativeTextWidthMm(v) + (v.indentMm ?? 0) + indent + 12 >= width) continue;
+          v.indentMm = (v.indentMm ?? 0) + indent;
+        }
+      }
+    }
+  }
+  if (includeCv && readingRows && reviewedDatedWindow) {
+    const blocks = cvPart.blocks.filter(b => b.kind === "section");
+    const i = blocks.findIndex(b => b.id === "cv.section.schule");
+    const [school, experience, languages] = blocks.slice(Math.max(0, i), i + 3);
+    const lead = reviewedDatedWindow.leadTwips * 25.4 / 1440;
+    const first = (reviewedDatedWindow.from === "practice" ? experience : school)?.heading;
+    const end = (reviewedDatedWindow.from === "school" ? experience : languages)?.heading;
+    // Shift only these adjoining textbook rows. Preserve total height and
+    // leave custom ordering, a later start page or a tight gap untouched.
+    if (i >= 0 && first && end && experience?.id === "cv.section.erfahrung" &&
+        languages?.id === "cv.section.sprachen" &&
+        [school, experience, languages].every(b => b.startPage === 1) &&
+        end.beforeMm >= lead + 8 * 25.4 / 1440) {
+      first.beforeMm += lead;
+      end.beforeMm -= lead;
+    }
+  }
+  if (includeCv && readingRows && reviewedDefaultNameLeadTwips !== undefined &&
+      appCvProfile?.reviewedSecondPracticeLeadTwips !== undefined) {
+    const sections = cvPart.blocks.filter(b => b.kind === "section");
+    const at = sections.findIndex(b => b.id === "cv.section.erfahrung");
+    const practice = sections[at], language = sections[at + 1];
+    const lead = appCvProfile.reviewedSecondPracticeLeadTwips * 25.4 / 1440;
+    if (at >= 0 && practice.startPage === 1 && language?.id === "cv.section.sprachen" &&
+        language.startPage === 1 && language.heading &&
+        language.heading.beforeMm >= lead + 8 * 25.4 / 1440 && practice.blocks.length === 2) {
+      const rails = practice.blocks.map(b => b.kind === "entry" && b.blocks.length === 1 ? b.blocks[0] : undefined);
+      const [first, second] = rails;
+      const fitsWithoutReflow = (rail: Extract<DocBlock, { kind: "table" }>) => {
+        if (rail.position || !rail.id.endsWith(".dateRail") ||
+            rail.rows.length !== 1 || rail.rows[0].cells.length !== 2) return false;
+        const dateWidth = rail.columnWidthsMm?.[0] ?? 0;
+        const bodyWidth = cvPart.page.widthMm - cvPart.page.margins.left - cvPart.page.margins.right -
+          (practice.contentIndentMm ?? 0) - dateWidth;
+        return rail.rows[0].cells.every((cell, i) => cell.every(b =>
+          b.kind === "paragraph" && b.runs.every(t => !/[\r\n]/.test(t.text)) &&
+          nativeTextWidthMm(b) + (i === 0 ? 3 : 15) < (i === 0 ? dateWidth : bodyWidth)));
+      };
+      if (first?.kind === "table" && second?.kind === "table" &&
+          [first, second].every(fitsWithoutReflow)) {
+        first.afterMm = (first.afterMm ?? 0) + lead;
+        language.heading.beforeMm -= lead;
+      }
+    }
+  }
+  if (includeCv && reviewedExperienceLeadMm > 0) {
+    const sections = cvPart.blocks.filter((block) => block.kind === "section");
+    const experienceIndex = sections.findIndex((block) => block.id === "cv.section.erfahrung");
+    const hobbiesIndex = sections.findIndex((block) => block.id === "cv.section.hobbys");
+    const experience = sections[experienceIndex], hobbies = sections[hobbiesIndex];
+    if (experienceIndex >= 0 && hobbiesIndex > experienceIndex &&
+        experience.startPage === 1 && hobbies.startPage === 1 &&
+        experience.heading && hobbies.heading &&
+        hobbies.heading.beforeMm >= reviewedExperienceLeadMm) {
+      experience.heading.beforeMm += reviewedExperienceLeadMm;
+      hobbies.heading.beforeMm -= reviewedExperienceLeadMm;
+    }
+  }
+  if (includeCv && reviewedOpeningOptics) {
+    const optics = reviewedOpeningOptics;
+    const mmFromTwips = (twips: number) => twips * 25.4 / 1440;
+    const personalDetails = cvPersonalInfoRows(person)[0]?.key;
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph") continue;
+      if (block.id === "cv.person.name" && block.runs.every((run) => run.style.font === "Arial")) {
+        for (const run of block.runs) run.style.horizontalScalePct = optics.nameAdvancePct;
+        block.afterMm = Math.max(0.04, block.afterMm + mmFromTwips(optics.nameAfterTwips));
+      } else if (personalDetails && optics.personalLeadTwips !== undefined &&
+        [`cv.person.${personalDetails}`, `cv.person.${personalDetails}.label`].includes(block.id)) {
+        block.beforeMm = Math.max(0.04, block.beforeMm + mmFromTwips(optics.personalLeadTwips));
+      }
+    }
+    const firstBody = cvPart.blocks.find((block) =>
+      block.kind === "section" && block.id !== "cv.section.person" && block.startPage === 1);
+    if (firstBody?.kind === "section" && firstBody.heading)
+      firstBody.heading.beforeMm += mmFromTwips(optics.firstSectionTwips);
+  }
+  const reviewedCompactRows =
+    readingRows && cvVariant === "classic" && appCvProfile?.reviewedCompactRowBoundaries &&
+    !cd.paperColor && !Object.keys(cd.colors).length && (cd.bodyScale ?? 1) === 1 &&
+    !Object.keys(settings.margins?.cv ?? {}).length &&
+    !Object.keys(settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+    !Object.keys(cv.elementStyles ?? {}).length &&
+    cvSectionOrder(data).every((key) => {
+      const layout = cvSectionLayout(data, key);
+      return layout.width === "full" && layout.positioning === "flow" && layout.packing === "rows";
+    });
+  if (includeCv && readingRows && cvVariant === "classic" && appCvProfile?.measureDefaultDatedEntryGaps) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "table" || block.position || block.rows.length !== 1 || !block.id.endsWith(".dateRail"))
+        continue;
+      const match = capturedInteriorMetrics?.cvDatedEntryGaps?.[block.id.slice(0, -9)];
+      if (match) applyDatedRowGaps(block, match, Boolean(reviewedCompactRows));
+    }
+  }
+  if (useReviewedDatedOpeningCadence) {
+    const schoolIndex = cvPart.blocks.findIndex((b) => b.kind === "section" && b.id === "cv.section.schule");
+    const opening = cvPart.blocks.slice(Math.max(0, schoolIndex), schoolIndex + 3);
+    // This redistributes spacing only inside the stock dated opening. A
+    // displaced/custom flow or a potentially wrapping record is unchanged.
+    if (schoolIndex >= 0 &&
+        opening[1]?.id === "cv.section.erfahrung" && opening[2]?.id === "cv.section.sprachen" &&
+        opening.every((b) => b.kind === "section" && b.startPage === 1)) {
+      const mm = (pt: number) => pt * 25.4 / 72;
+      for (let i = 0; i < 2; i++) {
+        const section = opening[i], next = opening[i + 1];
+        if (section?.kind !== "section" || next?.kind !== "section" || !next.heading) continue;
+        const first = section.blocks[0];
+        const row = first?.kind === "entry" ? first.blocks[0] : undefined;
+        if (row?.kind !== "table" || row.position || !row.id.endsWith(".dateRail") ||
+            row.rows.length !== 1 || row.rows[0].cells.length !== 2) continue;
+        const [, body] = row.rows[0].cells;
+        const usable = cvPart.page.widthMm - cvPart.page.margins.left - cvPart.page.margins.right -
+          (section.contentIndentMm ?? 0) - (row.columnWidthsMm?.[0] ?? 0) - 2 * (row.decoration?.paddingXMm ?? 0);
+        if (body.length < 2 || body.length > 3 || !body.every((p): p is Paragraph =>
+          p.kind === "paragraph" && p.runs.every((r) => !/[\r\n]/.test(r.text)) &&
+          nativeTextWidthMm(p) * 1.18 + (p.indentMm ?? 0) + 15 < usable)) continue;
+        const cost = mm(body.length - 1 + 2.1);
+        if (next.heading.beforeMm < cost) continue;
+        for (const paragraph of body.slice(0, -1)) paragraph.afterMm += mm(1);
+        row.afterMm = (row.afterMm ?? 0) + mm(2.1);
+        next.heading.beforeMm -= cost;
+      }
+    }
+  }
+  if (includeCv && readingRows &&
+      (options.compactCvReadingBoundaries || compactMeasuredLanguages || reviewedCompactRows)) {
+    for (const block of walkBlocks(cvPart.blocks))
+      if (
+        block.kind === "table" &&
+        block.id.startsWith("cv.entry.") &&
+        (block.id.endsWith(".languageRow") ||
+          ((options.compactCvReadingBoundaries || reviewedCompactRows) && block.id.endsWith(".dateRail"))) &&
+        !block.position
+      )
+        block.compactReadingBoundaries = "one-twip";
+  }
+  if (includeCv && useReviewedDatedRowBoundaries) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind === "table" && !block.position && block.id.startsWith("cv.entry.") &&
+          block.id.endsWith(".dateRail") && !block.compactReadingBoundaries)
+        block.compactReadingBoundaries = appCvProfile?.reviewedDatedRowBoundaries;
+    }
+  }
   if (includeCv && options.cvSidebarTextMetrics)
     applyCvSidebarTypography(cvPart, input, options.cvSidebarTextMetrics);
   if (options.cvSidebarContinuationEntryId !== undefined)
@@ -2586,6 +3318,7 @@ export function buildDossierDocModel(
       brief ? "brief" : serioes ? "serioes" : appLetterProfile ? letter.design.template : "modern",
       guardRecipient || brief || serioes || !!appLetterProfile,
       true,
+      options.calibrateCompactLetterBody,
     );
     issues.push({
       code: "letter-source-flow-unaccepted",

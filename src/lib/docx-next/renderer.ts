@@ -418,7 +418,8 @@ export async function renderDossierDocx(
     const paintExtent = emu(geometry.borderWidthMm);
     const extent = `<wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="${paintExtent}" t="${paintExtent}" r="${paintExtent}" b="${paintExtent}"/>`;
     const properties = `<wp:docPr id="${id}" name="${xml(value.id)}" descr="${xml(value.alt)}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>`;
-    const distances = `distT="${emu(value.gapMm)}" distB="${emu(value.gapMm)}" distL="${emu(value.gapMm)}" distR="${emu(value.gapMm)}"`;
+    const verticalGapMm = value.verticalWrapGapMm ?? value.gapMm;
+    const distances = `distT="${emu(verticalGapMm)}" distB="${emu(verticalGapMm)}" distL="${emu(value.gapMm)}" distR="${emu(value.gapMm)}"`;
     let drawing: string;
     if (value.placement === "inline")
       drawing = `<wp:inline ${distances}>${extent}${properties}${graphic}</wp:inline>`;
@@ -705,6 +706,8 @@ export async function renderDossierDocx(
       ? cumulativeColumnTwips(widths, tableWidth)
       : widths.map(twips);
     const merges = planCellRowSpans(value);
+    const endingTwips = value.compactReadingBoundaries === "one-twip" ? 1
+      : value.compactReadingBoundaries === "half-point" ? 10 : 20;
     const rows = value.rows
       .map(
         (row, rowIndex) =>
@@ -728,6 +731,7 @@ export async function renderDossierDocx(
               const emptyEnding = emptyParagraphWithRuns(
                 "",
                 row.cellEndKeepNext?.[index] ?? undefined,
+                endingTwips,
               );
               const cellStart =
                 value.bodyBoundary === "section-start" && rowIndex === 0 && cell.length
@@ -767,7 +771,13 @@ export async function renderDossierDocx(
         : value.position?.leadingBoundary === "paragraph"
           ? emptyParagraph
           : "";
-    return `${leading}<w:tbl><w:tblPr>${position}<w:tblW w:w="${twips(tableWidth)}" w:type="dxa"/>${value.indentMm ? `<w:tblInd w:w="${twips(value.indentMm)}" w:type="dxa"/>` : ""}<w:tblBorders>${["top", "left", "bottom", "right"].map((edge) => `<w:${edge} ${!d?.borderSides || d.borderSides.includes(edge as "top" | "left" | "bottom" | "right") ? border : 'w:val="nil"'}/>`).join("")}<w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${twips(paddingY)}" w:type="dxa"/><w:left w:w="${twips(paddingX)}" w:type="dxa"/><w:bottom w:w="${twips(paddingY)}" w:type="dxa"/><w:right w:w="${twips(paddingX)}" w:type="dxa"/></w:tblCellMar><w:tblCaption w:val="${xml(value.id)}"/></w:tblPr><w:tblGrid>${gridWidths.map((width) => `<w:gridCol w:w="${width}"/>`).join("")}</w:tblGrid>${rows}</w:tbl>${value.position?.anchorParagraphId || value.position?.nextFloatingTableId ? "" : value.afterMm === undefined ? emptyParagraph : emptyParagraphWithRuns("", undefined, 20, twips(value.afterMm))}`;
+    const tail =
+      value.position?.anchorParagraphId || value.position?.nextFloatingTableId
+        ? ""
+        : value.afterMm === undefined && endingTwips === 20
+          ? emptyParagraph
+          : emptyParagraphWithRuns("", undefined, endingTwips, twips(value.afterMm ?? 0));
+    return `${leading}<w:tbl><w:tblPr>${position}<w:tblW w:w="${twips(tableWidth)}" w:type="dxa"/>${value.indentMm ? `<w:tblInd w:w="${twips(value.indentMm)}" w:type="dxa"/>` : ""}<w:tblBorders>${["top", "left", "bottom", "right"].map((edge) => `<w:${edge} ${!d?.borderSides || d.borderSides.includes(edge as "top" | "left" | "bottom" | "right") ? border : 'w:val="nil"'}/>`).join("")}<w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${twips(paddingY)}" w:type="dxa"/><w:left w:w="${twips(paddingX)}" w:type="dxa"/><w:bottom w:w="${twips(paddingY)}" w:type="dxa"/><w:right w:w="${twips(paddingX)}" w:type="dxa"/></w:tblCellMar><w:tblCaption w:val="${xml(value.id)}"/></w:tblPr><w:tblGrid>${gridWidths.map((width) => `<w:gridCol w:w="${width}"/>`).join("")}</w:tblGrid>${rows}</w:tbl>${tail}`;
   }
   function renderBlock(
     block: DocBlock,

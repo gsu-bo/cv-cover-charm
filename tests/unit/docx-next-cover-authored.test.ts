@@ -13,7 +13,7 @@ import { validateDossierDocModel } from "../../src/lib/docx-next/validation";
 import { coverHeaderRails } from "../../src/lib/docx-next/cover-header-rails";
 import { coverTextMetricsKey } from "../../src/components/cover/text-metrics";
 import { normalizedCoverLabels } from "../../src/components/cover/presentation";
-import { authoredCoverMeasurementBlocks } from "../../src/lib/docx-next/cover-authored";
+import { authoredCoverMeasurementBlocks, resolveNativeCoverPositions } from "../../src/lib/docx-next/cover-authored";
 import { paragraph } from "../../src/lib/docx-next/native-text";
 const option = { coverComposition: "authored-frames" as const };
 const find = (m: ReturnType<typeof buildDossierDocModel>, id: string) =>
@@ -470,4 +470,24 @@ test("a solid authored side rail never composites text straddling its edge", () 
   expect(find(build(), "cover.kontakt").runs[0].style.color).toBe("D7E0DD");
   contact.style.x = 31;
   expect(build).toThrow(/translucent text intersects an artwork boundary: cover.kontakt/);
+});
+
+test("preview anchor flow uses unrounded heights without expanding editable native boxes", () => {
+  const [name, profession] = authoredCoverFixture("scaled").cover.blocks
+    .filter(({ id }) => id === "name" || id === "beruf")
+    .sort((a, b) => a.id === "name" ? -1 : b.id === "name" ? 1 : 0);
+  const parent = { ...name, style: { ...name.style, y: 42, anchorBottom: false, follows: null, above: null } };
+  const child = { ...profession, style: { ...profession.style, y: 90, follows: "name", gap: 4 } };
+  const blocks = [parent, child];
+  const native = new Map([["name", { size: 24, height: 9 }], ["beruf", { size: 15, height: 6 }]]);
+  const packet = { sourceKey: coverTextMetricsKey(blocks, 1), heightsMm: { name: 12.5, beruf: 7 } };
+  expect(resolveNativeCoverPositions(blocks, 1, native, packet).beruf).toEqual({ y: 58.5, size: 15, height: 6 });
+  const moved = [parent, { ...child, style: { ...child.style, follows: null, above: null } }];
+  expect(() => resolveNativeCoverPositions(moved, 1, native, packet)).toThrow("stale cover anchor flow");
+  expect(resolveNativeCoverPositions(moved, 1, native, {
+    ...packet, sourceKey: coverTextMetricsKey(moved, 1),
+  }).beruf.y).toBe(90);
+  expect(() => resolveNativeCoverPositions(blocks, 1, native, {
+    ...packet, heightsMm: { name: Number.NaN, beruf: 7 },
+  })).toThrow("invalid cover anchor height");
 });

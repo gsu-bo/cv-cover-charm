@@ -16,7 +16,7 @@ import { coverHeaderRails } from "./cover-header-rails";
 import { nextTemplate, registeredAppCoverProfile } from "./templates";
 import { compositeTextColor } from "./colors";
 import { coverSplitTextRuns } from "./cover-split-text";
-import { templateLinearVeilStops } from "./template-motifs";
+import { resolveTemplateGradientStops, templateLinearVeilStops } from "./template-motifs";
 import { boundedCoverGradientInkPaper } from "./cover-gradient-backdrop";
 import { coverTextMetricsKey, type CoverTextMetrics } from "@/components/cover/text-metrics";
 
@@ -49,6 +49,30 @@ export function authoredCoverMeasurementBlocks(blocks: Block[], cover: DossierCo
     const transform = authoredTextTransform(block, cover.template);
     return { ...block, style: transform?.widthMm !== undefined ? { ...style, w: transform.widthMm } : style };
   });
+}
+
+/** Resolve the same relationships as preview while retaining native frame dimensions. */
+export function resolveNativeCoverPositions(
+  blocks: Block[],
+  fontScale: number,
+  metrics: Map<string, { size: number; height: number }>,
+  anchorFlow?: CoverTextMetrics["anchorFlow"],
+) {
+  if (!anchorFlow) return resolveCoverAnchors(blocks, metrics);
+  if (anchorFlow.sourceKey !== coverTextMetricsKey(blocks, fontScale) ||
+      Object.keys(anchorFlow.heightsMm).length !== blocks.length)
+    throw Error("DOCX Next stale cover anchor flow");
+  const flow = new Map(metrics);
+  for (const { id } of blocks) {
+    const height = anchorFlow.heightsMm[id];
+    if (!Object.hasOwn(anchorFlow.heightsMm, id) || !Number.isFinite(height) || height < 0 || height > 297)
+      throw Error("DOCX Next invalid cover anchor height: " + id);
+    flow.set(id, { ...metrics.get(id)!, height });
+  }
+  const positions = resolveCoverAnchors(blocks, flow);
+  return Object.fromEntries(blocks.map(({ id }) => [
+    id, { ...metrics.get(id)!, y: positions[id].y },
+  ]));
 }
 
 /** Guarded fixed-page composition using existing native paragraphs, images and paint.
@@ -196,7 +220,10 @@ export function composeAuthoredCover(
             : 0,
     });
   }
-  const positions = resolveCoverAnchors(blocks, metrics);
+  const positions = resolveNativeCoverPositions(
+    blocks, cover.fontScale, metrics,
+    !graphicFamilyQa && authoredProfile?.previewAnchorFlow ? fontMetrics?.anchorFlow : undefined,
+  );
   const rails = graphicFamilyQa ? [] : coverHeaderRails(cover.template, blocks);
   const result: DocBlock[] = [],
     occupied: { id: string; x: number; y: number; w: number; h: number }[] = [];
@@ -612,11 +639,9 @@ export function composeAuthoredCover(
             throw Error("DOCX Next: Nicht geprüftes Lichtmotiv hinter Titelblatttext: " + id);
           }
           return { x: overlay.xFraction * page.widthMm, y: overlay.topMm, width,
-            height: overlay.heightMm, fill: overlay.fillColor, opacity };
+            height: overlay.heightMm, fill: overlay.fillColor, opacity, blurMm: overlay.blurMm };
         });
-        const stops = base.gradientStops.map(({ slot, offsetPct }) => ({
-          offsetPct, color: context.color(cover.colors[slot], paper),
-        }));
+        const stops = resolveTemplateGradientStops(base.gradientStops, cover.colors, paper);
         const background = boundedCoverGradientInkPaper({
           width: page.widthMm, height: page.heightMm, angle: base.angleDeg,
           start: stops[0].color, end: stops.at(-1)!.color, stops,

@@ -76,3 +76,9 @@ describe("Horizon shared gradient stationery", () => {
     expect(JSON.stringify(HORIZON)).not.toContain("<w:");
   });
 });
+
+test("the Horizon cover's two light motifs blur inside the same rounded masthead", () => {
+  const lights = HORIZON.appCoverFont?.structuralMotifs?.filter((motif) => motif.shape === "circle");
+  expect(lights?.map((motif) => motif.blurMm)).toEqual([9, 8]);
+  expect(lights?.every((motif) => motif.clipFrame?.heightMm === 108)).toBe(true);
+});

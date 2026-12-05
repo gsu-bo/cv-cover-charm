@@ -1,3 +1,4 @@
+import type { DatedRowGaps } from "./cv-dated-row-gaps";
 import type { DossierAppSnapshot } from "./source";
 import type { ParagraphFrameBlock, ImageBlock, TextStyle, Paragraph } from "./model";
 
@@ -31,8 +32,22 @@ export type InteriorTextMetrics = {
   >;
   textRoles?: Record<
     string,
-    { text: string; style: TextStyle; lineHeightPt: number; afterMm?: number }
+    {
+      text: string;
+      style: TextStyle;
+      lineHeightPt: number;
+      afterMm?: number;
+      relativeLeading?: number;
+    }
   >;
+  cvEntryAdvances?: Record<string, { text: string; sizePt: number; bold: boolean; italic: boolean }>;
+  cvDatedEntryGaps?: Record<string, DatedRowGaps>;
+  cvRubricDisplay?: Record<string, { text: string; trackingPt?: number }>;
+  reviewedStraightCvRuleInk?: Record<string, {
+    text: string; regularMm: number; boldMm: number; capsMm: number; capsBoldMm: number;
+  }>;
+  reviewedStraightCvRules?: Record<string, NonNullable<Paragraph["flowSurface"]>>;
+  plainCvRules?: Record<string, NonNullable<Paragraph["flowSurface"]>>;
   rubrics?: Record<
     string,
     {
@@ -40,6 +55,7 @@ export type InteriorTextMetrics = {
       style: TextStyle;
       lineHeightPt: number;
       surface: NonNullable<Paragraph["flowSurface"]>;
+      sectionLeadMm?: number;
     }
   >;
 };
@@ -59,6 +75,7 @@ export type CvPersonalHeaderMetrics = {
 export type ClassicCvBodyMetrics = {
   firstTopMm: number;
   headerHeightMm: number;
+  headerAfterMm?: number;
   headerContentInsetLeftMm: number;
   headerContentInsetRightMm: number;
   leftMm: number;

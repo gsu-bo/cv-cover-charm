@@ -23,7 +23,11 @@ export type TemplateMotif = {
     | { fixedColor: string; widthMm: number }
   );
   endSlot?: string;
-  gradientStops?: readonly { slot: string; offsetPct: number }[];
+  gradientStops?: readonly {
+    slot: string;
+    offsetPct: number;
+    blend?: { slot: string; fraction: number };
+  }[];
   angleDeg?: number;
   /** A translucent stationary CSS tint, baked into gradient stops, not text. */
   gradientTint?: { tint: string; opacity: number; fadeAtPct: number };
@@ -33,6 +37,7 @@ export type TemplateMotif = {
     stops: readonly { offsetPct: number; opacity: number; shade?: number }[];
   };
   clipFrame?: DecorativeShape["clipFrame"];
+  blurMm?: number;
   radialFade?: { innerPct: number; outerPct: number; placement?: { xMm: number; yMm: number; radiusMm: number } };
   opacity?: number;
   /** Cap a CSS-derived multiplier after the saved motif strength is applied. */
@@ -41,6 +46,10 @@ export type TemplateMotif = {
 };
 
 /** Configuration only: templates never receive XML or a package. */
+type NativeRubricRoles = Partial<Record<
+  "family" | "school" | "experience" | "languages" | "listOpening" | "listFollowing" | "references", number
+>>;
+
 export type TemplateDefinition = {
   /** Compose nonsemantic page geometry into one behind-text asset per header story. */
   pagePaintComposition?: "single-asset";
@@ -104,6 +113,8 @@ export type TemplateDefinition = {
     /** Solid CSS surface behind the full editable text frame, not its text ink width. */
     authoredTextPlanes?: Readonly<Record<string, string>>;
     measureCssRoles?: true;
+    /** Use raw preview flow heights for anchor relationships, not styled native frames. */
+    previewAnchorFlow?: true;
     /** A fixed application backdrop is distinct from historical flowing preview art. */
     structuralMotifs?: readonly TemplateMotif[];
     /** Inscribed rectangles that guarantee light editable text stays on dark paint. */
@@ -190,6 +201,7 @@ export type TemplateDefinition = {
       font?: "times";
       defaultPaper?: string;
       paperCardColorSlot?: string;
+      clampBaseBandToContentTop?: true;
       chrome?: SourceCompactBandPolicy;
       baseMotifs?: readonly TemplateMotif[];
       useResolvedMotifAccent?: true;
@@ -230,6 +242,39 @@ export type TemplateDefinition = {
     };
   };
   cv: {
+    /** Default Classic physical heading rhythm, not inherited by other templates. */
+    reviewedNativeRubricRhythm?: { owner: string; lead: NativeRubricRoles };
+    /** Vertical square-wrap clearance for a verified default native Classic portrait. */
+    reviewedDefaultCvPortraitGapMm?: number;
+    /** Straight rules for the legacy editable Classic route, not a routing flag. */
+    reviewedDefaultOnlyStraightRubrics?: true;
+    /** Default spacing in the reviewed legacy Classic reading route. */
+    reviewedLegacyDatedWindow?: { owner: "brief"; leadTwips: 20 };
+    /** Default legacy Classic inset for date and language value cells. */
+    reviewedDefaultLegacyValueInsetMm?: 2;
+    /** Reviewed default gap between the small eyebrow and native name. */
+    reviewedDefaultCvTitleAfterMm?: number;
+    /** Standard Classic masthead, without imposing these defaults on user styling. */
+    reviewedDefaultCvMasthead?: {
+      nameScale?: number;
+      titleAfterMm?: number;
+      titleSizePt?: number;
+      nameAfterMm?: number;
+      contactLeading?: number;
+      contactAfterMm?: number;
+      personalLeadMm?: number;
+      rubricBeforeMm?: number;
+      firstRubricExtraMm?: number;
+      requireDefaultLeftPortrait?: true;
+    };
+    /** Optical spacing for an otherwise unmodified Classic opening. */
+    reviewedOpeningOptics?: {
+      openingLeadTwips?: number;
+      nameAdvancePct: number;
+      nameAfterTwips: number;
+      firstSectionTwips: number;
+      personalLeadTwips?: number;
+    };
     /** Bounded application profile for native classic flowing rows. */
     appClassicFlow?: {
       owner?: string;
@@ -242,7 +287,91 @@ export type TemplateDefinition = {
       quietPaperCornersMm?: readonly [number, number, number, number];
       surroundingPaper?: string;
       measureClassicBody?: true;
+      /** Keep the extra spacing under the measured Classic masthead. */
+      measureClassicHeaderGap?: true;
+      /** Reallocate a narrow lead to the stock Family/School opening. */
+      reviewedOpeningBodyLeadMm?: number;
+      /** Measure live typography and straight rules for the ordinary Classic flow. */
+      measurePlainClassicFlow?: true;
+      /** Match supported native entry typography without replacing review-specific mastheads or rules. */
+      measureClassicEntriesOnly?: true;
+      /** Compact native helper paragraphs around reviewed default reading rows. */
+      reviewedCompactRowBoundaries?: true;
+      /** Preserve editable dated rows while lowering native table terminators. */
+      reviewedDatedRowBoundaries?: "half-point";
+      /** Distribute stock opening entry spacing within its existing native flow. */
+      reviewedDefaultDatedOpeningCadence?: true;
+      /** Reviewed physical lead at native rubrics, after document-flow scaling. */
+      /** Physical first-page lead for the uncustomised, editable Classic flow. */
+      reviewedDefaultFirstPageLeadMm?: number;
+      /** Optical lead before experience, returned before hobbies. */
+      reviewedExperienceLeadMm?: number;
+      reviewedNativeRubricBeforeTwips?: NativeRubricRoles;
+      /** Narrow positive/negative native paragraph margins for verified default rubrics. */
+      reviewedRubricOpticalMargins?: Partial<Record<keyof NativeRubricRoles, { before?: number; after?: number }>>;
+      /** Reviewed default native lead by semantic rubric kind (twips). */
+      reviewedDefaultRubricLeadTwips?: Partial<Record<
+        "family" | "school" | "experience" | "languages" | "listOpening" | "listFollowing" | "references", number
+      >>;
+      /** Use the measured horizontal rule, preserving its native spacing. */
+      reviewedDefaultStraightRubricRuleLeadMm?: number;
+      /** Use verified single-run Arial advances instead of the generic glyph budget. */
+      measureDefaultStraightRubricInk?: true;
+      /** Match the default Web column paint edge; it never changes the text frame. */
+      reviewedDefaultColumnPaint?: true;
+      /** Native rule paint offset inside its existing line; never moves editable text. */
+      reviewedDefaultRubricPaintOffsetPt?: 1;
+      /** Move the default native name up inside the adjoining title gaps. */
+      reviewedDefaultNameLeadTwips?: -45 | -56 | -67;
+      /** Correct the advance of the default editable name. */
+      reviewedDefaultNameAdvancePct?: 97 | 112;
+      /** Move the second short practice record within its existing heading reserve. */
+      reviewedSecondPracticeLeadTwips?: 20 | 30;
+      /** Transfer a small existing contact gap to the following school heading. */
+      reviewedDefaultFamilyLeadTwips?: 30;
+      /** Shift the stock school/practice window within its existing heading gaps. */
+      reviewedDefaultDatedWindow?: { from: "school" | "practice" | "dated"; leadTwips: 12 | 20 | 25 | 56 };
+      /** Match bounded default language spacing and the native value-column inset. */
+      reviewedDefaultLanguageAndValue?: { languageLeadTwips: 52; valueIndentTwips: 38 };
+      /** Optical adjustment to the editable automatic portrait anchor. */
+      reviewedDefaultPhotoOffsetMm?: -1.5 | 0.8;
+      /** Tighter default contact and narrower two-track entry placement. */
+      reviewedDefaultContactLeading?: number;
+      reviewedDefaultDateContentGapMm?: number;
+      /** Default family-to-next-rubric and two-track language flow. */
+      reviewedFamilyAndLanguageFlow?: { familyAfterMm: number; languageLevelInsetMm: number };
+      /** Native display case from measured Web headings, not a semantic text rewrite. */
+      reviewedDefaultRubricCasing?: "caps" | "caps-and-tracking";
+      /** Read the current authored flex row gaps for verified native Classic profiles. */
+      measureDefaultDatedEntryGaps?: true;
+      /** Measure unwrapped native single-run widths without modifying line cadence. */
+      measureDefaultEntryAdvance?: true;
+      /** Leave other entry text unchanged when only stock bold titles need width review. */
+      measureDefaultEntryTitlesOnly?: true;
+      /** Optional reviewed ceiling for a document's editable size correction. */
+      reviewedEntryAdvanceMaxPct?: 129;
+      /** Include ordinary italic date rails with tested native horizontal advance. */
+      measureDefaultEntryDateAdvance?: true;
+      /** Allow bounded optical width without resizing a short title's editable font. */
+      reviewBoundedTitleAdvance?: true;
+      /** This reviewed native entry treatment is enabled only for the default palette. */
+      measureClassicEntriesDefaultPaletteOnly?: true;
+      /** Use measured compact contact columns when the automatic portrait has room. */
+      measureClassicContactWithPortrait?: true;
+      reviewedDefaultPortraitContact?: true;
+      /** Native gaps matching the tighter measured default classic entries. */
+      reviewedClassicEntryGapsMm?: {
+        title: number; trailing: number; language: number; list?: number; defaultPaletteOnly?: true;
+      };
+      /** Upper bound for native vertical exclusion beneath the automatic portrait. */
+      maxVerticalPortraitGapMm?: number;
+      /** Additional authored sans role weights on this reviewed profile. */
+      extraClassicTextWeights?: readonly number[];
       measureRubricPaint?: true;
+      /** Reuse the authored section-to-section spacing in native Classic flow. */
+      measureRubricLead?: true;
+      /** Native line boxes need a small lead correction for reviewed Classic rubrics. */
+      reviewedRubricLeadMm?: Readonly<{ first?: number; following?: number; betweenLanguagesAndLists?: number; portraitGapCap?: number; defaultPaletteOnly?: true; includePlainHeadings?: true }>;
       /** Native title typography stays inside the authored light paper. */
       measuredTitleOnPaper?: true;
       softGradientRubric?: true;
@@ -271,6 +400,8 @@ export type TemplateDefinition = {
       };
       documentEyebrow?: true;
       documentNameScale?: number;
+      /** Reviewed native row rhythm only for a standard, editable template. */
+      reviewedDefaultEntryLeading?: number;
       /** Native paragraph line-box compensation for the authored browser text rhythm. */
       classicTextLineHeight?: number;
       dateContentGapMm?: number;
@@ -278,6 +409,8 @@ export type TemplateDefinition = {
       baseMotifs?: readonly TemplateMotif[];
       motifs: readonly TemplateMotif[];
     };
+    /** Proportional native leading for reviewed Classic body rows. */
+    classicEntryLeading?: number;
     sectionSpaceMm: number;
     headingRule: boolean;
     sidebarFraction: number;
@@ -326,7 +459,14 @@ export const BRIEF: TemplateDefinition = {
       preserveUnsupportedChrome: true,
     },
   },
-  cv: { sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    reviewedLegacyDatedWindow: { owner: "brief", leadTwips: 20 },
+    sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
+    reviewedNativeRubricRhythm: {
+      owner: "brief",
+      lead: { family: 49, school: 108, experience: 38, languages: 42, listOpening: 0, listFollowing: 80, references: 98 },
+    },
+  },
   artwork: [],
 };
 /** Isolated stress candidate; registration does not imply Word acceptance. */
@@ -450,12 +590,13 @@ export const WARM: TemplateDefinition = {
     },
   },
   cv: {
+    classicEntryLeading: 1,
     sectionSpaceMm: 4,
     headingRule: true,
     sidebarFraction: 0.3,
     // The compact CV's opaque writing surface hides the legacy 52 mm band.
     // Only its own compact header and footer are visible in the normal PDF.
-    appClassicFlow: { owner: "freundlich", label: "Warm", motifs: [] },
+    appClassicFlow: { owner: "freundlich", label: "Warm", reviewedDefaultFirstPageLeadMm: 2 * 25.4 / 72, measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.57, includePlainHeadings: true, defaultPaletteOnly: true }, measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2, motifs: [] },
   },
   artwork: [],
 };
@@ -465,7 +606,7 @@ export const PRISM: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "prism" },
   appCoverFont: {
     owner: "prism", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 49, yMm: -34, scale: 0.82 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -596,7 +737,16 @@ export const PRISM: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "prism", label: "Prism",
+      reviewedDefaultFamilyLeadTwips: 30,
+      reviewedDefaultNameLeadTwips: -56,
+      reviewedSecondPracticeLeadTwips: 30,
+      reviewedRubricOpticalMargins: { references: { before: 36 } },
+      reviewedDefaultRubricPaintOffsetPt: 1,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      reviewBoundedTitleAdvance: true,
+      owner: "prism", label: "Prism", measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
         prismMasthead: true,
@@ -733,11 +883,21 @@ export const HUMAN: TemplateDefinition = {
     },
   },
   cv: {
+    classicEntryLeading: 0.95,
+    reviewedDefaultOnlyStraightRubrics: true,
     sectionSpaceMm: 3.6,
     headingRule: true,
     sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultRubricCasing: "caps",
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
       label: "Human",
+      reviewedDefaultDatedOpeningCadence: true,
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
+      reviewedDefaultContactLeading: 1.05,
+      reviewedDefaultRubricLeadTwips: { family: 42, school: 95, experience: 161, languages: 205, listOpening: 18, listFollowing: 130, references: 130 },
+      reviewedDefaultDateContentGapMm: 1.75,
       quietPaperOverlay: true,
       motifs: [
         {
@@ -804,7 +964,7 @@ export const ORBIT: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "orbit" },
   appCoverFont: {
     owner: "orbit", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 57, yMm: -42, scale: 0.82 },
     textTransforms: {
       eyebrow: { xMm: 102, yMm: -2, widthMm: 68 },
@@ -926,7 +1086,15 @@ export const ORBIT: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "orbit", label: "Orbit",
+      reviewedDefaultNameLeadTwips: -56,
+      reviewedSecondPracticeLeadTwips: 30,
+      reviewedRubricOpticalMargins: { references: { before: 36 } },
+      reviewedDefaultRubricPaintOffsetPt: 1,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      reviewBoundedTitleAdvance: true,
+      owner: "orbit", label: "Orbit", measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
         orbitMasthead: true,
@@ -977,7 +1145,7 @@ export const COVE: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "cove" },
   appCoverFont: {
     owner: "cove", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 57, yMm: -59, scale: 0.82 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -1129,7 +1297,14 @@ export const COVE: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -56,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "cove", label: "Cove",
+      measureDefaultEntryAdvance: true,
+      reviewedRubricOpticalMargins: { listOpening: { before: 40 } },
+      reviewedRubricLeadMm: { first: -2.4, following: 0.64, portraitGapCap: 2, defaultPaletteOnly: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, coveCompactChrome: "cv" },
       measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true, motifs: [],
@@ -1146,7 +1321,7 @@ export const GLOW: TemplateDefinition = {
     font: "sans",
     inlineTitle: true,
     inlineTitleMaxLines: 2,
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     gradientTextBackdrop: { decorationIds: [], boundedMasthead: true },
     // The browser's wide invisible label box overlaps the date frame by 2 mm.
@@ -1314,13 +1489,20 @@ export const GLOW: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 2.8, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -67,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
+      reviewedRubricOpticalMargins: { school: { before: 30 }, experience: { before: -60 },
+        languages: { before: -38 }, listFollowing: { before: 38 }, references: { before: 30 } },
       owner: "glow", label: "Glow",
+      measureDefaultEntryAdvance: true,
       chrome: {
         footerOpacity: 0, useResolvedPaletteDefaults: true, glowMasthead: true,
         motifsBelowBands: true, emptyNativeFooterAtPageEdge: true,
       },
       measureClassicBody: true,
-      measureRubricPaint: true,
+      measureRubricPaint: true, measureRubricLead: true,
       measuredTitleOnPaper: true,
       singleReferenceFlow: true,
       useResolvedMotifAccent: true,
@@ -1348,7 +1530,7 @@ export const HORIZON: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "horizon" },
   appCoverFont: {
     owner: "horizon", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true,
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true,
     gradientTextBackdrop: { decorationIds: [], boundedMasthead: true },
     photoTransform: { xMm: 48, yMm: -18, scale: 0.82 },
     photoPlaceholderFillSlot: "bg",
@@ -1365,9 +1547,9 @@ export const HORIZON: TemplateDefinition = {
           { offsetPct: 0, opacity: 0.02 }, { offsetPct: 50, opacity: 0.16 }, { offsetPct: 100, opacity: 0 },
         ] } },
       { shape: "circle", xFraction: 100 / 210, widthFraction: 132 / 210, topMm: -24, heightMm: 132,
-        fillSlot: "secondary", opacity: 0.82, paintLayer: 2, clipFrame: HORIZON_COVER_CAP },
+        fillSlot: "secondary", opacity: 0.82, blurMm: 9, paintLayer: 2, clipFrame: HORIZON_COVER_CAP },
       { shape: "circle", xFraction: 74 / 210, widthFraction: 86 / 210, topMm: 56, heightMm: 86,
-        fillSlot: "accent", opacity: 0.38, paintLayer: 3, clipFrame: HORIZON_COVER_CAP },
+        fillSlot: "accent", opacity: 0.38, blurMm: 8, paintLayer: 3, clipFrame: HORIZON_COVER_CAP },
     ],
   },
   archetype: "editorial",
@@ -1505,7 +1687,13 @@ export const HORIZON: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "horizon", label: "Horizon",
+      reviewedDefaultDatedWindow: { from: "dated", leadTwips: 20 },
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
+      owner: "horizon", label: "Horizon", measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.25 }, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedNativeRubricBeforeTwips: { family: 47, school: 93, experience: 98, languages: 102, listOpening: 81, listFollowing: 82, references: 83 },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true,
@@ -1700,8 +1888,13 @@ export const MONO_LUXE: TemplateDefinition = {
     headingRule: true,
     sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "monoLuxe",
       label: "Mono Luxe",
+      reviewedNativeRubricBeforeTwips: { family: 41, school: 58, experience: 34, languages: 49, listOpening: 131, listFollowing: 64, references: 65 },
       font: "times",
       quietRubricRuleOpacity: 0.5,
       documentEyebrow: true,
@@ -1717,7 +1910,7 @@ export const LEDGER: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "ledger" },
   appCoverFont: {
     owner: "ledger", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: -57, yMm: -31, scale: 0.78 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -1842,9 +2035,18 @@ export const LEDGER: TemplateDefinition = {
     },
   },
   cv: {
+    reviewedDefaultCvTitleAfterMm: 1.06,
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultRubricCasing: "caps",
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
       owner: "ledger", label: "Ledger",
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
+      reviewedDefaultFirstPageLeadMm: 2 * 25.4 / 72,
+      reviewedRubricLeadMm: { first: -1.05, following: 0.38, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
         ruledCompactHeader: {
@@ -2116,7 +2318,16 @@ export const RIBBON: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "ribbon", label: "Ribbon",
+      reviewedDefaultFamilyLeadTwips: 30,
+      reviewedDefaultNameLeadTwips: -56,
+      reviewedSecondPracticeLeadTwips: 30,
+      reviewedRubricOpticalMargins: { references: { before: 36 } },
+      reviewedDefaultRubricPaintOffsetPt: 1,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      reviewBoundedTitleAdvance: true,
+      owner: "ribbon", label: "Ribbon", measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true, motifs: [],
@@ -2129,7 +2340,7 @@ export const SUNRISE: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "sunrise" },
   appCoverFont: {
     owner: "sunrise", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true,
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true,
     photoTransform: { xMm: 52, yMm: -20, scale: 0.8 },
     photoPlaceholderFillSlot: "bg",
     textTransforms: {
@@ -2327,7 +2538,17 @@ export const SUNRISE: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultPhotoOffsetMm: 0.8,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
+      reviewedDefaultFirstPageLeadMm: -2 * 25.4 / 72,
+      reviewedExperienceLeadMm: 1.75 * 25.4 / 72,
       owner: "sunrise", label: "Sunrise",
+      measureClassicEntriesOnly: true,
+      measureClassicEntriesDefaultPaletteOnly: true,
+      reviewedRubricLeadMm: { first: -2.8, following: 0.63, portraitGapCap: 2, defaultPaletteOnly: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true,
@@ -2510,12 +2731,17 @@ export const FOREST_FLOW: TemplateDefinition = {
     },
   },
   cv: {
+    reviewedOpeningOptics: { nameAdvancePct: 112, nameAfterTwips: -38, firstSectionTwips: 40 },
+    reviewedDefaultCvMasthead: { contactLeading: 270 / 240, contactAfterMm: (24 * 25.4) / 1440 },
     sectionSpaceMm: 3.6,
     headingRule: false,
     sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "forestFlow",
+      reviewBoundedTitleAdvance: true,
+      measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
       label: "Forest Flow",
+      reviewedRubricLeadMm: { first: -1.05, following: 0.52, portraitGapCap: 2, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: {
         footerOpacity: 0,
         useResolvedPaletteDefaults: true,
@@ -2663,7 +2889,7 @@ export const VIOLET_PULSE: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "violetPulse" },
   appCoverFont: {
     owner: "violetPulse", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true,
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true,
     photoTransform: { xMm: 50, yMm: -20, scale: 0.8 },
     photoPlaceholderFillSlot: "bg",
     textTransforms: {
@@ -2804,7 +3030,13 @@ export const VIOLET_PULSE: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "violetPulse", label: "Violet Pulse",
+      reviewedDefaultDatedWindow: { from: "dated", leadTwips: 20 },
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
+      owner: "violetPulse", label: "Violet Pulse", measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.25 }, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedNativeRubricBeforeTwips: { family: 47, school: 93, experience: 98, languages: 102, listOpening: 81, listFollowing: 82, references: 83 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
@@ -2828,7 +3060,7 @@ export const STUDIO_3: TemplateDefinition = {
   appCoverFont: {
     owner: "studio3",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     inlineTitle: true,
     inlineTitleMaxLines: 2,
     photoTransform: { xMm: 55, yMm: -22, scale: 0.8 },
@@ -2988,12 +3220,21 @@ export const STUDIO_3: TemplateDefinition = {
     },
   },
   cv: {
+    reviewedDefaultCvMasthead: {
+      nameScale: 24.5 / 27, titleAfterMm: 0.88, titleSizePt: 10.5,
+      firstRubricExtraMm: (16 * 25.4) / 72, requireDefaultLeftPortrait: true,
+    },
     sectionSpaceMm: 3.6,
     headingRule: true,
     sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "studio3",
-      label: "Studio 3",
+      reviewedDefaultRubricCasing: "caps-and-tracking",
+      measureDefaultStraightRubricInk: true,
+      reviewedDefaultRubricPaintOffsetPt: 1,
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
+      label: "Studio 3", measureClassicEntriesOnly: true,
+      reviewedClassicEntryGapsMm: { title: 0, trailing: 0.15, language: 0.18 },
       measureClassicBody: true,
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       documentEyebrow: true,
@@ -3033,7 +3274,7 @@ export const STUDIO_2: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "studio2" },
   appCoverFont: {
     owner: "studio2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true,
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true,
     photoTransform: { xMm: 54, yMm: -28, scale: 0.82 },
     photoPlaceholderFillSlot: "bg",
     textTransforms: {
@@ -3104,8 +3345,21 @@ export const STUDIO_2: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "studio2", label: "Studio 2",
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
+      reviewedDefaultRubricPaintOffsetPt: 1,
+      reviewedDatedRowBoundaries: "half-point",
+      // Keep the normal lower list and references baseline aligned with the
+      // preview, without changing the lead into the first list.
+      reviewedDefaultRubricLeadTwips: { family: 250, school: 58, experience: 0, languages: 0,
+        listOpening: 0, listFollowing: 70, references: 69 },
+      reviewedRubricLeadMm: { first: 2.05, following: -0.7, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
-      measureClassicBody: true, documentEyebrow: true, documentNameScale: 1.06,
+      measureClassicBody: true,
+      measureClassicHeaderGap: true,
+      measurePlainClassicFlow: true,
+      maxVerticalPortraitGapMm: 2,
+      extraClassicTextWeights: [750, 760, 780],
+      documentEyebrow: true, documentNameScale: 1.06,
       useResolvedMotifAccent: true, compositeMotifs: true,
       leadingRubricRule: {
         widthMm: 1.1, gapMm: 2.4, fillSlot: "secondary", inkSlot: "primary",
@@ -3184,7 +3438,7 @@ export const WARM_2: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "warm2" },
   appCoverFont: {
     owner: "warm2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
     },
@@ -3277,7 +3531,16 @@ export const WARM_2: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "warm2", label: "Warm 2",
+      reviewedDefaultNameLeadTwips: -56,
+      reviewedSecondPracticeLeadTwips: 30,
+      reviewedRubricOpticalMargins: { references: { before: 36 } },
+      reviewedDefaultRubricPaintOffsetPt: 1,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
+      owner: "warm2", label: "Warm 2", measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
@@ -3300,7 +3563,7 @@ export const WARM_3: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "warm3" },
   appCoverFont: {
     owner: "warm3", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 50, yMm: -17, scale: 0.8 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -3400,7 +3663,17 @@ export const WARM_3: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
-      owner: "warm3", label: "Warm 3",
+      reviewedDefaultFamilyLeadTwips: 30,
+      reviewedDefaultNameLeadTwips: -56,
+      reviewedSecondPracticeLeadTwips: 30,
+      reviewedRubricOpticalMargins: { references: { before: 36 } },
+      reviewedDefaultRubricPaintOffsetPt: 1,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
+      owner: "warm3", label: "Warm 3", measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
       useResolvedMotifAccent: true, singleReferenceFlow: true, compositeMotifs: true,
@@ -3468,8 +3741,17 @@ function verlaufCvProfile(
 ): NonNullable<TemplateDefinition["cv"]["appClassicFlow"]> {
   return {
     owner, label, useResolvedMotifAccent: true,
+    measureDefaultEntryAdvance: true,
+    measureDefaultEntryTitlesOnly: true,
+    reviewedEntryAdvanceMaxPct: 129,
+    reviewBoundedTitleAdvance: true,
+    reviewedDefaultFirstPageLeadMm: -2 * 25.4 / 72,
+    reviewedExperienceLeadMm: 2 * 25.4 / 72,
     chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
     measureClassicBody: true, measureRubricPaint: true, measuredTitleOnPaper: true,
+    measureClassicEntriesOnly: true,
+    measureClassicEntriesDefaultPaletteOnly: true,
+    reviewedRubricLeadMm: { first: -2.8, following: 0.63, portraitGapCap: 2, defaultPaletteOnly: true },
     softSolidRubric: true, singleReferenceFlow: true, compositeMotifs: true,
     // The classic CV omits letter gradients, but keeps its browser-measured
     // inset accent frame, compact chrome and independent editable rubric pills.
@@ -3482,7 +3764,7 @@ export const VERLAUF_2: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "verlauf2" },
   appCoverFont: {
     owner: "verlauf2", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 49, yMm: -22, scale: 0.8 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -3493,14 +3775,14 @@ export const VERLAUF_2: TemplateDefinition = {
     structuralMotifs: [
       { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297,
         fillSlot: "primary", angleDeg: 148, paintLayer: 1,
-        // The actual browser PDF clamps the last CSS gradient stop to the page edge.
+        // Keep the visible CSS edge colour without extending the print stop.
         gradientStops: [{ slot: "primary", offsetPct: 2 }, { slot: "secondary", offsetPct: 68 },
-          { slot: "accent", offsetPct: 100 }] },
-      // PDF print flattens the Web filters to translucent circles; use its exact contour.
+          { slot: "accent", offsetPct: 100, blend: { slot: "secondary", fraction: 0.36 } }] },
+      // Paint the same soft light as the browser and PDF, behind editable text.
       { shape: "circle", xFraction: 116 / 210, widthFraction: 126 / 210,
-        topMm: -22, heightMm: 126, fillColor: "FFFFFF", opacity: 0.22, paintLayer: 2 },
+        topMm: -22, heightMm: 126, blurMm: 12, fillColor: "FFFFFF", opacity: 0.22, paintLayer: 2 },
       { shape: "circle", xFraction: -42 / 210, widthFraction: 142 / 210,
-        topMm: 192, heightMm: 142, fillColor: "FFFFFF", opacity: 0.14, paintLayer: 3 },
+        topMm: 192, heightMm: 142, blurMm: 10, fillColor: "FFFFFF", opacity: 0.14, paintLayer: 3 },
     ],
   },
   archetype: "graphic",
@@ -3652,7 +3934,7 @@ export const VERLAUF_3: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "verlauf3" },
   appCoverFont: {
     owner: "verlauf3", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 47, yMm: -20, scale: 0.81 },
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 86, onlyDefaultGeometry: true },
@@ -3663,14 +3945,14 @@ export const VERLAUF_3: TemplateDefinition = {
     structuralMotifs: [
       { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 297,
         fillSlot: "primary", angleDeg: 162, paintLayer: 1,
-        // The actual browser PDF clamps the last CSS gradient stop to the page edge.
+        // Keep the visible CSS edge colour without extending the print stop.
         gradientStops: [{ slot: "primary", offsetPct: 0 }, { slot: "secondary", offsetPct: 72 },
-          { slot: "accent", offsetPct: 100 }] },
-      // PDF print flattens the Web filters to translucent circles; use its exact contour.
+          { slot: "accent", offsetPct: 100, blend: { slot: "secondary", fraction: 0.4717 } }] },
+      // Paint the same soft light as the browser and PDF, behind editable text.
       { shape: "circle", xFraction: -28 / 210, widthFraction: 118 / 210,
-        topMm: -30, heightMm: 118, fillColor: "FFFFFF", opacity: 0.13, paintLayer: 2 },
+        topMm: -30, heightMm: 118, blurMm: 11, fillColor: "FFFFFF", opacity: 0.13, paintLayer: 2 },
       { shape: "circle", xFraction: 126 / 210, widthFraction: 128 / 210,
-        topMm: 184, heightMm: 128, fillColor: "FFFFFF", opacity: 0.16, paintLayer: 3 },
+        topMm: 184, heightMm: 128, blurMm: 12, fillColor: "FFFFFF", opacity: 0.16, paintLayer: 3 },
     ],
   },
   colors: { ink: "FFFFFF", accent: "F4BB8A", paper: "FFF8F5" },
@@ -3884,8 +4166,10 @@ export const DIAGONAL: TemplateDefinition = {
     sectionSpaceMm: 4, headingRule: false, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "diagonal", label: "Diagonal",
+      reviewedRubricLeadMm: { first: -0.34, following: -0.12, betweenLanguagesAndLists: -0.69,
+        defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, cornerCompactChrome: true },
-      measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
+      measureClassicBody: true, measurePlainClassicFlow: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true,
       baseMotifs: diagonalCornerMotifs(30, 22, 0.96), motifs: [],
     },
@@ -4026,9 +4310,11 @@ export const KLASSISCH: TemplateDefinition = {
   },
   cv: {
     ...BRIEF.cv,
+    classicEntryLeading: 0.95,
     appClassicFlow: {
       owner: "klassisch",
-      label: "Editorial",
+      label: "Editorial", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.2, trailing: 0.25, language: 0.35, defaultPaletteOnly: true },
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       motifs: [
@@ -4146,9 +4432,11 @@ export const EDEL: TemplateDefinition = {
 
   cv: {
     ...KLASSISCH.cv,
+    classicEntryLeading: 1,
     appClassicFlow: {
       owner: "edel",
-      label: "Edel",
+      label: "Edel", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.2, trailing: 0.25, language: 0.35, defaultPaletteOnly: true },
       font: "times",
       chrome: {
         footerOpacity: 1,
@@ -4256,6 +4544,17 @@ export const EDEL: TemplateDefinition = {
 /** Restrained navy stationery with native flowing footer separation. */
 export const SERIOES: TemplateDefinition = {
   ...KLASSISCH,
+  cv: {
+    ...KLASSISCH.cv,
+    classicEntryLeading: 254 / 240,
+    reviewedDefaultCvPortraitGapMm: 2,
+    reviewedDefaultOnlyStraightRubrics: true,
+    reviewedDefaultLegacyValueInsetMm: 2,
+    reviewedDefaultCvMasthead: {
+      nameScale: 1.0556, titleAfterMm: 0.53, nameAfterMm: 0,
+      contactLeading: 1.12, contactAfterMm: 0.16, personalLeadMm: 0.565, rubricBeforeMm: 0.76,
+    },
+  },
   id: "serioes",
   archetype: "minimal",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 13, headingPt: 12, heroPt: 25 },
@@ -4421,10 +4720,19 @@ export const COLORFUL: TemplateDefinition = {
     },
   },
   cv: {
+    reviewedOpeningOptics: { openingLeadTwips: 76, nameAdvancePct: 108, nameAfterTwips: -110, firstSectionTwips: 34, personalLeadTwips: -20 },
     ...BRIEF.cv,
     appClassicFlow: {
+      reviewedDefaultDatedWindow: { from: "dated", leadTwips: 25 },
+      reviewedDefaultPhotoOffsetMm: -1.5,
+      reviewedDefaultRubricCasing: "caps-and-tracking",
+      reviewBoundedTitleAdvance: true,
       owner: "colorful",
-      label: "Colorful",
+      measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
+      label: "Colorful", measureClassicContactWithPortrait: true, measureClassicEntriesOnly: true,
+      reviewedNativeRubricBeforeTwips: { family: 184, school: 50, experience: 59, languages: 72, listOpening: 21, listFollowing: 60, references: 59 },
+      reviewedDefaultStraightRubricRuleLeadMm: 0.74,
+      reviewedCompactRowBoundaries: true,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true,
       measuredHeaderCard: {
@@ -4530,10 +4838,17 @@ export const BLOCKIG: TemplateDefinition = {
   cv: {
     ...BRIEF.cv,
     appClassicFlow: {
+      reviewedDefaultDatedWindow: { from: "school", leadTwips: 12 },
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "blockig",
       label: "Blockig",
+      reviewedNativeRubricBeforeTwips: { family: 64, school: 108, experience: 37, languages: 41, listOpening: 0, listFollowing: 79, references: 98 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true,
+      measurePlainClassicFlow: true,
       documentEyebrow: true,
       documentNameScale: 1.06,
       baseMotifs: [
@@ -4592,7 +4907,7 @@ export const WELLE: TemplateDefinition = {
     owner: "welle",
     font: "times",
     stackedBackdrop: true,
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     filledBackdropIds: ["decor-bottom-field"],
   },
   archetype: "graphic",
@@ -4677,9 +4992,12 @@ export const WELLE: TemplateDefinition = {
 
   cv: {
     ...BRIEF.cv,
+    classicEntryLeading: 1,
     appClassicFlow: {
       owner: "welle",
-      label: "Horizont",
+      reviewedDefaultFirstPageLeadMm: 2 * 25.4 / 72,
+      label: "Horizont", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.2, trailing: 0.25, language: 0.35, defaultPaletteOnly: true },
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, horizonBand: true },
       quietRubricRuleOpacity: 0.72,
@@ -4799,6 +5117,13 @@ export const MODERN: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
+  cv: {
+    ...BRIEF.cv,
+    reviewedNativeRubricRhythm: {
+      owner: "modern",
+      lead: { family: 39, school: 75, experience: 42, languages: 51, listOpening: 50, listFollowing: 81, references: 80 },
+    },
+  },
   pageMotifs: {
     cv: [
       {
@@ -4876,9 +5201,11 @@ export const PASTELL: TemplateDefinition = {
   },
   cv: {
     ...KLASSISCH.cv,
+    classicEntryLeading: 1,
     appClassicFlow: {
       owner: "pastell",
-      label: "Rahmen",
+      label: "Rahmen", measureClassicBody: true, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.2, trailing: 0.25, language: 0.35, defaultPaletteOnly: true },
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
       useResolvedMotifAccent: true,
@@ -4966,7 +5293,7 @@ export const SONNE: TemplateDefinition = {
   appCoverFont: {
     owner: "sonne",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     stackedBackdrop: true,
     filledBackdropIds: ["decor-top-field"],
     authoredVisibleDecorationIds: ["decor-photo-circle"],
@@ -5040,11 +5367,14 @@ export const SONNE: TemplateDefinition = {
       owner: "sonne",
       label: "Sonne",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
+      clampBaseBandToContentTop: true,
+      useResolvedMotifAccent: true,
       baseMotifs: [
-        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 24, fillSlot: "primary" },
+        // Same maximum and per-page content-top cap as edel-stationery.css.
+        { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 38, fillSlot: "primary" },
       ],
       motifs: [
-        { shape: "circle", xFraction: 174 / 210, widthFraction: 24 / 210, topMm: 5, heightMm: 24, fillSlot: "primary", opacity: 0.26 },
+        { shape: "circle", xFraction: 174 / 210, widthFraction: 24 / 210, topMm: 5, heightMm: 24, fillSlot: "accent", opacity: 0.26 },
       ],
     },
   },
@@ -5064,11 +5394,16 @@ export const SONNE: TemplateDefinition = {
   },
   cv: {
     ...BRIEF.cv,
+    reviewedNativeRubricRhythm: {
+      owner: "sonne",
+      lead: { family: 78, school: 106, experience: 15, languages: 28, listOpening: 0, listFollowing: 77, references: 113 },
+    },
     appClassicFlow: {
       owner: "sonne",
       label: "Sonne",
-      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
+      chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, solarSeal: true },
       measureClassicBody: true,
+      measurePlainClassicFlow: true,
       documentEyebrow: true,
       documentNameScale: 1.06,
       motifs: [],
@@ -5257,8 +5592,19 @@ export const STUDIO: TemplateDefinition = {
   cv: {
     ...BRIEF.cv,
     appClassicFlow: {
+      reviewedDefaultDatedWindow: { from: "practice", leadTwips: 12 },
+      reviewedDefaultColumnPaint: true,
+      reviewedDefaultRubricPaintOffsetPt: 1,
+      reviewedDefaultRubricCasing: "caps",
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
       owner: "studio",
+      reviewedDefaultNameAdvancePct: 97,
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Studio",
+      reviewedNativeRubricBeforeTwips: { family: 0, school: 52, experience: 67, languages: 87, listOpening: 23, listFollowing: 69, references: 70 },
+      reviewedRubricLeadMm: { first: -0.9, following: 0, portraitGapCap: 2, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, emptyNativeFooterAtPageEdge: true },
       measureClassicBody: true,
       documentEyebrow: true,
@@ -5329,9 +5675,17 @@ export const EDEL_DARK: TemplateDefinition = {
   },
   cv: {
     ...EDEL.cv,
+    classicEntryLeading: undefined,
     appClassicFlow: {
+      reviewedDefaultDatedWindow: { from: "dated", leadTwips: 56 },
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "edelDark",
+      reviewedDefaultNameAdvancePct: 112,
       label: "Edel Dark",
+      measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
+      reviewedNativeRubricBeforeTwips: { family: 0, school: 64, experience: 98, languages: 138, listOpening: 35, listFollowing: 153, references: 154 },
+      reviewedDefaultEntryLeading: 1.1,
       font: "times",
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true },
       quietPaperOverlay: true,
@@ -5384,7 +5738,7 @@ export const EDGE: TemplateDefinition = {
     font: "sans",
     inlineTitle: true,
     inlineTitleMaxLines: 2,
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     solidTextBackdropMotif: 0,
     containedText: {
@@ -5468,13 +5822,19 @@ export const EDGE: TemplateDefinition = {
   cv: {
     ...MONO_LUXE.cv,
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -67,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "edge",
       label: "Edge",
+      reviewedRubricLeadMm: { first: -2.8, following: 0.4, portraitGapCap: 2, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true,
         motifsBelowBands: true, edgeCvRail: true, emptyNativeFooterAtPageEdge: true,
       },
-      measureClassicBody: true,
+      measureClassicBody: true, measurePlainClassicFlow: true,
       measureRubricPaint: true,
       measuredTitleOnPaper: true,
       singleReferenceFlow: true,
@@ -5534,7 +5894,7 @@ export const GALLERY: TemplateDefinition = {
   regularSameTemplateDossier: { owner: "gallery" },
   appCoverFont: {
     owner: "gallery", font: "sans", inlineTitle: true, inlineTitleMaxLines: 2,
-    measureCssRoles: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
+    measureCssRoles: true, previewAnchorFlow: true, bodyBadge: true, photoPlaceholderFillSlot: "bg",
     photoTransform: { xMm: 62, yMm: -39, scale: 0.78 },
     textTransforms: {
       eyebrow: { xMm: 124, yMm: 8, widthMm: 54 },
@@ -5627,7 +5987,16 @@ export const GALLERY: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultPhotoOffsetMm: 0.8,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
+      reviewedDefaultFirstPageLeadMm: -2 * 25.4 / 72,
+      reviewedExperienceLeadMm: 1.75 * 25.4 / 72,
       owner: "gallery", label: "Gallery",
+      measureClassicEntriesOnly: true,
+      reviewedRubricLeadMm: { first: -2.8, following: 0.63, portraitGapCap: 2, defaultPaletteOnly: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, transparentDefaultChrome: true },
       measureClassicBody: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true,
@@ -5694,7 +6063,7 @@ export const KOLUMNE: TemplateDefinition = {
   appCoverFont: {
     owner: "terracotta",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     stackedBackdrop: true,
     filledBackdropIds: ["decor-side-column"],
   },
@@ -5814,8 +6183,17 @@ export const KOLUMNE: TemplateDefinition = {
     headingRule: false,
     sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultColumnPaint: true,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
       owner: "terracotta",
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Kolumne",
+      measureDefaultStraightRubricInk: true,
+      reviewedFamilyAndLanguageFlow: { familyAfterMm: 1.36, languageLevelInsetMm: 1.79 },
+      reviewedDefaultRubricLeadTwips: { family: 206, school: 111, experience: 13, languages: 39, listOpening: 31, listFollowing: 91, references: 92 },
+      reviewedRubricLeadMm: { first: 1.45, following: -0.51, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       measureClassicBody: true,
       documentEyebrow: true,
@@ -5884,7 +6262,7 @@ export const CITRUS: TemplateDefinition = {
   appCoverFont: {
     owner: "citrus",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     gradientTextBackdrop: { decorationIds: [], paperCardMotif: 1 },
     containedText: {
@@ -6039,8 +6417,13 @@ export const CITRUS: TemplateDefinition = {
   },
   cv: {
     appClassicFlow: {
+      reviewedRubricOpticalMargins: { family: { before: 40 }, experience: { after: -26 }, languages: { after: -14 } },
       owner: "citrus",
-      label: "Citrus",
+      reviewBoundedTitleAdvance: true,
+      label: "Citrus", measureDefaultDatedEntryGaps: true,
+      measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
+      reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.368, list: 0.329, defaultPaletteOnly: true },
+      reviewedRubricLeadMm: { first: 5.35, following: -1.65, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true,
         citrusChrome: true, emptyNativeFooterAtPageEdge: true,
@@ -6189,7 +6572,7 @@ export const NEON: TemplateDefinition = {
   appCoverFont: {
     owner: "neon",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     textTransforms: {
       eyebrow: { xMm: 0, yMm: 0, widthMm: 77, onlyDefaultGeometry: true },
@@ -6261,8 +6644,12 @@ export const NEON: TemplateDefinition = {
   cv: {
     ...CITRUS.cv,
     appClassicFlow: {
+      reviewedDefaultPortraitContact: true,
+      reviewedOpeningBodyLeadMm: 3 * 25.4 / 72,
       owner: "neon",
-      label: "Neon",
+      label: "Neon", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedDefaultRubricPaintOffsetPt: 1,
+      reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.232, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 1,
         useResolvedPaletteDefaults: true,
@@ -6271,6 +6658,7 @@ export const NEON: TemplateDefinition = {
         emptyNativeFooterAtPageEdge: true,
       },
       measureClassicBody: true,
+      measureClassicHeaderGap: true,
       measureRubricPaint: true,
       motifGroupColorSlots: ["bg", "primary", "secondary"],
       singleReferenceFlow: true,
@@ -6366,7 +6754,7 @@ export const VERLAUF: TemplateDefinition = {
   appCoverFont: {
     owner: "verlauf",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     authoredVisibleDecorationIds: ["decor-soft-circle-left", "decor-soft-circle-right"],
     gradientTextBackdrop: { decorationIds: ["decor-soft-circle-left", "decor-soft-circle-right"] },
@@ -6426,8 +6814,12 @@ export const VERLAUF: TemplateDefinition = {
     ...CITRUS.cv,
     headingBadge: undefined,
     appClassicFlow: {
+      reviewedDefaultPortraitContact: true,
+      reviewedOpeningBodyLeadMm: 3 * 25.4 / 72,
       owner: "verlauf",
-      label: "Verlauf",
+      reviewedDefaultLanguageAndValue: { languageLeadTwips: 52, valueIndentTwips: 38 },
+      label: "Verlauf", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.232, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 1,
         useResolvedPaletteDefaults: true,
@@ -6435,12 +6827,14 @@ export const VERLAUF: TemplateDefinition = {
         emptyNativeFooterAtPageEdge: true,
       },
       measureClassicBody: true,
+      measureClassicHeaderGap: true,
       measureRubricPaint: true,
       softGradientRubric: true,
       singleReferenceFlow: true,
       motifGroupColorSlots: ["primary", "secondary"],
       baseMotifs: [
         VERLAUF_CARD[0],
+        { ...SOFT_CARD, paintLayer: 2, repeat: "first" },
         { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 46, heightMm: 251,
           fillSlot: "sheet", cornerRadiiMm: [14, 0, 0, 0], paintLayer: 3, repeat: "first" },
         { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 10, heightMm: 277,
@@ -6475,7 +6869,7 @@ const AURORA: TemplateDefinition = {
   appCoverFont: {
     owner: "aurora",
     font: "sans",
-    measureCssRoles: true,
+    measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
     authoredVisibleDecorationIds: ["decor-accent-line"],
     structuralMotifs: [{
@@ -6646,8 +7040,16 @@ const AURORA: TemplateDefinition = {
   },
   cv: {
     appClassicFlow: {
+      reviewedDefaultNameLeadTwips: -45,
+      reviewedSecondPracticeLeadTwips: 20,
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "aurora",
       label: "Aurora",
+      reviewedNativeRubricBeforeTwips: { family: 0, school: 39, experience: 51, languages: 66, listOpening: 137, listFollowing: 79, references: 79 },
+      reviewedRubricLeadMm: { first: -1.05, portraitGapCap: 2 },
       chrome: {
         footerOpacity: 1,
         useResolvedPaletteDefaults: true,
@@ -6773,6 +7175,11 @@ export function registeredAppCvProfile(id: string) {
     ? NEXT_TEMPLATES[id].cv.appClassicFlow
     : undefined;
   return profile && (profile.owner === undefined || profile.owner === id) ? profile : undefined;
+}
+
+/** This opt-in concerns decorative measurements only. It never grants export access. */
+export function hasReviewedDefaultOnlyStraightRubrics(id: string) {
+  return Object.hasOwn(NEXT_TEMPLATES, id) && NEXT_TEMPLATES[id].cv.reviewedDefaultOnlyStraightRubrics === true;
 }
 
 export function registeredAppDossierProfile(id: string) {

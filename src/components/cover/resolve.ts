@@ -92,3 +92,17 @@ export function captureCoverTextMetrics(
     ),
   };
 }
+
+/** Capture preview anchor inputs, not coordinates or native text frame sizes. */
+export function captureCoverAnchorFlow(
+  blocks: Block[],
+  fontScale: number,
+): NonNullable<CoverTextMetrics["anchorFlow"]> {
+  if (typeof document === "undefined")
+    throw Error("Cover anchor flow requires loaded browser fonts");
+  const layout = resolveLayout(blocks, fontScale);
+  return {
+    sourceKey: coverTextMetricsKey(blocks, fontScale),
+    heightsMm: Object.fromEntries(blocks.map(({ id }) => [id, layout[id].height])),
+  };
+}

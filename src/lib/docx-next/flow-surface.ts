@@ -48,7 +48,7 @@ export function flowSurfacePaint(p: Paragraph): DecorationPaint {
       ...base,
       id: base.id + ".rule",
       xMm: s.widthMm + s.rule.gapMm,
-      yMm: (s.heightMm - s.rule.heightMm) / 2,
+      yMm: (s.heightMm - s.rule.heightMm) / 2 + (s.rule.opticalOffsetMm ?? 0),
       widthMm: s.rowWidthMm - s.widthMm - s.rule.gapMm,
       heightMm: s.rule.heightMm,
       fill: { color: s.rule.color },

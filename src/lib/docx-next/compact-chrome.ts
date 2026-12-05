@@ -18,6 +18,7 @@ import {
   paintCoveCompactFooter,
   type RuledCompactHeaderPolicy,
   paintHorizonCompactMasthead,
+  paintSolarSeal,
   paintGlowCompactMasthead,
   paintPaleCanopyMasthead,
   paintNeonCompactMasthead,
@@ -42,6 +43,7 @@ export type SourceCompactBandPolicy = {
   /** Warm-white stationery with a fine accent edge and an outlined central seal. */
   stationerySeal?: true;
   horizonBand?: true;
+  solarSeal?: true;
   paleCanopy?: true;
   neonGlowMasthead?: true;
   glowMasthead?: true;
@@ -290,15 +292,23 @@ export function composeSourceCompactBands(
         paper: cvPalette(colors).paper,
         accent: colors.accent ?? cvPalette(colors).accent,
       }));
+    } else if (!options.headerBackgroundColor && policy.solarSeal && source) {
+      const shapes = part.headerShapes!;
+      shapes.push(...paintSolarSeal(shapes.at(-1)!, source.colors, palette?.motifOpacity ?? 0.25));
     } else if (!options.headerBackgroundColor && policy.horizonBand && source) {
       const shapes = part.headerShapes!;
       const band = shapes.pop()!;
       const colors = source.colors;
       shapes.push(
-        ...paintHorizonCompactMasthead(band, {
-          secondary: colors.secondary ?? defaults?.footer ?? cvPalette(colors).accent,
-          paper: colors.bg ?? cvPalette(colors).paper,
-        }),
+        ...paintHorizonCompactMasthead(
+          band,
+          {
+            secondary: colors.secondary ?? defaults?.footer ?? cvPalette(colors).accent,
+            paper: colors.bg ?? cvPalette(colors).paper,
+          },
+          // Match the authored CV motif opacity without changing letter paint.
+          part.id === "cv" ? (palette?.motifOpacity ?? 1) : 1,
+        ),
       );
     } else if (!options.headerBackgroundColor && policy.cornerCompactChrome) {
       const shapes = part.headerShapes!;

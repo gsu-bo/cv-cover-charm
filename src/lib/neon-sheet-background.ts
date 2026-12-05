@@ -1,3 +1,6 @@
+/** The live motif uses a neutral ground for projects without saved colors. */
+export const DOSSIER_SHEET_MOTIF_FALLBACK = "#111111";
+
 /** Keep the live CSS and the PDF's precomposited Neon motif identical. */
 export const NEON_SHEET_SPOTS = [
   { x: 0.18, y: 0.18 },

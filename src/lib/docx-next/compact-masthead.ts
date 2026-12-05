@@ -274,6 +274,7 @@ export function paintGlowCompactMasthead(
 export function paintHorizonCompactMasthead(
   base: DecorativeShape,
   palette: { secondary: string; paper: string },
+  motifOpacity = 1,
 ): DecorativeShape[] {
   if (!base.fill || base.widthMm <= 36 || base.heightMm < 3.63)
     throw Error("DOCX Next: Der kompakte Horizont-Kopf braucht mindestens 3,63 mm Höhe.");
@@ -306,7 +307,7 @@ export function paintHorizonCompactMasthead(
         color: compositeTextColor(
           tint,
           at((100 * (xMm + (widthMm * offsetPct) / 100)) / base.widthMm),
-          alpha,
+          alpha * Math.max(0, Math.min(1, motifOpacity)),
         ),
         offsetPct,
       })),
@@ -536,4 +537,34 @@ export function paintCitrusCompactFooter(
       },
     },
   ];
+}
+
+/** First-page Sonne symbol extends beyond the compact band, clipped by paper. */
+export function paintSolarSeal(
+  base: DecorativeShape,
+  palette: { ink?: string },
+  strength: number,
+): DecorativeShape[] {
+  const opacity = Math.max(0, Math.min(1, strength * 3));
+  if (!opacity) return [];
+  const ink = color(palette.ink, "111827");
+  const primary = base.fill?.color ?? "FACC15";
+  const origin = { x: base.widthMm - 21.5, y: 2.9 };
+  const ring = (id: string, diameter: number, stroke: number, fill: string): DecorativeShape => ({
+    ...base,
+    id: `${base.id}.wash:solar-${id}`,
+    shape: "circle",
+    xMm: origin.x - diameter / 2,
+    yMm: origin.y - diameter / 2,
+    widthMm: diameter,
+    heightMm: diameter,
+    clipToPage: true,
+    repeat: "first",
+    fill: stroke ? undefined : { color: fill },
+    stroke: { color: fill, widthMm: stroke },
+    opacity,
+  });
+  // Nonoverlapping regions use the same single alpha as the Web's radial stop.
+  return [ring("outer", 13, 0.8, ink), ring("light", 11.4, 0.45, primary),
+    ring("centre", 10.5, 0, ink)];
 }

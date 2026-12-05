@@ -11,6 +11,8 @@ export type TextStyle = {
   /** Formatting only: preserve the original editable text. */
   allCaps?: boolean;
   trackingPt?: number;
+  /** Native horizontal glyph scale; does not change relative leading. */
+  horizontalScalePct?: number;
   /** Explicit source kerning; absent preserves the existing native default. */
   kerning?: boolean;
   /** Native editable run shading, used for Word-oriented heading badges. */
@@ -73,7 +75,7 @@ export type Paragraph = {
     /** Reviewed solid-on-paper stops for a non-semantic leading rubric wash. */
     gradientFill?: readonly { color: string; offsetPct: number }[];
     outlineOpacity?: number;
-    rule?: { color: string; gapMm: number; heightMm: number; opacity: number };
+    rule?: { color: string; gapMm: number; heightMm: number; opacity: number; opticalOffsetMm?: number };
   };
 };
 export type ImageBlock = {
@@ -81,6 +83,8 @@ export type ImageBlock = {
   rightInsetMm?: number;
   leftInsetMm?: number;
   contentYOffsetMm?: number;
+  /** Extra clearance above/below a native auto-portrait, independent of its text rail. */
+  verticalWrapGapMm?: number;
   /** Authored alpha is retained; anything except full opacity currently blocks export. */
   opacity?: number;
   kind: "image";
@@ -183,6 +187,8 @@ export type TableBlock = {
   /** Flowing boxes keep width/padding, with no fixed height or text clipping. */
   widthMm?: number;
   indentMm?: number;
+  /** Keep required untagged paragraphs without adding visible CV row spacing. */
+  compactReadingBoundaries?: "one-twip" | "half-point";
   /** Spacing after the existing native table-ending paragraph; no new paragraph. */
   afterMm?: number;
   /** A one-twip untagged paragraph before content in the first cell. */
@@ -267,6 +273,8 @@ export type DecorativeShape = {
   id: string;
   semanticText: false;
   shape: "rect" | "circle" | "line" | "path";
+  /** Gaussian blur for nonsemantic solid light motifs on composite pages. */
+  blurMm?: number;
   path?: string;
   xMm: number;
   yMm: number;

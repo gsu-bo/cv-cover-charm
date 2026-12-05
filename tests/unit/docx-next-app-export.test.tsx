@@ -895,10 +895,21 @@ for (const [template, label] of [
     chrome.footerMode = "compact";
     source.settings.cvPhotoPlacement = { ...source.settings.cvPhotoPlacement!, mode: "left" };
     expect(source.cv.data.person.foto).toBeTruthy();
-    expect(() => buildAppDocxNextModel(source, {}, "cv")).toThrow(
+    const measuredBody = ["freundlich", "klassisch", "edel"].includes(template);
+    const geometry = measuredBody ? {
+      classicCvBody: {
+        firstTopMm: 20, headerHeightMm: 37, headerAfterMm: 3.2,
+        headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0, leftMm: 20, rightMm: 20,
+      },
+    } : {};
+    if (measuredBody) {
+      expect(() => buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv"))
+        .toThrow(/Classic-CV-Messgeometrie/);
+    }
+    expect(() => buildAppDocxNextModel(source, geometry, "cv")).toThrow(
       new RegExp(`${label}-Fotobreite`),
     );
-    const model = buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv");
+    const model = buildAppDocxNextModel(source, { ...geometry, classicAutoPhotoWidth: 30 }, "cv");
     expect(model.cv.blocks).toContainEqual(
       expect.objectContaining({ id: "cv.person.photo", placement: "left", widthMm: 30, gapMm: 7 }),
     );
@@ -913,7 +924,7 @@ for (const [template, label] of [
       const name = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.name");
       expect(name?.kind === "paragraph" ? name.runs[0]?.style.sizePt : 0).toBeGreaterThan(25);
       source.cv.design.paperColor = "#fff7ec";
-      const custom = buildAppDocxNextModel(source, { classicAutoPhotoWidth: 30 }, "cv");
+      const custom = buildAppDocxNextModel(source, { ...geometry, classicAutoPhotoWidth: 30 }, "cv");
       expect(custom.cv.artwork.find((paint) => paint.id === "cv.artwork.paper")?.fill.color).toBe(
         "FFF7EC",
       );
@@ -1264,4 +1275,261 @@ test("Light Edel owns its native paper and each compact diamond independently", 
       .map((shape) => shape.id),
   ).toEqual(["letter.compact.header-seal", "letter.compact.footer-seal"]);
   expect(() => assertAppDocxNextSource(source)).toThrow(/gemischte/);
+});
+
+test.each(["left", "right", "frei"] as const)(
+  "Modern Classic keeps contact text out of the measured %s portrait rail",
+  (mode) => {
+    const { source, measured } = setup();
+    source.settings.cvLayout = "classic";
+    source.settings.cvPhotoPlacement = { mode, xMm: 150, yMm: 20, widthMm: 34, frameColor: null };
+    source.cv.design.useElements = false;
+    source.cv.design.sectionTitlePill = false;
+    source.cv.data.sectionLayouts = {};
+    measured.interior.sourceKey = JSON.stringify(source);
+    measured.interior.cvMasonryColumns = [];
+    const model = buildAppDocxNextModel(
+      source,
+      { ...measured, ...(mode !== "frei" ? { classicAutoPhotoWidth: 27 } : {}) },
+      "cv",
+    );
+    const photo = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.photo");
+    const grid = walkBlocks(model.cv.blocks).find((block) => block.id === "cv.person.contact");
+    expect(photo?.kind).toBe("image");
+    expect(grid?.kind).toBe("table");
+    if (photo?.kind !== "image" || grid?.kind !== "table") throw Error("Missing Classic header");
+    if (mode === "frei") {
+      expect(photo.widthMm).toBe(34);
+      expect(grid.indentMm).toBeUndefined();
+    } else {
+      expect(photo.widthMm).toBe(27);
+      if (mode === "left") {
+        expect(grid.indentMm).toBeGreaterThanOrEqual(34);
+      } else {
+        expect(grid.indentMm).toBeUndefined();
+        const { widthMm, margins } = model.cv.page;
+        expect(grid.widthMm!).toBeLessThanOrEqual(widthMm - margins.left - margins.right - 34);
+      }
+    }
+  },
+);
+
+test("Measured Modern Classic reduces vertical portrait clearance without shrinking the contact rail", () => {
+  const { source, measured } = setup();
+  source.settings.cvLayout = "classic";
+  source.settings.cvPhotoPlacement = { mode: "left", xMm: 150, yMm: 20, widthMm: 34, frameColor: null };
+  source.cv.design.useElements = false;
+  source.cv.design.sectionTitlePill = false;
+  source.cv.data.sectionLayouts = {};
+  const interior = {
+    ...measured.interior,
+    sourceKey: JSON.stringify(source),
+    cvMasonryColumns: [] as [string[], string[]][],
+    plainCvRules: {},
+  };
+  const model = buildAppDocxNextModel(source, {
+    ...measured,
+    interior,
+    classicAutoPhotoWidth: 27,
+    classicCvBody: {
+      firstTopMm: 20, headerHeightMm: 38, leftMm: 20, rightMm: 20,
+      headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0,
+    },
+  }, "cv");
+  expect(model.cv.page.margins).toMatchObject({ left: 20, right: 20 });
+  const blocks = walkBlocks(model.cv.blocks);
+  expect(blocks.find((b) => b.id === "cv.person.photo")).toMatchObject({
+    kind: "image", widthMm: 27, gapMm: 7, verticalWrapGapMm: 1,
+  });
+  expect(blocks.find((b) => b.id === "cv.person.contact")).toMatchObject({ indentMm: 34 });
+});
+
+test("Sonne letter band ends before flowing text on the first and continuation pages", () => {
+  const { source } = setup();
+  source.letter.design.template = "sonne";
+  source.letter.design.font = source.letter.design.fontOverride = "sans";
+  source.letter.design.colors = { primary: "#fbbf24", accent: "#765711" };
+  source.settings.chrome!.sync = false;
+  Object.assign(source.settings.chrome!.letter, {
+    headerMode: "compact", headerDifferentFirstPage: false, headerHeightMm: 4,
+    footerMode: "compact", footerHeightMm: 4,
+  });
+  source.settings.flowPageTops = { letter: { firstMm: 16, continuationMm: 12 } };
+  const { letter } = buildAppDocxNextModel(source, {}, "letter");
+  for (const [repeat, heightMm] of [["first", 16], ["continuation", 12]] as const)
+    expect(letter.headerShapes?.find((shape) => shape.id === `letter.artwork.motif.${repeat}:0.base`))
+      .toMatchObject({ repeat, heightMm, fill: { color: "FBBF24" } });
+});
+
+test("compact source Letter compensates native baseline and wrapping without changing fields", () => {
+  const { source } = setup();
+  source.letter.design.template = "brief";
+  source.letter.design.font = source.letter.design.fontOverride = "sans";
+  source.settings.chrome!.sync = false;
+  Object.assign(source.settings.chrome!.letter, {
+    headerMode: "compact",
+    headerDifferentFirstPage: false,
+    headerHeightMm: 4,
+    footerMode: "compact",
+  });
+  source.settings.flowPageTops = { letter: { firstMm: 16, continuationMm: 16 } };
+  const base = {
+    exportPart: "letter",
+    coverComposition: "authored-frames",
+    compactChromeComposition: "source-bands",
+    letterFlowComposition: "brief-source-lines",
+  } as const;
+  const ordinary = buildDossierDocModel(source, base).letter;
+  const revised = buildAppDocxNextModel(source, {}, "letter").letter;
+  expect(revised.page.margins.top).toBeCloseTo(ordinary.page.margins.top - 0.6);
+  const content = (model: typeof revised) =>
+    walkBlocks(model.blocks).flatMap((b) =>
+      b.kind === "paragraph" ? b.runs.map((r) => [r.fieldId, r.text]) : [],
+    );
+  expect(content(revised)).toEqual(content(ordinary));
+  expect(walkBlocks(revised.blocks).find((b) => b.id === "letter.salutation")).toMatchObject({
+    afterMm: 4.5,
+  });
+  expect(walkBlocks(revised.blocks).find((b) => b.id.startsWith("letter.body.paragraph:")))
+    .toMatchObject({ runs: [{ style: { trackingPt: 0.05 } }] });
+});
+
+test("compact Classic row boundaries keep native date and language table fields", () => {
+  const { source, measured } = setup();
+  source.settings.cvLayout = "classic";
+  source.cv.design.useElements = false;
+  source.cv.design.sectionTitlePill = false;
+  source.cv.data.sectionLayouts = {};
+  source.cv.data.person.foto = null;
+  const interior = { ...measured.interior, sourceKey: JSON.stringify(source), cvMasonryColumns: [] };
+  const result = buildAppDocxNextModel(source, { ...measured, interior }, "cv");
+  const tables = walkBlocks(result.cv.blocks).filter((b) => b.kind === "table");
+  const regularRows = tables.filter((b) => /\.(dateRail|languageRow)$/.test(b.id));
+  expect(regularRows.length).toBeGreaterThan(0);
+  expect(regularRows.every((b) => b.compactReadingBoundaries === "one-twip")).toBe(true);
+  expect(tables.find((b) => b.id === "cv.person.contact")?.compactReadingBoundaries).toBeUndefined();
+
+  const half = { width: "half", packing: "masonry", positioning: "flow", page: 1 } as const;
+  source.cv.data.sectionLayouts = { schule: half, erfahrung: half };
+  const columns: [string[], string[]][] = [[["cv.section.schule"], ["cv.section.erfahrung"]]];
+  const masonry = buildAppDocxNextModel(source, {
+    ...measured,
+    interior: { ...interior, sourceKey: JSON.stringify(source), cvMasonryColumns: columns },
+  }, "cv");
+  expect(walkBlocks(masonry.cv.blocks).filter((b) => b.kind === "table").some((b) => b.compactReadingBoundaries)).toBe(false);
+});
+
+for (const template of ["blockig", "sonne"] as const)
+  test(`${template} Classic CV applies matching measured typography without replacing field styles`, () => {
+    const { source, measured } = setup();
+    source.cv.design.template = template;
+    source.settings.cvLayout = "classic";
+    source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+    source.cv.design.useElements = false;
+    source.cv.design.sectionTitlePill = false;
+    source.cv.data.sectionLayouts = {};
+    const portrait = source.cv.data.person.foto;
+    source.cv.data.person.foto = null;
+    source.cv.data.hidden.schule = false;
+    source.cv.data.labels.schule = "Schulbildung";
+    const field = "cv.section.schule.heading";
+    const build = (text: string, id = field, measuredFlow = true) => {
+      const interior = {
+        ...measured.interior, sourceKey: JSON.stringify(source), headers: {}, ...(measuredFlow ? { plainCvRules: {} } : {}),
+        textRoles: {
+          [field]: {
+            text, style: { font: "Arial", color: "203040", bold: true, sizePt: 12.5 },
+            lineHeightPt: 15, relativeLeading: 1.09,
+          },
+        },
+      };
+      return walkBlocks(buildAppDocxNextModel(source, {
+        ...measured, interior, classicAutoPhotoWidth: 32,
+        classicCvBody: {
+          firstTopMm: 12, headerHeightMm: 36, headerAfterMm: 3.2,
+          headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0, leftMm: 20, rightMm: 20,
+        },
+      }, "cv").cv.blocks).find((b) => b.id === id);
+    };
+    expect(build("Schulbildung")).toMatchObject({
+      lineHeight: 1.09, runs: [{ style: { font: "Arial", color: "203040", sizePt: 12.5 } }],
+    });
+    expect(build("Andere Rubrik")).not.toMatchObject({ lineHeight: 1.09 });
+    source.settings.fieldStyles = { ...source.settings.fieldStyles, [field]: { sizePt: 13 } };
+    expect(build("Schulbildung")).toMatchObject({ runs: [{ style: { sizePt: 13 } }] });
+    source.cv.data.person.foto = portrait;
+    source.settings.cvPhotoPlacement = { ...source.settings.cvPhotoPlacement, mode: "left" };
+    expect(build("Schulbildung", "cv.person.photo")).toMatchObject({ gapMm: 7, verticalWrapGapMm: 3.2 });
+    expect(build("Schulbildung", "cv.person.photo", false)).not.toHaveProperty("verticalWrapGapMm");
+  });
+
+test("reviewed Editorial Classic CV uses calibrated native entry leading without changing heading rhythm", () => {
+  const { source, measured } = setup();
+  source.settings.cvLayout = "classic";
+  source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+  source.cv.design.template = "klassisch";
+  source.cv.design.font = "times";
+  source.cv.design.useElements = false;
+  source.cv.design.sectionTitlePill = false;
+  source.cv.data.sectionLayouts = {};
+  source.cv.data.person.foto = null;
+  const model = buildAppDocxNextModel(source, {
+    ...measured,
+    classicCvBody: {
+      firstTopMm: 20, headerHeightMm: 37, headerAfterMm: 3.2,
+      headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0, leftMm: 20, rightMm: 20,
+    },
+    interior: { ...measured.interior, headers: {}, sourceKey: JSON.stringify(source) },
+  }, "cv");
+  const entries = walkBlocks(model.cv.blocks);
+  expect(entries.find((b) => b.kind === "paragraph" && b.id.startsWith("cv.entry.schule")))
+    .toMatchObject({ lineHeight: 0.95 });
+  expect(entries.find((b) => b.kind === "paragraph" && b.id === "cv.section.schule.heading"))
+    .toMatchObject({ lineHeight: 1 });
+  expect(entries.find((b) => b.kind === "table" && b.id.endsWith(".dateRail")))
+    .toMatchObject({ compactReadingBoundaries: "one-twip" });
+});
+
+test("a serif Classic role packet cannot replace chrome, letter or unmatched typography", () => {
+  const { source, measured } = setup();
+  source.cv.design.template = "klassisch";
+  source.cv.design.font = "times";
+  source.settings.cvLayout = "classic";
+  source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
+  source.cv.design.useElements = false;
+  source.cv.design.sectionTitlePill = false;
+  source.cv.data.sectionLayouts = {};
+  source.cv.data.person.foto = null;
+  source.cv.data.hidden.schule = false;
+  source.cv.data.labels.schule = "Schulbildung";
+  const field = "cv.section.schule.heading";
+  const role = {
+    text: "Schulbildung",
+    style: { font: "Times New Roman", color: "203040", bold: true, sizePt: 12.5 },
+    lineHeightPt: 15,
+    relativeLeading: 1.09,
+  };
+  const clean = {
+    version: 1 as const,
+    profile: "brief-times-v1;test",
+    sourceKey: JSON.stringify(source),
+    headers: {},
+    plainCvRules: {},
+    textRoles: { [field]: role },
+  };
+  const build = (interior: typeof clean) => buildAppDocxNextModel(source, {
+    ...measured, interior, classicCvBody: {
+      firstTopMm: 12, headerHeightMm: 36, headerAfterMm: 3.2,
+      headerContentInsetLeftMm: 0, headerContentInsetRightMm: 0, leftMm: 20, rightMm: 20,
+    },
+  }, "cv");
+  expect(walkBlocks(build(clean).cv.blocks).find((b) => b.id === field))
+    .toMatchObject({ lineHeight: 1.09, runs: [{ style: role.style }] });
+  expect(() => build({ ...clean, headers: measured.interior.headers }))
+    .toThrow(/Innenlayout-Messwerte/);
+  expect(() => build({ ...clean, textRoles: { "letter.body": role } }))
+    .toThrow(/Innenlayout-Messwerte/);
+  expect(() => build({ ...clean, textRoles: { [field]: {
+    ...role, style: { ...role.style, font: "Arial" },
+  } } })).toThrow(/Innenlayout-Messwerte/);
 });

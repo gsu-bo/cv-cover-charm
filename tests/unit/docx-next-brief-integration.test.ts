@@ -200,3 +200,67 @@ test("the Brief preview only admits a first-page footer cloned from that part's 
   model.letter.firstFooter![0].runs[0].text = "Nicht der gespeicherte Footer";
   expect(() => validateBriefIntegrationModel(model, "brief", true)).toThrow("nicht freigegeben");
 });
+
+test("Brief Classic uses measured proportional leading and adjacent rubric rules without changing fields", () => {
+  const source = briefFixture();
+  source.settings.cvLayout = "classic";
+  source.cv.design.headingRule = "full";
+  const id = "cv.section.schule.heading";
+  const options = {
+    exportPart: "cv",
+    coverComposition: "authored-frames",
+    cvContentComposition: "reading-rows",
+    cvReadingRhythm: "brief-preview",
+  } as const;
+  const getHeading = (model: ReturnType<typeof buildDossierDocModel>) =>
+    walkBlocks(model.cv.blocks).find((block) => block.kind === "paragraph" && block.id === id);
+  const base = buildDossierDocModel(source, options);
+  const heading = getHeading(base);
+  if (heading?.kind !== "paragraph") throw Error("Brief school heading missing");
+  const surface = {
+    variant: "rule",
+    widthMm: 34,
+    rowWidthMm: 170,
+    heightMm: 4,
+    paddingXMm: 0,
+    paddingYMm: 0,
+    outlineMm: 0,
+    ink: "223344",
+    rule: { color: "223344", gapMm: 3, heightMm: 0.4, opacity: 0.72 },
+  } as const;
+  const measured = {
+    version: 1,
+    sourceKey: JSON.stringify(source),
+    profile: "brief-sans-v1; unit",
+    headers: {},
+    textRoles: {
+      [id]: {
+        text: heading.runs[0].text,
+        style: { ...heading.runs[0].style, allCaps: true },
+        lineHeightPt: 12,
+        relativeLeading: 0.9,
+      },
+    },
+    plainCvRules: { [id]: surface },
+  } as const;
+  const revised = getHeading(
+    buildDossierDocModel(source, { ...options, interiorTextMetrics: measured }),
+  );
+  expect(revised).toMatchObject({
+    lineHeight: 0.9,
+    flowSurface: surface,
+    runs: [{ fieldId: id, text: heading.runs[0].text, style: { allCaps: true } }],
+  });
+  expect(revised).not.toHaveProperty("minimumLineHeightPt");
+  expect(revised).not.toHaveProperty("ruleColor");
+  const mismatch = getHeading(
+    buildDossierDocModel(source, {
+      ...options,
+      interiorTextMetrics: {
+        ...measured,
+        textRoles: { [id]: { ...measured.textRoles[id], text: "Andere Rubrik" } },
+      },
+    }),
+  );
+  expect(mismatch).toEqual(heading);
+});
