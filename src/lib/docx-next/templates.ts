@@ -1959,6 +1959,7 @@ export const LEDGER: TemplateDefinition = {
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       owner: "ledger", label: "Ledger",
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
       reviewedDefaultFirstPageLeadMm: 2 * 25.4 / 72,
       reviewedRubricLeadMm: { first: -1.05, following: 0.38, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: {
@@ -3123,6 +3124,7 @@ export const STUDIO_3: TemplateDefinition = {
     sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "studio3",
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Studio 3", measureClassicEntriesOnly: true,
       reviewedClassicEntryGapsMm: { title: 0, trailing: 0.15, language: 0.18 },
       measureClassicBody: true,
@@ -3235,6 +3237,7 @@ export const STUDIO_2: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "studio2", label: "Studio 2",
+      reviewedDefaultStraightRubricRuleLeadMm: 0,
       reviewedDatedRowBoundaries: "half-point",
       reviewedDefaultRubricLeadTwips: { family: 250, school: 58, experience: 0, languages: 0,
         listOpening: 0, listFollowing: 0, references: 69 },

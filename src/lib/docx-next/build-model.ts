@@ -2900,13 +2900,19 @@ export function buildDossierDocModel(
     let first = true;
     for (const block of walkBlocks(cvPart.blocks)) {
       if (block.kind !== "paragraph" || block.role !== "heading" ||
-          block.leadingRule || block.flowSurface || block.align !== "left" || !block.runs.length ||
+          block.flowSurface || block.align !== "left" || !block.runs.length ||
           block.runs.some((run) => run.style.font !== "Arial")) continue;
       const rule = capturedInteriorMetrics?.reviewedStraightCvRules?.[block.id];
       const width = cvPart.page.widthMm - cvPart.page.margins.left -
         cvPart.page.margins.right - (block.indentMm ?? 0);
+      // The native leading border reserves its own width and gap; the
+      // measured Web rule row may still include that leading strip.
+      const leadingWidth = block.leadingRule
+        ? block.leadingRule.widthMm + block.leadingRule.gapMm
+        : 0;
       if (rule?.variant !== "rule" || !rule.rule || rule.widthMm + rule.rule.gapMm >= width ||
-          Math.abs(rule.rowWidthMm - width) > 2 ||
+          Math.min(Math.abs(rule.rowWidthMm - width),
+            Math.abs(rule.rowWidthMm - width - leadingWidth)) > 2 ||
           nativeTextWidthMm(block) > rule.widthMm + rule.rule.gapMm) continue;
       block.flowSurface = { ...rule, rowWidthMm: width };
       // Native straight borders consume 2pt gap and 0.5pt stroke. The

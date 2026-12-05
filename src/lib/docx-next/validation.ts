@@ -221,7 +221,7 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           part.id !== "cv" ||
           part.layout.mode !== "classic" ||
           block.role !== "heading" ||
-          block.flowSurface ||
+          (block.flowSurface && block.flowSurface.variant !== "rule") ||
           block.bottomRule ||
           block.ruleColor ||
           block.list ||
