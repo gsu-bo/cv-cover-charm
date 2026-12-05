@@ -2972,6 +2972,10 @@ export const VIOLET_PULSE: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "violetPulse", label: "Violet Pulse", measureClassicHeaderGap: true, reviewedRubricLeadMm: { following: 0.25 }, measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       reviewedNativeRubricBeforeTwips: { family: 47, school: 93, experience: 98, languages: 102, listOpening: 81, listFollowing: 82, references: 83 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
@@ -3463,6 +3467,10 @@ export const WARM_2: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "warm2", label: "Warm 2", measureClassicEntriesOnly: true,
       reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
@@ -3587,6 +3595,10 @@ export const WARM_3: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "warm3", label: "Warm 3", measureClassicEntriesOnly: true,
       reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
@@ -5576,6 +5588,8 @@ export const EDEL_DARK: TemplateDefinition = {
     ...EDEL.cv,
     classicEntryLeading: undefined,
     appClassicFlow: {
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "edelDark",
       label: "Edel Dark",
       measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
@@ -5877,6 +5891,10 @@ export const GALLERY: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       reviewedDefaultFirstPageLeadMm: -2 * 25.4 / 72,
       reviewedExperienceLeadMm: 1.75 * 25.4 / 72,
       owner: "gallery", label: "Gallery",
@@ -6921,6 +6939,10 @@ const AURORA: TemplateDefinition = {
   },
   cv: {
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "aurora",
       label: "Aurora",
       reviewedNativeRubricBeforeTwips: { family: 0, school: 39, experience: 51, languages: 66, listOpening: 137, listFollowing: 79, references: 79 },
