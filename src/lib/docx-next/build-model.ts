@@ -1066,7 +1066,10 @@ export function buildDossierDocModel(
     });
 
     const cvChromeForReviewedLead = settings.chrome && (appCvProfile?.reviewedRubricLeadMm || appCvProfile?.reviewedClassicEntryGapsMm ||
-      template.cv.reviewedDefaultCvPortraitGapMm !== undefined)
+      template.cv.reviewedDefaultCvPortraitGapMm !== undefined ||
+      appCvProfile?.reviewedDefaultContactLeading !== undefined ||
+      appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
+      appCvProfile?.reviewedFamilyAndLanguageFlow)
       ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
       : undefined;
     const useReviewedRhythm =
@@ -1102,6 +1105,14 @@ export function buildDossierDocModel(
       useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length &&
       !Object.keys(person.nameStyle ?? {}).length && (cd.titleScale ?? 1) === 1
         ? template.cv.reviewedDefaultCvMasthead : undefined;
+    const defaultVisibleFlow =
+      useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length;
+    const reviewedDefaultContactLeading = defaultVisibleFlow
+      ? appCvProfile?.reviewedDefaultContactLeading : undefined;
+    const reviewedDateContentGapMm = defaultVisibleFlow
+      ? appCvProfile?.reviewedDefaultDateContentGapMm : undefined;
+    const reviewedFamilyAndLanguageFlow = defaultVisibleFlow
+      ? appCvProfile?.reviewedFamilyAndLanguageFlow : undefined;
     const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
     // A left square anchor already pushes the glyphs out of the portrait rail.
     // A separate paragraph inset would then add the card's left padding twice.
@@ -1248,9 +1259,10 @@ export function buildDossierDocModel(
         },
       });
     }
+    const dateContentGapMm = reviewedDateContentGapMm ?? appCvProfile?.dateContentGapMm;
     const entryFlow =
-      cvFlow.dateRail && appCvProfile?.dateContentGapMm !== undefined
-        ? { ...cvFlow, dateRail: { ...cvFlow.dateRail, contentGapMm: appCvProfile.dateContentGapMm } }
+      cvFlow.dateRail && dateContentGapMm !== undefined
+        ? { ...cvFlow, dateRail: { ...cvFlow.dateRail, contentGapMm: dateContentGapMm } }
         : cvFlow;
     const entries = (values: CvEntry[], section: CvLayoutSectionKey): DocBlock[] =>
       values.filter(entryFilled).map((entry) => {
@@ -1301,6 +1313,7 @@ export function buildDossierDocModel(
     if (measuredMasonryColumns)
       cvSections.sort((a, b) => cvSectionLayout(data, a).page - cvSectionLayout(data, b).page);
     let initialBodyRubric = true;
+    let previousFamilyRubric = false;
     for (const key of cvSections) {
       let blocks: DocBlock[] = [],
         title = "";
@@ -1401,9 +1414,11 @@ export function buildDossierDocModel(
                     index === contactPairs.length && contactPairs.length
                       ? (personalMetrics?.personalGapMm ?? reviewedDefaultMasthead?.personalLeadMm ?? 1.35)
                       : 0,
-                  afterMm: personalMetrics ? 0 : (reviewedDefaultMasthead?.contactAfterMm ?? 0.6),
-                  ...(!personalMetrics && reviewedDefaultMasthead
-                    ? { lineHeight: reviewedDefaultMasthead.contactLeading }
+                  afterMm: personalMetrics || reviewedDefaultContactLeading !== undefined
+                    ? 0 : (reviewedDefaultMasthead?.contactAfterMm ?? 0.6),
+                  ...(!personalMetrics &&
+                      (reviewedDefaultMasthead || reviewedDefaultContactLeading !== undefined)
+                    ? { lineHeight: (reviewedDefaultMasthead?.contactLeading ?? reviewedDefaultContactLeading)! }
                     : {}),
                 })),
               ),
@@ -1532,13 +1547,18 @@ export function buildDossierDocModel(
                   {
                     kind: "table",
                     id: `${entry.id}.languageRow`,
+                    ...(reviewedFamilyAndLanguageFlow
+                      ? { compactReadingBoundaries: "one-twip" as const }
+                      : {}),
                     widths: [1, 1],
                     columnWidthsMm: [cvSectionLayout(data, key).width === "half" ? 24 : 27, null],
                     rows: [
                       {
                         cells: [
                           [{ ...language, keepNext: false }],
-                          [{ ...level, indentMm: 5, keepNext: false }],
+                          [{ ...level,
+                            indentMm: reviewedFamilyAndLanguageFlow?.languageLevelInsetMm ?? reviewedDateContentGapMm ?? 5,
+                            keepNext: false }],
                         ],
                         keepTogether: false,
                       },
@@ -1744,7 +1764,13 @@ export function buildDossierDocModel(
           indentMm: (sectionHeading.indentMm ?? 0) - cvFlow.indentMm - rubric.contentIndentMm,
         });
       }
-      if (key !== "person" && blocks.length) initialBodyRubric = false;
+      if (key !== "person" && blocks.length) {
+        if (previousFamilyRubric && reviewedFamilyAndLanguageFlow)
+          sectionHeading.beforeMm += reviewedFamilyAndLanguageFlow.familyAfterMm;
+        previousFamilyRubric = isCustomSectionKey(key) &&
+          customSectionForKey(data, key)?.preset === "familie";
+        initialBodyRubric = false;
+      }
       cvPart.blocks.push({
         kind: "section",
         id: `cv.section.${key}`,

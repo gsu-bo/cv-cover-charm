@@ -270,6 +270,11 @@ export type TemplateDefinition = {
       measureClassicEntriesOnly?: true;
       /** Compact native helper paragraphs around reviewed default reading rows. */
       reviewedCompactRowBoundaries?: true;
+      /** Tighter default contact and narrower two-track entry placement. */
+      reviewedDefaultContactLeading?: number;
+      reviewedDefaultDateContentGapMm?: number;
+      /** Default family-to-next-rubric and two-track language flow. */
+      reviewedFamilyAndLanguageFlow?: { familyAfterMm: number; languageLevelInsetMm: number };
       /** Read the current authored flex row gaps for verified native Classic profiles. */
       measureDefaultDatedEntryGaps?: true;
       /** This reviewed native entry treatment is enabled only for the default palette. */
@@ -791,6 +796,8 @@ export const HUMAN: TemplateDefinition = {
     sidebarFraction: 0.3,
     appClassicFlow: {
       label: "Human",
+      reviewedDefaultContactLeading: 1.05,
+      reviewedDefaultDateContentGapMm: 1.75,
       quietPaperOverlay: true,
       motifs: [
         {
@@ -5918,6 +5925,7 @@ export const KOLUMNE: TemplateDefinition = {
     appClassicFlow: {
       owner: "terracotta",
       label: "Kolumne",
+      reviewedFamilyAndLanguageFlow: { familyAfterMm: 1.36, languageLevelInsetMm: 1.79 },
       reviewedRubricLeadMm: { first: 1.45, following: -0.51, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       measureClassicBody: true,
