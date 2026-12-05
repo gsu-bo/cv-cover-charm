@@ -2968,6 +2968,7 @@ export function buildDossierDocModel(
       capturedInteriorMetrics?.cvEntryAdvances) {
     for (const block of walkBlocks(cvPart.blocks)) {
       if (block.kind !== "paragraph" || !block.id.startsWith("cv.entry.") || block.runs.length !== 1) continue;
+      if (appCvProfile.measureDefaultEntryTitlesOnly && !/^cv\.entry\.(schule|erfahrung):.+\.title$/.test(block.id)) continue;
       const metric = capturedInteriorMetrics.cvEntryAdvances[block.id];
       const run = block.runs[0];
       const measuredFace = appCvProfile.font === "times" ? "Times New Roman" : "Arial";

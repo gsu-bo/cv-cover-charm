@@ -344,6 +344,8 @@ export type TemplateDefinition = {
       measureDefaultDatedEntryGaps?: true;
       /** Measure unwrapped native single-run widths without modifying line cadence. */
       measureDefaultEntryAdvance?: true;
+      /** Leave other entry text unchanged when only stock bold titles need width review. */
+      measureDefaultEntryTitlesOnly?: true;
       /** Optional reviewed ceiling for a document's editable size correction. */
       reviewedEntryAdvanceMaxPct?: 129;
       /** Include ordinary italic date rails with tested native horizontal advance. */
@@ -2732,6 +2734,7 @@ export const FOREST_FLOW: TemplateDefinition = {
     sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "forestFlow",
+      reviewBoundedTitleAdvance: true,
       measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
       label: "Forest Flow",
       reviewedRubricLeadMm: { first: -1.05, following: 0.52, portraitGapCap: 2, defaultPaletteOnly: true, includePlainHeadings: true },
@@ -3733,6 +3736,10 @@ function verlaufCvProfile(
 ): NonNullable<TemplateDefinition["cv"]["appClassicFlow"]> {
   return {
     owner, label, useResolvedMotifAccent: true,
+    measureDefaultEntryAdvance: true,
+    measureDefaultEntryTitlesOnly: true,
+    reviewedEntryAdvanceMaxPct: 129,
+    reviewBoundedTitleAdvance: true,
     reviewedDefaultFirstPageLeadMm: -2 * 25.4 / 72,
     reviewedExperienceLeadMm: 2 * 25.4 / 72,
     chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
@@ -6407,6 +6414,7 @@ export const CITRUS: TemplateDefinition = {
     appClassicFlow: {
       reviewedRubricOpticalMargins: { family: { before: 40 }, experience: { after: -26 }, languages: { after: -14 } },
       owner: "citrus",
+      reviewBoundedTitleAdvance: true,
       label: "Citrus", measureDefaultDatedEntryGaps: true,
       measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
       reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.368, list: 0.329, defaultPaletteOnly: true },
