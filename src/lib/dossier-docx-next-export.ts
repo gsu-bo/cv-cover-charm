@@ -550,8 +550,8 @@ export async function createSavedDossierDocxNext(
       !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
       !Object.keys(source.cv.elementStyles ?? {}).length &&
       (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free")
-        ? (await capturePlainClassicTextMetrics(source, fonts.profile, { rulesOnly: true })
-            .catch(() => undefined))?.plainCvRules
+        ? await capturePlainClassicTextMetrics(source, fonts.profile, { rulesOnly: true })
+            .catch(() => undefined)
         : undefined;
     const modernPlainText =
       classicCv &&
@@ -616,10 +616,13 @@ export async function createSavedDossierDocxNext(
         cvDatedEntryGaps: authoredDatedEntryGaps,
       };
     }
-    if (reviewedStraightRules && Object.keys(reviewedStraightRules).length) {
+    if (reviewedStraightRules?.plainCvRules && Object.keys(reviewedStraightRules.plainCvRules).length) {
       interior = {
         ...(interior ?? { version: 1, sourceKey: interiorMetricsKey(source), profile: fonts.profile, headers: {} }),
-        reviewedStraightCvRules: reviewedStraightRules,
+        reviewedStraightCvRules: reviewedStraightRules.plainCvRules,
+        ...(reviewedStraightRules.reviewedStraightCvRuleInk
+          ? { reviewedStraightCvRuleInk: reviewedStraightRules.reviewedStraightCvRuleInk }
+          : {}),
       };
     }
 

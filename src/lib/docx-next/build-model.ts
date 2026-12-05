@@ -2955,10 +2955,24 @@ export function buildDossierDocModel(
       const leadingWidth = block.leadingRule
         ? block.leadingRule.widthMm + block.leadingRule.gapMm
         : 0;
+      const authored = appCvProfile?.measureDefaultStraightRubricInk
+        ? capturedInteriorMetrics?.reviewedStraightCvRuleInk?.[block.id] : undefined;
+      const run = block.runs[0];
+      const measuredValue = authored && block.runs.length === 1 && !run.style.italic &&
+        authored.text === run.text.trim()
+          ? (run.style.allCaps ? (run.style.bold ? authored.capsBoldMm : authored.capsMm)
+            : (run.style.bold ? authored.boldMm : authored.regularMm))
+          : undefined;
+      const inkWidth = measuredValue !== undefined && Number.isFinite(measuredValue) &&
+          measuredValue > 0 && measuredValue < width
+        ? measuredValue * (Math.round(run.style.sizePt * 2) / 20) *
+            ((run.style.horizontalScalePct ?? 100) / 100) +
+          (Math.max(0, run.style.trackingPt ?? 0) * Array.from(run.text).length * 25.4 / 72) + 0.75
+        : nativeTextWidthMm(block);
       if (rule?.variant !== "rule" || !rule.rule || rule.widthMm + rule.rule.gapMm >= width ||
           Math.min(Math.abs(rule.rowWidthMm - width),
             Math.abs(rule.rowWidthMm - width - leadingWidth)) > 2 ||
-          nativeTextWidthMm(block) > rule.widthMm + rule.rule.gapMm) continue;
+          inkWidth > rule.widthMm + rule.rule.gapMm) continue;
       block.flowSurface = { ...rule, rowWidthMm: width };
       // Native straight borders consume 2pt gap and 0.5pt stroke. The
       // line-relative, non-text surface consumes neither, so keep that space.

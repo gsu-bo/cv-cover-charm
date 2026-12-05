@@ -311,6 +311,8 @@ export type TemplateDefinition = {
       >>;
       /** Use the measured horizontal rule, preserving its native spacing. */
       reviewedDefaultStraightRubricRuleLeadMm?: number;
+      /** Use verified single-run Arial advances instead of the generic glyph budget. */
+      measureDefaultStraightRubricInk?: true;
       /** Native rule paint offset inside its existing line; never moves editable text. */
       reviewedDefaultRubricPaintOffsetPt?: 1;
       /** Tighter default contact and narrower two-track entry placement. */
@@ -6120,6 +6122,7 @@ export const KOLUMNE: TemplateDefinition = {
       owner: "terracotta",
       reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Kolumne",
+      measureDefaultStraightRubricInk: true,
       reviewedFamilyAndLanguageFlow: { familyAfterMm: 1.36, languageLevelInsetMm: 1.79 },
       reviewedDefaultRubricLeadTwips: { family: 206, school: 111, experience: 13, languages: 39, listOpening: 31, listFollowing: 91, references: 92 },
       reviewedRubricLeadMm: { first: 1.45, following: -0.51, defaultPaletteOnly: true, includePlainHeadings: true },

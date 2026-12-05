@@ -43,6 +43,9 @@ export type InteriorTextMetrics = {
   cvEntryAdvances?: Record<string, { text: string; sizePt: number; bold: boolean; italic: boolean }>;
   cvDatedEntryGaps?: Record<string, DatedRowGaps>;
   cvRubricDisplay?: Record<string, { text: string; trackingPt?: number }>;
+  reviewedStraightCvRuleInk?: Record<string, {
+    text: string; regularMm: number; boldMm: number; capsMm: number; capsBoldMm: number;
+  }>;
   reviewedStraightCvRules?: Record<string, NonNullable<Paragraph["flowSurface"]>>;
   plainCvRules?: Record<string, NonNullable<Paragraph["flowSurface"]>>;
   rubrics?: Record<

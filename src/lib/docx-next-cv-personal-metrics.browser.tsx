@@ -371,6 +371,9 @@ export async function capturePlainClassicTextMetrics(
       const seen = new Set<string>();
       const plainCvRules: NonNullable<InteriorTextMetrics["plainCvRules"]> = {};
       result.plainCvRules = plainCvRules;
+      const reviewedInk: NonNullable<InteriorTextMetrics["reviewedStraightCvRuleInk"]> = {};
+      if (options.rulesOnly && classicFont === "sans" && classicProfile?.measureDefaultStraightRubricInk)
+        result.reviewedStraightCvRuleInk = reviewedInk;
       for (const node of host.querySelectorAll<HTMLElement>(
         "[data-cv-page] [data-dossier-field-id]",
       )) {
@@ -381,6 +384,7 @@ export async function capturePlainClassicTextMetrics(
         if (seen.has(id)) {
           delete textRoles[id];
           delete plainCvRules[id];
+          delete reviewedInk[id];
           continue;
         }
         seen.add(id);
@@ -480,6 +484,18 @@ export async function capturePlainClassicTextMetrics(
           Math.abs(bar.right - main.right) > 1
         )
           continue;
+        if (result.reviewedStraightCvRuleInk) {
+          // Measure the same native face at a fixed 10pt; the model then
+          // applies the actual native half-point size and explicit tracking.
+          // Use both glyph extent and cursor advance so no line touches ink.
+          const width = (value: string, bold: boolean) => {
+            canvas.font = (bold ? "700" : "400") + " 13.333333px " + FONT_STACKS.sans;
+            const m = canvas.measureText(value);
+            return mm(Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight));
+          };
+          reviewedInk[id] = { text, regularMm: width(text, false), boldMm: width(text, true),
+            capsMm: width(text.toUpperCase(), false), capsBoldMm: width(text.toUpperCase(), true) };
+        }
         const xMm = 210 / sheet.width,
           yMm = 297 / sheet.height;
         const gapMm = Math.max(0, bar.left - title.right) * xMm;
