@@ -6,7 +6,14 @@ import {
   semanticListItemIds,
   newSemanticListItemId,
 } from "@/lib/dossier-semantic-fields";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { readPhoto } from "@/lib/image";
 import { readCoverPhoto } from "@/lib/dossier";
 import {
@@ -406,6 +413,7 @@ function CvPhotoPlaceControls({ borderWidth }: { borderWidth: number }) {
 
 export function FormCvPerson({
   person,
+  designControls,
   onChange,
   contactLabel,
   onContactLabel,
@@ -415,6 +423,7 @@ export function FormCvPerson({
   onPersonalInfoAligned,
 }: {
   person: CvPerson;
+  designControls: ReactNode;
   onChange: (p: Partial<CvPerson>) => void;
   /** Eigene Überschrift über den Kontaktangaben; leer heisst „Kontakt". */
   contactLabel: string;
@@ -458,89 +467,6 @@ export function FormCvPerson({
 
   return (
     <div className="flex flex-col gap-3">
-      <label className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">Überschrift über den Kontaktangaben</span>
-        <input
-          className={inputCls}
-          placeholder={CV_BLOCK_LABELS.kontakt}
-          value={contactLabel}
-          onChange={(e) => onContactLabel(e.target.value)}
-        />
-      </label>
-      <div className="rounded-md border bg-muted/20 p-3">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <label className="cursor-pointer rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent">
-            {person.foto ? "Foto ersetzen" : "Foto hochladen"}
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                onPhotoFile(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </label>
-          <button
-            type="button"
-            onClick={takePhotoFromCover}
-            className="rounded-md border border-input bg-background px-3 py-1.5 text-xs hover:bg-accent"
-          >
-            Vom Titelblatt
-          </button>
-          {person.foto && (
-            <button
-              type="button"
-              onClick={() => {
-                onChange({ foto: null });
-                setPhotoMessage(null);
-              }}
-              className="text-xs text-muted-foreground underline hover:text-foreground"
-            >
-              Entfernen
-            </button>
-          )}
-        </div>
-        <div className="flex items-start gap-3">
-          <div style={photoPreviewFrame(photoStyle)} className="border bg-background text-primary">
-            {person.foto ? (
-              <img
-                src={person.foto}
-                alt="Foto-Vorschau"
-                style={dossierPhotoCropStyle(photoStyle)}
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
-                Foto
-              </div>
-            )}
-          </div>
-          <div className="min-w-0 flex-1 text-[11px] leading-snug text-muted-foreground">
-            <p>Der Ausschnitt wird direkt in der Vorschau und im Dokument angezeigt.</p>
-            <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-              Form, Rahmen und Ausschnitt bleiben beim Wechsel des CV-Layouts erhalten.
-            </p>
-          </div>
-        </div>
-        <div className="mt-3 border-t pt-3">
-          <PhotoStyleControls
-            value={photoStyle}
-            onChange={setCvPhotoStyle}
-            hasPhoto={!!person.foto}
-            compact
-          />
-        </div>
-        <CvPhotoPlaceControls borderWidth={photoStyle.borderWidth} />
-        {photoMessage && (
-          <p
-            className={`mt-1.5 text-[11px] ${
-              photoMessage.error ? "text-destructive" : "text-primary"
-            }`}
-          >
-            {photoMessage.text}
-          </p>
-        )}
-      </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Field label="Vorname">
           <input
@@ -559,7 +485,6 @@ export function FormCvPerson({
           />
         </Field>
       </div>
-      <CvNameTypographyControls person={person} onChange={onChange} />
       <Field label="Zeile unter dem Namen">
         <input
           data-dossier-field-id={CV_PERSON_FIELD_IDS.untertitel}
@@ -639,30 +564,134 @@ export function FormCvPerson({
           />
         </Field>
       </div>
-      <div className="grid gap-2 rounded-md border bg-muted/20 p-2.5 sm:grid-cols-2">
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={personalInfoColons}
-            onChange={(event) => {
-              onPersonalInfoColons(event.target.checked);
-              refreshPaginatedPreview();
-            }}
-          />
-          <span>Doppelpunkte anzeigen</span>
-        </label>
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={personalInfoAligned}
-            onChange={(event) => {
-              onPersonalInfoAligned(event.target.checked);
-              refreshPaginatedPreview();
-            }}
-          />
-          <span>Gemeinsamer Abstand</span>
-        </label>
-      </div>
+      <details className="rounded-md border border-input bg-background">
+        <summary className="cursor-pointer rounded-md px-2.5 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Foto
+        </summary>
+        <div className="grid gap-3 px-2.5 pb-2.5">
+          <div className="rounded-md border bg-muted/20 p-3">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <label className="cursor-pointer rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent">
+                {person.foto ? "Foto ersetzen" : "Foto hochladen"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    onPhotoFile(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={takePhotoFromCover}
+                className="rounded-md border border-input bg-background px-3 py-1.5 text-xs hover:bg-accent"
+              >
+                Vom Titelblatt
+              </button>
+              {person.foto && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange({ foto: null });
+                    setPhotoMessage(null);
+                  }}
+                  className="text-xs text-muted-foreground underline hover:text-foreground"
+                >
+                  Entfernen
+                </button>
+              )}
+            </div>
+            <div className="flex items-start gap-3">
+              <div
+                style={photoPreviewFrame(photoStyle)}
+                className="border bg-background text-primary"
+              >
+                {person.foto ? (
+                  <img
+                    src={person.foto}
+                    alt="Foto-Vorschau"
+                    style={dossierPhotoCropStyle(photoStyle)}
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
+                    Foto
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1 text-[11px] leading-snug text-muted-foreground">
+                <p>Der Ausschnitt wird direkt in der Vorschau und im Dokument angezeigt.</p>
+                <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                  Form, Rahmen und Ausschnitt bleiben beim Wechsel des CV-Layouts erhalten.
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 border-t pt-3">
+              <PhotoStyleControls
+                value={photoStyle}
+                onChange={setCvPhotoStyle}
+                hasPhoto={!!person.foto}
+                compact
+              />
+            </div>
+            <CvPhotoPlaceControls borderWidth={photoStyle.borderWidth} />
+            {photoMessage && (
+              <p
+                className={`mt-1.5 text-[11px] ${
+                  photoMessage.error ? "text-destructive" : "text-primary"
+                }`}
+              >
+                {photoMessage.text}
+              </p>
+            )}
+          </div>
+        </div>
+      </details>
+      <details className="rounded-md border border-input bg-background">
+        <summary className="cursor-pointer rounded-md px-2.5 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Gestaltung
+        </summary>
+        <div className="grid gap-3 px-2.5 pb-2.5">
+          {designControls}
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              Überschrift über den Kontaktangaben
+            </span>
+            <input
+              className={inputCls}
+              placeholder={CV_BLOCK_LABELS.kontakt}
+              value={contactLabel}
+              onChange={(e) => onContactLabel(e.target.value)}
+            />
+          </label>
+          <CvNameTypographyControls person={person} onChange={onChange} />
+          <div className="grid gap-2 rounded-md border bg-muted/20 p-2.5 sm:grid-cols-2">
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={personalInfoColons}
+                onChange={(event) => {
+                  onPersonalInfoColons(event.target.checked);
+                  refreshPaginatedPreview();
+                }}
+              />
+              <span>Doppelpunkte anzeigen</span>
+            </label>
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={personalInfoAligned}
+                onChange={(event) => {
+                  onPersonalInfoAligned(event.target.checked);
+                  refreshPaginatedPreview();
+                }}
+              />
+              <span>Gemeinsamer Abstand</span>
+            </label>
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

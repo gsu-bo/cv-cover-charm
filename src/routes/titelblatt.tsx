@@ -287,7 +287,7 @@ function Titelblatt() {
     useState<Record<TemplateId, StyleOverrides>>(allEmptyLayouts);
   const [customs, setCustoms] = useState<CustomField[]>([]);
   const [fontScale, setFontScale] = useState<number>(FONT.DEFAULT_SCALE);
-  const [documentFont, setDocumentFont] = useState<FontKey | null>("freundlich");
+  const [documentFont, setDocumentFont] = useState<FontKey | null>(DEFAULTS.DOCUMENT_FONT);
   const [selected, setSelected] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -386,7 +386,7 @@ function Titelblatt() {
   const resetLayout = () => {
     setLayoutByTemplate((l) => ({ ...l, [template]: {} }));
     setFontScale(FONT.DEFAULT_SCALE);
-    setDocumentFont("freundlich");
+    setDocumentFont(DEFAULTS.DOCUMENT_FONT);
   };
 
   /**
@@ -398,7 +398,7 @@ function Titelblatt() {
   const resetAllLayouts = useCallback(() => {
     setLayoutByTemplate(allEmptyLayouts());
     setFontScale(FONT.DEFAULT_SCALE);
-    setDocumentFont("freundlich");
+    setDocumentFont(DEFAULTS.DOCUMENT_FONT);
     setSelected(null);
   }, []);
 

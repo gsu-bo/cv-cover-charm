@@ -265,7 +265,23 @@ export function readCoverDraft(): CoverDraft | null {
   }
 }
 
-/** Gibt es überhaupt Angaben zur Person im Titelblatt? */
+/** Angaben, die der Lebenslauf vom Titelblatt übernehmen kann. */
 export function personFilled(p: CvPerson): boolean {
-  return !!(p.vorname || p.nachname || p.adresse || p.plzOrt || p.telefon || p.email);
+  return [p.vorname, p.nachname, p.adresse, p.plzOrt, p.telefon, p.email, p.geburtsdatum].some(
+    (value) => !!value?.trim(),
+  );
+}
+
+/** Ein automatisch gespeichertes, leeres Formular bietet noch nichts zur Übernahme an. */
+export function coverDraftHasTransferData(draft: CoverDraft | null): boolean {
+  if (!draft) return false;
+  const defaults = defaultColors(draft.template);
+  return (
+    personFilled(draft.person) ||
+    !!draft.person.foto ||
+    draft.template !== DEFAULTS.TEMPLATE ||
+    (draft.font !== null && draft.font !== DEFAULTS.DOCUMENT_FONT) ||
+    draft.fontScale !== 1 ||
+    Object.keys(defaults).some((key) => draft.colors[key] !== defaults[key])
+  );
 }

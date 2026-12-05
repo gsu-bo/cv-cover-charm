@@ -487,3 +487,74 @@ for (const legacyDates of [true, false]) {
       .toEqual(values);
   });
 }
+
+test("blank autosaved editors never offer dossier transfers", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(BASE_URL, { waitUntil: "domcontentloaded" });
+  const editors = [
+    ["titelblatt", "titelblatt:v3"],
+    ["lebenslauf", "lebenslauf:v1"],
+    ["anschreiben", "anschreiben:v1"],
+  ] as const;
+  // Open each editor first so even the defaults have been persisted.
+  for (const [route, key] of editors) {
+    await page.goto(`${BASE_URL}/${route}`, { waitUntil: "domcontentloaded" });
+    await expect(page.locator('button[data-editor-ready="true"]')).toBeVisible();
+    await expect.poll(() => page.evaluate((k) => !!localStorage.getItem(k), key)).toBe(true);
+  }
+  for (const [route] of editors) {
+    await page.goto(`${BASE_URL}/${route}`, { waitUntil: "domcontentloaded" });
+    await expect(page.locator('button[data-editor-ready="true"]')).toBeVisible();
+    await expect(page.getByText("Vom Dossier übernehmen", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Alles übernehmen", exact: true })).toHaveCount(
+      0,
+    );
+    await expect(page.getByText(/Lebenslauf zuerst/)).toHaveCount(0);
+  }
+
+  await page.goto(`${BASE_URL}/lebenslauf`, { waitUntil: "domcontentloaded" });
+  await expect(page.locator('button[data-editor-ready="true"]')).toBeVisible();
+  await page.getByRole("textbox", { name: "Vorname", exact: true }).fill("Mia");
+  await page.getByRole("link", { name: "Weiter zum Motivationsschreiben" }).click();
+  const letterTransfer = await openSection(page, /^Vom Dossier übernehmen/);
+  await expect(
+    letterTransfer.getByText("Persönliche Angaben: Lebenslauf", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    letterTransfer.getByRole("button", { name: "Freie Elemente vom Titelblatt" }),
+  ).toHaveCount(0);
+
+  await page.goto(`${BASE_URL}/titelblatt`, { waitUntil: "domcontentloaded" });
+  const application = await openSection(page, /^Bewerbung/);
+  await expect(application.getByText("Vom Dossier übernehmen", { exact: true })).toBeVisible();
+  await expect(application.getByText(/Lebenslauf zuerst/)).toHaveCount(0);
+});
+
+test("a custom-element-only cover exposes only the element copy action", async ({ page }) => {
+  await page.goto(BASE_URL, { waitUntil: "domcontentloaded" });
+  const cover = coverPayload();
+  await page.evaluate(({ customs }) => {
+    localStorage.setItem(
+      "titelblatt:v3",
+      JSON.stringify({
+        version: 8,
+        template: "brief",
+        font: "freundlich",
+        customs,
+        data: {},
+      }),
+    );
+  }, cover);
+  for (const route of ["lebenslauf", "anschreiben"]) {
+    await page.goto(`${BASE_URL}/${route}`, { waitUntil: "domcontentloaded" });
+    const transfer = await openSection(page, /^Vom Dossier übernehmen/);
+    await expect(
+      transfer.getByRole("button", { name: "Alles übernehmen", exact: true }),
+    ).toHaveCount(0);
+    await transfer.getByRole("button", { name: "Freie Elemente vom Titelblatt" }).click();
+    const dialog = page.getByRole("dialog", { name: "Freie Elemente vom Titelblatt" });
+    await dialog.getByRole("checkbox", { name: "Bild 1" }).check();
+    await dialog.getByRole("button", { name: "1 kopieren" }).click();
+    await expect(dialog).toBeHidden();
+  }
+});
