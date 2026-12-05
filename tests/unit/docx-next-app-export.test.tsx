@@ -956,6 +956,7 @@ for (const [template, label] of [
       expect(model.cv.headerShapes?.map((paint) => paint.id)).toEqual([
         "cv.compact.header",
         "cv.compact.footer",
+        "cv.artwork.motif.first:0",
       ]);
     }
     if (template === "klassisch") {

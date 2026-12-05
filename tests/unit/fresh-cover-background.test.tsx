@@ -34,7 +34,7 @@ describe("Fresh title-page background contract", () => {
     expect(FRESH_TEMPLATE_REGISTRY.at(-1)).toMatchObject({ id: "cove", name: "Cove" });
   });
 
-  test("every Fresh template renders the shared three-field structural scaffold", () => {
+  test("Fresh templates keep their structural fields without the Glow micro-rule", () => {
     for (const template of FRESH_TEMPLATE_IDS) {
       const templateId = template as TemplateId;
       const colors = defaultColors(templateId);
@@ -48,8 +48,9 @@ describe("Fresh title-page background contract", () => {
       expect(markup).toContain(`data-fresh-cover-background="${template}"`);
       expect(markup).toContain('data-fresh-cover-field="primary"');
       expect(markup).toContain('data-fresh-cover-field="secondary"');
-      expect(markup).toContain('data-fresh-cover-field="accent"');
-      expect(markup.match(/data-fresh-cover-field=/g)?.length).toBe(3);
+      const hasAccentField = template !== "glow";
+      expect(markup.includes('data-fresh-cover-field="accent"')).toBe(hasAccentField);
+      expect(markup.match(/data-fresh-cover-field=/g)?.length).toBe(hasAccentField ? 3 : 2);
 
       const definition = TEMPLATES.find(({ id }) => id === templateId);
       const primary = definition?.slots.find(({ key }) => key === "primary")?.default;
@@ -57,7 +58,7 @@ describe("Fresh title-page background contract", () => {
       const accent = definition?.slots.find(({ key }) => key === "accent")?.default;
       if (primary) expect(markup).toContain(`background-color:${primary}`);
       if (secondary) expect(markup).toContain(`background-color:${secondary}`);
-      if (accent) expect(markup).toContain(`background-color:${accent}`);
+      if (accent && hasAccentField) expect(markup).toContain(`background-color:${accent}`);
     }
   });
 

@@ -255,9 +255,9 @@ test("Warm gallery keeps source contact groups and gold band, shortening only CV
   expect(gallery.cover).toEqual(regular.cover);
   expect(gallery.letter).toEqual(regular.letter);
   expect(gallery.cv.artwork.find((art) => art.id === "cv.artwork.band.first")?.heightMm).toBe(32);
-  expect(
-    gallery.cv.headerShapes?.filter((shape) => shape.id.startsWith("cv.artwork.circle")),
-  ).toHaveLength(2);
+  const sun = gallery.cv.headerShapes?.filter((shape) => shape.id.startsWith("cv.artwork.motif.first"));
+  expect(sun).toHaveLength(2);
+  expect(sun?.[1]).toMatchObject({ fill: { color: "F59E0B" }, opacity: 0.9, repeat: "first" });
   const fields = (part: typeof gallery.cv) =>
     (part.firstHeader ?? part.header).flatMap((paragraph) =>
       paragraph.runs.flatMap((run) => (run.fieldId ? [run.text] : [])),
@@ -324,7 +324,7 @@ test("Warm gallery keeps source contact groups and gold band, shortening only CV
   ).toContain("Eigener Kopf");
 });
 
-test("Neon letter motif uses the same neutral default and preserves explicit ground colors", () => {
+test("Neon letter keeps a quiet white ground and preserves independent paper color", () => {
   const source = graphicCandidateFixture("neon");
   source.settings.chrome = structuredClone(DEFAULT_DOSSIER_CHROME_STATE);
   source.settings.chrome.shared.headerMode = "compact";
@@ -332,11 +332,14 @@ test("Neon letter motif uses the same neutral default and preserves explicit gro
   source.letter.design.fontOverride = "sans";
   source.letter.design.bgOpacity = 0.25;
   source.letter.design.colors = {};
-  const ground = (colors: Record<string, string>) => {
-    source.letter.design.colors = colors;
+  const stationery = (paper: string | null) => {
+    source.letter.design.paperColor = paper;
     const { letter } = buildAppDocxNextModel(source, {}, "letter");
-    return letter.headerShapes?.find((s) => s.id === "letter.artwork.motif.first:0.base")?.fill?.color;
+    return {
+      paper: letter.artwork.find((s) => s.id.endsWith(".paper"))?.fill?.color ?? "FFFFFF",
+      marks: letter.headerShapes?.filter((s) => s.id.startsWith("letter.artwork.motif")).length ?? 0,
+    };
   };
-  expect(ground({})).toBe("C4C4C4");
-  expect(ground({ bg: "#336699" })).toBe("CCD9E6");
+  expect(stationery(null)).toEqual({ paper: "FFFFFF", marks: 0 });
+  expect(stationery("#FFF7EC")).toEqual({ paper: "FFF7EC", marks: 0 });
 });

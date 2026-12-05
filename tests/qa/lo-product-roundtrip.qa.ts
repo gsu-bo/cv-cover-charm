@@ -5545,17 +5545,14 @@ async function expectEdelDarkInteriorFrame(
 }
 
 async function expectNeonInteriorPaint(
-  path: string, expected: number[][][], points: number[][], defaultMasthead: boolean,
+  path: string, expected: number[][][], points: number[][],
   range?: { first: number; total: number },
 ) {
   const actual = await sampleHumanInteriorPaint(path, expected.length, points, range);
   for (const [page, row] of actual.entries())
     for (const [point, rgb] of row.entries())
       rgb.forEach((value, channel) => {
-        // The 4 mm decorative masthead is sampled into native gradient strips.
-        // The glow may round differently at a strip boundary; the surrounding
-        // blooms, card, custom solid bands and footer have the tighter limit.
-        const tolerance = defaultMasthead && point < 4 ? 14 : 8;
+        const tolerance = 8;
         expect(
           Math.abs(value - expected[page][point][channel]),
           `Neon page ${page + 1}, paint ${point} in ${path}: ${rgb} / ${expected[page][point]}`,
@@ -6115,7 +6112,7 @@ for (const template of [
         if (template === "freundlich") {
           Object.assign(project.letter.design, {
             colors: { bg: "#fff9ef", primary: "#0f766e", secondary: "#f59e0b", ink: "#0b1f24" },
-            bgOpacity: length === "short" ? 1 : 0.75,
+            bgOpacity: length === "short" ? 0.25 : 0.75,
           });
           Object.assign(project.chrome.letter, {
             headerHeightMm: null,
@@ -6234,7 +6231,7 @@ for (const template of [
       const citrusProbes = [[5, 2], [150, 2], [177.5, 2], [181, 2], [195, 2], [5, 9], [195, 9], [5, 20], [20, 20],
         [199, 160], [105, 286], [105, 274], [105, 292], [15, 295], [198, 295]];
       const verlaufProbes = [[5, 1], [193, 2], [5, 9], [195, 9], [5, 20], [20, 20], [199, 160], [105, 286], [105, 274], [105, 292], [15, 295]];
-      const neonProbes = [[20, 2], [100, 2], [175, 2], [205, 2], [5, 52], [5, 90], [5, 165], [208, 234], [17, 16], [150, 239], [100, 295]];
+      const neonProbes = NEON_LETTER_PAINT_PROBES;
       const studioProbes = [[30, 2], [10, 8], [10, 39], [10, 46], [10, 245], [115, 292], [115, 295], [170, 216]];
       const sonneProbes = [[30, 2], [100, 12], [100, 23], [100, 25], [188, 26], [188, 31], [115, 292], [115, 295]];
       const kolumneProbes = [[32, 2], [8, 40], [8, 245], [120, 295], [120, 292], [24, 216]];
@@ -6455,7 +6452,7 @@ for (const template of [
           for (const paint of edgePalette) {
             expect(paint[0][2]).toBeLessThan(70);
             expect(paint[1][2]).toBeGreaterThan(230);
-            expect(paint[3][0]).toBeLessThan(120);
+            expect(paint[3][2] - paint[3][0]).toBeLessThan(22);
             expect(paint[4][0]).toBeGreaterThan(240);
             expect(paint[5][0]).toBeGreaterThan(240);
             expect(paint[7][0]).toBeGreaterThan(240);
@@ -6498,16 +6495,7 @@ for (const template of [
           );
         } else if (template === "neon") {
           neonPalette = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, neonProbes);
-          for (const paint of neonPalette) {
-            expect(paint[4][0]).toBeGreaterThan(paint[4][1] + 70);
-            expect(paint[7][2]).toBeGreaterThan(paint[7][0] + 40);
-            expect(paint[8][1]).toBeGreaterThan(225);
-            expect(paint[9][0]).toBeGreaterThan(225);
-            if (length === "short") {
-              expect(paint[2][2]).toBeGreaterThan(paint[2][0] + 40);
-              expect(paint[2][2]).toBeGreaterThan(paint[0][2] + 80);
-            }
-          }
+          expectNeonLetterStationery(neonPalette, length === "long" ? [255, 247, 236] : [255, 255, 255]);
         } else if (template === "studio") {
           studioPalette = await sampleHumanInteriorPaint(webPdf, length === "long" ? 2 : 1, studioProbes);
           for (const paint of studioPalette) {
@@ -6622,7 +6610,7 @@ for (const template of [
           );
           expect(warmPalette[0][3][0]).toBeLessThan(40);
           expect(warmPalette[0][4][0]).toBeGreaterThan(230);
-          expect(warmPalette[0][5][0]).toBeGreaterThan(100);
+          expectWarmGold(warmPalette[0][5], "Anschreiben PDF");
           if (length === "long") expect(warmPalette[1][2][0]).toBeGreaterThan(230);
         } else if (template === "klassisch")
           await expectEditorialInteriorPaint(webPdf, length === "long");
@@ -6774,7 +6762,7 @@ for (const template of [
         if (kolumnePalette) await expectHumanInteriorPaint(initial, kolumnePalette, kolumneProbes);
         if (sonnePalette) await expectHumanInteriorPaint(initial, sonnePalette, sonneProbes);
         if (studioPalette) await expectHumanInteriorPaint(initial, studioPalette, studioProbes);
-        if (neonPalette) await expectNeonInteriorPaint(initial, neonPalette, neonProbes, length === "short");
+        if (neonPalette) await expectNeonInteriorPaint(initial, neonPalette, neonProbes);
         if (auroraPalette) await expectHumanInteriorPaint(initial, auroraPalette, AURORA_LETTER_PAINT_PROBES);
         if (citrusPalette) await expectHumanInteriorPaint(initial, citrusPalette, citrusProbes);
         if (edgePalette) await expectHumanInteriorPaint(initial, edgePalette, edgeProbes);
@@ -6831,7 +6819,7 @@ for (const template of [
           if (kolumnePalette) await expectHumanInteriorPaint(pdf, kolumnePalette, kolumneProbes);
           if (sonnePalette) await expectHumanInteriorPaint(pdf, sonnePalette, sonneProbes);
           if (studioPalette) await expectHumanInteriorPaint(pdf, studioPalette, studioProbes);
-          if (neonPalette) await expectNeonInteriorPaint(pdf, neonPalette, neonProbes, length === "short");
+          if (neonPalette) await expectNeonInteriorPaint(pdf, neonPalette, neonProbes);
           if (auroraPalette) await expectHumanInteriorPaint(pdf, auroraPalette, AURORA_LETTER_PAINT_PROBES);
           if (citrusPalette) await expectHumanInteriorPaint(pdf, citrusPalette, citrusProbes);
           if (edgePalette) await expectHumanInteriorPaint(pdf, edgePalette, edgeProbes);
@@ -7046,6 +7034,13 @@ async function expectLeftPortraitContact(path: string, photo: number[], pageInde
   }
 }
 
+function expectWarmGold([red, green, blue]: number[], context: string) {
+  expect(red, context).toBeGreaterThan(205);
+  expect(green, context).toBeGreaterThan(120);
+  expect(red - green, context).toBeGreaterThan(45);
+  expect(green - blue, context).toBeGreaterThan(85);
+}
+
 async function expectWarmCvPaint(
   path: string,
   long: boolean,
@@ -7053,17 +7048,20 @@ async function expectWarmCvPaint(
 ) {
   const probes = [
     [42, 2],
-    [197, 2],
+    [185, 2],
     [42, 8],
     [192, 18],
     [70, 295],
     [4, 292],
+    [203, 9],
   ];
   const samples = await sampleHumanInteriorPaint(path, long ? 2 : 1, probes, range);
   const custom = range?.custom ?? long;
   const paper = custom ? [255, 247, 236] : [255, 249, 239];
   const head = custom ? [49, 89, 107] : [15, 118, 110];
   const foot = custom ? [118, 67, 56] : [245, 158, 11];
+  expectWarmGold(samples[0][6], `Warm Lebenslauf in ${path}`);
+  if (long) expect(samples[1][6][2]).toBeGreaterThan(210);
   for (const line of samples)
     [head, head, paper, paper, foot, paper].forEach((rgb, i) =>
       rgb.forEach((v, k) =>
@@ -7438,22 +7436,33 @@ async function readAuroraCvPaint(
   return paint;
 }
 
-const neonCvPaintProbes = [[20, 2], [100, 2], [175, 2], [205, 2], [5, 52], [5, 59], [5, 200], [208, 234], [190, 283], [200, 290], [100, 295]];
+const NEON_LETTER_PAINT_PROBES = [
+  [20, 2], [100, 2], [175, 2], [205, 2],
+  [5, 52], [5, 90], [5, 165], [208, 234], [36, 11.5], [150, 239], [100, 295],
+];
+
+function expectNeonLetterStationery(pages: number[][][], paper: number[]) {
+  for (const row of pages) {
+    for (const i of [4, 5, 6, 7, 8, 9])
+      row[i].forEach((v, k) => expect(Math.abs(v - paper[k])).toBeLessThanOrEqual(5));
+  }
+}
+
+const neonCvPaintProbes = [
+  [20, 2], [100, 2], [175, 2], [205, 2],
+  [5, 58], [5, 68], [5, 200], [208, 234], [190, 283], [200, 290], [100, 295],
+];
 
 async function readNeonCvPaint(path: string, long: boolean, range?: { first: number; total: number }) {
   const paint = await sampleHumanInteriorPaint(path, long ? 2 : 1, neonCvPaintProbes, range);
-  expect(paint[0][4][0]).toBeGreaterThan(paint[0][4][1] + 70);
+  paint[0][4].forEach((v, k) => expect(Math.abs(v - [243, 239, 250][k])).toBeLessThanOrEqual(5));
   for (const sheet of paint) {
-    expect(sheet[2][2]).toBeGreaterThan(sheet[2][0] + 50);
-    expect(sheet[2][2]).toBeGreaterThan(sheet[0][2] + 95);
-    expect(sheet[6][0]).toBeGreaterThan(235);
-    expect(sheet[7][1]).toBeGreaterThan(235);
-    expect(sheet[10][2]).toBeGreaterThan(sheet[10][0] + 80);
+    for (const point of [0, 1, 2, 3, 10])
+      sheet[point].forEach((v, k) => expect(Math.abs(v - [67, 38, 87][k])).toBeLessThanOrEqual(5));
+    for (const point of [5, 6, 7, 8, 9])
+      expect(Math.min(...sheet[point])).toBeGreaterThan(235);
   }
-  if (long) {
-    expect(paint[1][4][0]).toBeGreaterThan(235);
-    expect(paint[1][9][2]).toBeGreaterThan(paint[1][9][0] + 30);
-  }
+  if (long) expect(paint[1][4][0]).toBeGreaterThan(245);
   return paint;
 }
 
@@ -7575,8 +7584,8 @@ async function readEdgeCvPaint(path: string, long: boolean, range?: { first: num
     expect(p[0][2]).toBeLessThan(65);
     expect(p[1][2]).toBeLessThan(long ? 120 : 70);
     expect(p[2][2]).toBeGreaterThan(205);
-    expect(p[3][2]).toBeGreaterThan(240);
-    expect(p[3][0]).toBeLessThan(148);
+    expect(p[3][0]).toBeGreaterThan(235);
+    expect(p[3][2] - p[3][0]).toBeLessThan(22);
     expect(p[4][0]).toBeGreaterThan(240);
     expect(p[5][0]).toBeGreaterThan(240);
     expect(p[6][0]).toBeGreaterThan(240);
@@ -7758,7 +7767,7 @@ async function readStudio2CvPaint(path: string, long: boolean, range?: { first: 
     expect(p[1][0]).toBeGreaterThan(235);
     expect(p[2][0]).toBeGreaterThan(p[4][0] + 12);
     expect(p[5][0]).toBeLessThan(long ? 118 : 65);
-    expect(p[6][2]).toBeLessThan(150);
+    expect(p[6][2]).toBeGreaterThan(235);
     expect(p[7][0]).toBeGreaterThan(235);
     expect(p[10][0]).toBeGreaterThan(235);
     for (const frame of [p.slice(11, 15), p.slice(15, 19)])
@@ -7796,7 +7805,7 @@ async function readWarm2CvPaint(path: string, long: boolean, range?: { first: nu
     expect(p[3][2]).toBeGreaterThan(p[4][2] + 75);
     expect(p[5][2]).toBeLessThan(150);
     expect(p[6][2]).toBeGreaterThan(229);
-    expect(p[7][2]).toBeLessThan(140);
+    expect(p[7][2]).toBeGreaterThan(229);
     expect(p[8][2]).toBeGreaterThan(229);
     expect(p[11][2]).toBeLessThan(long ? 75 : 105);
     for (const frame of [p.slice(12, 16), p.slice(16, 20)])
@@ -8257,7 +8266,7 @@ for (const template of [
         if (template === "freundlich") {
           Object.assign(project.cv.design, {
             colors: { bg: "#fff9ef", primary: "#0f766e", secondary: "#f59e0b", ink: "#0b1f24" },
-            bgOpacity: long ? 0.75 : 1,
+            bgOpacity: long ? 0.75 : 0.25,
             paperColor: long ? "#fff7ec" : null,
           });
           Object.assign(project.chrome.cv, {
@@ -8550,7 +8559,7 @@ for (const template of [
       }
       if (template === "neon") {
         expect(xml).toContain('w:ascii="Arial"');
-        expect(xml).toContain('w:color w:val="FFFFFF"');
+        expect(xml).toContain('w:color w:val="55248C"');
         expect(tags).toContain("cv.section.custom:familie.heading");
       }
       if (template === "studio") {
@@ -8587,7 +8596,7 @@ for (const template of [
         if (template === "terracotta") await expectKolumneCvPaint(first, long);
         if (template === "sonne") await expectSonneCvPaint(first, long);
         if (template === "studio") await expectStudioCvPaint(first, long);
-        if (neonPaint) await expectNeonInteriorPaint(first, neonPaint, neonCvPaintProbes, true);
+        if (neonPaint) await expectNeonInteriorPaint(first, neonPaint, neonCvPaintProbes);
         if (edgePaint) await expectEdgeCvPaintParity(first, edgePaint);
         if (glowPaint) await expectGlowCvPaintParity(first, glowPaint, long);
         if (horizonPaint) await expectHorizonCvPaintParity(first, horizonPaint);
@@ -8687,7 +8696,7 @@ for (const template of [
         if (template === "terracotta") await expectKolumneCvPaint(pdf, long);
         if (template === "sonne") await expectSonneCvPaint(pdf, long);
         if (template === "studio") await expectStudioCvPaint(pdf, long);
-        if (neonPaint) await expectNeonInteriorPaint(pdf, neonPaint, neonCvPaintProbes, true);
+        if (neonPaint) await expectNeonInteriorPaint(pdf, neonPaint, neonCvPaintProbes);
           if (edgePaint) await expectEdgeCvPaintParity(pdf, edgePaint);
           if (glowPaint) await expectGlowCvPaintParity(pdf, glowPaint, long);
           if (horizonPaint) await expectHorizonCvPaintParity(pdf, horizonPaint);
@@ -10363,10 +10372,11 @@ for (const [template, long] of [
       const studioLetterPaint = studio
         ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, studioLetterProbes, letterRange)
         : undefined;
-      const neonDossierLetterProbes = [[20, 2], [100, 2], [175, 2], [205, 2], [5, 52], [5, 90], [5, 165], [208, 234], [17, 16], [150, 239], [100, 295]];
+      const neonDossierLetterProbes = NEON_LETTER_PAINT_PROBES;
       const neonDossierLetter = neon
         ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, neonDossierLetterProbes, letterRange)
         : undefined;
+      if (neonDossierLetter) expectNeonLetterStationery(neonDossierLetter, long ? [255, 247, 236] : [255, 255, 255]);
       const neonDossierCv = neon ? await readNeonCvPaint(browserPdf, long, cvRange) : undefined;
       const auroraLetter = aurora
         ? await sampleHumanInteriorPaint(browserPdf, cvPage - 2, AURORA_LETTER_PAINT_PROBES, letterRange)
@@ -10908,8 +10918,8 @@ for (const [template, long] of [
         }
         if (neonDossierLetter && neonDossierCv) {
           await expectNeonCoverPaint(pdf, true, pages.length, true);
-          await expectNeonInteriorPaint(pdf, neonDossierLetter, neonDossierLetterProbes, !long, letterRange);
-          await expectNeonInteriorPaint(pdf, neonDossierCv, neonCvPaintProbes, true, cvRange);
+          await expectNeonInteriorPaint(pdf, neonDossierLetter, neonDossierLetterProbes, letterRange);
+          await expectNeonInteriorPaint(pdf, neonDossierCv, neonCvPaintProbes, cvRange);
           return;
         }
         if (studioLetterPaint) {

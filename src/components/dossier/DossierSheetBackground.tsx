@@ -4,7 +4,8 @@ import { cvDefaultContentBox, cvFrameFor } from "@/components/cv/archetype";
 import { cvPalette, onColorRoles } from "@/components/cv/palette";
 import type { LetterTemplateId } from "@/components/letter/types";
 import { MODERN_SHEET_CIRCLE } from "./sheet-geometry";
-import { DOSSIER_SHEET_MOTIF_FALLBACK, neonSheetBackground } from "@/lib/neon-sheet-background";
+import { DOSSIER_SHEET_MOTIF_FALLBACK } from "@/lib/neon-sheet-background";
+import { NEON_INTERIOR } from "@/lib/neon-interior";
 
 /**
  * One visual sheet background for the complete dossier. CV and Anschreiben
@@ -291,11 +292,6 @@ function DossierSheetSignature({
             className="absolute inset-y-0 left-[7mm] w-[1.2mm]"
             style={{ backgroundColor: accent, opacity: 0.9 }}
           />
-          <div
-            data-dossier-signature-part="edge-rule"
-            className="absolute left-[17mm] top-[19mm] h-[1.2mm] w-[18mm]"
-            style={{ backgroundColor: secondary }}
-          />
         </>
       );
     case "glow":
@@ -386,11 +382,6 @@ function DossierSheetSignature({
             className="absolute left-[7mm] top-[18mm] h-[30mm] w-[30mm] rounded-full"
             style={{ backgroundColor: secondary, opacity: 0.22 }}
           />
-          <div
-            data-dossier-signature-part="forest-flow-line"
-            className="absolute left-[18mm] top-[22mm] h-[1.2mm] w-[17mm]"
-            style={{ backgroundColor: accent }}
-          />
         </>
       );
     case "violetPulse":
@@ -420,10 +411,6 @@ function DossierSheetSignature({
             className="absolute left-0 top-[21mm] h-[8mm] w-[30mm]"
             style={{ backgroundColor: secondary }}
           />
-          <div
-            className="absolute left-[19mm] top-[34mm] h-[1.2mm] w-[16mm]"
-            style={{ backgroundColor: accent }}
-          />
         </>
       );
     case "studio3":
@@ -437,10 +424,6 @@ function DossierSheetSignature({
             className="absolute left-[12mm] top-0 h-[15mm] w-[54mm]"
             style={{ backgroundColor: secondary, opacity: 0.92 }}
           />
-          <div
-            className="absolute left-[22mm] top-[21mm] h-[1.3mm] w-[18mm]"
-            style={{ backgroundColor: accent }}
-          />
         </>
       );
     case "warm2":
@@ -453,10 +436,6 @@ function DossierSheetSignature({
           <div
             className="absolute right-[24mm] top-[15mm] h-[12mm] w-[12mm] rounded-full"
             style={{ backgroundColor: primary, opacity: 0.42 }}
-          />
-          <div
-            className="absolute left-[25mm] top-[18mm] h-[1.2mm] w-[22mm]"
-            style={{ backgroundColor: accent }}
           />
         </>
       );
@@ -592,10 +571,12 @@ export function DossierSheetBackground({
   colors,
   pageIndex = 0,
   paperColor,
+  document = "cv",
 }: {
   template: LetterTemplateId;
   colors: Record<string, string>;
   pageIndex?: number;
+  document?: "cv" | "letter";
   /** Nur das Anschreiben darf die Schreibfläche unabhängig vom Template überschreiben. */
   paperColor?: string | null;
 }) {
@@ -609,6 +590,28 @@ export function DossierSheetBackground({
         style={{ backgroundColor: paperColor ?? "#ffffff" }}
         aria-hidden="true"
       />
+    );
+  }
+
+  if (template === "neon") {
+    const { cvMastheadMm, tint, rule, ruleMm } = NEON_INTERIOR;
+    return (
+      <div
+        data-dossier-sheet-background="neon"
+        data-letter-paper-override={paperColor ?? undefined}
+        className="absolute inset-0 overflow-hidden"
+        style={{ backgroundColor: paperColor ?? cvPalette(colors).paper }}
+        aria-hidden="true"
+      >
+        {document === "cv" && pageIndex === 0 ? (
+          <div className="absolute inset-x-0 top-0" style={{
+            height: `${cvMastheadMm}mm`,
+            backgroundColor: tint,
+            borderBottom: `${ruleMm}mm solid ${rule}`,
+            boxSizing: "border-box",
+          }} />
+        ) : null}
+      </div>
     );
   }
 
@@ -663,17 +666,6 @@ export function DossierSheetBackground({
         aria-hidden="true"
       >
         <MotifLayer>
-          {template === "neon" && (
-            <div
-              data-dossier-neon-background
-              data-neon-primary={primary}
-              data-neon-secondary={secondary}
-              className="absolute inset-0"
-              style={{
-                background: neonSheetBackground(primary, secondary, color(colors, "bg")),
-              }}
-            />
-          )}
           {template === "verlauf" && (
             <div
               className="absolute inset-0"

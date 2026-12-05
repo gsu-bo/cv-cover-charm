@@ -28,7 +28,7 @@ describe("Edel light stationery and independently editable content", () => {
     ).toBe(true);
     expect(
       custom.cover.headerShapes!.find((s) => s.id === "cover.decor-center-line"),
-    ).toMatchObject({ xMm: 85, yMm: 196, widthMm: 40, opacity: 0.7 });
+    ).toBeUndefined();
   });
   test("both interior frame stories remain independent of contact chrome and CV visibility", () => {
     for (const kind of ["normal", "compact", "none", "continuation"] as const) {

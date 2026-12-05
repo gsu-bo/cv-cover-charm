@@ -1,3 +1,4 @@
+import { NEON_INTERIOR } from "@/lib/neon-interior";
 import { usesCompleteLetterFlow } from "./complete-body";
 import { LETTER_FIELD_IDS, semanticListItemIds } from "@/lib/dossier-semantic-fields";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
@@ -608,6 +609,10 @@ export function LetterCanvas({
             data-dossier-field-id={LETTER_FIELD_IDS.betreff}
             data-letter-pdf-text="subject"
             className="text-[12pt] font-semibold leading-tight"
+            style={design.template === "neon" ? {
+              fontSize: subjectSize === undefined ? `${NEON_INTERIOR.subjectPt}pt` : undefined,
+              color: subjectColor ? undefined : NEON_INTERIOR.violet,
+            } : undefined}
           >
             {data.betreff || (exportMode ? "" : "Bewerbung um eine Lehrstelle als …")}
           </div>

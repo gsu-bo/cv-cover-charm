@@ -59,7 +59,7 @@ describe("shared cubic contours and Sunrise candidate", () => {
     ).toBe(true);
     const custom = buildDossierDocModel(sunriseFixture("custom"));
     expect(walkBlocks(custom.letter.blocks).some((b) => b.kind === "table")).toBe(true);
-    expect(buildDossierDocModel(sunriseFixture("none")).letter.headerShapes).toHaveLength(6);
+    expect(buildDossierDocModel(sunriseFixture("none")).letter.headerShapes).toHaveLength(4);
     const hidden = sunriseFixture("none");
     hidden.cv.design.bgOpacity = 0;
     expect(buildDossierDocModel(hidden).cv.headerShapes).toBeUndefined();

@@ -46,7 +46,7 @@ describe("cover decoration single source", () => {
     };
 
     for (const { id } of TEMPLATES) {
-      const expectedChildren = isFreshTemplate(id) ? 3 : (structuralChildren[id] ?? 0);
+      const expectedChildren = isFreshTemplate(id) ? (id === "glow" ? 2 : 3) : (structuralChildren[id] ?? 0);
       expect(backgroundChildCount(id)).toBe(expectedChildren);
     }
   });

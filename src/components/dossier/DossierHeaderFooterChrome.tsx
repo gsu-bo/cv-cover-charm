@@ -1,3 +1,7 @@
+import {
+  WARM_COMPACT_CV_SUN, WARM_LARGE_SUN, WARM_SUN_RING, WARM_SUN_COLOR,
+  WARM_SUN_TEMPLATE, warmSunOpacity,
+} from "@/lib/warm-interior-sun";
 import type { CSSProperties } from "react";
 import { FONT_STACKS, type FontKey } from "@/components/cover/types";
 import { cvPalette, onColorRoles } from "@/components/cv/palette";
@@ -82,6 +86,7 @@ export function DossierHeaderFooterChrome({
   footerRight,
   documentContent,
   pageText = [],
+  motifOpacity = 0.25,
   headerFontOverride,
   footerFontOverride,
 }: {
@@ -98,6 +103,7 @@ export function DossierHeaderFooterChrome({
   footerRight?: string;
   documentContent?: DossierChromeDocumentContent;
   pageText?: readonly PdfChromeTextField[];
+  motifOpacity?: number;
   headerFontOverride?: FontKey;
   footerFontOverride?: FontKey;
 }) {
@@ -272,8 +278,9 @@ export function DossierHeaderFooterChrome({
    * the shared header layer (not behind it), otherwise generic opaque chrome
    * hides the decoration again in CV preview and PDF export.
    */
+  const warmGold = colors.secondary || WARM_SUN_COLOR;
   const warmContactDecoration =
-    template === "freundlich" && pageIndex === 0 && headerMode === "contact";
+    template === WARM_SUN_TEMPLATE && pageIndex === 0 && headerMode === "contact";
   // Old saved icon selections are rendered as plain separators too.
   const inlineSeparator =
     options.headerInlineSeparator === "icons" ? "dot" : (options.headerInlineSeparator ?? "dot");
@@ -346,6 +353,23 @@ export function DossierHeaderFooterChrome({
         />
       ) : null}
 
+      {scope === "cv" && template === WARM_SUN_TEMPLATE && pageIndex === 0 &&
+      headerMode === "compact" && motifOpacity > 0 ? (
+        <div
+          data-warm-compact-cv-sun
+          className="absolute rounded-full"
+          style={{
+            width: `${WARM_COMPACT_CV_SUN.diameterMm}mm`,
+            height: `${WARM_COMPACT_CV_SUN.diameterMm}mm`,
+            right: `${WARM_COMPACT_CV_SUN.rightMm}mm`,
+            top: `${WARM_COMPACT_CV_SUN.topMm}mm`,
+            backgroundColor: warmGold,
+            opacity: warmSunOpacity(motifOpacity),
+          }}
+          aria-hidden="true"
+        />
+      ) : null}
+
       {headerMode === "contact" ? (
         continuationContact ? (
           <div
@@ -412,11 +436,11 @@ export function DossierHeaderFooterChrome({
                     data-warm-contact-gold-ring
                     className="absolute rounded-full"
                     style={{
-                      width: "92mm",
-                      height: "92mm",
-                      right: "-24mm",
-                      top: "-41mm",
-                      border: `0.8mm solid ${secondary}`,
+                      width: `${WARM_SUN_RING.diameterMm}mm`,
+                      height: `${WARM_SUN_RING.diameterMm}mm`,
+                      right: `${WARM_SUN_RING.rightMm}mm`,
+                      top: `${WARM_SUN_RING.topMm}mm`,
+                      border: `${WARM_SUN_RING.strokeMm}mm solid ${warmGold}`,
                       boxSizing: "border-box",
                       opacity: 0.78,
                     }}
@@ -425,12 +449,12 @@ export function DossierHeaderFooterChrome({
                     data-warm-contact-gold-orb
                     className="absolute rounded-full"
                     style={{
-                      width: "72mm",
-                      height: "72mm",
-                      right: "-13mm",
-                      top: "-31mm",
-                      backgroundColor: secondary,
-                      opacity: 0.72,
+                      width: `${WARM_LARGE_SUN.diameterMm}mm`,
+                      height: `${WARM_LARGE_SUN.diameterMm}mm`,
+                      right: `${WARM_LARGE_SUN.rightMm}mm`,
+                      top: `${WARM_LARGE_SUN.topMm}mm`,
+                      backgroundColor: warmGold,
+                      opacity: 0.9,
                     }}
                   />
                 </>

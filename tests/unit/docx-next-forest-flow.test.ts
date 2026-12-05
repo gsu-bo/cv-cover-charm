@@ -66,14 +66,14 @@ describe("Forest Flow native cover columns and independent interior gutters", ()
       const model = buildDossierDocModel(forestFlowFixture(kind));
       for (const part of [model.letter, model.cv]) {
         expect(part.artwork.some((a) => a.id.includes(".band."))).toBe(false);
-        expect(part.headerShapes).toHaveLength(6);
-        expect(new Set(part.headerShapes!.map((s) => s.id)).size).toBe(6);
+        expect(part.headerShapes).toHaveLength(4);
+        expect(new Set(part.headerShapes!.map((s) => s.id)).size).toBe(4);
         expect(part.headerShapes?.[0]).toMatchObject({
           widthMm: 10,
           heightMm: 297,
           repeat: "first",
         });
-        expect(part.headerShapes?.[3].repeat).toBe("continuation");
+        expect(part.headerShapes?.[2].repeat).toBe("continuation");
       }
     }
     expect(buildDossierDocModel(forestFlowFixture("no-motifs")).cv.headerShapes).toBeUndefined();

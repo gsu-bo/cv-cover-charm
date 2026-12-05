@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { NEON } from "@/lib/docx-next/templates";
+import { NEON_INTERIOR } from "@/lib/neon-interior";
 
 const coverFixes = readFileSync(
   new URL("../../src/components/cover/template-typography-fixes.css", import.meta.url),
@@ -19,10 +21,15 @@ describe("Neon template cleanup", () => {
     expect(coverFixes).toContain("display: none !important;");
   });
 
-  test("CV removes the old inner card that covered the white hero heading", () => {
-    expect(cvRules).toContain('[data-dossier-sheet-background="neon"]');
-    expect(cvRules).toContain("> div:last-child");
-    expect(cvRules).toContain("display: none !important;");
+  test("editable Neon interiors use a light CV masthead, unframed letter, and no cover paint", () => {
+    const cv = NEON.cv.appClassicFlow?.baseMotifs ?? [];
+    expect(cv.map((m) => [m.repeat, m.fillColor, m.widthFraction])).toEqual([
+      ["first", NEON_INTERIOR.tint.slice(1), 1],
+      ["first", NEON_INTERIOR.rule.slice(1), 1],
+    ]);
+    expect(NEON.letter.appSourceFlow?.baseMotifs ?? []).toEqual([]);
+    expect(NEON.letter.appSourceFlow?.motifs).toEqual([]);
+    expect(NEON.cover.motifs).toEqual([]);
   });
 
   test("Neon modern CV hides sidebar and header micro-rules without route-only attrs", () => {

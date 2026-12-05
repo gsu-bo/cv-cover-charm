@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { NEXT_TEMPLATES } from "../../src/lib/docx-next/templates";
+import { TEMPLATES } from "../../src/components/cover/types";
+import { LetterSheetBackground } from "../../src/components/letter/LetterSheetBackground";
 import { DossierHeaderFooterChrome } from "../../src/components/dossier/DossierHeaderFooterChrome";
 import { DEFAULT_DOSSIER_CHROME_OPTIONS } from "../../src/lib/dossier-chrome";
 
@@ -48,6 +51,22 @@ describe("Warm contact header", () => {
     expect(markup).not.toContain("data-warm-contact-gold-dot");
     expect(markup).toContain(contact.name);
     expect(markup).toContain(contact.email);
+  });
+
+  test("only Warm gets the compact first-page gold sun in both documents", () => {
+    expect(Object.values(NEXT_TEMPLATES).filter((template) => template.interiorCornerSignature)
+      .map((template) => template.id)).toEqual(["freundlich"]);
+    for (const { id } of TEMPLATES) {
+      const options = { ...DEFAULT_DOSSIER_CHROME_OPTIONS, headerMode: "compact" as const };
+      const cv = renderToStaticMarkup(createElement(DossierHeaderFooterChrome, {
+        scope: "cv", template: id, colors, contact, options,
+      }));
+      const letter = renderToStaticMarkup(createElement(LetterSheetBackground, {
+        template: id, colors, headerMode: "compact", pageIndex: 0,
+      }));
+      expect(cv.includes("data-warm-compact-cv-sun"), id).toBe(id === "freundlich");
+      expect(letter.includes("data-letter-warm-orb"), id).toBe(id === "freundlich");
+    }
   });
 
   test("uses the requested Warm header height through 80 mm", () => {

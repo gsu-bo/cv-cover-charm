@@ -171,7 +171,6 @@ const DECORATIONS: Partial<Record<string, DecorSpec[]>> = {
     circle("modernAccentCircle", "Kreisfläche", 118, 30, 74, 74, "accent", 0.1),
   ],
 
-  edel: [line("decor-center-line", "Akzentstrich", 85, 196, 40, 0.159, "accent", 0.7)],
 
   colorful: [
     rect("decor-top-band", "Kopfband", 0, 0, 210, 28, "primary"),
@@ -205,20 +204,17 @@ const DECORATIONS: Partial<Record<string, DecorSpec[]>> = {
   human: [
     circle("decor-organic-top", "Obere Kreisfläche", -40, -70, 190, 150, "secondary", 0.85),
     circle("decor-organic-bottom", "Untere Kreisfläche", 135, 222, 120, 120, "secondary", 0.6),
-    line("decor-accent-line", "Akzentstrich", 20, 140, 30, 1.2, "primary", 0.7),
   ],
 
   welle: [
     // Linie und Farbfeld teilen sich dieselbe Kante; das Farbfeld reicht bis A4 unten.
     rect("decor-bottom-field", "Unteres Farbfeld", 0, 176, 210, 121, "primary"),
     line("decor-horizon-rule", "Horizontlinie", 0, 176, 210, 0.6, "secondary"),
-    line("decor-accent-line", "Akzentstrich", 22, 22, 24, 0.8, "secondary"),
   ],
 
   terracotta: [
     rect("decor-side-column", "Farbspalte", 0, 0, 70, 297, "primary"),
     rect("decor-column-edge", "Spaltenkante", 66, 0, 1.2, 297, "secondary", 0.9),
-    line("decor-accent-line", "Akzentstrich", 82, 190, 30, 0.4, "primary", 0.5),
   ],
 
   sonne: [
@@ -255,12 +251,6 @@ const DECORATIONS: Partial<Record<string, DecorSpec[]>> = {
   ],
 
   aurora: [
-    {
-      ...rect("decor-accent-line", "Akzentband", 20, 150, 26, 1.6, "primary"),
-      gradFrom: "primary",
-      gradTo: "secondary",
-      gradAngle: 90,
-    },
     {
       ...rect("decor-bottom-band", "Unteres Farbband", 0, 292, 210, 5, "primary"),
       gradFrom: "primary",

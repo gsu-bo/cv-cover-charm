@@ -456,17 +456,6 @@ div[data-dossier-document="cover"][data-dossier-template="ribbon"] [data-block-i
   border-radius: 0 !important;
 }
 
-[data-dossier-sheet-background="edge"] [data-dossier-signature-part="edge-rule"] {
-  display: block !important;
-  left: 7mm !important;
-  right: auto !important;
-  top: 27.8mm !important;
-  bottom: auto !important;
-  width: 36mm !important;
-  height: 1.2mm !important;
-  border-radius: 0 999px 999px 0 !important;
-}
-
 /* The Edge rail no longer occupies the top edge, so contact stays at its
  * canonical top position instead of retaining the obsolete 9–10 mm offset. */
 [data-letter-canvas][data-letter-template="edge"]
@@ -495,17 +484,7 @@ div[data-dossier-document="cover"][data-dossier-template="ribbon"] [data-block-i
   border-radius: 0 !important;
 }
 
-[data-letter-fresh-template="edge"][data-letter-fresh-template="edge"]
-  [data-letter-motif="edge-rule"] {
-  display: block !important;
-  left: 7mm !important;
-  top: 27.8mm !important;
-  width: 36mm !important;
-  height: 1.2mm !important;
-  border-radius: 0 999px 999px 0 !important;
-}
-
-/* FOREST FLOW — the canopy grows out of the rail; its line exits the canopy. */
+/* FOREST FLOW — the canopy grows out of the rail. */
 [data-dossier-sheet-background="forestFlow"] [data-dossier-signature-part="forest-rail"] {
   display: block !important;
   left: 0 !important;
@@ -529,17 +508,6 @@ div[data-dossier-document="cover"][data-dossier-template="ribbon"] [data-block-i
   opacity: 0.2 !important;
 }
 
-[data-dossier-sheet-background="forestFlow"] [data-dossier-signature-part="forest-flow-line"] {
-  display: block !important;
-  left: 22mm !important;
-  right: auto !important;
-  top: 32mm !important;
-  bottom: auto !important;
-  width: 25mm !important;
-  height: 1.2mm !important;
-  border-radius: 0 999px 999px 0 !important;
-}
-
 [data-letter-fresh-template="forestFlow"][data-letter-fresh-template="forestFlow"]
   [data-letter-motif="rail"] {
   left: 0 !important;
@@ -559,16 +527,6 @@ div[data-dossier-document="cover"][data-dossier-template="ribbon"] [data-block-i
   height: 24mm !important;
   border-radius: 999px !important;
   opacity: 0.2 !important;
-}
-
-[data-letter-fresh-template="forestFlow"][data-letter-fresh-template="forestFlow"]
-  [data-letter-motif="rail-rule"] {
-  display: block !important;
-  left: 22mm !important;
-  top: 32mm !important;
-  width: 25mm !important;
-  height: 1.2mm !important;
-  border-radius: 0 999px 999px 0 !important;
 }
 
 /* Keep contact copy fully on clean paper beside the organic cluster. */

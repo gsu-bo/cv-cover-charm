@@ -80,17 +80,19 @@ export function CoverBackground({
               backgroundColor: secondary,
             }}
           />
-          <div
-            data-fresh-cover-field="accent"
-            className="absolute"
-            style={{
-              left: 0,
-              top: 0,
-              width: "100%",
-              height: "100%",
-              backgroundColor: accent,
-            }}
-          />
+          {String(template) !== "glow" ? (
+            <div
+              data-fresh-cover-field="accent"
+              className="absolute"
+              style={{
+                left: 0,
+                top: 0,
+                width: "100%",
+                height: "100%",
+                backgroundColor: accent,
+              }}
+            />
+          ) : null}
         </div>
       </div>
     );

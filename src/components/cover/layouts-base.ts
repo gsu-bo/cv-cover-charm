@@ -290,7 +290,6 @@ function defsFor(template: TemplateId, data: CoverData): Def[] {
           gap: 1.5,
         }),
       },
-      rule({ y: 216, x: 85, w: 40, color: "accent", opacity: 0.6 }),
     ];
   }
 
