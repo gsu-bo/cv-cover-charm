@@ -1104,6 +1104,7 @@ export function buildDossierDocModel(
       template.cv.reviewedDefaultCvTitleAfterMm !== undefined || template.cv.reviewedOpeningOptics ||
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultNameLeadTwips !== undefined ||
+      appCvProfile?.reviewedDefaultNameAdvancePct !== undefined ||
       appCvProfile?.reviewedDefaultDatedWindow !== undefined ||
       appCvProfile?.reviewedDefaultPhotoOffsetMm !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
@@ -1251,6 +1252,16 @@ export function buildDossierDocModel(
       ? smartNameSize(personName, "classic") * reviewedNameScale
       : undefined;
     const personNamePt = (browserNameSize ?? template.typography.namePt) * (cd.titleScale ?? 1);
+    const reviewedNameAdvance = defaultVisibleFlow && !cd.useElements &&
+      photoPosition === "left" && !!person.foto &&
+      cd.font === (appCvProfile?.font ?? "sans") &&
+      theme.font === (cd.font === "times" ? "Times New Roman" : "Arial") && !person.untertitel &&
+      cd.showDocumentTitle !== false && !!data.titel?.trim() &&
+      cd.docTitleFontSizePx == null && cd.docTitleMarginBottomPx == null &&
+      cd.docTitleBold == null && cd.docTitleItalic == null && cd.docTitleUnderline == null &&
+      (cd.titleScale ?? 1) === 1 && !Object.keys(person.nameStyle ?? {}).length &&
+      Array.from(personName).length <= 28 && (cd.bgOpacity ?? 0.25) === 0.25
+        ? appCvProfile?.reviewedDefaultNameAdvancePct : undefined;
     cvPart.blocks.push(
       compound(
         p(
@@ -1261,6 +1272,7 @@ export function buildDossierDocModel(
             bold: true,
             sizePt: personNamePt,
             ...(browserNameSize ? { trackingPt: -0.02 * personNamePt } : {}),
+            ...(reviewedNameAdvance ? { horizontalScalePct: reviewedNameAdvance } : {}),
             ...person.nameStyle,
             font: wordFont(person.nameStyle?.font, theme.font),
             ...(person.nameStyle?.fontSizePt !== undefined

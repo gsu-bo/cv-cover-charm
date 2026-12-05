@@ -319,6 +319,8 @@ export type TemplateDefinition = {
       reviewedDefaultRubricPaintOffsetPt?: 1;
       /** Move the default native name up inside the adjoining title gaps. */
       reviewedDefaultNameLeadTwips?: -45 | -56 | -67;
+      /** Correct the advance of the default editable name. */
+      reviewedDefaultNameAdvancePct?: 97 | 112;
       /** Transfer a small existing contact gap to the following school heading. */
       reviewedDefaultFamilyLeadTwips?: 30;
       /** Shift the stock school/practice window within its existing heading gaps. */
@@ -5566,6 +5568,7 @@ export const STUDIO: TemplateDefinition = {
       reviewedEntryAdvanceMaxPct: 129,
       measureDefaultEntryDateAdvance: true,
       owner: "studio",
+      reviewedDefaultNameAdvancePct: 97,
       reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Studio",
       reviewedNativeRubricBeforeTwips: { family: 0, school: 52, experience: 67, languages: 87, listOpening: 23, listFollowing: 69, references: 70 },
@@ -5646,6 +5649,7 @@ export const EDEL_DARK: TemplateDefinition = {
       measureDefaultEntryDateAdvance: true,
       reviewBoundedTitleAdvance: true,
       owner: "edelDark",
+      reviewedDefaultNameAdvancePct: 112,
       label: "Edel Dark",
       measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
       reviewedNativeRubricBeforeTwips: { family: 0, school: 64, experience: 98, languages: 138, listOpening: 35, listFollowing: 153, references: 154 },
