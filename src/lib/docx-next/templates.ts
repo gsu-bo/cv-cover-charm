@@ -46,6 +46,10 @@ export type TemplateMotif = {
 };
 
 /** Configuration only: templates never receive XML or a package. */
+type NativeRubricRoles = Partial<Record<
+  "family" | "school" | "experience" | "languages" | "listOpening" | "listFollowing" | "references", number
+>>;
+
 export type TemplateDefinition = {
   /** Compose nonsemantic page geometry into one behind-text asset per header story. */
   pagePaintComposition?: "single-asset";
@@ -238,6 +242,8 @@ export type TemplateDefinition = {
     };
   };
   cv: {
+    /** Default Classic physical heading rhythm, not inherited by other templates. */
+    reviewedNativeRubricRhythm?: { owner: string; lead: NativeRubricRoles };
     /** Vertical square-wrap clearance for a verified default native Classic portrait. */
     reviewedDefaultCvPortraitGapMm?: number;
     /** Reviewed default gap between the small eyebrow and native name. */
@@ -278,9 +284,7 @@ export type TemplateDefinition = {
       /** Reviewed physical lead at native rubrics, after document-flow scaling. */
       /** Physical first-page lead for the uncustomised, editable Classic flow. */
       reviewedDefaultFirstPageLeadMm?: number;
-      reviewedNativeRubricBeforeTwips?: Partial<Record<
-        "family" | "school" | "experience" | "languages" | "listOpening" | "listFollowing" | "references", number
-      >>;
+      reviewedNativeRubricBeforeTwips?: NativeRubricRoles;
       /** Reviewed default native lead by semantic rubric kind (twips). */
       reviewedDefaultRubricLeadTwips?: Partial<Record<
         "family" | "school" | "experience" | "languages" | "listOpening" | "listFollowing" | "references", number
@@ -398,7 +402,13 @@ export const BRIEF: TemplateDefinition = {
       preserveUnsupportedChrome: true,
     },
   },
-  cv: { sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3 },
+  cv: {
+    sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
+    reviewedNativeRubricRhythm: {
+      owner: "brief",
+      lead: { family: 49, school: 108, experience: 38, languages: 42, listOpening: 0, listFollowing: 80, references: 98 },
+    },
+  },
   artwork: [],
 };
 /** Isolated stress candidate; registration does not imply Word acceptance. */
@@ -4931,6 +4941,13 @@ export const MODERN: TemplateDefinition = {
       compactContinuationMm: 14,
     },
   },
+  cv: {
+    ...BRIEF.cv,
+    reviewedNativeRubricRhythm: {
+      owner: "modern",
+      lead: { family: 39, school: 75, experience: 42, languages: 51, listOpening: 50, listFollowing: 81, references: 80 },
+    },
+  },
   pageMotifs: {
     cv: [
       {
@@ -5201,6 +5218,10 @@ export const SONNE: TemplateDefinition = {
   },
   cv: {
     ...BRIEF.cv,
+    reviewedNativeRubricRhythm: {
+      owner: "sonne",
+      lead: { family: 78, school: 106, experience: 15, languages: 28, listOpening: 0, listFollowing: 77, references: 113 },
+    },
     appClassicFlow: {
       owner: "sonne",
       label: "Sonne",

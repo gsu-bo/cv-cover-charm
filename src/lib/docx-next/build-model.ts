@@ -1068,13 +1068,16 @@ export function buildDossierDocModel(
       legacyMirrored: settings.sidebarSide === "right",
     });
 
+    const rhythm = template.cv.reviewedNativeRubricRhythm;
+    const templateRubricRhythm = rhythm?.owner === template.id ? rhythm.lead : undefined;
     const cvChromeForReviewedLead = settings.chrome && (appCvProfile?.reviewedRubricLeadMm || appCvProfile?.reviewedClassicEntryGapsMm ||
       template.cv.reviewedDefaultCvPortraitGapMm !== undefined || template.cv.reviewedDefaultCvMasthead ||
       template.cv.reviewedDefaultCvTitleAfterMm !== undefined ||
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
       appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
-      appCvProfile?.reviewedNativeRubricBeforeTwips || appCvProfile?.reviewedDefaultFirstPageLeadMm)
+      appCvProfile?.reviewedNativeRubricBeforeTwips || appCvProfile?.reviewedDefaultFirstPageLeadMm ||
+      templateRubricRhythm)
       ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
       : undefined;
     const useReviewedRhythm =
@@ -1135,7 +1138,7 @@ export function buildDossierDocModel(
     const reviewedDefaultRubricLeadTwips = defaultVisibleFlow
       ? appCvProfile?.reviewedDefaultRubricLeadTwips : undefined;
     const reviewedNativeRubricBeforeTwips = defaultVisibleFlow
-      ? appCvProfile?.reviewedNativeRubricBeforeTwips : undefined;
+      ? appCvProfile?.reviewedNativeRubricBeforeTwips ?? templateRubricRhythm : undefined;
     const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
     // A left square anchor already pushes the glyphs out of the portrait rail.
     // A separate paragraph inset would then add the card's left padding twice.
