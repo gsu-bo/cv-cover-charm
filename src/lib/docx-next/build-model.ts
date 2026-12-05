@@ -3054,6 +3054,25 @@ export function buildDossierDocModel(
       block.afterMm = Math.max(0, block.afterMm + (optical.after ?? 0) * 25.4 / 1440);
     }
   }
+  if (includeCv && readingRows && reviewedDefaultNameLeadTwips !== undefined &&
+      appCvProfile?.reviewedDefaultFamilyLeadTwips !== undefined) {
+    const [personal, family, school] = cvPart.blocks.filter(b => b.kind === "section");
+    const familyKey = family?.id?.slice("cv.section.".length) as CvLayoutSectionKey | undefined;
+    const name = cvPart.blocks.find(b => b.kind === "paragraph" && b.id === "cv.person.name");
+    const contact = personal?.blocks.at(-1);
+    const lift = appCvProfile.reviewedDefaultFamilyLeadTwips * 25.4 / 1440;
+    // The stock contact and family occupy adjoining rows. Move only that
+    // opening interval and give the same space back before the next section.
+    if (personal?.id === "cv.section.person" &&
+        familyKey && isCustomSectionKey(familyKey) && customSectionForKey(data, familyKey)?.preset === "familie" &&
+        school?.id === "cv.section.schule" && school.heading &&
+        [personal, family, school].every(b => b?.startPage === 1) &&
+        contact?.kind === "table" && contact.id === "cv.person.contact" && !contact.position &&
+        name?.kind === "paragraph" && name.afterMm - lift >= 10 * 25.4 / 1440) {
+      name.afterMm -= lift;
+      school.heading.beforeMm += lift;
+    }
+  }
   if (includeCv && reviewedExperienceLeadMm > 0) {
     const sections = cvPart.blocks.filter((block) => block.kind === "section");
     const experienceIndex = sections.findIndex((block) => block.id === "cv.section.erfahrung");

@@ -319,6 +319,8 @@ export type TemplateDefinition = {
       reviewedDefaultRubricPaintOffsetPt?: 1;
       /** Move the default native name up inside the adjoining title gaps. */
       reviewedDefaultNameLeadTwips?: -45 | -56 | -67;
+      /** Transfer a small existing contact gap to the following school heading. */
+      reviewedDefaultFamilyLeadTwips?: 30;
       /** Tighter default contact and narrower two-track entry placement. */
       reviewedDefaultContactLeading?: number;
       reviewedDefaultDateContentGapMm?: number;
@@ -718,6 +720,7 @@ export const PRISM: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultFamilyLeadTwips: 30,
       reviewedDefaultNameLeadTwips: -56,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
@@ -2293,6 +2296,7 @@ export const RIBBON: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultFamilyLeadTwips: 30,
       reviewedDefaultNameLeadTwips: -56,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
@@ -3627,6 +3631,7 @@ export const WARM_3: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      reviewedDefaultFamilyLeadTwips: 30,
       reviewedDefaultNameLeadTwips: -56,
       reviewedDefaultRubricPaintOffsetPt: 1,
       measureDefaultEntryAdvance: true,
