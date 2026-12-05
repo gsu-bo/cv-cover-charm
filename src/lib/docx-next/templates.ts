@@ -238,6 +238,18 @@ export type TemplateDefinition = {
     };
   };
   cv: {
+    /** Vertical square-wrap clearance for a verified default native Classic portrait. */
+    reviewedDefaultCvPortraitGapMm?: number;
+    /** Standard Classic masthead, without imposing these defaults on user styling. */
+    reviewedDefaultCvMasthead?: {
+      nameScale: number;
+      titleAfterMm: number;
+      nameAfterMm: number;
+      contactLeading: number;
+      contactAfterMm: number;
+      personalLeadMm: number;
+      rubricBeforeMm: number;
+    };
     /** Bounded application profile for native classic flowing rows. */
     appClassicFlow?: {
       owner?: string;
@@ -4321,7 +4333,15 @@ export const EDEL: TemplateDefinition = {
 /** Restrained navy stationery with native flowing footer separation. */
 export const SERIOES: TemplateDefinition = {
   ...KLASSISCH,
-  cv: { ...KLASSISCH.cv, classicEntryLeading: 254 / 240 },
+  cv: {
+    ...KLASSISCH.cv,
+    classicEntryLeading: 254 / 240,
+    reviewedDefaultCvPortraitGapMm: 2,
+    reviewedDefaultCvMasthead: {
+      nameScale: 1.0556, titleAfterMm: 0.53, nameAfterMm: 0,
+      contactLeading: 1.12, contactAfterMm: 0.16, personalLeadMm: 0.565, rubricBeforeMm: 0.76,
+    },
+  },
   id: "serioes",
   archetype: "minimal",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 13, headingPt: 12, heroPt: 25 },

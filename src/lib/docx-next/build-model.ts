@@ -1065,7 +1065,8 @@ export function buildDossierDocModel(
       legacyMirrored: settings.sidebarSide === "right",
     });
 
-    const cvChromeForReviewedLead = settings.chrome && (appCvProfile?.reviewedRubricLeadMm || appCvProfile?.reviewedClassicEntryGapsMm)
+    const cvChromeForReviewedLead = settings.chrome && (appCvProfile?.reviewedRubricLeadMm || appCvProfile?.reviewedClassicEntryGapsMm ||
+      template.cv.reviewedDefaultCvPortraitGapMm !== undefined)
       ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
       : undefined;
     const useReviewedRhythm =
@@ -1094,6 +1095,13 @@ export function buildDossierDocModel(
       (!entryGapProfile?.defaultPaletteOnly || (!cd.paperColor && !Object.keys(cd.colors).length))
         ? entryGapProfile
         : undefined;
+    const reviewedPortraitGapCap =
+      nativeClassicCv && useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length
+        ? template.cv.reviewedDefaultCvPortraitGapMm : undefined;
+    const reviewedDefaultMasthead =
+      useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length &&
+      !Object.keys(person.nameStyle ?? {}).length && (cd.titleScale ?? 1) === 1
+        ? template.cv.reviewedDefaultCvMasthead : undefined;
     const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
     // A left square anchor already pushes the glyphs out of the portrait rail.
     // A separate paragraph inset would then add the card's left padding twice.
@@ -1123,15 +1131,17 @@ export function buildDossierDocModel(
           {
             role: "title",
             keepNext: true,
-            afterMm: ((cd.docTitleMarginBottomPx ?? 10) * 25.4) / 96,
+            afterMm: cd.docTitleMarginBottomPx == null && reviewedDefaultMasthead
+              ? reviewedDefaultMasthead.titleAfterMm : ((cd.docTitleMarginBottomPx ?? 10) * 25.4) / 96,
             indentMm: cvFlow.indentMm + nameInsetLeft,
             ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
           },
         ),
       );
     const personName = name(person.vorname, person.nachname);
-    const browserNameSize = appCvProfile?.documentNameScale
-      ? smartNameSize(personName, "classic") * appCvProfile.documentNameScale
+    const reviewedNameScale = appCvProfile?.documentNameScale ?? reviewedDefaultMasthead?.nameScale;
+    const browserNameSize = reviewedNameScale
+      ? smartNameSize(personName, "classic") * reviewedNameScale
       : undefined;
     const personNamePt = (browserNameSize ?? template.typography.namePt) * (cd.titleScale ?? 1);
     cvPart.blocks.push(
@@ -1155,7 +1165,7 @@ export function buildDossierDocModel(
             keepNext: !!person.untertitel,
             indentMm: cvFlow.indentMm + nameInsetLeft,
             ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
-            afterMm: person.untertitel ? 1.5 : cvFlow.headerGapMm,
+            afterMm: person.untertitel ? 1.5 : (reviewedDefaultMasthead?.nameAfterMm ?? cvFlow.headerGapMm),
           },
         ),
         [
@@ -1211,7 +1221,9 @@ export function buildDossierDocModel(
         gapMm: portraitGapMm,
         ...(position === "free" ? {} : measuredModernClassic
           ? { verticalWrapGapMm: 1 }
-          : reviewedRubricLead?.portraitGapCap !== undefined
+          : reviewedPortraitGapCap !== undefined
+            ? { verticalWrapGapMm: Math.min(portraitGapMm, reviewedPortraitGapCap) }
+            : reviewedRubricLead?.portraitGapCap !== undefined
             ? { verticalWrapGapMm: Math.min(portraitGapMm, measuredPortraitClearance ?? portraitGapMm, reviewedRubricLead.portraitGapCap) }
           : measuredPortraitClearance === undefined
             ? {}
@@ -1387,9 +1399,12 @@ export function buildDossierDocModel(
                   ...paragraph,
                   beforeMm:
                     index === contactPairs.length && contactPairs.length
-                      ? (personalMetrics?.personalGapMm ?? 1.35)
+                      ? (personalMetrics?.personalGapMm ?? reviewedDefaultMasthead?.personalLeadMm ?? 1.35)
                       : 0,
-                  afterMm: personalMetrics ? 0 : 0.6,
+                  afterMm: personalMetrics ? 0 : (reviewedDefaultMasthead?.contactAfterMm ?? 0.6),
+                  ...(!personalMetrics && reviewedDefaultMasthead
+                    ? { lineHeight: reviewedDefaultMasthead.contactLeading }
+                    : {}),
                 })),
               ),
               keepTogether: false,
@@ -1625,6 +1640,8 @@ export function buildDossierDocModel(
             "Word half-width sections use paired rows; independent Masonry packing requires explicit acceptance.",
         });
       const sectionHeading = heading(`cv.section.${key}.heading`, title);
+      if (key !== "person" && reviewedDefaultMasthead)
+        sectionHeading.beforeMm = reviewedDefaultMasthead.rubricBeforeMm;
       sectionHeading.indentMm =
         cvFlow.indentMm +
         (layout.width === "half" ? Math.max(0, rubric.horizontalMm) : rubric.horizontalMm);
