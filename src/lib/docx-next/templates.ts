@@ -275,6 +275,10 @@ export type TemplateDefinition = {
       measureClassicEntriesOnly?: true;
       /** Compact native helper paragraphs around reviewed default reading rows. */
       reviewedCompactRowBoundaries?: true;
+      /** Reviewed physical lead at native rubrics, after document-flow scaling. */
+      reviewedNativeRubricBeforeTwips?: Partial<Record<
+        "family" | "school" | "experience" | "languages" | "listOpening" | "listFollowing" | "references", number
+      >>;
       /** Reviewed default native lead by semantic rubric kind (twips). */
       reviewedDefaultRubricLeadTwips?: Partial<Record<
         "family" | "school" | "experience" | "languages" | "listOpening" | "listFollowing" | "references", number
@@ -1776,6 +1780,7 @@ export const MONO_LUXE: TemplateDefinition = {
     appClassicFlow: {
       owner: "monoLuxe",
       label: "Mono Luxe",
+      reviewedNativeRubricBeforeTwips: { family: 41, school: 58, experience: 34, languages: 49, listOpening: 131, listFollowing: 64, references: 65 },
       font: "times",
       quietRubricRuleOpacity: 0.5,
       documentEyebrow: true,
@@ -4649,6 +4654,7 @@ export const BLOCKIG: TemplateDefinition = {
     appClassicFlow: {
       owner: "blockig",
       label: "Blockig",
+      reviewedNativeRubricBeforeTwips: { family: 64, school: 108, experience: 37, languages: 41, listOpening: 0, listFollowing: 79, references: 98 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true,
       measurePlainClassicFlow: true,
@@ -5385,6 +5391,7 @@ export const STUDIO: TemplateDefinition = {
     appClassicFlow: {
       owner: "studio",
       label: "Studio",
+      reviewedNativeRubricBeforeTwips: { family: 0, school: 52, experience: 67, languages: 87, listOpening: 23, listFollowing: 69, references: 70 },
       reviewedRubricLeadMm: { first: -0.9, following: 0, portraitGapCap: 2, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, emptyNativeFooterAtPageEdge: true },
       measureClassicBody: true,
@@ -6400,6 +6407,7 @@ export const NEON: TemplateDefinition = {
     appClassicFlow: {
       owner: "neon",
       label: "Neon", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.232, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 1,
         useResolvedPaletteDefaults: true,
@@ -6566,6 +6574,7 @@ export const VERLAUF: TemplateDefinition = {
     appClassicFlow: {
       owner: "verlauf",
       label: "Verlauf", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.232, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 1,
         useResolvedPaletteDefaults: true,
@@ -6788,6 +6797,7 @@ const AURORA: TemplateDefinition = {
     appClassicFlow: {
       owner: "aurora",
       label: "Aurora",
+      reviewedNativeRubricBeforeTwips: { family: 0, school: 39, experience: 51, languages: 66, listOpening: 137, listFollowing: 79, references: 79 },
       reviewedRubricLeadMm: { first: -1.05, portraitGapCap: 2 },
       chrome: {
         footerOpacity: 1,

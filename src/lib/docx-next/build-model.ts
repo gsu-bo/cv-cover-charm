@@ -1003,6 +1003,7 @@ export function buildDossierDocModel(
     cd = cv.design,
     person = data.person;
   let reviewedMeasuredTitleAfterMm: number | undefined;
+  const nativeRubricLeads = new Map<string, number>();
   const cvInk = color(cvPalette?.ink ?? cd.colors.ink, theme.ink),
     cvAccent = color(cvPalette?.accent ?? cd.colors.accent ?? cd.colors.primary, theme.accent);
   if (includeCv) {
@@ -1071,7 +1072,8 @@ export function buildDossierDocModel(
       template.cv.reviewedDefaultCvTitleAfterMm !== undefined ||
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
-      appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips)
+      appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
+      appCvProfile?.reviewedNativeRubricBeforeTwips)
       ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
       : undefined;
     const useReviewedRhythm =
@@ -1129,6 +1131,8 @@ export function buildDossierDocModel(
     const nativeContactLeading = reviewedDefaultMasthead?.contactLeading ?? reviewedDefaultContactLeading;
     const reviewedDefaultRubricLeadTwips = defaultVisibleFlow
       ? appCvProfile?.reviewedDefaultRubricLeadTwips : undefined;
+    const reviewedNativeRubricBeforeTwips = defaultVisibleFlow
+      ? appCvProfile?.reviewedNativeRubricBeforeTwips : undefined;
     const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
     // A left square anchor already pushes the glyphs out of the portrait rail.
     // A separate paragraph inset would then add the card's left padding twice.
@@ -1800,6 +1804,8 @@ export function buildDossierDocModel(
             ? (previousBodySection === "hobbys" || previousBodySection === "staerken"
               ? "listFollowing" : "listOpening")
             : undefined;
+        const nativeLeadTwips = role ? reviewedNativeRubricBeforeTwips?.[role] : undefined;
+        if (nativeLeadTwips !== undefined) nativeRubricLeads.set(sectionHeading.id, nativeLeadTwips);
         const reviewedBeforeTwips = role ? reviewedDefaultRubricLeadTwips?.[role] : undefined;
         if (reviewedBeforeTwips !== undefined)
           sectionHeading.beforeMm = (reviewedBeforeTwips * 25.4) / 1440;
@@ -2815,6 +2821,16 @@ export function buildDossierDocModel(
     applyMeasuredCvHeaderGap(cvPart.blocks, cvClassicBody?.headerAfterMm);
   if (readingRows && capturedInteriorMetrics?.cvFlowScale !== undefined)
     cvPart.blocks = scaleCvReadingFlow(cvPart, capturedInteriorMetrics.cvFlowScale);
+  if (nativeRubricLeads.size) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || block.role !== "heading") continue;
+      const lead = nativeRubricLeads.get(block.id);
+      if (lead === undefined) continue;
+      const surface = block.flowSurface;
+      const pad = surface && !surface.spacingOwner ? surface.paddingYMm : 0;
+      block.beforeMm = Math.max(0, lead * 25.4 / 1440 - pad);
+    }
+  }
   const straightRubricLead = appCvProfile?.reviewedDefaultStraightRubricRuleLeadMm;
   if (includeCv && readingRows && straightRubricLead !== undefined) {
     let first = true;
