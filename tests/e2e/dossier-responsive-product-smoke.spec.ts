@@ -235,3 +235,39 @@ test.describe("M9 responsive product smoke", () => {
     });
   }
 });
+
+test("all three forms can scroll to the bottom in a short mobile viewport", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 393, height: 820 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    const page = await context.newPage();
+    await seed(page);
+    for (const route of ["/titelblatt", "/anschreiben", "/lebenslauf"]) {
+      await page.setViewportSize({ width: 393, height: 820 });
+      await page.goto(`${BASE_URL}${route}`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("button[data-editor-ready='true']").first()).toBeVisible();
+      // Mimic browser bars returning while keeping the current form open.
+      await page.setViewportSize({ width: 393, height: 560 });
+      const form = page.locator("[data-editor-form-scroll]");
+      await expect(form).toHaveAttribute("aria-hidden", "false");
+      const lastSection = form.locator("[data-editor-section-toggle]").last();
+      await lastSection.scrollIntoViewIfNeeded();
+      await expect(lastSection).toBeInViewport({ ratio: 1 });
+      const dimensions = await form.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+        return {
+          formBottom: element.getBoundingClientRect().bottom,
+          visibleBottom: window.visualViewport!.height + window.visualViewport!.offsetTop,
+          lastBottom: element.lastElementChild!.getBoundingClientRect().bottom,
+        };
+      });
+      expect(dimensions.formBottom, route).toBeLessThanOrEqual(dimensions.visibleBottom + 1);
+      expect(dimensions.lastBottom, route).toBeLessThanOrEqual(dimensions.visibleBottom + 1);
+    }
+  } finally {
+    await context.close();
+  }
+});

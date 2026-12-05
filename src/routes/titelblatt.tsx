@@ -19,6 +19,7 @@ import { ColorChooser } from "@/components/cover/ColorChooser";
 import { ScaledPreview } from "@/components/cover/ScaledPreview";
 import { ThemeToggle } from "@/components/cover/ThemeToggle";
 import { FolderOpen, History, MoveDiagonal2, RotateCcw, Menu, Sparkles } from "lucide-react";
+import { savedLetterReadyForDossier } from "@/lib/dossier-download-readiness";
 import { EditorDownloadMenu } from "@/components/dossier/EditorDownloadMenu";
 import { EditorMenuLabel } from "@/components/dossier/EditorMenuLabel";
 import { ElementBar } from "@/components/cover/ElementBar";
@@ -289,9 +290,7 @@ function Titelblatt() {
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [drawing, setDrawing] = useState(false);
-  /** Zweiter Klick bestätigt das Leeren – das Formular ist sonst weg. */
-  const [confirmReset, setConfirmReset] = useState(false);
-  /** Dasselbe für "Alles zurücksetzen" im Menü oben rechts. */
+  /** Zweiter Klick bestätigt "Alles zurücksetzen" im Menü oben rechts. */
   const [confirmWipe, setConfirmWipe] = useState(false);
   /** … und für die Demo-Daten, die alle Eingaben überschreiben. */
   const [confirmDemo, setConfirmDemo] = useState(false);
@@ -355,12 +354,8 @@ function Titelblatt() {
   );
   const coverReadyForDossier = coverPdfHasContent(data, customs);
   const cvReadyForDossier = !!storedCvDocument && cvPdfHasContent(storedCvDocument.data);
-  const canDownloadDossierPdf = coverReadyForDossier && cvReadyForDossier;
-  const dossierPdfHint = !coverReadyForDossier
-    ? cvReadyForDossier
-      ? "Zuerst das Titelblatt bearbeiten."
-      : "Zuerst Titelblatt und Lebenslauf bearbeiten."
-    : "Zuerst den Lebenslauf bearbeiten.";
+  const canDownloadDossierPdf =
+    coverReadyForDossier && savedLetterReadyForDossier() && cvReadyForDossier;
 
   const toggleSection = (key: SectionKey) => setOpen((o) => ({ ...o, [key]: !o[key] }));
 
@@ -590,7 +585,6 @@ function Titelblatt() {
         setSelected(null);
         setMenuOpen(false);
         setDrawing(false);
-        setConfirmReset(false);
         setConfirmWipe(false);
         setConfirmDemo(false);
         setHistoryOpen(false);
@@ -743,11 +737,7 @@ function Titelblatt() {
     return () => clearTimeout(id);
   }, [snapshotPayload, keepSnapshot, visible, markWritten, restored]);
 
-  /*
-   * Beide Knöpfe setzen auch das Layout zurück. Sonst wirkt ein frisch
-   * gefülltes Blatt kaputt: verschobene Elemente von vorher bleiben stehen und
-   * ein entfernter Fotorahmen fehlt weiter, obwohl "neu angefangen" wurde.
-   */
+  // Demo-Daten starten mit den unverschobenen Elementen der Vorlage.
   const loadDemo = () => {
     keepSnapshot("Vor den Demo-Daten", true);
     setData(prefill({ ...DEMO_DATA, datum: "", ort: "", kicker: "" }));
@@ -756,14 +746,6 @@ function Titelblatt() {
     setConfirmDemo(false);
     setStatus({ kind: "ok", text: "Beispieldaten eingefügt, Positionen zurückgesetzt" });
   };
-  const resetForm = () => {
-    keepSnapshot("Vor dem Leeren", true);
-    setData(prefill(emptyData));
-    resetAllLayouts();
-    setConfirmReset(false);
-    setStatus({ kind: "ok", text: "Formular geleert – frühere Stände im Menü oben rechts" });
-  };
-
   /** Werkseinstellung: Eingaben, Layout, Farben, eigene Elemente, Vorlage. */
   const resetEverything = () => {
     keepSnapshot("Vor dem Zurücksetzen", true);
@@ -979,7 +961,7 @@ function Titelblatt() {
   ]);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-muted/30">
+    <div className="dossier-editor-viewport flex h-screen flex-col overflow-hidden bg-muted/30">
       <header className="z-30 shrink-0 border-b bg-background/95 backdrop-blur">
         <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
           <Link
@@ -1084,7 +1066,7 @@ function Titelblatt() {
                 setDossierReviewOpen(true);
               }}
               dossierPdfDisabled={!canDownloadDossierPdf}
-              dossierPdfHint={dossierPdfHint}
+              dossierIncomplete={!canDownloadDossierPdf}
             />
             <div className="relative" ref={menuRef}>
               <button
@@ -1273,45 +1255,6 @@ function Titelblatt() {
         {/* Formular-Panel: schiebt sich nach links raus, die Vorschau wächst nach */}
         <ResizableEditorPanel open={panelOpen}>
           <div className="flex w-[min(92vw,420px)] max-w-full flex-col gap-3 p-3 sm:w-full">
-            <div className="flex items-center justify-between gap-2 px-1">
-              {confirmReset ? (
-                <>
-                  <span className="text-xs font-medium text-destructive">
-                    Alle Eingaben löschen?
-                  </span>
-                  <span className="flex shrink-0 gap-1">
-                    <button
-                      type="button"
-                      onClick={resetForm}
-                      className="rounded-md bg-destructive px-2 py-1 text-xs font-medium text-destructive-foreground hover:bg-destructive/90"
-                    >
-                      Ja, leeren
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmReset(false)}
-                      className="rounded-md border border-input px-2 py-1 text-xs hover:bg-accent"
-                    >
-                      Abbrechen
-                    </button>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-xs text-muted-foreground">
-                    Alles ausfüllen, dann schliessen.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(true)}
-                    className="shrink-0 text-xs text-muted-foreground underline hover:text-foreground"
-                  >
-                    Formular leeren
-                  </button>
-                </>
-              )}
-            </div>
-
             <Section
               title="Bewerbung"
               open={open.bewerbung}

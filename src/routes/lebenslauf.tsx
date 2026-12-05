@@ -7,6 +7,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ThemeToggle } from "@/components/cover/ThemeToggle";
 import { FolderOpen, History, MoveDiagonal2, RotateCcw, Menu, Sparkles } from "lucide-react";
+import { savedLetterReadyForDossier } from "@/lib/dossier-download-readiness";
 import { EditorDownloadMenu } from "@/components/dossier/EditorDownloadMenu";
 import { EditorMenuLabel } from "@/components/dossier/EditorMenuLabel";
 import { DossierChromeControls } from "@/components/dossier/DossierChromeControls";
@@ -416,12 +417,8 @@ function Lebenslauf() {
   const coverReadyForDossier =
     !!storedCoverDocument && coverPdfHasContent(storedCoverDocument.data);
   const cvReadyForDossier = cvPdfHasContent(data);
-  const canDownloadDossierPdf = coverReadyForDossier && cvReadyForDossier;
-  const dossierPdfHint = !coverReadyForDossier
-    ? cvReadyForDossier
-      ? "Zuerst das Titelblatt bearbeiten."
-      : "Zuerst Titelblatt und Lebenslauf bearbeiten."
-    : "Zuerst den Lebenslauf bearbeiten.";
+  const canDownloadDossierPdf =
+    coverReadyForDossier && savedLetterReadyForDossier() && cvReadyForDossier;
 
   const patchStyle = useCallback(
     (id: string, p: Partial<BlockStyle>) =>
@@ -1225,7 +1222,7 @@ function Lebenslauf() {
   );
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-muted/30">
+    <div className="dossier-editor-viewport flex h-screen flex-col overflow-hidden bg-muted/30">
       <header className="z-30 shrink-0 border-b bg-background/95 backdrop-blur">
         <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
           <Link
@@ -1327,7 +1324,7 @@ function Lebenslauf() {
                 setDossierReviewOpen(true);
               }}
               dossierPdfDisabled={!canDownloadDossierPdf}
-              dossierPdfHint={dossierPdfHint}
+              dossierIncomplete={!canDownloadDossierPdf}
             />
             <div className="relative" ref={menuRef}>
               <button

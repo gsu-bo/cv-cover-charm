@@ -1,3 +1,4 @@
+import { letterReadiness } from "@/components/letter/preflight";
 import { CoverElementImport } from "@/components/dossier/CoverElementImport";
 import { copyCoverElements } from "@/components/dossier/cover-element-copy";
 import { useLetterElementTools } from "@/components/letter/LetterElementTools";
@@ -552,20 +553,10 @@ function Anschreiben() {
   const coverReadyForDossier =
     !!storedCoverDocument && coverPdfHasContent(storedCoverDocument.data);
   const cvReadyForDossier = !!storedCvDocument && cvPdfHasContent(storedCvDocument.data);
-  const letterReadyForDossier =
-    letterHasStarted(data) && letterPagination.ready && !letterPagination.issue;
-  const canDownloadDossierPdf = coverReadyForDossier && letterReadyForDossier && cvReadyForDossier;
-  const dossierPdfHint = !coverReadyForDossier
-    ? cvReadyForDossier
-      ? "Zuerst das Titelblatt bearbeiten."
-      : "Zuerst Titelblatt und Lebenslauf bearbeiten."
-    : !cvReadyForDossier
-      ? "Zuerst den Lebenslauf bearbeiten."
-      : !letterHasStarted(data)
-        ? "Zuerst das Motivationsschreiben bearbeiten."
-        : letterPagination.issue
-          ? letterPagination.issue.message
-          : "Motivationsschreiben wird noch vorbereitet.";
+  const dossierIncomplete =
+    !coverReadyForDossier || !letterReadiness(data).readyToSend || !cvReadyForDossier;
+  const canDownloadDossierPdf =
+    !dossierIncomplete && letterPagination.ready && !letterPagination.issue;
 
   const patch = (value: Partial<LetterData>) => setData((current) => ({ ...current, ...value }));
   const completeBody = usesCompleteLetterEditor(data);
@@ -830,7 +821,7 @@ function Anschreiben() {
   const anySource = dossierHasMeaningfulSource(source);
 
   return (
-    <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-background">
+    <div className="dossier-editor-viewport flex h-screen min-h-0 flex-col overflow-hidden bg-background">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b px-3 sm:px-4">
         <Link
           to="/"
@@ -889,9 +880,10 @@ function Anschreiben() {
           onJson={downloadDossierProject}
           onDossierPdf={() => downloadWholeDossier()}
           dossierPdfDisabled={!canDownloadDossierPdf || dossierPreflight?.status !== "pass"}
+          dossierIncomplete={dossierIncomplete}
           dossierPdfHint={
             !canDownloadDossierPdf
-              ? dossierPdfHint
+              ? (letterPagination.issue?.message ?? "Motivationsschreiben wird noch vorbereitet.")
               : (dossierPreflight?.issues.find(
                   (issue) => issue.severity === dossierPreflight.status,
                 )?.message ?? "Layout wird geprüft…")

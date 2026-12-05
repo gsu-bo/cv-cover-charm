@@ -143,3 +143,44 @@ for (const part of ["cover", "letter"] as const) {
     );
   });
 }
+
+const incompleteDossierCopy =
+  "Das ganze Dossier kannst du herunterladen, sobald Titelblatt, Motivationsschreiben und Lebenslauf ausgefüllt sind.";
+
+for (const route of ["titelblatt", "anschreiben", "lebenslauf"]) {
+  test(`${route}: one dossier hint until all three documents are complete`, async ({ page }) => {
+    test.setTimeout(90000);
+    await importNativeDossier(page);
+    await page.goto(`http://127.0.0.1:4173/${route}`, { waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
+    const menu = page.locator("[data-editor-download-menu]");
+    const open = page.getByRole("button", { name: "Download", exact: true });
+    await expect(page.getByText("Alles ausfüllen, dann schliessen.", { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole("button", { name: "Formular leeren", exact: true })).toHaveCount(0);
+    const pdf = menu.getByRole("menuitem", { name: "Dossier PDF", exact: true });
+    const docx = menu.getByRole("menuitem", { name: "Dossier DOCX", exact: true });
+    await open.click();
+    await expect(pdf).toBeEnabled();
+    await expect(docx).toBeEnabled();
+    await expect(menu.getByText(incompleteDossierCopy, { exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    // Title/CV editors used to allow a whole-dossier PDF without a letter.
+    await page.evaluate(
+      (key) => localStorage.removeItem(key),
+      route === "anschreiben" ? keys.cv : keys.letter,
+    );
+    await page.reload({ waitUntil: "networkidle" });
+    await waitForNativeEditorSaved(page);
+    await open.click();
+    await expect(pdf).toBeDisabled();
+    await expect(docx).toBeDisabled();
+    await expect(menu.getByText(incompleteDossierCopy, { exact: true })).toHaveCount(1);
+    await expect(menu).not.toContainText("Dossier PDF:");
+    await expect(menu).not.toContainText("Dossier DOCX:");
+    await expect(menu.getByRole("menuitem", { name: "PDF", exact: true })).toBeEnabled();
+    await expect(menu.getByRole("menuitem", { name: "DOCX", exact: true })).toBeEnabled();
+    await expect(menu.getByRole("menuitem", { name: "Dossier JSON", exact: true })).toBeEnabled();
+  });
+}
