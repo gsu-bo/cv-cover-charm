@@ -2853,6 +2853,21 @@ export function buildDossierDocModel(
       experience.heading.beforeMm -= reviewedOpeningBodyLeadMm;
     }
   }
+  if (includeCv && readingRows && appCvProfile?.measureDefaultEntryAdvance &&
+      capturedInteriorMetrics?.cvEntryAdvances) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || !block.id.startsWith("cv.entry.") || block.runs.length !== 1) continue;
+      const metric = capturedInteriorMetrics.cvEntryAdvances[block.id];
+      const run = block.runs[0];
+      if (!metric || metric.text !== run.text.trim() || run.style.font !== "Arial" ||
+          metric.bold !== run.style.bold || metric.italic !== run.style.italic ||
+          Math.abs(run.style.trackingPt ?? 0) > 0.05) continue;
+      const quantizedSize = Math.round(run.style.sizePt * 2) / 2;
+      const pct = Math.round((metric.sizePt / quantizedSize) * 100);
+      if (!Number.isFinite(pct) || pct < 90 || pct > (appCvProfile.reviewedEntryAdvanceMaxPct ?? 113) || pct === 100) continue;
+      run.style.horizontalScalePct = pct;
+    }
+  }
   const straightRubricLead = appCvProfile?.reviewedDefaultStraightRubricRuleLeadMm;
   if (includeCv && readingRows && straightRubricLead !== undefined) {
     let first = true;

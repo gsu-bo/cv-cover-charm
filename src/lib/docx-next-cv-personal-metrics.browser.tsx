@@ -244,6 +244,50 @@ export async function captureClassicDatedEntryGaps(
   });
 }
 
+/** Measure supported, unwrapped entry glyph advance without changing the native
+ * paragraph settings or attempting to imitate wrapping with the browser. */
+export async function captureClassicEntryAdvances(
+  source: DossierAppSnapshot,
+): Promise<InteriorTextMetrics["cvEntryAdvances"]> {
+  const profile = registeredAppCvProfile(source.cv.design.template);
+  if (!profile?.measureDefaultEntryAdvance || (profile.font ?? "sans") !== "sans" ||
+      source.cv.design.font !== "sans" || source.settings.cvLayout !== "classic" ||
+      source.cv.design.useElements || !cvSectionOrder(source.cv.data).every((key) => {
+        const layout = cvSectionLayout(source.cv.data, key);
+        return layout.width === "full" && layout.positioning === "flow" && layout.packing === "rows";
+      })) return;
+  return withMeasuredClassicCv(source, (host) => {
+    const result: NonNullable<InteriorTextMetrics["cvEntryAdvances"]> = {};
+    const seen = new Set<string>();
+    const canvas = document.createElement("canvas").getContext("2d");
+    if (!canvas) return result;
+    for (const node of host.querySelectorAll<HTMLElement>("[data-cv-page] [data-dossier-field-id]")) {
+      const id = node.dataset.dossierFieldId!;
+      if (!id.startsWith("cv.entry.") || id.endsWith(".date")) continue;
+      if (seen.has(id)) { delete result[id]; continue; }
+      seen.add(id);
+      const text = (node.textContent ?? "").trim();
+      if (!text || text.length < 6 || /[\r\n\t]/.test(text) || !briefFontTextSupported(text)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const glyph = range.getBoundingClientRect(), width = node.parentElement?.getBoundingClientRect().width;
+      if (range.getClientRects().length !== 1 || !width || !glyph.width || glyph.width > width * 0.74)
+        continue;
+      const css = getComputedStyle(node), weight = Number(css.fontWeight);
+      const bold = weight >= 600, italic = css.fontStyle === "italic";
+      const sizePt = parseFloat(css.fontSize) * 0.75 * cvDocumentZoom(node);
+      if (!Number.isFinite(sizePt) || sizePt < 8 || sizePt > 16 ||
+          !Number.isFinite(weight) || Math.abs(parseFloat(css.letterSpacing) || 0) > 0.02) continue;
+      canvas.font = `${italic ? "italic" : "normal"} ${weight} 48px ${css.fontFamily}`;
+      const widthSource = canvas.measureText(text).width;
+      canvas.font = `${italic ? "italic" : "normal"} ${bold ? 700 : 400} 48px ${FONT_STACKS.sans}`;
+      if (Math.abs(widthSource - canvas.measureText(text).width) > 0.01) continue;
+      result[id] = { text, sizePt, bold, italic };
+    }
+    return result;
+  });
+}
+
 /** Character and baseline metrics from the regular Classic flow. Unsupported
  * fonts, duplicate fragments and mismatched semantic text keep native defaults. */
 export async function capturePlainClassicTextMetrics(

@@ -40,6 +40,7 @@ export type InteriorTextMetrics = {
       relativeLeading?: number;
     }
   >;
+  cvEntryAdvances?: Record<string, { text: string; sizePt: number; bold: boolean; italic: boolean }>;
   cvDatedEntryGaps?: Record<string, DatedRowGaps>;
   reviewedStraightCvRules?: Record<string, NonNullable<Paragraph["flowSurface"]>>;
   plainCvRules?: Record<string, NonNullable<Paragraph["flowSurface"]>>;

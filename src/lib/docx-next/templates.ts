@@ -302,6 +302,10 @@ export type TemplateDefinition = {
       reviewedFamilyAndLanguageFlow?: { familyAfterMm: number; languageLevelInsetMm: number };
       /** Read the current authored flex row gaps for verified native Classic profiles. */
       measureDefaultDatedEntryGaps?: true;
+      /** Measure unwrapped native single-run widths without modifying line cadence. */
+      measureDefaultEntryAdvance?: true;
+      /** Optional reviewed ceiling for a document's editable size correction. */
+      reviewedEntryAdvanceMaxPct?: 129;
       /** This reviewed native entry treatment is enabled only for the default palette. */
       measureClassicEntriesDefaultPaletteOnly?: true;
       /** Use measured compact contact columns when the automatic portrait has room. */
@@ -1409,6 +1413,7 @@ export const GLOW: TemplateDefinition = {
     sectionSpaceMm: 2.8, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "glow", label: "Glow",
+      measureDefaultEntryAdvance: true,
       chrome: {
         footerOpacity: 0, useResolvedPaletteDefaults: true, glowMasthead: true,
         motifsBelowBands: true, emptyNativeFooterAtPageEdge: true,
@@ -6216,6 +6221,7 @@ export const CITRUS: TemplateDefinition = {
     appClassicFlow: {
       owner: "citrus",
       label: "Citrus", measureDefaultDatedEntryGaps: true,
+      measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
       reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.368, list: 0.329, defaultPaletteOnly: true },
       reviewedRubricLeadMm: { first: 5.35, following: -1.65, defaultPaletteOnly: true },
       chrome: {

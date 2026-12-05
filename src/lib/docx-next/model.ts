@@ -11,6 +11,8 @@ export type TextStyle = {
   /** Formatting only: preserve the original editable text. */
   allCaps?: boolean;
   trackingPt?: number;
+  /** Native horizontal glyph scale; does not change relative leading. */
+  horizontalScalePct?: number;
   /** Explicit source kerning; absent preserves the existing native default. */
   kerning?: boolean;
   /** Native editable run shading, used for Word-oriented heading badges. */
