@@ -1004,6 +1004,7 @@ export function buildDossierDocModel(
     person = data.person;
   let reviewedMeasuredTitleAfterMm: number | undefined;
   let reviewedFirstPageLeadMm = 0;
+  let reviewedOpeningBodyLeadMm = 0;
   const nativeRubricLeads = new Map<string, number>();
   const cvInk = color(cvPalette?.ink ?? cd.colors.ink, theme.ink),
     cvAccent = color(cvPalette?.accent ?? cd.colors.accent ?? cd.colors.primary, theme.accent);
@@ -1077,7 +1078,7 @@ export function buildDossierDocModel(
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
       appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
       appCvProfile?.reviewedNativeRubricBeforeTwips || appCvProfile?.reviewedDefaultFirstPageLeadMm ||
-      templateRubricRhythm)
+      appCvProfile?.reviewedOpeningBodyLeadMm || templateRubricRhythm)
       ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
       : undefined;
     const useReviewedRhythm =
@@ -1120,8 +1121,10 @@ export function buildDossierDocModel(
         ? mastheadProfile : undefined;
     const defaultVisibleFlow =
       useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length;
-    if (defaultVisibleFlow && !cd.useElements && (photoPosition === "left" && !!person.foto))
+    if (defaultVisibleFlow && !cd.useElements && photoPosition === "left" && !!person.foto) {
       reviewedFirstPageLeadMm = appCvProfile?.reviewedDefaultFirstPageLeadMm ?? 0;
+      reviewedOpeningBodyLeadMm = appCvProfile?.reviewedOpeningBodyLeadMm ?? 0;
+    }
     const reviewedDefaultContactLeading = defaultVisibleFlow
       ? appCvProfile?.reviewedDefaultContactLeading : undefined;
     const reviewedDateContentGapMm = defaultVisibleFlow
@@ -2830,6 +2833,22 @@ export function buildDossierDocModel(
     applyMeasuredCvHeaderGap(cvPart.blocks, cvClassicBody?.headerAfterMm);
   if (readingRows && capturedInteriorMetrics?.cvFlowScale !== undefined)
     cvPart.blocks = scaleCvReadingFlow(cvPart, capturedInteriorMetrics.cvFlowScale);
+  if (includeCv && reviewedOpeningBodyLeadMm > 0) {
+    const [personal, family, school, experience] = cvPart.blocks.filter((b) => b.kind === "section");
+    const familyKey = family?.id?.slice("cv.section.".length) as CvLayoutSectionKey | undefined;
+    const contact = personal?.blocks.at(-1);
+    // Change only the normal authored sequence, not custom positions or the
+    // remainder of the multi-page flow.
+    if (personal?.id === "cv.section.person" &&
+        familyKey && isCustomSectionKey(familyKey) && customSectionForKey(data, familyKey)?.preset === "familie" &&
+        school?.id === "cv.section.schule" && experience?.id === "cv.section.erfahrung" &&
+        [personal, family, school, experience].every((block) => block?.startPage === 1) &&
+        contact?.kind === "table" && contact.id === "cv.person.contact" && !contact.position &&
+        experience?.heading && experience.heading.beforeMm >= reviewedOpeningBodyLeadMm) {
+      contact.afterMm = (contact.afterMm ?? 0) + reviewedOpeningBodyLeadMm;
+      experience.heading.beforeMm -= reviewedOpeningBodyLeadMm;
+    }
+  }
   const straightRubricLead = appCvProfile?.reviewedDefaultStraightRubricRuleLeadMm;
   if (includeCv && readingRows && straightRubricLead !== undefined) {
     let first = true;

@@ -275,6 +275,8 @@ export type TemplateDefinition = {
       measureClassicBody?: true;
       /** Keep the extra spacing under the measured Classic masthead. */
       measureClassicHeaderGap?: true;
+      /** Reallocate a narrow lead to the stock Family/School opening. */
+      reviewedOpeningBodyLeadMm?: number;
       /** Measure live typography and straight rules for the ordinary Classic flow. */
       measurePlainClassicFlow?: true;
       /** Match supported native entry typography without replacing review-specific mastheads or rules. */
@@ -6433,6 +6435,7 @@ export const NEON: TemplateDefinition = {
   cv: {
     ...CITRUS.cv,
     appClassicFlow: {
+      reviewedOpeningBodyLeadMm: 3 * 25.4 / 72,
       owner: "neon",
       label: "Neon", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.232, defaultPaletteOnly: true },
@@ -6600,6 +6603,7 @@ export const VERLAUF: TemplateDefinition = {
     ...CITRUS.cv,
     headingBadge: undefined,
     appClassicFlow: {
+      reviewedOpeningBodyLeadMm: 3 * 25.4 / 72,
       owner: "verlauf",
       label: "Verlauf", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
       reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.232, defaultPaletteOnly: true },
