@@ -30,7 +30,7 @@ describe("Horizont split hero and native horizon contact surface", () => {
         paddingXMm: 3,
       },
     });
-    expect(m.cover.headerShapes!.map((s) => s.id)).toEqual(["cover.decor-accent-line"]);
+    expect(m.cover.headerShapes?.map((s) => s.id) ?? []).not.toContain("cover.decor-accent-line");
     expect(m.letter.headerShapes!.some((s) => s.shape === "path" && s.yMm === 279)).toBe(true);
     expect(m.cv.headerShapes!.some((s) => s.yMm === 273 && s.heightMm === 24)).toBe(true);
   });

@@ -1402,16 +1402,6 @@ export const GLOW: TemplateDefinition = {
         opacity: 0.28,
         cornerRadiiMm: [9, 9, 9, 9],
       },
-      {
-        shape: "rect",
-        xFraction: 20 / 210,
-        widthFraction: 46 / 210,
-        topMm: 31.5,
-        heightMm: 1.4,
-        fillSlot: "accent",
-        opacity: 0.96,
-        cornerRadiiMm: [0.7, 0.7, 0.7, 0.7],
-      },
     ],
   },
   letter: {
@@ -1459,18 +1449,6 @@ export const GLOW: TemplateDefinition = {
           fillSlot: "secondary",
           opacity: 0.52,
           radialFade: { innerPct: 0, outerPct: 90 },
-        },
-        {
-          shape: "rect",
-          xFraction: 161 / 210,
-          widthFraction: 34 / 210,
-          topMm: 10.5,
-          heightMm: 0.7,
-          fillSlot: "bg",
-          endSlot: "secondary",
-          angleDeg: 90,
-          opacity: 0.7,
-          cornerRadiiMm: [0.35, 0.35, 0.35, 0.35],
         },
       ],
       noneMotifs: [
@@ -2524,15 +2502,6 @@ export const SUNRISE: TemplateDefinition = {
           fillSlot: "accent",
           opacity: 0.28,
         },
-        {
-          shape: "rect",
-          xFraction: 25 / 210,
-          widthFraction: 22 / 210,
-          topMm: 16.2,
-          heightMm: 1.1,
-          fillSlot: "accent",
-          cornerRadiiMm: [0.55, 0.55, 0.55, 0.55],
-        },
       ],
     },
   },
@@ -2704,15 +2673,6 @@ export const FOREST_FLOW: TemplateDefinition = {
           fillSlot: "secondary",
           opacity: 0.2,
         },
-        {
-          shape: "rect",
-          xFraction: 22 / 210,
-          widthFraction: 25 / 210,
-          topMm: 32,
-          heightMm: 1.2,
-          fillSlot: "accent",
-          cornerRadiiMm: [0, 0.6, 0.6, 0],
-        },
       ],
     },
   },
@@ -2778,15 +2738,6 @@ export const FOREST_FLOW: TemplateDefinition = {
         },
         {
           shape: "rect",
-          xFraction: 22 / 210,
-          widthFraction: 25 / 210,
-          topMm: 32,
-          heightMm: 1.2,
-          fillSlot: "accent",
-          cornerRadiiMm: [0, 0.6, 0.6, 0],
-        },
-        {
-          shape: "rect",
           xFraction: 10 / 210,
           widthFraction: 190 / 210,
           topMm: 10,
@@ -2816,15 +2767,6 @@ export const FOREST_FLOW: TemplateDefinition = {
         fillSlot: "secondary",
         opacity: 0.2,
       },
-      {
-        shape: "rect",
-        xFraction: 15 / 210,
-        widthFraction: 15 / 210,
-        topMm: 32,
-        heightMm: 1.2,
-        fillSlot: "accent",
-        cornerRadiiMm: [0, 0.6, 0.6, 0],
-      },
     ],
     cv: [
       {
@@ -2843,15 +2785,6 @@ export const FOREST_FLOW: TemplateDefinition = {
         heightMm: 24,
         fillSlot: "secondary",
         opacity: 0.2,
-      },
-      {
-        shape: "rect",
-        xFraction: 15 / 210,
-        widthFraction: 15 / 210,
-        topMm: 32,
-        heightMm: 1.2,
-        fillSlot: "accent",
-        cornerRadiiMm: [0, 0.6, 0.6, 0],
       },
     ],
   },
@@ -3372,8 +3305,6 @@ export const STUDIO_2: TemplateDefinition = {
           linearVeil: { tint: "FFFFFF", stops: [
             { offsetPct: 0, opacity: 0.18 }, { offsetPct: 52, opacity: 0.037 }, { offsetPct: 100, opacity: 0.037 },
           ] } },
-        { shape: "rect", xFraction: 18.74 / 210, widthFraction: 16 / 210,
-          topMm: 33.73, heightMm: 1.2, fillSlot: "accent" },
         { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
           topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.46 },
       ],
@@ -3548,8 +3479,6 @@ export const WARM_2: TemplateDefinition = {
       motifs: [
         { shape: "rect", xFraction: 146.28 / 210, widthFraction: 63.72 / 210,
           topMm: 0, heightMm: 8.74, fillSlot: "secondary", opacity: 0.88 },
-        { shape: "rect", xFraction: 24.74 / 210, widthFraction: 22 / 210,
-          topMm: 17.74, heightMm: 1.2, fillSlot: "accent", opacity: 0.95 },
         { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
           topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.46 },
       ],
@@ -5718,16 +5647,6 @@ const EDGE_PAGE_MOTIFS: readonly TemplateMotif[] = [
     fillSlot: "accent",
     opacity: 0.9,
   },
-  {
-    shape: "rect",
-    xFraction: 7 / 210,
-    // Native contact/body text starts at 32 mm; leave a clear gutter before it.
-    widthFraction: 24 / 210,
-    topMm: 27.8,
-    heightMm: 1.2,
-    fillSlot: "secondary",
-    cornerRadiiMm: [0, 0.6, 0.6, 0],
-  },
 ];
 /** Swiss editorial cover, editable hero and a connected rail/corner stationery signature. */
 export const EDGE: TemplateDefinition = {
@@ -5815,8 +5734,6 @@ export const EDGE: TemplateDefinition = {
       motifs: [
         { shape: "rect", xFraction: 7 / 210, widthFraction: 1.2 / 210,
           topMm: 0, heightMm: 29, fillSlot: "secondary" },
-        { shape: "rect", xFraction: 7 / 210, widthFraction: 36 / 210,
-          topMm: 27.8, heightMm: 1.2, fillSlot: "accent", cornerRadiiMm: [0, 0.6, 0.6, 0] },
       ],
     },
   },
@@ -5843,7 +5760,6 @@ export const EDGE: TemplateDefinition = {
       motifs: [
         { ...EDGE_PAGE_MOTIFS[0], opacity: 0.96 },
         { ...EDGE_PAGE_MOTIFS[1], heightMm: 27.8, opacity: 0.864 },
-        { ...EDGE_PAGE_MOTIFS[2], widthFraction: 36 / 210, opacity: 0.96 },
         { shape: "rect", xFraction: 9.74 / 210, widthFraction: 190.52 / 210,
           topMm: 9.74, heightMm: 277.52, stroke: { slot: "accent", widthMm: 0.265 }, opacity: 0.4416 },
       ],
@@ -6539,12 +6455,6 @@ const SOFT_CARD: TemplateMotif = {
   cornerRadiiMm: [6, 6, 6, 6],
   paintLayer: 3,
 };
-const NEON_LETTER_MARK: readonly TemplateMotif[] = [{
-  shape: "rect", xFraction: NEON_INTERIOR.letterMark.leftMm / 210,
-  widthFraction: NEON_INTERIOR.letterMark.widthMm / 210,
-  topMm: NEON_INTERIOR.letterMark.topMm, heightMm: NEON_INTERIOR.letterMark.heightMm,
-  fillColor: NEON_INTERIOR.violet.slice(1), paintLayer: 2,
-}];
 const NEON_CLASSIC_CV_SURFACE: readonly TemplateMotif[] = [
   { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0,
     heightMm: NEON_INTERIOR.cvMastheadMm - NEON_INTERIOR.ruleMm,
@@ -6624,7 +6534,6 @@ export const NEON: TemplateDefinition = {
         defaultColors: { header: NEON_INTERIOR.band, footer: NEON_INTERIOR.band },
         motifsBelowBands: true,
       },
-      baseMotifs: NEON_LETTER_MARK,
       motifs: [],
     },
   },
@@ -6651,7 +6560,7 @@ export const NEON: TemplateDefinition = {
       motifs: [],
     },
   },
-  pageMotifs: { letter: NEON_LETTER_MARK, cv: NEON_CLASSIC_CV_SURFACE },
+  pageMotifs: { letter: [], cv: NEON_CLASSIC_CV_SURFACE },
 };
 const VERLAUF_CARD: readonly TemplateMotif[] = [
   {
@@ -6791,7 +6700,6 @@ const AURORA: TemplateDefinition = {
     font: "sans",
     measureCssRoles: true, previewAnchorFlow: true,
     bodyBadge: true,
-    authoredVisibleDecorationIds: ["decor-accent-line"],
     structuralMotifs: [{
       shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 128,
       fillSlot: "primary", endSlot: "secondary", angleDeg: 115,
@@ -6881,7 +6789,6 @@ const AURORA: TemplateDefinition = {
         beforeMm: 10,
       },
     ],
-    hiddenDecorationIds: ["decor-accent-line"],
     motifs: [
       {
         shape: "rect",
@@ -6893,17 +6800,6 @@ const AURORA: TemplateDefinition = {
         endSlot: "secondary",
         angleDeg: 115,
         cornerRadiiMm: [0, 0, 0, 0],
-        repeat: "first",
-      },
-      {
-        shape: "rect",
-        xFraction: 4 / 210,
-        widthFraction: 12 / 210,
-        topMm: 150,
-        heightMm: 1.6,
-        fillSlot: "primary",
-        endSlot: "secondary",
-        angleDeg: 90,
         repeat: "first",
       },
     ],

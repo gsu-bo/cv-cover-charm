@@ -7,5 +7,4 @@ export const NEON_INTERIOR = {
   rule: "#D9CCED",
   cvMastheadMm: 64,
   ruleMm: 0.45,
-  letterMark: { leftMm: 27, topMm: 11, widthMm: 18, heightMm: 1 },
 } as const;

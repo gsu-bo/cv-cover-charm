@@ -1462,16 +1462,6 @@ export function CvCanvas({
                   {p.untertitel}
                 </div>
               )}
-              <div
-                data-cv-accent="header"
-                style={{
-                  width: "24mm",
-                  height: "0.85mm",
-                  marginTop: "3.2mm",
-                  borderRadius: "999px",
-                  background: pal.accent,
-                }}
-              />
             </div>
           )}
           {automaticPhotoInMain && (

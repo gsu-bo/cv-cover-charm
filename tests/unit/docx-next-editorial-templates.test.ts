@@ -65,8 +65,8 @@ describe("Edge and Gallery declarative template migration", () => {
       semanticText: false,
     });
     for (const part of [model.letter, model.cv]) {
-      const rule = part.headerShapes?.find((shape) => shape.heightMm === 1.2);
-      expect(rule!.xMm + rule!.widthMm).toBeLessThan(part.page.margins.left);
+      expect(part.headerShapes?.some((s) => s.heightMm === 1.2 && s.widthMm > 20)).toBe(false);
+      expect(part.headerShapes?.some((s) => s.xMm === 0 && s.heightMm === 297)).toBe(true);
       expect(part.artwork.some((paint) => paint.id.includes(".band."))).toBe(false);
       expect(
         part.headerShapes?.some(

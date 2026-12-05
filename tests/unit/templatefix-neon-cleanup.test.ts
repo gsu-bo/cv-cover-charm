@@ -23,15 +23,12 @@ describe("Neon template cleanup", () => {
 
   test("editable Neon interiors use a light CV masthead, unframed letter, and no cover paint", () => {
     const cv = NEON.cv.appClassicFlow?.baseMotifs ?? [];
-    const letter = NEON.letter.appSourceFlow?.baseMotifs ?? [];
     expect(cv.map((m) => [m.repeat, m.fillColor, m.widthFraction])).toEqual([
       ["first", NEON_INTERIOR.tint.slice(1), 1],
       ["first", NEON_INTERIOR.rule.slice(1), 1],
     ]);
-    expect(letter).toHaveLength(1);
-    expect(letter[0]).toMatchObject({
-      heightMm: NEON_INTERIOR.letterMark.heightMm, fillColor: NEON_INTERIOR.violet.slice(1),
-    });
+    expect(NEON.letter.appSourceFlow?.baseMotifs ?? []).toEqual([]);
+    expect(NEON.letter.appSourceFlow?.motifs).toEqual([]);
     expect(NEON.cover.motifs).toEqual([]);
   });
 

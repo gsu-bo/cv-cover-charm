@@ -337,9 +337,9 @@ test("Neon letter keeps a quiet white ground and preserves independent paper col
     const { letter } = buildAppDocxNextModel(source, {}, "letter");
     return {
       paper: letter.artwork.find((s) => s.id.endsWith(".paper"))?.fill?.color ?? "FFFFFF",
-      mark: letter.headerShapes?.find((s) => s.id === "letter.artwork.motif.first:0.base")?.fill?.color,
+      marks: letter.headerShapes?.filter((s) => s.id.startsWith("letter.artwork.motif")).length ?? 0,
     };
   };
-  expect(stationery(null)).toEqual({ paper: "FFFFFF", mark: "55248C" });
-  expect(stationery("#FFF7EC")).toEqual({ paper: "FFF7EC", mark: "55248C" });
+  expect(stationery(null)).toEqual({ paper: "FFFFFF", marks: 0 });
+  expect(stationery("#FFF7EC")).toEqual({ paper: "FFF7EC", marks: 0 });
 });

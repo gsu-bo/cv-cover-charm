@@ -292,11 +292,6 @@ function DossierSheetSignature({
             className="absolute inset-y-0 left-[7mm] w-[1.2mm]"
             style={{ backgroundColor: accent, opacity: 0.9 }}
           />
-          <div
-            data-dossier-signature-part="edge-rule"
-            className="absolute left-[17mm] top-[19mm] h-[1.2mm] w-[18mm]"
-            style={{ backgroundColor: secondary }}
-          />
         </>
       );
     case "glow":
@@ -387,11 +382,6 @@ function DossierSheetSignature({
             className="absolute left-[7mm] top-[18mm] h-[30mm] w-[30mm] rounded-full"
             style={{ backgroundColor: secondary, opacity: 0.22 }}
           />
-          <div
-            data-dossier-signature-part="forest-flow-line"
-            className="absolute left-[18mm] top-[22mm] h-[1.2mm] w-[17mm]"
-            style={{ backgroundColor: accent }}
-          />
         </>
       );
     case "violetPulse":
@@ -421,10 +411,6 @@ function DossierSheetSignature({
             className="absolute left-0 top-[21mm] h-[8mm] w-[30mm]"
             style={{ backgroundColor: secondary }}
           />
-          <div
-            className="absolute left-[19mm] top-[34mm] h-[1.2mm] w-[16mm]"
-            style={{ backgroundColor: accent }}
-          />
         </>
       );
     case "studio3":
@@ -438,10 +424,6 @@ function DossierSheetSignature({
             className="absolute left-[12mm] top-0 h-[15mm] w-[54mm]"
             style={{ backgroundColor: secondary, opacity: 0.92 }}
           />
-          <div
-            className="absolute left-[22mm] top-[21mm] h-[1.3mm] w-[18mm]"
-            style={{ backgroundColor: accent }}
-          />
         </>
       );
     case "warm2":
@@ -454,10 +436,6 @@ function DossierSheetSignature({
           <div
             className="absolute right-[24mm] top-[15mm] h-[12mm] w-[12mm] rounded-full"
             style={{ backgroundColor: primary, opacity: 0.42 }}
-          />
-          <div
-            className="absolute left-[25mm] top-[18mm] h-[1.2mm] w-[22mm]"
-            style={{ backgroundColor: accent }}
           />
         </>
       );
@@ -616,7 +594,7 @@ export function DossierSheetBackground({
   }
 
   if (template === "neon") {
-    const { cvMastheadMm, tint, rule, ruleMm, violet, letterMark } = NEON_INTERIOR;
+    const { cvMastheadMm, tint, rule, ruleMm } = NEON_INTERIOR;
     return (
       <div
         data-dossier-sheet-background="neon"
@@ -631,13 +609,6 @@ export function DossierSheetBackground({
             backgroundColor: tint,
             borderBottom: `${ruleMm}mm solid ${rule}`,
             boxSizing: "border-box",
-          }} />
-        ) : null}
-        {document === "letter" ? (
-          <div className="absolute" style={{
-            left: `${letterMark.leftMm}mm`, top: `${letterMark.topMm}mm`,
-            width: `${letterMark.widthMm}mm`, height: `${letterMark.heightMm}mm`,
-            backgroundColor: violet,
           }} />
         ) : null}
       </div>

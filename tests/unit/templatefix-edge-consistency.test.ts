@@ -50,7 +50,7 @@ describe("Fresh dossier rebuild", () => {
     const edge = letter.slice(letter.indexOf("  edge: {"), letter.indexOf("  glow: {"));
     expect(edge).toContain('rect("edge-band", 0, 0, 210, 9, "primary")');
     expect(edge).toContain('rect("edge-signal", 0, 0, 4, 9, "secondary")');
-    expect(edge).toContain('rect("edge-rule", 25, 15.5, 42, 1.1, "accent"');
+    expect(edge).not.toContain('rect("edge-rule"');
     expect(edge).not.toContain('rect("rail"');
 
     expect(freshCss).toContain("/* 19 EDGE");

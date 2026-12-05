@@ -6452,7 +6452,7 @@ for (const template of [
           for (const paint of edgePalette) {
             expect(paint[0][2]).toBeLessThan(70);
             expect(paint[1][2]).toBeGreaterThan(230);
-            expect(paint[3][0]).toBeLessThan(120);
+            expect(paint[3][2] - paint[3][0]).toBeLessThan(22);
             expect(paint[4][0]).toBeGreaterThan(240);
             expect(paint[5][0]).toBeGreaterThan(240);
             expect(paint[7][0]).toBeGreaterThan(240);
@@ -7433,11 +7433,8 @@ const NEON_LETTER_PAINT_PROBES = [
 
 function expectNeonLetterStationery(pages: number[][][], paper: number[]) {
   for (const row of pages) {
-    for (const i of [4, 5, 6, 7, 9])
+    for (const i of [4, 5, 6, 7, 8, 9])
       row[i].forEach((v, k) => expect(Math.abs(v - paper[k])).toBeLessThanOrEqual(5));
-    // A narrow plum signature replaces the old large tinted surround.
-    expect(row[8][2]).toBeGreaterThan(row[8][1] + 60);
-    expect(row[8][0]).toBeLessThan(105);
   }
 }
 
@@ -7577,8 +7574,8 @@ async function readEdgeCvPaint(path: string, long: boolean, range?: { first: num
     expect(p[0][2]).toBeLessThan(65);
     expect(p[1][2]).toBeLessThan(long ? 120 : 70);
     expect(p[2][2]).toBeGreaterThan(205);
-    expect(p[3][2]).toBeGreaterThan(240);
-    expect(p[3][0]).toBeLessThan(148);
+    expect(p[3][0]).toBeGreaterThan(235);
+    expect(p[3][2] - p[3][0]).toBeLessThan(22);
     expect(p[4][0]).toBeGreaterThan(240);
     expect(p[5][0]).toBeGreaterThan(240);
     expect(p[6][0]).toBeGreaterThan(240);
@@ -7760,7 +7757,7 @@ async function readStudio2CvPaint(path: string, long: boolean, range?: { first: 
     expect(p[1][0]).toBeGreaterThan(235);
     expect(p[2][0]).toBeGreaterThan(p[4][0] + 12);
     expect(p[5][0]).toBeLessThan(long ? 118 : 65);
-    expect(p[6][2]).toBeLessThan(150);
+    expect(p[6][2]).toBeGreaterThan(235);
     expect(p[7][0]).toBeGreaterThan(235);
     expect(p[10][0]).toBeGreaterThan(235);
     for (const frame of [p.slice(11, 15), p.slice(15, 19)])
@@ -7798,7 +7795,7 @@ async function readWarm2CvPaint(path: string, long: boolean, range?: { first: nu
     expect(p[3][2]).toBeGreaterThan(p[4][2] + 75);
     expect(p[5][2]).toBeLessThan(150);
     expect(p[6][2]).toBeGreaterThan(229);
-    expect(p[7][2]).toBeLessThan(140);
+    expect(p[7][2]).toBeGreaterThan(229);
     expect(p[8][2]).toBeGreaterThan(229);
     expect(p[11][2]).toBeLessThan(long ? 75 : 105);
     for (const frame of [p.slice(12, 16), p.slice(16, 20)])
