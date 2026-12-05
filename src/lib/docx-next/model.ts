@@ -186,7 +186,7 @@ export type TableBlock = {
   widthMm?: number;
   indentMm?: number;
   /** Keep required untagged paragraphs without adding visible CV row spacing. */
-  compactReadingBoundaries?: "one-twip";
+  compactReadingBoundaries?: "one-twip" | "half-point";
   /** Spacing after the existing native table-ending paragraph; no new paragraph. */
   afterMm?: number;
   /** A one-twip untagged paragraph before content in the first cell. */

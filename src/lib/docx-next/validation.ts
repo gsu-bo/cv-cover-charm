@@ -557,7 +557,8 @@ export function validateDossierDocModel(model: DossierDocModel): void {
       if (
         block.kind === "table" &&
         block.compactReadingBoundaries !== undefined &&
-        (block.compactReadingBoundaries !== "one-twip" ||
+        ((block.compactReadingBoundaries !== "one-twip" &&
+          (block.compactReadingBoundaries !== "half-point" || !block.id.endsWith(".dateRail"))) ||
           part.id !== "cv" ||
           part.layout.mode !== "classic" ||
           block.position ||

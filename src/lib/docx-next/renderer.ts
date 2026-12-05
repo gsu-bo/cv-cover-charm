@@ -706,7 +706,8 @@ export async function renderDossierDocx(
       ? cumulativeColumnTwips(widths, tableWidth)
       : widths.map(twips);
     const merges = planCellRowSpans(value);
-    const endingTwips = value.compactReadingBoundaries === "one-twip" ? 1 : 20;
+    const endingTwips = value.compactReadingBoundaries === "one-twip" ? 1
+      : value.compactReadingBoundaries === "half-point" ? 10 : 20;
     const rows = value.rows
       .map(
         (row, rowIndex) =>

@@ -1005,6 +1005,7 @@ export function buildDossierDocModel(
   let reviewedMeasuredTitleAfterMm: number | undefined;
   let reviewedFirstPageLeadMm = 0;
   let reviewedOpeningBodyLeadMm = 0;
+  let useReviewedDatedRowBoundaries = false;
   const nativeRubricLeads = new Map<string, number>();
   const cvInk = color(cvPalette?.ink ?? cd.colors.ink, theme.ink),
     cvAccent = color(cvPalette?.accent ?? cd.colors.accent ?? cd.colors.primary, theme.accent);
@@ -1078,7 +1079,8 @@ export function buildDossierDocModel(
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
       appCvProfile?.reviewedFamilyAndLanguageFlow || appCvProfile?.reviewedDefaultRubricLeadTwips ||
       appCvProfile?.reviewedNativeRubricBeforeTwips || appCvProfile?.reviewedDefaultFirstPageLeadMm ||
-      appCvProfile?.reviewedOpeningBodyLeadMm || templateRubricRhythm)
+      appCvProfile?.reviewedOpeningBodyLeadMm || appCvProfile?.reviewedDatedRowBoundaries ||
+      templateRubricRhythm)
       ? resolveDossierChromeSnapshot(input, settings.chrome).cv.options
       : undefined;
     const useReviewedRhythm =
@@ -1125,6 +1127,8 @@ export function buildDossierDocModel(
       reviewedFirstPageLeadMm = appCvProfile?.reviewedDefaultFirstPageLeadMm ?? 0;
       reviewedOpeningBodyLeadMm = appCvProfile?.reviewedOpeningBodyLeadMm ?? 0;
     }
+    useReviewedDatedRowBoundaries = Boolean(defaultVisibleFlow && !cd.useElements &&
+      appCvProfile?.reviewedDatedRowBoundaries);
     const reviewedDefaultContactLeading = defaultVisibleFlow
       ? appCvProfile?.reviewedDefaultContactLeading : undefined;
     const reviewedDateContentGapMm = defaultVisibleFlow
@@ -2912,6 +2916,13 @@ export function buildDossierDocModel(
         !block.position
       )
         block.compactReadingBoundaries = "one-twip";
+  }
+  if (includeCv && useReviewedDatedRowBoundaries) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind === "table" && !block.position && block.id.startsWith("cv.entry.") &&
+          block.id.endsWith(".dateRail") && !block.compactReadingBoundaries)
+        block.compactReadingBoundaries = appCvProfile?.reviewedDatedRowBoundaries;
+    }
   }
   if (includeCv && options.cvSidebarTextMetrics)
     applyCvSidebarTypography(cvPart, input, options.cvSidebarTextMetrics);

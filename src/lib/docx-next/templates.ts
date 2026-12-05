@@ -283,6 +283,8 @@ export type TemplateDefinition = {
       measureClassicEntriesOnly?: true;
       /** Compact native helper paragraphs around reviewed default reading rows. */
       reviewedCompactRowBoundaries?: true;
+      /** Preserve editable dated rows while lowering native table terminators. */
+      reviewedDatedRowBoundaries?: "half-point";
       /** Reviewed physical lead at native rubrics, after document-flow scaling. */
       /** Physical first-page lead for the uncustomised, editable Classic flow. */
       reviewedDefaultFirstPageLeadMm?: number;
@@ -3213,6 +3215,7 @@ export const STUDIO_2: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "studio2", label: "Studio 2",
+      reviewedDatedRowBoundaries: "half-point",
       reviewedDefaultRubricLeadTwips: { family: 250, school: 58, experience: 0, languages: 0,
         listOpening: 0, listFollowing: 0, references: 69 },
       reviewedRubricLeadMm: { first: 2.05, following: -0.7, defaultPaletteOnly: true, includePlainHeadings: true },
