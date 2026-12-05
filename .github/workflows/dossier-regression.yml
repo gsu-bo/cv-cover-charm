@@ -7,6 +7,10 @@ on:
     branches:
       - letter-m1-m2
       - dev
+      - dev-native-chromium-print
+      - fix/pdf-text-search-12okt
+      - fix/pdf-export-readiness-14okt
+      - docx-next/integrate-39-templates
       - render
       - main
     paths-ignore:
@@ -44,7 +48,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.3.13
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -71,7 +75,8 @@ jobs:
 
   browser-regressions:
     needs: fast-checks
-    runs-on: ubuntu-latest
+    # The pinned browser release predates Ubuntu 26.04 (current ubuntu-latest).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -92,10 +97,35 @@ jobs:
               tests/e2e/devtools-keyboard.spec.ts
               tests/e2e/dossier-docx-reference.spec.ts
               tests/e2e/dossier-docx-alignment.spec.ts
+              tests/e2e/dossier-docx-cv-independent.spec.ts
+              tests/e2e/dossier-docx-part-independent.spec.ts
               tests/e2e/dossier-docx-warm.spec.ts
               tests/e2e/dossier-docx-studio3.spec.ts
               tests/e2e/dossier-docx-family-gallery.spec.ts
               tests/e2e/dossier-docx-v2-shadow.spec.ts
+          - group: pdf-consent
+            # Direct dev pushes do not trigger the opt-in preflight matrix.
+            # This focused suite owns Vite through its existing QA config.
+            ownsServer: true
+            files: >-
+              --config=tests/qa/playwright.preflight-core.config.ts
+              tests/qa/pdf-consent-boundaries.qa.ts
+          - group: word-default-chrome
+            ownsServer: true
+            files: >-
+              --config=tests/qa/playwright.word-default-chrome.config.ts
+          - group: letter-complete-body
+            ownsServer: true
+            files: >-
+              --config=tests/qa/playwright.letter-complete-body.config.ts
+          - group: docx-product-downloads
+            ownsServer: true
+            files: >-
+              --config=tests/qa/playwright.lo-product-roundtrip.config.ts
+          - group: free-elements
+            ownsServer: true
+            files: >-
+              --config=tests/qa/playwright.free-elements.config.ts
           - group: letter-m1-m5
             files: >-
               tests/e2e/letter-header-modes.spec.ts
@@ -106,14 +136,29 @@ jobs:
               tests/e2e/letter-adversarial-content.spec.ts
               tests/e2e/letter-pdf-richtext.spec.ts
               tests/e2e/letter-physical-preflight.spec.ts
-          - group: cv-pdf
+          - group: cv-pdf-core
             files: >-
+              tests/e2e/dossier-native-print.spec.ts
+              tests/e2e/native-print-physical-fitting.spec.ts
+              tests/e2e/native-print-text-order.spec.ts
+              tests/e2e/pdf-word-boundaries.spec.ts
+              tests/e2e/native-print-background-paint.spec.ts
               tests/e2e/element-ratio-lock.spec.ts
               tests/e2e/cv-edge-smoke.spec.ts
               tests/e2e/cv-card-refresh.spec.ts
               tests/e2e/cv-section-gap.spec.ts
               tests/e2e/cv-pdf-text.spec.ts
               tests/e2e/cv-pdf-selection-geometry.spec.ts
+              tests/e2e/cv-local-template-scope.spec.ts
+              tests/e2e/cv-local-presentation.spec.ts
+          - group: cv-pdf-parity
+            files: tests/e2e/cv-combined-parity.spec.ts
+          - group: cv-pdf-dom
+            files: tests/e2e/cv-gallery-dom-parity.spec.ts
+          - group: cv-pdf-paint
+            files: >-
+              tests/e2e/cv-pdf-paint-parity.spec.ts
+              tests/e2e/pdf-text-baseline.spec.ts
           - group: cv-m9-pagination
             files: >-
               tests/e2e/cv-demo-pagination.spec.ts
@@ -124,6 +169,7 @@ jobs:
           - group: templates-layout
             files: >-
               tests/e2e/cover-edge-smoke.spec.ts
+              tests/e2e/dossier-local-template-scope.spec.ts
               tests/e2e/template-cleanup.spec.ts
               tests/e2e/prism-neon-header-identity.spec.ts
               tests/e2e/gradient-edge-smoke.spec.ts
@@ -145,7 +191,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.3.13
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -155,13 +201,19 @@ jobs:
       - name: Install application dependencies
         run: bun install --frozen-lockfile
 
-      - name: Install browser test runner
-        run: npm install --no-save --no-package-lock @playwright/test@1.55.0
+      - name: Install isolated browser test runner
+        # Keep npm's resolver away from the application graph verified by Bun.
+        run: |
+          npm install --prefix .qa-tools --no-package-lock --no-audit --no-fund @playwright/test@1.56.1
+          ln -s ../.qa-tools/node_modules/@playwright node_modules/@playwright
+          ln -s ../../.qa-tools/node_modules/.bin/playwright node_modules/.bin/playwright
 
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 6
+        run: bash scripts/qa-browser-setup.sh
 
       - name: Start application
+        if: ${{ !matrix.ownsServer }}
         shell: bash
         run: |
           bun run dev -- --host 127.0.0.1 --port 4173 > /tmp/cv-cover-charm.log 2>&1 &
@@ -178,7 +230,30 @@ jobs:
           exit 1
 
       - name: Run ${{ matrix.group }} regressions
-        run: npx playwright test ${{ matrix.files }} --reporter=line --workers=1
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ github.workspace }}/artifacts/regression/${{ matrix.group }}.json
+        run: npx playwright test ${{ matrix.files }} --reporter=line,json --workers=1
+
+      - name: Upload regression result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-${{ matrix.group }}-${{ github.sha }}
+          path: |
+            artifacts/regression/${{ matrix.group }}.json
+            artifacts/pdf-text-baseline
+            artifacts/word-default-chrome
+            artifacts/word-body-paint
+          retention-days: 14
+
+      - name: Upload PDF consent evidence
+        if: matrix.group == 'pdf-consent' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-consent-evidence-${{ github.sha }}
+          path: test-results/pdf-core-recovery
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload DOCX references
         if: matrix.group == 'dossier-flow' && always()
@@ -186,6 +261,24 @@ jobs:
         with:
           name: dossier-docx-reference
           path: artifacts/dossier-docx-reference
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload independent CV DOCX references
+        if: matrix.group == 'dossier-flow' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dossier-docx-cv-independent
+          path: artifacts/dossier-docx-cv-independent
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload independent cover and letter DOCX references
+        if: matrix.group == 'dossier-flow' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dossier-docx-part-independent
+          path: artifacts/dossier-docx-part-independent
           if-no-files-found: warn
           retention-days: 14
 
@@ -221,12 +314,89 @@ jobs:
         run: cat /tmp/cv-cover-charm.log || true
 
       - name: Stop application
-        if: always()
+        if: ${{ always() && !matrix.ownsServer }}
         shell: bash
         run: |
           if [ -f /tmp/cv-cover-charm.pid ]; then
             kill "$(cat /tmp/cv-cover-charm.pid)" || true
           fi
+
+  native-print-benchmark:
+    if: github.ref == 'refs/heads/dev-native-chromium-print'
+    needs: fast-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install application dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright runner
+        run: npm install --no-save --no-package-lock @playwright/test@1.55.0
+
+      - name: Install Chromium
+        timeout-minutes: 8
+        run: npx playwright install --with-deps chromium
+
+      - name: Install benchmark scorer dependencies
+        run: |
+          python3 -m venv .native-print-venv
+          .native-print-venv/bin/pip install --disable-pip-version-check \
+            pillow==11.3.0 \
+            numpy==2.2.6 \
+            scikit-image==0.25.2 \
+            pymupdf==1.26.4
+
+      - name: Test benchmark provenance and geometry guards
+        run: .native-print-venv/bin/python -m unittest discover -s scripts -p test_native_chromium_print_benchmark.py
+
+      - name: Capture same-SHA Web, current PDF and native Chromium PDF
+        run: |
+          python3 scripts/run_native_chromium_benchmark.py \
+            --capture-dir artifacts/native-chromium-capture
+
+      - name: Score 39-template native Chromium benchmark
+        run: |
+          .native-print-venv/bin/python scripts/native_chromium_print_benchmark.py \
+            --capture-dir artifacts/native-chromium-capture \
+            --out-dir artifacts/native-chromium-report
+
+      - name: Publish benchmark summary
+        shell: bash
+        run: |
+          {
+            echo '## Native Chromium print benchmark'
+            echo
+            echo "Source: $(git rev-parse HEAD)"
+            echo
+            echo '```json'
+            cat artifacts/native-chromium-report/native-chromium-print-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload native Chromium benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-chromium-print-benchmark
+          path: |
+            artifacts/native-chromium-report
+            artifacts/native-chromium-capture/manifest.json
+            artifacts/native-chromium-capture/capture.log
+          if-no-files-found: error
+          retention-days: 14
 
   publish-regression-status:
     if: always()

@@ -1,10 +1,20 @@
+import { pdfVisualContract } from "@/lib/pdf-visual-contract";
+import { TEMPLATES } from "./types";
+import { normalizedCoverLabels } from "./presentation";
 import { forwardRef, useLayoutEffect, useMemo, useRef } from "react";
 import type { Block, BlockStyle, CoverData, FontKey, TemplateId } from "./types";
 import { CoverBackground } from "./CoverBackground";
 import { BlockLayer, type Point } from "./BlockLayer";
 import { hasUserStyle } from "./user-style-precedence";
 import { PAGE } from "@/default-config";
-import { dossierDefaultFontKey, effectiveDossierFont } from "@/lib/dossier-theme";
+import { resolveBackgroundPaint } from "@/lib/dossier-background-paint";
+import { coverPdfTextContract } from "@/lib/cover-pdf-text-contract";
+import {
+  dossierDefaultFontKey,
+  dossierThemeCssVariables,
+  effectiveDossierFont,
+} from "@/lib/dossier-theme";
+import "@/components/dossier/document-paint.css";
 import "./cover-text-color.css";
 import "./cover-user-style-precedence.css";
 
@@ -34,9 +44,7 @@ function sharedDossierBlockFont(blocks: Block[]): FontKey | null {
     blocks
       .filter(
         (block) =>
-          block.kind === "text" &&
-          DOSSIER_TEXT_IDS.has(block.id) &&
-          !hasUserStyle(block, "font"),
+          block.kind === "text" && DOSSIER_TEXT_IDS.has(block.id) && !hasUserStyle(block, "font"),
       )
       .map((block) => block.style.font),
   );
@@ -52,30 +60,6 @@ function sharedDossierBlockFont(blocks: Block[]): FontKey | null {
  *
  * A user-supplied Kontakt label remains authoritative.
  */
-function normalizedFooterBlocks(blocks: Block[], contactLabel: string): Block[] {
-  const hasCustomContactLabel = Boolean(contactLabel.trim());
-
-  return blocks.map((block) => {
-    if (block.kind !== "text") return block;
-
-    if (block.id === "kontaktTitel" && !hasCustomContactLabel && block.lines.length > 0) {
-      return { ...block, lines: ["Kontakt"] };
-    }
-
-    if (block.id !== "beilagenTitel") return block;
-
-    let changed = false;
-    const lines = block.lines.map((line) => {
-      if (typeof line !== "string" || line.trim().toLocaleLowerCase("de-CH") !== "beilagen:") {
-        return line;
-      }
-      changed = true;
-      return line.replace(/:\s*$/, "");
-    });
-
-    return changed ? { ...block, lines } : block;
-  });
-}
 
 /**
  * The automatic pair is deliberately opt-out. Dragging Beilagen in the editor
@@ -86,10 +70,10 @@ function usesAutomaticFooterPair(blocks: Block[]): boolean {
   const body = blocks.find((block) => block.id === "beilagen");
   return Boolean(
     title &&
-      body &&
-      title.style.above === "beilagen" &&
-      !title.style.follows &&
-      body.style.anchorBottom === true,
+    body &&
+    title.style.above === "beilagen" &&
+    !title.style.follows &&
+    body.style.anchorBottom === true,
   );
 }
 
@@ -136,9 +120,20 @@ export const CoverCanvas = forwardRef<HTMLDivElement, Props>(function CoverCanva
 ) {
   const { editable = true, drawing = false, fontScale = 1 } = rest;
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const background = canvasRef.current?.firstElementChild;
+    if (background instanceof HTMLElement) resolveBackgroundPaint(background);
+  }, [colors, template]);
   const renderBlocks = useMemo(
-    () => normalizedFooterBlocks(blocks, data.labelKontakt),
+    () => normalizedCoverLabels(blocks, data.labelKontakt),
     [blocks, data.labelKontakt],
+  );
+  const visualContract = useMemo(
+    () =>
+      rest.editable === false
+        ? pdfVisualContract({ kind: "cover", blocks: renderBlocks, photo: data.foto })
+        : undefined,
+    [rest.editable, renderBlocks, data.foto],
   );
   const automaticFooterPair = usesAutomaticFooterPair(renderBlocks);
   const synchronizeFooterPair =
@@ -151,10 +146,8 @@ export const CoverCanvas = forwardRef<HTMLDivElement, Props>(function CoverCanva
     else if (ref) ref.current = node;
   };
 
-  // Legacy cover CSS still has html[data-dossier-template] selectors for the
-  // visible editor. Hidden mixed-template dossier renderers opt out and carry
-  // their own local template marker; html2canvas mirrors that marker only in
-  // its throw-away clone so it cannot move the live cover immediately pre-PDF.
+  // Keep the visible editor shell's legacy identity lifecycle. Document styling
+  // uses this canvas's local identity/palette; combined rendering opts out.
   useLayoutEffect(() => {
     if (!manageGlobalTemplateScope) return;
     const root = document.documentElement;
@@ -244,11 +237,14 @@ export const CoverCanvas = forwardRef<HTMLDivElement, Props>(function CoverCanva
       data-dossier-document="cover"
       data-dossier-template={template}
       data-cover-template={template}
+      data-cover-text-contract={coverPdfTextContract(renderBlocks)}
+      data-pdf-visual-contract={visualContract}
       data-cover-text-override={coverTextOverride ? "true" : undefined}
       data-dossier-font-source={resolvedOverride ? "override" : "family"}
       data-dossier-footer-sync={automaticFooterPair ? "automatic" : "manual"}
       className="relative overflow-hidden shadow-2xl"
       style={{
+        ...dossierThemeCssVariables(template, resolvedOverride),
         width: `${PAGE_W}px`,
         height: `${PAGE_H}px`,
         backgroundColor: paper,
@@ -280,6 +276,11 @@ export const CoverCanvas = forwardRef<HTMLDivElement, Props>(function CoverCanva
         onSelect={onSelect}
         onMove={onMove}
         dossierFont={dossierFont}
+        textPresentationTemplate={
+          TEMPLATES.find((t) => t.id === template)?.authoredCoverPresentation === "semantic-roles"
+            ? template
+            : undefined
+        }
         data={data}
         {...rest}
       />

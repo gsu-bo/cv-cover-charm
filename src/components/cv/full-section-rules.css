@@ -18,15 +18,13 @@
  * Some headings historically set `flexShrink: 0` inline. Override that legacy
  * detail so titles may wrap when space is tight.
  */
-html[data-cv-variant][data-cv-variant][data-cv-variant]
-  [data-dossier-document="cv"]
+div[data-cv-variant][data-cv-variant][data-cv-variant][data-dossier-document="cv"]
   [data-cv-section-title] {
   flex: 0 1 auto !important;
   min-width: 0 !important;
 }
 
-html[data-cv-variant][data-cv-variant][data-cv-variant]
-  [data-dossier-document="cv"]
+div[data-cv-variant][data-cv-variant][data-cv-variant][data-dossier-document="cv"]
   [data-cv-accent="section"] {
   display: block !important;
   width: auto !important;
@@ -41,8 +39,7 @@ html[data-cv-variant][data-cv-variant][data-cv-variant]
  * Sidebar rubric rules remain visible so narrow columns still have a clear
  * distinction between a title and its content.
  */
-html[data-cv-variant][data-cv-variant][data-cv-variant]
-  [data-dossier-document="cv"][data-cv-layout="modern"]
+div[data-cv-variant][data-cv-variant][data-cv-variant][data-dossier-document="cv"][data-cv-layout="modern"]
   [data-cv-accent="header"] {
   display: none !important;
 }
@@ -52,29 +49,11 @@ html[data-cv-variant][data-cv-variant][data-cv-variant]
  * Keep the modern cleanup template-scoped as well so sidebar/header micro-rules
  * cannot reappear in untouched exported dossiers.
  */
-html[data-dossier-template="neon"]
-  [data-dossier-document="cv"][data-cv-layout="modern"]
+div[data-cv-template="neon"][data-dossier-document="cv"][data-cv-layout="modern"]
   [data-cv-section="sidebar"]
   [data-cv-accent="section"],
-html[data-dossier-template="neon"]
-  [data-dossier-document="cv"][data-cv-layout="modern"]
+div[data-cv-template="neon"][data-dossier-document="cv"][data-cv-layout="modern"]
   [data-cv-accent="header"] {
-  display: none !important;
-}
-
-/*
- * Neon's refreshed first page deliberately places the white CV heading on the
- * dark gradient hero. The legacy card archetype still injected a second white
- * inner card into the motif, covering that hero and making LEBENSLAUF / name
- * disappear. Remove only that obsolete inner card on Neon page one; the shared
- * reading surface below 43 mm remains authoritative.
- */
-html[data-dossier-template="neon"]
-  [data-dossier-document="cv"]
-  [data-cv-page="0"]
-  [data-cv-background="motif"]
-  [data-dossier-sheet-background="neon"]
-  > div:last-child {
   display: none !important;
 }
 
@@ -94,11 +73,9 @@ html[data-dossier-template="neon"]
  * every heading and the short header dash turned that calm idea into a page of
  * repeated strokes. Let typography + whitespace carry the untouched hierarchy.
  */
-html[data-dossier-template="glow"][data-dossier-template="glow"][data-dossier-template="glow"]
-  [data-dossier-document="cv"]
+div[data-cv-template="glow"][data-cv-template="glow"][data-cv-template="glow"][data-dossier-document="cv"]
   [data-cv-accent="section"],
-html[data-dossier-template="glow"][data-dossier-template="glow"][data-dossier-template="glow"]
-  [data-dossier-document="cv"]
+div[data-cv-template="glow"][data-cv-template="glow"][data-cv-template="glow"][data-dossier-document="cv"]
   [data-cv-accent="header"] {
   display: none !important;
 }
@@ -117,16 +94,14 @@ html[data-dossier-template="glow"][data-dossier-template="glow"][data-dossier-te
  * source of truth. The selector is intentionally route-independent so hidden
  * PDF canvases get the same override as the live preview.
  */
-html
-  [data-cv-user-heading-rule="full"][data-cv-heading-rule="full"][data-dossier-template]
+div[data-cv-user-heading-rule="full"][data-cv-heading-rule="full"][data-dossier-template]
   [data-dossier-document="cv"]
   [data-cv-section-title] {
   flex: 0 1 auto !important;
   min-width: 0 !important;
 }
 
-html
-  [data-cv-user-heading-rule="full"][data-cv-heading-rule="full"][data-dossier-template]
+div[data-cv-user-heading-rule="full"][data-cv-heading-rule="full"][data-dossier-template]
   [data-dossier-document="cv"]
   [data-cv-accent="section"] {
   display: block !important;

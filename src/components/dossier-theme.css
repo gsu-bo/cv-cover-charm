@@ -123,6 +123,13 @@
   font-weight: var(--dossier-body-weight) !important;
 }
 
+/* A filled Modern badge uses the accent treatment, not muted prose opacity. */
+[data-dossier-role="badge"] > div {
+  font-family: var(--dossier-font) !important;
+  font-weight: var(--dossier-body-weight) !important;
+  line-height: var(--dossier-body-line-height) !important;
+}
+
 [data-cv-muted] {
   font-weight: var(--dossier-body-weight) !important;
 }
@@ -161,8 +168,18 @@
   hyphens: none !important;
 }
 
+/* Long unbroken tokens in flowing sidebar text must still fit the rail. */
+[data-cv-sidebar] [data-cv-flow-text] {
+  overflow-wrap: anywhere !important;
+}
+
 [data-dossier-document="cv"]
-  :is([data-cv-date], [data-cv-rail], [data-cv-doc-title], [data-cv-page-label]) {
+  :is(
+    [data-cv-date]:not([data-cv-personal-info]),
+    [data-cv-rail],
+    [data-cv-doc-title],
+    [data-cv-page-label]
+  ) {
   white-space: nowrap;
   overflow-wrap: normal !important;
   word-break: normal !important;
@@ -174,6 +191,7 @@
 /* -------------------------------------------------------------------------- */
 
 [data-dossier-role="heading"] > div,
+[data-dossier-role="badge"] > div,
 [data-cv-accent] {
   filter: opacity(var(--dossier-accent-opacity));
 }
@@ -236,6 +254,10 @@
  * into an ordinary rounded rectangle. */
 [data-block-id="lehrbeginn"] span {
   border-radius: 9999px !important;
+}
+
+[data-dossier-role="badge"] span {
+  border-radius: var(--cover-badge-radius, 9999px) !important;
 }
 
 [data-cv-accent] {

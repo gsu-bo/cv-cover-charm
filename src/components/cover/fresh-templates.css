@@ -11,8 +11,7 @@
 /* ========================================================================== */
 /* 19 EDGE — Swiss editorial masthead + electric-blue signal                  */
 /* ========================================================================== */
-html[data-dossier-template="edge"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="edge"]
   [data-fresh-cover-field="primary"] {
   left: 0 !important;
   right: 0 !important;
@@ -23,8 +22,7 @@ html[data-dossier-template="edge"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="edge"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="edge"]
   [data-fresh-cover-field="secondary"] {
   left: 0 !important;
   right: auto !important;
@@ -36,9 +34,7 @@ html[data-dossier-template="edge"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="edge"]
-  [data-dossier-document="cover"]
-  [data-fresh-cover-field="accent"] {
+div[data-dossier-document="cover"][data-dossier-template="edge"] [data-fresh-cover-field="accent"] {
   left: auto !important;
   right: 0 !important;
   top: 24mm !important;
@@ -55,8 +51,7 @@ html[data-dossier-template="edge"]
  * dragging, resizing and resetting always agree with the rendered position. */
 
 /* Edge CV: same masthead, scaled down. */
-html[data-dossier-template="edge"]
-  [data-dossier-document="cv"]
+div[data-cv-template="edge"][data-dossier-document="cv"]
   [data-dossier-sheet-background="edge"]
   > div:nth-child(1) {
   left: 0 !important;
@@ -69,8 +64,7 @@ html[data-dossier-template="edge"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="edge"]
-  [data-dossier-document="cv"]
+div[data-cv-template="edge"][data-dossier-document="cv"]
   [data-dossier-sheet-background="edge"]
   > div:nth-child(2) {
   left: 0 !important;
@@ -82,8 +76,7 @@ html[data-dossier-template="edge"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="edge"]
-  [data-dossier-document="cv"]
+div[data-cv-template="edge"][data-dossier-document="cv"]
   [data-dossier-sheet-background="edge"]
   > div:nth-child(3) {
   left: 20mm !important;
@@ -94,7 +87,7 @@ html[data-dossier-template="edge"]
   border-radius: 999px !important;
 }
 
-html[data-dossier-template="edge"] [data-dossier-document="cv"] [data-cv-surface] {
+div[data-cv-template="edge"][data-dossier-document="cv"] [data-cv-surface] {
   left: 0 !important;
   right: 0 !important;
   top: 10mm !important;
@@ -104,19 +97,18 @@ html[data-dossier-template="edge"] [data-dossier-document="cv"] [data-cv-surface
   background: transparent !important;
 }
 
-html[data-dossier-template="edge"] [data-dossier-document="cv"] [data-cv-accent="header"] {
+div[data-cv-template="edge"][data-dossier-document="cv"] [data-cv-accent="header"] {
   display: none !important;
 }
 
-html[data-dossier-template="edge"] [data-dossier-document="cv"] [data-cv-accent="section"] {
+div[data-cv-template="edge"][data-dossier-document="cv"] [data-cv-accent="section"] {
   border-radius: 999px !important;
 }
 
 /* ========================================================================== */
 /* 20 GLOW — airy capsule + soft orbit, no page-filling blobs                  */
 /* ========================================================================== */
-html[data-dossier-template="glow"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="glow"]
   [data-fresh-cover-field="primary"] {
   left: 126mm !important;
   right: auto !important;
@@ -127,8 +119,7 @@ html[data-dossier-template="glow"]
   opacity: 0.16 !important;
 }
 
-html[data-dossier-template="glow"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="glow"]
   [data-fresh-cover-field="secondary"] {
   left: -18mm !important;
   right: auto !important;
@@ -140,9 +131,7 @@ html[data-dossier-template="glow"]
   opacity: 0.2 !important;
 }
 
-html[data-dossier-template="glow"]
-  [data-dossier-document="cover"]
-  [data-fresh-cover-field="accent"] {
+div[data-dossier-document="cover"][data-dossier-template="glow"] [data-fresh-cover-field="accent"] {
   left: 8mm !important;
   right: auto !important;
   top: 27mm !important;
@@ -153,30 +142,28 @@ html[data-dossier-template="glow"]
   opacity: 0.88 !important;
 }
 
-html[data-dossier-template="glow"] [data-dossier-document="cover"] [data-block-id="foto"] {
+div[data-dossier-document="cover"][data-dossier-template="glow"] [data-block-id="foto"] {
   transform: translate(48mm, -10mm) scale(0.78);
   transform-origin: top left;
 }
 
-html[data-dossier-template="glow"] [data-dossier-document="cover"] [data-block-id="name"] {
+div[data-dossier-document="cover"][data-dossier-template="glow"] [data-block-id="name"] {
   transform: translate(-34mm, -30mm);
 }
 
-html[data-dossier-template="glow"] [data-dossier-document="cover"] [data-block-id="beruf"],
-html[data-dossier-template="glow"] [data-dossier-document="cover"] [data-block-id="lehrbeginn"] {
+div[data-dossier-document="cover"][data-dossier-template="glow"] [data-block-id="beruf"],
+div[data-dossier-document="cover"][data-dossier-template="glow"] [data-block-id="lehrbeginn"] {
   transform: translate(-34mm, -26mm);
 }
 
-html[data-dossier-template="glow"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="glow"]
   :is([data-block-id="name"], [data-block-id="beruf"], [data-block-id="lehrbeginn"])
   > div {
   text-align: left !important;
 }
 
 /* Glow CV: subtle top-right capsule and one thin accent stroke. */
-html[data-dossier-template="glow"]
-  [data-dossier-document="cv"]
+div[data-cv-template="glow"][data-dossier-document="cv"]
   [data-dossier-sheet-background="glow"]
   > div:nth-child(1) {
   left: auto !important;
@@ -188,8 +175,7 @@ html[data-dossier-template="glow"]
   opacity: 0.11 !important;
 }
 
-html[data-dossier-template="glow"]
-  [data-dossier-document="cv"]
+div[data-cv-template="glow"][data-dossier-document="cv"]
   [data-dossier-sheet-background="glow"]
   > div:nth-child(2) {
   left: auto !important;
@@ -202,8 +188,7 @@ html[data-dossier-template="glow"]
   opacity: 0.14 !important;
 }
 
-html[data-dossier-template="glow"]
-  [data-dossier-document="cv"]
+div[data-cv-template="glow"][data-dossier-document="cv"]
   [data-dossier-sheet-background="glow"]
   > div:nth-child(3) {
   left: 20mm !important;
@@ -214,21 +199,20 @@ html[data-dossier-template="glow"]
   opacity: 0.9 !important;
 }
 
-html[data-dossier-template="glow"] [data-dossier-document="cv"] [data-cv-surface] {
+div[data-cv-template="glow"][data-dossier-document="cv"] [data-cv-surface] {
   border-radius: 0 !important;
   box-shadow: none !important;
   background: transparent !important;
 }
 
-html[data-dossier-template="glow"] [data-dossier-document="cv"] [data-cv-accent] {
+div[data-cv-template="glow"][data-dossier-document="cv"] [data-cv-accent] {
   border-radius: 999px !important;
 }
 
 /* ========================================================================== */
 /* 21 FRAME — fine architectural frame + two warm corner markers              */
 /* ========================================================================== */
-html[data-dossier-template="frame"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="frame"]
   [data-fresh-cover-field="primary"] {
   left: 10mm !important;
   right: auto !important;
@@ -242,8 +226,7 @@ html[data-dossier-template="frame"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="frame"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="frame"]
   [data-fresh-cover-field="secondary"] {
   left: -0.55mm !important;
   right: auto !important;
@@ -255,8 +238,7 @@ html[data-dossier-template="frame"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="frame"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="frame"]
   [data-fresh-cover-field="accent"] {
   left: auto !important;
   right: -0.55mm !important;
@@ -268,29 +250,27 @@ html[data-dossier-template="frame"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="frame"] [data-dossier-document="cover"] [data-block-id="foto"] {
+div[data-dossier-document="cover"][data-dossier-template="frame"] [data-block-id="foto"] {
   transform: translate(48mm, -8mm) scale(0.76);
   transform-origin: top left;
 }
 
-html[data-dossier-template="frame"] [data-dossier-document="cover"] [data-block-id="name"] {
+div[data-dossier-document="cover"][data-dossier-template="frame"] [data-block-id="name"] {
   transform: translate(-34mm, -26mm);
 }
 
-html[data-dossier-template="frame"] [data-dossier-document="cover"] [data-block-id="beruf"],
-html[data-dossier-template="frame"] [data-dossier-document="cover"] [data-block-id="lehrbeginn"] {
+div[data-dossier-document="cover"][data-dossier-template="frame"] [data-block-id="beruf"],
+div[data-dossier-document="cover"][data-dossier-template="frame"] [data-block-id="lehrbeginn"] {
   transform: translate(-34mm, -22mm);
 }
 
-html[data-dossier-template="frame"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="frame"]
   :is([data-block-id="name"], [data-block-id="beruf"], [data-block-id="lehrbeginn"])
   > div {
   text-align: left !important;
 }
 
-html[data-dossier-template="frame"]
-  [data-dossier-document="cv"]
+div[data-cv-template="frame"][data-dossier-document="cv"]
   [data-dossier-sheet-background="frame"]::before {
   content: "";
   position: absolute;
@@ -300,8 +280,7 @@ html[data-dossier-template="frame"]
   pointer-events: none;
 }
 
-html[data-dossier-template="frame"]
-  [data-dossier-document="cv"]
+div[data-cv-template="frame"][data-dossier-document="cv"]
   [data-dossier-sheet-background="frame"]
   > div:nth-child(1) {
   left: 8mm !important;
@@ -311,8 +290,7 @@ html[data-dossier-template="frame"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="frame"]
-  [data-dossier-document="cv"]
+div[data-cv-template="frame"][data-dossier-document="cv"]
   [data-dossier-sheet-background="frame"]
   > div:nth-child(2) {
   left: auto !important;
@@ -324,7 +302,7 @@ html[data-dossier-template="frame"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="frame"] [data-dossier-document="cv"] [data-cv-surface] {
+div[data-cv-template="frame"][data-dossier-document="cv"] [data-cv-surface] {
   left: 10mm !important;
   right: 10mm !important;
   top: 10mm !important;
@@ -334,15 +312,14 @@ html[data-dossier-template="frame"] [data-dossier-document="cv"] [data-cv-surfac
   background: transparent !important;
 }
 
-html[data-dossier-template="frame"] [data-dossier-document="cv"] [data-cv-section-title] {
+div[data-cv-template="frame"][data-dossier-document="cv"] [data-cv-section-title] {
   letter-spacing: 0.02em;
 }
 
 /* ========================================================================== */
 /* 22 MONO LUXE — cream paper, black masthead, restrained brass hairlines     */
 /* ========================================================================== */
-html[data-dossier-template="monoLuxe"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="monoLuxe"]
   [data-fresh-cover-field="primary"] {
   left: 0 !important;
   right: 0 !important;
@@ -353,8 +330,7 @@ html[data-dossier-template="monoLuxe"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="monoLuxe"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="monoLuxe"]
   [data-fresh-cover-field="secondary"] {
   left: 28mm !important;
   right: 28mm !important;
@@ -366,8 +342,7 @@ html[data-dossier-template="monoLuxe"]
   opacity: 0.9 !important;
 }
 
-html[data-dossier-template="monoLuxe"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="monoLuxe"]
   [data-fresh-cover-field="accent"] {
   left: 28mm !important;
   right: auto !important;
@@ -379,37 +354,37 @@ html[data-dossier-template="monoLuxe"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="monoLuxe"] [data-dossier-document="cover"] [data-block-id="foto"] {
+div[data-dossier-document="cover"][data-dossier-template="monoLuxe"] [data-block-id="foto"] {
   transform: translate(50mm, -8mm) scale(0.74);
   transform-origin: top left;
 }
 
-html[data-dossier-template="monoLuxe"] [data-dossier-document="cover"] [data-block-id="name"] {
+div[data-dossier-document="cover"][data-dossier-template="monoLuxe"] [data-block-id="name"] {
   transform: translate(-34mm, -30mm);
 }
 
-html[data-dossier-template="monoLuxe"] [data-dossier-document="cover"] [data-block-id="beruf"],
-html[data-dossier-template="monoLuxe"]
-  [data-dossier-document="cover"]
-  [data-block-id="lehrbeginn"] {
+div[data-dossier-document="cover"][data-dossier-template="monoLuxe"] [data-block-id="beruf"],
+div[data-dossier-document="cover"][data-dossier-template="monoLuxe"] [data-block-id="lehrbeginn"] {
   transform: translate(-34mm, -26mm);
 }
 
-html[data-dossier-template="monoLuxe"]
-  [data-dossier-document="cover"]
+div[data-dossier-document="cover"][data-dossier-template="monoLuxe"]
   :is([data-block-id="name"], [data-block-id="beruf"], [data-block-id="lehrbeginn"])
   > div {
   text-align: left !important;
 }
 
-html[data-dossier-template="monoLuxe"] [data-dossier-document="cover"] [data-block-id="name"] > div,
-html[data-dossier-template="monoLuxe"] [data-dossier-document="cv"] [data-cv-section-title] {
+div[data-dossier-document="cover"][data-dossier-template="monoLuxe"]:not(
+    [data-dossier-font-source="override"]
+  )
+  [data-block-id="name"]
+  > div,
+div[data-cv-template="monoLuxe"][data-dossier-document="cv"] [data-cv-section-title] {
   font-family: Georgia, "Times New Roman", serif !important;
 }
 
 /* Mono Luxe CV: no large beige card; just a small black masthead and brass rule. */
-html[data-dossier-template="monoLuxe"]
-  [data-dossier-document="cv"]
+div[data-cv-template="monoLuxe"][data-dossier-document="cv"]
   [data-dossier-sheet-background="monoLuxe"]
   > div:nth-child(1) {
   left: 0 !important;
@@ -421,8 +396,7 @@ html[data-dossier-template="monoLuxe"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="monoLuxe"]
-  [data-dossier-document="cv"]
+div[data-cv-template="monoLuxe"][data-dossier-document="cv"]
   [data-dossier-sheet-background="monoLuxe"]
   > div:nth-child(2) {
   left: 20mm !important;
@@ -434,8 +408,7 @@ html[data-dossier-template="monoLuxe"]
   opacity: 0.82 !important;
 }
 
-html[data-dossier-template="monoLuxe"]
-  [data-dossier-document="cv"]
+div[data-cv-template="monoLuxe"][data-dossier-document="cv"]
   [data-dossier-sheet-background="monoLuxe"]
   > div:nth-child(3) {
   left: 20mm !important;
@@ -448,7 +421,7 @@ html[data-dossier-template="monoLuxe"]
   opacity: 1 !important;
 }
 
-html[data-dossier-template="monoLuxe"] [data-dossier-document="cv"] [data-cv-surface] {
+div[data-cv-template="monoLuxe"][data-dossier-document="cv"] [data-cv-surface] {
   left: 0 !important;
   right: 0 !important;
   top: 9.5mm !important;
@@ -458,13 +431,13 @@ html[data-dossier-template="monoLuxe"] [data-dossier-document="cv"] [data-cv-sur
   background: transparent !important;
 }
 
-html[data-dossier-template="monoLuxe"] [data-dossier-document="cv"] [data-cv-accent="section"] {
+div[data-cv-template="monoLuxe"][data-dossier-document="cv"] [data-cv-accent="section"] {
   height: 0.3mm !important;
   opacity: 0.5 !important;
   border-radius: 0 !important;
 }
 
-html[data-dossier-template="monoLuxe"] [data-dossier-document="cv"] [data-cv-page-label] {
+div[data-cv-template="monoLuxe"][data-dossier-document="cv"] [data-cv-page-label] {
   text-transform: none;
   letter-spacing: 0.03em;
 }

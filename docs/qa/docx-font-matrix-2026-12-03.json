@@ -1,0 +1,538 @@
+{
+  "source_checkout": "1b535dff33256d0939321eada8e8a7c62b74b958",
+  "scope": "synthetic native letter probes; not a public download or Windows/Word Desktop acceptance",
+  "style_order": ["REGULAR", "BOLD", "ITALIC", "BOLDITALIC"],
+  "writer_builds": {
+    "tdf": "30742500f2d3eb4366ac312fa33d3dcabdb3eba5",
+    "ubuntu": "580(Build:3)",
+    "ubuntu-with-narrow": "580(Build:3)"
+  },
+  "shared_both_writers": [
+    "sans-editor-choice",
+    "sans-known-fallback",
+    "serif-editor-choice",
+    "serif-known-fallback",
+    "times-editor-choice",
+    "times-known-fallback",
+    "humanist-known-fallback",
+    "freundlich-known-fallback",
+    "maschine-editor-choice",
+    "maschine-known-fallback",
+    "plakativ-known-fallback"
+  ],
+  "ubuntu_isolated_narrow_font_hashes": {
+    "LiberationSansNarrow-Bold.ttf": "8e5eb5090ef4a3143794c230b82f174f7f2fbbfcd6cb789ccfa1f90bf8795d54",
+    "LiberationSansNarrow-BoldItalic.ttf": "57fe1513fa84379d36e7da6fd9a45d053ded5e895042ab36692d8d05a8c4f4d8",
+    "LiberationSansNarrow-Italic.ttf": "c5de4127c273dbcfc173414d170448cbe800c3a7fb1f97beaeee1b076d6a5eea",
+    "LiberationSansNarrow-Regular.ttf": "546e8957e5dccece4ac07ea02f57a5cdb3dc3b0e902ea75a837a7784ba4b7eef"
+  },
+  "tdf": [
+    {
+      "id": "sans-editor-choice",
+      "requested": "Arial",
+      "fallback": "Liberation Sans",
+      "selected": "Arial",
+      "sourceSha256": "08a6859abcfb19671377fdc26dd866d79377922972738ee6f3a81f862ae737ba",
+      "save_1_and_2_match_source": true,
+      "pages": 3,
+      "faces": [
+        ["LiberationSans"],
+        ["LiberationSans-Bold"],
+        ["LiberationSans-Italic"],
+        ["LiberationSans-BoldItali"]
+      ],
+      "lines": [26, 28, 26, 28],
+      "sample_pages": [[1], [1, 2], [2], [2, 3]],
+      "baseline_step_pt": [14.5, 14.5, 14.5, 14.5],
+      "wrap_sha256": [
+        "ddd59a4527271c4f6faa28df2dbb3b1dbb166d6703ca5067f29a904c055d54ed",
+        "e7c13a766466a963a029f23bdd28b2c65baf458d509e25e3d50c244ad07223a9",
+        "61fed25711fdd6150735c9a5d2d46d7c6bc2233becf46cb94a07e875b7d5ed58",
+        "5ef912207a80ba3a26adb3e29e593f0f60c1c3581887fd3404811238201c91f2"
+      ]
+    },
+    {
+      "id": "sans-known-fallback",
+      "requested": "Arial",
+      "fallback": "Liberation Sans",
+      "selected": "Liberation Sans",
+      "sourceSha256": "737d02925ae46f9b82e1bf961953e29f4196c9967939f2f0db92b610538d3c70",
+      "save_1_and_2_match_source": true,
+      "pages": 3,
+      "faces": [
+        ["LiberationSans"],
+        ["LiberationSans-Bold"],
+        ["LiberationSans-Italic"],
+        ["LiberationSans-BoldItali"]
+      ],
+      "lines": [26, 28, 26, 28],
+      "sample_pages": [[1], [1, 2], [2], [2, 3]],
+      "baseline_step_pt": [14.5, 14.5, 14.5, 14.5],
+      "wrap_sha256": [
+        "ddd59a4527271c4f6faa28df2dbb3b1dbb166d6703ca5067f29a904c055d54ed",
+        "e7c13a766466a963a029f23bdd28b2c65baf458d509e25e3d50c244ad07223a9",
+        "61fed25711fdd6150735c9a5d2d46d7c6bc2233becf46cb94a07e875b7d5ed58",
+        "5ef912207a80ba3a26adb3e29e593f0f60c1c3581887fd3404811238201c91f2"
+      ]
+    },
+    {
+      "id": "serif-editor-choice",
+      "requested": "Georgia",
+      "fallback": "Liberation Serif",
+      "selected": "Georgia",
+      "sourceSha256": "5caf0e93ee1ab8f14f369035ed8578f632d51da9b2cfd11c436f5836d5d74eab",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["NotoSerif-Regular"],
+        ["NotoSerif-Bold"],
+        ["NotoSerif-Italic"],
+        ["NotoSerif-BoldItalic"]
+      ],
+      "lines": [28, 30, 28, 31],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [17.15, 17.15, 17.15, 17.15],
+      "wrap_sha256": [
+        "9f064179a3c96d4831cee1243022b1d6cda055ca34bf033769cf864e5eaf06d9",
+        "87874c08d32ca98a072d4f2dc0bf3d4d8750e6cfb6d1b101ca6c6576b593f8d4",
+        "1fe0ee18c1ef8e4024ce1d82a7c8001a81bed7b89111dc059c38f42248374fdb",
+        "ef9ced405ac8de384ed24be616b58ef764beee7d1a5d186d528713dad3d000db"
+      ]
+    },
+    {
+      "id": "serif-known-fallback",
+      "requested": "Georgia",
+      "fallback": "Liberation Serif",
+      "selected": "Liberation Serif",
+      "sourceSha256": "5a8fbc38dc71115330c2bc9f6882155c754578ae8dcfe874eb174b867b67fbf2",
+      "save_1_and_2_match_source": true,
+      "pages": 3,
+      "faces": [
+        ["LiberationSerif"],
+        ["LiberationSerif-Bold"],
+        ["LiberationSerif-Italic"],
+        ["LiberationSerif-BoldItal"]
+      ],
+      "lines": [24, 26, 25, 25],
+      "sample_pages": [[1], [1, 2], [2], [2, 3]],
+      "baseline_step_pt": [14.5, 14.5, 14.5, 14.5],
+      "wrap_sha256": [
+        "78c0424179bc283fc855f04640825228e3cd71087b29faead8b209a62d4243a8",
+        "59b698874173bbcbef85c40f9567d797f036ba4971e8631dba3af0e6e35ef59e",
+        "dd3424855bc913e60aa533194c56cf9f6e9fa0f34d5e5d217cf0ea14b460926e",
+        "3403545936440a58098d7036f4d6a443996ef98445cfabc5392bfc14c297d0cf"
+      ]
+    },
+    {
+      "id": "times-editor-choice",
+      "requested": "Times New Roman",
+      "fallback": "Liberation Serif",
+      "selected": "Times New Roman",
+      "sourceSha256": "2711ee15d83b80e7e0603781da87a74adc3a875afa2abe34c1457ab7bdc5f6c5",
+      "save_1_and_2_match_source": true,
+      "pages": 3,
+      "faces": [
+        ["LiberationSerif"],
+        ["LiberationSerif-Bold"],
+        ["LiberationSerif-Italic"],
+        ["LiberationSerif-BoldItal"]
+      ],
+      "lines": [24, 26, 25, 25],
+      "sample_pages": [[1], [1, 2], [2], [2, 3]],
+      "baseline_step_pt": [14.5, 14.5, 14.5, 14.5],
+      "wrap_sha256": [
+        "78c0424179bc283fc855f04640825228e3cd71087b29faead8b209a62d4243a8",
+        "59b698874173bbcbef85c40f9567d797f036ba4971e8631dba3af0e6e35ef59e",
+        "dd3424855bc913e60aa533194c56cf9f6e9fa0f34d5e5d217cf0ea14b460926e",
+        "3403545936440a58098d7036f4d6a443996ef98445cfabc5392bfc14c297d0cf"
+      ]
+    },
+    {
+      "id": "times-known-fallback",
+      "requested": "Times New Roman",
+      "fallback": "Liberation Serif",
+      "selected": "Liberation Serif",
+      "sourceSha256": "5a8fbc38dc71115330c2bc9f6882155c754578ae8dcfe874eb174b867b67fbf2",
+      "save_1_and_2_match_source": true,
+      "pages": 3,
+      "faces": [
+        ["LiberationSerif"],
+        ["LiberationSerif-Bold"],
+        ["LiberationSerif-Italic"],
+        ["LiberationSerif-BoldItal"]
+      ],
+      "lines": [24, 26, 25, 25],
+      "sample_pages": [[1], [1, 2], [2], [2, 3]],
+      "baseline_step_pt": [14.5, 14.5, 14.5, 14.5],
+      "wrap_sha256": [
+        "78c0424179bc283fc855f04640825228e3cd71087b29faead8b209a62d4243a8",
+        "59b698874173bbcbef85c40f9567d797f036ba4971e8631dba3af0e6e35ef59e",
+        "dd3424855bc913e60aa533194c56cf9f6e9fa0f34d5e5d217cf0ea14b460926e",
+        "3403545936440a58098d7036f4d6a443996ef98445cfabc5392bfc14c297d0cf"
+      ]
+    },
+    {
+      "id": "humanist-editor-choice",
+      "requested": "Verdana",
+      "fallback": "DejaVu Sans",
+      "selected": "Verdana",
+      "sourceSha256": "8e2b6eaeee93c9d0e0e301c04affe4680e320cff4ce2bdd5dd690784f991561b",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["NotoSans-Regular"],
+        ["NotoSans-Bold"],
+        ["NotoSans-Italic"],
+        ["NotoSans-BoldItalic"]
+      ],
+      "lines": [28, 30, 26, 28],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [17.15, 17.15, 17.15, 17.15],
+      "wrap_sha256": [
+        "7bd7838220e3a0da0547e00431c145c62136e01116af7a9af6bcddcd21cdc429",
+        "793e73e2dccbfb20ba0431be7dfe27556d5705faa885ad71c1022e1e3aeb1e4f",
+        "82de897e05949bd2f8d5a7cd443345820d94aea3280c22bb4f95f8fccb9cea50",
+        "6184da6075236db259ab138a61e45b6a2d2d82e85511b3c6a895af5f1681d225"
+      ]
+    },
+    {
+      "id": "humanist-known-fallback",
+      "requested": "Verdana",
+      "fallback": "DejaVu Sans",
+      "selected": "DejaVu Sans",
+      "sourceSha256": "05eb73e97954c0fbcf730117820fc01adccdbda98f46e3b5f6d4017b06ddf76b",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["DejaVuSans"],
+        ["DejaVuSans-Bold"],
+        ["DejaVuSans-Oblique"],
+        ["DejaVuSans-BoldOblique"]
+      ],
+      "lines": [30, 34, 30, 34],
+      "sample_pages": [[1], [1, 2], [2, 3], [3]],
+      "baseline_step_pt": [14.7, 14.7, 14.7, 14.7],
+      "wrap_sha256": [
+        "b95281a616f23bf14871f536b525fd9015dae238d4a1cd140afc4c1b66726c88",
+        "5ba43f0bf18369a07cf6050e161a4f882791cac7cf0dc17c729b4ab5a76a6e61",
+        "bac4a4762cc3db299fa0f35052abef941093601d1f9b3c7e69dd69ade6ea527a",
+        "b6548c84c7771b5b794f97e914dbbf9598d7bd0909c144baa9e452803a7db140"
+      ]
+    },
+    {
+      "id": "freundlich-editor-choice",
+      "requested": "Trebuchet MS",
+      "fallback": "Liberation Sans",
+      "selected": "Trebuchet MS",
+      "sourceSha256": "7b8759cc8998f91f5749956d3b357b78929693d0eb77ca43832c4c5e2f5bf8b4",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["NotoSans-Regular"],
+        ["NotoSans-Bold"],
+        ["NotoSans-Italic"],
+        ["NotoSans-BoldItalic"]
+      ],
+      "lines": [28, 30, 26, 28],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [17.15, 17.15, 17.15, 17.15],
+      "wrap_sha256": [
+        "7bd7838220e3a0da0547e00431c145c62136e01116af7a9af6bcddcd21cdc429",
+        "793e73e2dccbfb20ba0431be7dfe27556d5705faa885ad71c1022e1e3aeb1e4f",
+        "82de897e05949bd2f8d5a7cd443345820d94aea3280c22bb4f95f8fccb9cea50",
+        "6184da6075236db259ab138a61e45b6a2d2d82e85511b3c6a895af5f1681d225"
+      ]
+    },
+    {
+      "id": "freundlich-known-fallback",
+      "requested": "Trebuchet MS",
+      "fallback": "Liberation Sans",
+      "selected": "Liberation Sans",
+      "sourceSha256": "737d02925ae46f9b82e1bf961953e29f4196c9967939f2f0db92b610538d3c70",
+      "save_1_and_2_match_source": true,
+      "pages": 3,
+      "faces": [
+        ["LiberationSans"],
+        ["LiberationSans-Bold"],
+        ["LiberationSans-Italic"],
+        ["LiberationSans-BoldItali"]
+      ],
+      "lines": [26, 28, 26, 28],
+      "sample_pages": [[1], [1, 2], [2], [2, 3]],
+      "baseline_step_pt": [14.5, 14.5, 14.5, 14.5],
+      "wrap_sha256": [
+        "ddd59a4527271c4f6faa28df2dbb3b1dbb166d6703ca5067f29a904c055d54ed",
+        "e7c13a766466a963a029f23bdd28b2c65baf458d509e25e3d50c244ad07223a9",
+        "61fed25711fdd6150735c9a5d2d46d7c6bc2233becf46cb94a07e875b7d5ed58",
+        "5ef912207a80ba3a26adb3e29e593f0f60c1c3581887fd3404811238201c91f2"
+      ]
+    },
+    {
+      "id": "schmal-editor-choice",
+      "requested": "Arial Narrow",
+      "fallback": "Liberation Sans Narrow",
+      "selected": "Arial Narrow",
+      "sourceSha256": "a0fd03e639fea1203c782124632b2fb9581a473342ba040ae9951d5d0219bbc9",
+      "save_1_and_2_match_source": true,
+      "pages": 3,
+      "faces": [
+        ["LiberationSansNarrow"],
+        ["LiberationSansNarrow-Bol"],
+        ["LiberationSansNarrow-Ita"],
+        ["LiberationSansNarrow-Bol"]
+      ],
+      "lines": [22, 23, 22, 23],
+      "sample_pages": [[1], [1, 2], [2], [2, 3]],
+      "baseline_step_pt": [13.5, 13.5, 13.5, 13.5],
+      "wrap_sha256": [
+        "03d41e195cf50261b1e451b3369aaf3cb9d81802392adcaaa80691aef745febd",
+        "c436379b0e5fba9761c910fde5f14f35dc4b0d7c614b31fbea73684a8cd264c8",
+        "58887235572ff091770422f96c6b170de5213be76cc83e1c69d342ac4d32d56f",
+        "d89c448cecd6d789b6db7a1719b74bb513b98a649e96beabc324ea43ad065f35"
+      ]
+    },
+    {
+      "id": "schmal-known-fallback",
+      "requested": "Arial Narrow",
+      "fallback": "Liberation Sans Narrow",
+      "selected": "Liberation Sans Narrow",
+      "sourceSha256": "0bf913940a240e825f703dc80f493b208adb5843e551b7ec9e11a46f090cd1f2",
+      "save_1_and_2_match_source": true,
+      "pages": 3,
+      "faces": [
+        ["LiberationSansNarrow"],
+        ["LiberationSansNarrow-Bol"],
+        ["LiberationSansNarrow-Ita"],
+        ["LiberationSansNarrow-Bol"]
+      ],
+      "lines": [22, 23, 22, 23],
+      "sample_pages": [[1], [1, 2], [2], [2, 3]],
+      "baseline_step_pt": [13.5, 13.5, 13.5, 13.5],
+      "wrap_sha256": [
+        "03d41e195cf50261b1e451b3369aaf3cb9d81802392adcaaa80691aef745febd",
+        "c436379b0e5fba9761c910fde5f14f35dc4b0d7c614b31fbea73684a8cd264c8",
+        "58887235572ff091770422f96c6b170de5213be76cc83e1c69d342ac4d32d56f",
+        "d89c448cecd6d789b6db7a1719b74bb513b98a649e96beabc324ea43ad065f35"
+      ]
+    },
+    {
+      "id": "maschine-editor-choice",
+      "requested": "Courier New",
+      "fallback": "Liberation Mono",
+      "selected": "Courier New",
+      "sourceSha256": "bd4eb4f1be9145e81834de4149419ea215cd0afec070d29e73e6767ded8fcc04",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["LiberationMono"],
+        ["LiberationMono-Bold"],
+        ["LiberationMono-Italic"],
+        ["LiberationMono-BoldItali"]
+      ],
+      "lines": [35, 35, 35, 35],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [14.25, 14.25, 14.25, 14.25],
+      "wrap_sha256": [
+        "df39ec239285a4904ee174e21a1c785289c86c4b2ab42dcffb1d9090de91be83",
+        "51e66f2b553501e8d9662edb5c78c6486128c98443a5e8820928dc873838698c",
+        "014dbc6bd691aca273314bc8e946d06a78b386d276f79c45b474b20b651f6a25",
+        "c42e58e456984e04fa04089efc7099c8275763678d733ac65fd3efc65d06f1fd"
+      ]
+    },
+    {
+      "id": "maschine-known-fallback",
+      "requested": "Courier New",
+      "fallback": "Liberation Mono",
+      "selected": "Liberation Mono",
+      "sourceSha256": "7e6eab4898a439a49304d2ddee96becdc2bc4874009a7afe07e0bb80307af5f2",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["LiberationMono"],
+        ["LiberationMono-Bold"],
+        ["LiberationMono-Italic"],
+        ["LiberationMono-BoldItali"]
+      ],
+      "lines": [35, 35, 35, 35],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [14.25, 14.25, 14.25, 14.25],
+      "wrap_sha256": [
+        "df39ec239285a4904ee174e21a1c785289c86c4b2ab42dcffb1d9090de91be83",
+        "51e66f2b553501e8d9662edb5c78c6486128c98443a5e8820928dc873838698c",
+        "014dbc6bd691aca273314bc8e946d06a78b386d276f79c45b474b20b651f6a25",
+        "c42e58e456984e04fa04089efc7099c8275763678d733ac65fd3efc65d06f1fd"
+      ]
+    },
+    {
+      "id": "plakativ-editor-choice",
+      "requested": "Impact",
+      "fallback": "DejaVu Sans",
+      "selected": "Impact",
+      "sourceSha256": "70357d3bbc829c4e3640f5d1406d688f3c63fa2518abffe61de21cc6a73a882b",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["NotoSans-Regular"],
+        ["NotoSans-Bold"],
+        ["NotoSans-Italic"],
+        ["NotoSans-BoldItalic"]
+      ],
+      "lines": [28, 30, 26, 28],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [17.15, 17.15, 17.15, 17.15],
+      "wrap_sha256": [
+        "7bd7838220e3a0da0547e00431c145c62136e01116af7a9af6bcddcd21cdc429",
+        "793e73e2dccbfb20ba0431be7dfe27556d5705faa885ad71c1022e1e3aeb1e4f",
+        "82de897e05949bd2f8d5a7cd443345820d94aea3280c22bb4f95f8fccb9cea50",
+        "6184da6075236db259ab138a61e45b6a2d2d82e85511b3c6a895af5f1681d225"
+      ]
+    },
+    {
+      "id": "plakativ-known-fallback",
+      "requested": "Impact",
+      "fallback": "DejaVu Sans",
+      "selected": "DejaVu Sans",
+      "sourceSha256": "05eb73e97954c0fbcf730117820fc01adccdbda98f46e3b5f6d4017b06ddf76b",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["DejaVuSans"],
+        ["DejaVuSans-Bold"],
+        ["DejaVuSans-Oblique"],
+        ["DejaVuSans-BoldOblique"]
+      ],
+      "lines": [30, 34, 30, 34],
+      "sample_pages": [[1], [1, 2], [2, 3], [3]],
+      "baseline_step_pt": [14.7, 14.7, 14.7, 14.7],
+      "wrap_sha256": [
+        "b95281a616f23bf14871f536b525fd9015dae238d4a1cd140afc4c1b66726c88",
+        "5ba43f0bf18369a07cf6050e161a4f882791cac7cf0dc17c729b4ab5a76a6e61",
+        "bac4a4762cc3db299fa0f35052abef941093601d1f9b3c7e69dd69ade6ea527a",
+        "b6548c84c7771b5b794f97e914dbbf9598d7bd0909c144baa9e452803a7db140"
+      ]
+    }
+  ],
+  "ubuntu_differences": [
+    {
+      "id": "humanist-editor-choice",
+      "requested": "Verdana",
+      "fallback": "DejaVu Sans",
+      "selected": "Verdana",
+      "sourceSha256": "8e2b6eaeee93c9d0e0e301c04affe4680e320cff4ce2bdd5dd690784f991561b",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["NotoSans-Regular"],
+        ["NotoSans-Bold"],
+        ["NotoSans-Italic"],
+        ["NotoSans-BoldItalic"]
+      ],
+      "lines": [28, 30, 26, 28],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [17.15, 17.15, 17.15, 17.15],
+      "wrap_sha256": [
+        "7bd7838220e3a0da0547e00431c145c62136e01116af7a9af6bcddcd21cdc429",
+        "d673dff0653ace7b3845f74cd37553b0a9c6c26a44fe3282f108f789db1b15fa",
+        "82de897e05949bd2f8d5a7cd443345820d94aea3280c22bb4f95f8fccb9cea50",
+        "6184da6075236db259ab138a61e45b6a2d2d82e85511b3c6a895af5f1681d225"
+      ]
+    },
+    {
+      "id": "freundlich-editor-choice",
+      "requested": "Trebuchet MS",
+      "fallback": "Liberation Sans",
+      "selected": "Trebuchet MS",
+      "sourceSha256": "7b8759cc8998f91f5749956d3b357b78929693d0eb77ca43832c4c5e2f5bf8b4",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["NotoSans-Regular"],
+        ["NotoSans-Bold"],
+        ["NotoSans-Italic"],
+        ["NotoSans-BoldItalic"]
+      ],
+      "lines": [28, 30, 26, 28],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [17.15, 17.15, 17.15, 17.15],
+      "wrap_sha256": [
+        "7bd7838220e3a0da0547e00431c145c62136e01116af7a9af6bcddcd21cdc429",
+        "d673dff0653ace7b3845f74cd37553b0a9c6c26a44fe3282f108f789db1b15fa",
+        "82de897e05949bd2f8d5a7cd443345820d94aea3280c22bb4f95f8fccb9cea50",
+        "6184da6075236db259ab138a61e45b6a2d2d82e85511b3c6a895af5f1681d225"
+      ]
+    },
+    {
+      "id": "schmal-editor-choice",
+      "requested": "Arial Narrow",
+      "fallback": "Liberation Sans Narrow",
+      "selected": "Arial Narrow",
+      "sourceSha256": "a0fd03e639fea1203c782124632b2fb9581a473342ba040ae9951d5d0219bbc9",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["NotoSans-Regular"],
+        ["NotoSans-Bold"],
+        ["NotoSans-Italic"],
+        ["NotoSans-BoldItalic"]
+      ],
+      "lines": [28, 30, 26, 28],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [17.15, 17.15, 17.15, 17.15],
+      "wrap_sha256": [
+        "7bd7838220e3a0da0547e00431c145c62136e01116af7a9af6bcddcd21cdc429",
+        "d673dff0653ace7b3845f74cd37553b0a9c6c26a44fe3282f108f789db1b15fa",
+        "82de897e05949bd2f8d5a7cd443345820d94aea3280c22bb4f95f8fccb9cea50",
+        "6184da6075236db259ab138a61e45b6a2d2d82e85511b3c6a895af5f1681d225"
+      ]
+    },
+    {
+      "id": "schmal-known-fallback",
+      "requested": "Arial Narrow",
+      "fallback": "Liberation Sans Narrow",
+      "selected": "Liberation Sans Narrow",
+      "sourceSha256": "0bf913940a240e825f703dc80f493b208adb5843e551b7ec9e11a46f090cd1f2",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["NotoSans-Regular"],
+        ["NotoSans-Bold"],
+        ["NotoSans-Italic"],
+        ["NotoSans-BoldItalic"]
+      ],
+      "lines": [28, 30, 26, 28],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [17.15, 17.15, 17.15, 17.15],
+      "wrap_sha256": [
+        "7bd7838220e3a0da0547e00431c145c62136e01116af7a9af6bcddcd21cdc429",
+        "d673dff0653ace7b3845f74cd37553b0a9c6c26a44fe3282f108f789db1b15fa",
+        "82de897e05949bd2f8d5a7cd443345820d94aea3280c22bb4f95f8fccb9cea50",
+        "6184da6075236db259ab138a61e45b6a2d2d82e85511b3c6a895af5f1681d225"
+      ]
+    },
+    {
+      "id": "plakativ-editor-choice",
+      "requested": "Impact",
+      "fallback": "DejaVu Sans",
+      "selected": "Impact",
+      "sourceSha256": "70357d3bbc829c4e3640f5d1406d688f3c63fa2518abffe61de21cc6a73a882b",
+      "save_1_and_2_match_source": true,
+      "pages": 4,
+      "faces": [
+        ["NotoSans-Regular"],
+        ["NotoSans-Bold"],
+        ["NotoSans-Italic"],
+        ["NotoSans-BoldItalic"]
+      ],
+      "lines": [28, 30, 26, 28],
+      "sample_pages": [[1, 2], [2], [2, 3], [3, 4]],
+      "baseline_step_pt": [17.15, 17.15, 17.15, 17.15],
+      "wrap_sha256": [
+        "7bd7838220e3a0da0547e00431c145c62136e01116af7a9af6bcddcd21cdc429",
+        "d673dff0653ace7b3845f74cd37553b0a9c6c26a44fe3282f108f789db1b15fa",
+        "82de897e05949bd2f8d5a7cd443345820d94aea3280c22bb4f95f8fccb9cea50",
+        "6184da6075236db259ab138a61e45b6a2d2d82e85511b3c6a895af5f1681d225"
+      ]
+    }
+  ],
+  "ubuntu_with_narrow_matches_tdf_for": ["schmal-editor-choice", "schmal-known-fallback"]
+}

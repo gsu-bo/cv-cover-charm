@@ -47,7 +47,7 @@ test.describe("CV / letter background motif parity", () => {
     await expect(letterSlider).toHaveValue("25");
   });
 
-  test("Warm applies 0/25/50/100 only to decorative motifs and preserves baseline opacity", async ({
+  test("Warm keeps the sun visibly gold at default and still lets the user hide it", async ({
     page,
   }) => {
     await resetStorage(page);
@@ -65,7 +65,6 @@ test.describe("CV / letter background motif parity", () => {
     await expect(visiblePage).toHaveAttribute("data-letter-template", "freundlich");
 
     const motifLayer = visiblePage.locator('[data-letter-decorative-motif-layer="warm-orb"]');
-    const motif = visiblePage.locator('[data-letter-decorative-motif="warm-orb"]');
     const structuralBand = visiblePage.locator('[data-letter-structural-surface="warm-band"]');
     await expect(motifLayer).toBeVisible();
     await expect(structuralBand).toBeVisible();
@@ -74,20 +73,14 @@ test.describe("CV / letter background motif parity", () => {
       await slider.fill(String(value));
       await expect(visiblePage).toHaveAttribute("data-letter-motif-opacity", String(value / 100));
       expect(await motifLayer.evaluate((node) => getComputedStyle(node).opacity)).toBe(
-        String(value / 100),
+        String(value === 25 ? 0.9 : value === 0 ? 0 : 1),
       );
     }
 
     await slider.fill("0");
     expect(await structuralBand.evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
 
-    await slider.fill("25");
-    const layerOpacity = Number(
-      await motifLayer.evaluate((node) => getComputedStyle(node).opacity),
-    );
-    const baselineOpacity = Number(await motif.evaluate((node) => getComputedStyle(node).opacity));
-    expect(baselineOpacity).toBeCloseTo(0.72, 4);
-    expect(layerOpacity * baselineOpacity).toBeCloseTo(0.18, 4);
+
   });
 
   test("motif visibility reaches pagination measurement, standalone PDF DOM and reload", async ({

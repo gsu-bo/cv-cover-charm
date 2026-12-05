@@ -67,8 +67,8 @@ describe("CV / letter background motif parity", () => {
     expect(markup).toContain('data-letter-structural-surface="warm-band"');
     expect(markup).toContain('data-letter-decorative-motif-layer="warm-ring"');
     expect(markup).toContain('data-letter-decorative-motif-layer="warm-orb"');
-    expect(markup).toContain("opacity:0.78");
-    expect(markup).toContain("opacity:0.72");
+    expect(markup).toContain("opacity:min(0.78, calc(var(--dossier-motif-opacity, 1) * 2.4))");
+    expect(markup).toContain("opacity:min(1, calc(var(--dossier-motif-opacity, 1) * 3.6))");
     expect(markup).toContain("var(--dossier-motif-opacity, 1)");
   });
 

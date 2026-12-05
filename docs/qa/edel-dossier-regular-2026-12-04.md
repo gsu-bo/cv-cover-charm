@@ -1,0 +1,5 @@
+# Light Edel: regular combined DOCX
+
+The regular **Dossier → DOCX** path supports all-light-Edel dossiers with the three independently reviewed profiles: explicitly chosen Times, the supported title page, plain flowing letter and classic full-width CV. Mixed templates, other fonts/modes, and Dark Edel still use their own acceptance boundaries. Normal PDF and project JSON remain available.
+
+The three- and five-page A4 fixtures use the genuine browser downloads. The title page has its own double frame, circular picture and editable text; the letter and CV retain their distinct stationery, compact seals, and native semantic text. The long fixture has separate letter paper/band colours, a legacy place/date and second pages for each interior document. Both original images, CV photo crop/contact alignment, visible words and native fields are checked across two save/reopen cycles in both pinned LibreOffice Writer builds. The long project JSON round trip reproduces native document XML and image originals. No new Word Desktop verification is claimed.

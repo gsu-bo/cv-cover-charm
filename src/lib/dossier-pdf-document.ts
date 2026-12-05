@@ -1,3 +1,5 @@
+import { resolveCoverPalette } from "@/components/cover/template-slots";
+import { migrateCvDesign, type SavedCvDesign } from "@/components/cv/design";
 import { buildBlocks, type StyleOverrides } from "@/components/cover/layouts";
 import {
   EMPTY_META,
@@ -20,6 +22,8 @@ import {
 } from "@/components/letter/types";
 import { emptyCoverDraft } from "@/lib/dossier";
 import { DEFAULTS } from "@/default-config";
+import { normalizeDossierChromeDocumentContentSettings } from "@/lib/dossier-chrome-content";
+import { validDossierProjectPart } from "@/lib/dossier-project-validation";
 
 export type CoverPdfDocument = {
   template: TemplateId;
@@ -27,6 +31,8 @@ export type CoverPdfDocument = {
   colors: Record<string, string>;
   blocks: Block[];
   fontScale: number;
+  /** Saved custom identity, independent of its current visible value. */
+  customFieldIds?: string[];
 };
 
 export type LetterPdfDocument = {
@@ -149,6 +155,9 @@ export function cvPdfHasContent(data: CvData): boolean {
 /** Baut die druckbare Titelblattansicht aus dem gespeicherten Projektteil. */
 export function coverPdfDocumentFromSaved(raw: unknown): CoverPdfDocument | null {
   if (!isRecord(raw) || !isRecord(raw.data)) return null;
+  // Validate consumed content without imposing the newer file format's colour
+  // container on older stored drafts (which can use a flat palette).
+  if (!validDossierProjectPart("cover", { data: raw.data, customs: raw.customs })) return null;
   const template = normalizeActiveTemplateId(raw.template);
   const definition = templateDefinition(template);
   const data = {
@@ -160,9 +169,7 @@ export function coverPdfDocumentFromSaved(raw: unknown): CoverPdfDocument | null
     },
   };
   const colorsByTemplate = isRecord(raw.colors) ? raw.colors : {};
-  const colors = isRecord(colorsByTemplate[template])
-    ? (colorsByTemplate[template] as Record<string, string>)
-    : defaultColors(template);
+  const colors = resolveCoverPalette(template, colorsByTemplate[template]);
   const layoutByTemplate = isRecord(raw.layout) ? raw.layout : {};
   const overrides = isRecord(layoutByTemplate[template])
     ? (layoutByTemplate[template] as StyleOverrides)
@@ -181,12 +188,20 @@ export function coverPdfDocumentFromSaved(raw: unknown): CoverPdfDocument | null
       )
     : built;
 
-  return { template, data, colors, blocks, fontScale };
+  return {
+    template,
+    data,
+    colors,
+    blocks,
+    fontScale,
+    customFieldIds: customs.map((field) => field.id),
+  };
 }
 
 /** Baut die druckbare Anschreibenansicht aus dem gespeicherten Projektteil. */
 export function letterPdfDocumentFromSaved(raw: unknown): LetterPdfDocument | null {
   if (!isRecord(raw) || !isRecord(raw.data)) return null;
+  if (!validDossierProjectPart("letter", { data: raw.data })) return null;
   const data: LetterData = { ...EMPTY_LETTER, ...(raw.data as Partial<LetterData>) };
   const design = normalizeLetterDesign(raw.design);
   return { data, design };
@@ -195,6 +210,14 @@ export function letterPdfDocumentFromSaved(raw: unknown): LetterPdfDocument | nu
 /** Baut die druckbare CV-Ansicht aus dem gespeicherten Projektteil. */
 export function cvPdfDocumentFromSaved(raw: unknown): CvPdfDocument | null {
   if (!isRecord(raw) || !isRecord(raw.data)) return null;
+  if (
+    !validDossierProjectPart("cv", {
+      data: raw.data,
+      elements: raw.elements,
+      elementStyles: raw.elementStyles,
+    })
+  )
+    return null;
   const draft = emptyCoverDraft();
   const incomingData = raw.data as Partial<CvData>;
   const data: CvData = {
@@ -202,7 +225,7 @@ export function cvPdfDocumentFromSaved(raw: unknown): CvPdfDocument | null {
     ...incomingData,
     person: { ...emptyCv.person, ...(incomingData.person ?? {}) },
   };
-  const incomingDesign = isRecord(raw.design) ? (raw.design as Partial<CvDesign>) : {};
+  const incomingDesign = isRecord(raw.design) ? (raw.design as Partial<SavedCvDesign>) : {};
   const template = normalizeActiveTemplateId(incomingDesign.template ?? draft.template);
   const design: CvDesign = {
     template,
@@ -254,9 +277,52 @@ export function cvPdfDocumentFromSaved(raw: unknown): CvPdfDocument | null {
       : {}),
   };
 
+  // Document-specific typography/content must survive saved-project export too.
+  for (const key of [
+    "docTitleFontSizePx",
+    "docTitleMarginBottomPx",
+    "sectionTitleFontSizePx",
+    "sectionTitleMarginBottomPx",
+  ] as const)
+    if (typeof incomingDesign[key] === "number" && Number.isFinite(incomingDesign[key]))
+      design[key] = incomingDesign[key];
+  for (const key of [
+    "showDocumentTitle",
+    "docTitleBold",
+    "docTitleItalic",
+    "docTitleUnderline",
+    "sectionTitleBold",
+    "sectionTitleItalic",
+    "sectionTitleUnderline",
+  ] as const)
+    if (typeof incomingDesign[key] === "boolean") design[key] = incomingDesign[key];
+  for (const key of ["docTitleColor", "sectionTitleColor"] as const)
+    if (
+      typeof incomingDesign[key] === "string" &&
+      /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(incomingDesign[key])
+    )
+      design[key] = incomingDesign[key];
+  if (isRecord(incomingDesign.chromeContent))
+    design.chromeContent = normalizeDossierChromeDocumentContentSettings(
+      incomingDesign.chromeContent,
+    );
+
+  // Missing font fields inherit the editor's historic Cabin default. Explicit
+  // invalid/null values still request the template font, just as in the editor.
+  const migrated = migrateCvDesign(
+    { ...design, font: "freundlich" },
+    {
+      ...design,
+      ...(Object.prototype.hasOwnProperty.call(incomingDesign, "font")
+        ? { font: incomingDesign.font }
+        : {}),
+    },
+    typeof raw.version === "number" ? raw.version : undefined,
+  );
+
   return {
     data,
-    design,
+    design: migrated,
     elements: Array.isArray(raw.elements) ? (raw.elements as CustomField[]) : [],
     elementStyles: isRecord(raw.elementStyles) ? (raw.elementStyles as StyleOverrides) : {},
     coverFingerprint: typeof raw.coverFingerprint === "string" ? raw.coverFingerprint : null,

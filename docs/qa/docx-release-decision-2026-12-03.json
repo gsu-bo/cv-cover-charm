@@ -1,0 +1,404 @@
+{
+  "source_sha": "0283630732474cf84a62cba4d2551aa1ee9c338e",
+  "gallery": {
+    "dossiers": 39,
+    "pdf_pages": 117,
+    "regular_docx_exported": 1,
+    "regular_docx_blocked": 38,
+    "initial_passed": 38,
+    "sunrise_isolated_retry_passed": true,
+    "initial_sunrise_failure": "PDF preflight waiter timed out; no reproduced product failure",
+    "references": [
+      {
+        "template": "brief",
+        "label": "Brief",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "exported"
+      },
+      {
+        "template": "klassisch",
+        "label": "Editorial",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "modern",
+        "label": "Modern",
+        "pdf_pages": 3,
+        "regular_docx": "exported",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "freundlich",
+        "label": "Warm",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "exported"
+      },
+      {
+        "template": "edel",
+        "label": "Edel",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "colorful",
+        "label": "Colorful",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "blockig",
+        "label": "Blockig",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "serioes",
+        "label": "Seriös",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "human",
+        "label": "Human",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "welle",
+        "label": "Horizont",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "terracotta",
+        "label": "Kolumne",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "exported"
+      },
+      {
+        "template": "pastell",
+        "label": "Rahmen",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "sonne",
+        "label": "Sonne",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "studio",
+        "label": "Studio",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "neon",
+        "label": "Neon",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "exported"
+      },
+      {
+        "template": "aurora",
+        "label": "Aurora",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "verlauf",
+        "label": "Verlauf",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "exported"
+      },
+      {
+        "template": "citrus",
+        "label": "Citrus",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "edge",
+        "label": "Edge",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "glow",
+        "label": "Glow",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "monoLuxe",
+        "label": "Mono Luxe",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "horizon",
+        "label": "Horizon",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "sunrise",
+        "label": "Sunrise",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "forestFlow",
+        "label": "Forest Flow",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "violetPulse",
+        "label": "Violet Pulse",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "studio2",
+        "label": "Studio 2",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "studio3",
+        "label": "Studio 3",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "exported"
+      },
+      {
+        "template": "warm2",
+        "label": "Warm 2",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "exported"
+      },
+      {
+        "template": "warm3",
+        "label": "Warm 3",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "exported"
+      },
+      {
+        "template": "verlauf2",
+        "label": "Verlauf 2",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "verlauf3",
+        "label": "Verlauf 3",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "ledger",
+        "label": "Ledger",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "prism",
+        "label": "Prism",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "gallery",
+        "label": "Gallery",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "orbit",
+        "label": "Orbit",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "ribbon",
+        "label": "Ribbon",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "cove",
+        "label": "Cove",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "diagonal",
+        "label": "Diagonal",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      },
+      {
+        "template": "edelDark",
+        "label": "Edel Dark",
+        "pdf_pages": 3,
+        "regular_docx": "blocked",
+        "diagnostic_docx": "not-configured"
+      }
+    ]
+  },
+  "mixed_import_roundtrip": "passed: actual PDF, downloaded JSON, exact browser re-import; Docx remains blocked",
+  "fresh_short_writer_probes": {
+    "modern": {
+      "source_sha256": "10e185cbf15f8fa889b42bc0c96333c23cb744ecc6301a56bbd3f523c8be26ac",
+      "writers": [
+        {
+          "pass": true,
+          "writer": [
+            "Python 3.12.16",
+            "LibreOfficeKit 25.8.7.3 (30742500f2d3eb4366ac312fa33d3dcabdb3eba5)",
+            "PyMuPDF 1.26.6",
+            "Pillow 13.0.0",
+            "NumPy 2.3.5",
+            "scikit-image 0.25.2"
+          ],
+          "pages_before": 3,
+          "pages_after": 3,
+          "tags_before": 80,
+          "tags_after": 80,
+          "same_tags": true,
+          "header_tags_before": 4,
+          "header_tags_after": 4,
+          "same_header_tags": true,
+          "same_visible_text": true,
+          "same_original_photo_pixels": true,
+          "visible_photo_swatches_unchanged": {
+            "cover": true,
+            "cv": true
+          }
+        },
+        {
+          "pass": true,
+          "writer": [
+            "Python 3.12.16",
+            "LibreOfficeKit 25.8.7.3 (580(Build:3))",
+            "PyMuPDF 1.26.6",
+            "Pillow 13.0.0",
+            "NumPy 2.3.5",
+            "scikit-image 0.25.2"
+          ],
+          "pages_before": 3,
+          "pages_after": 3,
+          "tags_before": 80,
+          "tags_after": 80,
+          "same_tags": true,
+          "header_tags_before": 4,
+          "header_tags_after": 4,
+          "same_header_tags": true,
+          "same_visible_text": true,
+          "same_original_photo_pixels": true,
+          "visible_photo_swatches_unchanged": {
+            "cover": true,
+            "cv": true
+          }
+        }
+      ]
+    },
+    "brief": {
+      "source_sha256": "20679df83c7dd447d2336db55676ecc9ecbfb922e9e69a1c3f63a8ff8c648769",
+      "writers": [
+        {
+          "pass": false,
+          "writer": [
+            "Python 3.12.16",
+            "LibreOfficeKit 25.8.7.3 (30742500f2d3eb4366ac312fa33d3dcabdb3eba5)",
+            "PyMuPDF 1.26.6",
+            "Pillow 13.0.0",
+            "NumPy 2.3.5",
+            "scikit-image 0.25.2"
+          ],
+          "pages_before": 3,
+          "pages_after": 3,
+          "tags_before": 80,
+          "tags_after": 80,
+          "same_tags": true,
+          "header_tags_before": 2,
+          "header_tags_after": 4,
+          "same_header_tags": false,
+          "same_visible_text": true,
+          "same_original_photo_pixels": true,
+          "visible_photo_swatches_unchanged": {
+            "cover": true,
+            "cv": true
+          }
+        },
+        {
+          "pass": false,
+          "writer": [
+            "Python 3.12.16",
+            "LibreOfficeKit 25.8.7.3 (580(Build:3))",
+            "PyMuPDF 1.26.6",
+            "Pillow 13.0.0",
+            "NumPy 2.3.5",
+            "scikit-image 0.25.2"
+          ],
+          "pages_before": 3,
+          "pages_after": 3,
+          "tags_before": 80,
+          "tags_after": 80,
+          "same_tags": true,
+          "header_tags_before": 2,
+          "header_tags_after": 4,
+          "same_header_tags": false,
+          "same_visible_text": true,
+          "same_original_photo_pixels": true,
+          "visible_photo_swatches_unchanged": {
+            "cover": true,
+            "cv": true
+          }
+        }
+      ],
+      "confirmed_extra_header_occurrences": {
+        "letter.header.surface": 1,
+        "cv.header.surface": 1
+      }
+    }
+  }
+}

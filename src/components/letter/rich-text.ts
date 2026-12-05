@@ -211,7 +211,7 @@ function textFromNode(node: Node): string {
   return children;
 }
 
-export function richHtmlToPlainText(html: string): string {
+export function richHtmlToPlainText(html: string, preserveBlankLines = false): string {
   if (!html.trim()) return "";
   if (typeof document === "undefined") {
     return html
@@ -226,6 +226,33 @@ export function richHtmlToPlainText(html: string): string {
 
   const template = document.createElement("template");
   template.innerHTML = sanitizeLetterRichHtml(html);
+  if (preserveBlankLines)
+    return Array.from(template.content.children)
+      .flatMap((node) => {
+        if (node.matches("div, p") && node.innerHTML === "<br>") {
+          // The editor appends an empty paragraph after a final table so the
+          // caret can leave it. This is not a blank line of the letter.
+          if (
+            node === template.content.lastElementChild &&
+            node.previousElementSibling?.matches("table")
+          )
+            return [];
+          return [""];
+        }
+        if (node.matches("table")) {
+          // Empty cells contain a BR placeholder; separators belong to the
+          // structure and must not become blank lines in the saved text.
+          const table = node as HTMLTableElement;
+          const rows = Array.from(table.rows, (row) =>
+            Array.from(row.cells, (cell) => textFromNode(cell).trim()).join("\t"),
+          );
+          const text = rows.join("\n").trim();
+          return text ? [text] : [];
+        }
+        return [textFromNode(node).replace(/\n$/, "")];
+      })
+      .join("\n")
+      .replace(/\u00a0/g, " ");
   return Array.from(template.content.childNodes)
     .map(textFromNode)
     .join("")

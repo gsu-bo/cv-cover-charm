@@ -1,3 +1,6 @@
+import { resolveCoverPalette } from "@/components/cover/template-slots";
+import { importDossierProjectSafely } from "@/lib/dossier-import";
+import { confirmDossierProjectImport, parseLegacyDossierPart } from "@/lib/dossier-project-file";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -6,7 +9,6 @@ import {
   FormBewerbung,
   FormFoto,
   FormMeta,
-  FormOrtDatum,
   FormPerson,
 } from "@/components/cover/CoverForm";
 import { CoverCanvas, type Point } from "@/components/cover/CoverCanvas";
@@ -16,22 +18,16 @@ import { useTemplateQaTemplateSwitch } from "@/lib/template-qa-switch";
 import { ColorChooser } from "@/components/cover/ColorChooser";
 import { ScaledPreview } from "@/components/cover/ScaledPreview";
 import { ThemeToggle } from "@/components/cover/ThemeToggle";
-import {
-  FileDown,
-  Files,
-  FolderOpen,
-  History,
-  MoveDiagonal2,
-  RotateCcw,
-  Save,
-  Sparkles,
-} from "lucide-react";
+import { FolderOpen, History, MoveDiagonal2, RotateCcw, Menu, Sparkles } from "lucide-react";
+import { EditorDownloadMenu } from "@/components/dossier/EditorDownloadMenu";
 import { EditorMenuLabel } from "@/components/dossier/EditorMenuLabel";
 import { ElementBar } from "@/components/cover/ElementBar";
 import { AddElementMenu } from "@/components/cover/AddElementMenu";
 import type { CvLayoutWarning } from "@/components/cv/CvCanvas";
 import { DossierExportDialog } from "@/components/dossier/DossierExportDialog";
 import { DossierPdfCanvas } from "@/components/dossier/DossierPdfCanvas";
+import { DossierNativePrintRoot } from "@/components/dossier/DossierNativePrintRoot";
+import { useDossierNativePrint } from "@/components/dossier/useDossierNativePrint";
 import { ResizableEditorPanel } from "@/components/dossier/ResizableEditorPanel";
 import {
   coverPdfHasContent,
@@ -57,14 +53,16 @@ import {
 } from "@/components/cover/layouts";
 import { downloadBlob, safeFileName } from "@/lib/download";
 import { downloadCombinedDossierPdf } from "@/lib/dossier-pdf";
+import type { PdfAdvisoryConsent } from "@/lib/pdf-preflight";
 import { normalizeCssZoomForHtml2Canvas } from "@/lib/html2canvas-export";
+import { renderPdfRaster } from "@/lib/pdf-raster";
 import {
   COVER_STORAGE_KEY,
   CV_STORAGE_KEY,
   createDossierProject,
+  normalizeDossierCoverLayout,
   parseDossierProject,
   readStoredDossierPart,
-  storeDossierProject,
 } from "@/lib/dossier-project";
 import { readPhoto } from "@/lib/image";
 import { coverDraftFingerprint } from "@/lib/dossier";
@@ -126,11 +124,6 @@ export const Route = createFileRoute("/titelblatt")({
   component: Titelblatt,
 });
 
-const today = () => {
-  const d = new Date();
-  return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
-};
-
 const emptyData: CoverData = {
   meta: { ...EMPTY_META },
   kicker: "",
@@ -171,22 +164,17 @@ const SAVE_VERSION = 9;
 const validFont = (value: unknown): FontKey | null =>
   typeof value === "string" && value in FONT_LABELS ? (value as FontKey) : null;
 
-/** Ort und Datum vorbelegen, ohne Eingaben zu überschreiben. */
+/** Ergänzt Standardfelder, ohne gespeicherte Orts- und Datumswerte zu ändern. */
 const prefill = (d: CoverData): CoverData => ({
   ...d,
   meta: { ...EMPTY_META, ...(d.meta ?? {}) },
-  datum: d.datum || today(),
-  ort: d.ort || DEFAULTS.LOCATION,
   kicker: d.kicker || DEFAULTS.KICKER,
   showBetriebOnCover: d.showBetriebOnCover === true,
   showBeilagenOnCover: d.showBeilagenOnCover !== false,
   beilagen: Array.isArray(d.beilagen) ? [...d.beilagen] : [...DEFAULT_COVER_BEILAGEN],
 });
 
-function defaultColors(templateId: TemplateId): Record<string, string> {
-  const t = TEMPLATES.find((x) => x.id === templateId)!;
-  return Object.fromEntries(t.slots.map((s) => [s.key, s.default]));
-}
+const defaultColors = (template: TemplateId) => resolveCoverPalette(template);
 
 function migrateStoredColors(
   raw: unknown,
@@ -205,6 +193,8 @@ function migrateStoredColors(
       ...(diagonal.accent?.toLowerCase() === "#0891b2" ? { accent: "#2b7a9b" } : {}),
     };
   }
+  for (const { id } of TEMPLATES)
+    if (Object.hasOwn(colors, id)) colors[id] = resolveCoverPalette(id, colors[id]);
   return colors;
 }
 
@@ -226,7 +216,6 @@ type SectionKey =
   | "foto"
   | "betrieb"
   | "beilagen"
-  | "ortDatum"
   | "meta";
 
 const filled = (values: (string | null)[]) => values.filter((v) => v && v.trim()).length;
@@ -297,6 +286,7 @@ function Titelblatt() {
   const [selected, setSelected] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [drawing, setDrawing] = useState(false);
   /** Zweiter Klick bestätigt das Leeren – das Formular ist sonst weg. */
@@ -329,7 +319,6 @@ function Titelblatt() {
     foto: false,
     betrieb: false,
     beilagen: false,
-    ortDatum: false,
     meta: false,
   });
   const [fitHeight, setFitHeight] = useState<number | undefined>(undefined);
@@ -340,7 +329,10 @@ function Titelblatt() {
   const menuRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
   const dossierExportRef = useRef<HTMLDivElement>(null);
-  const restored = useRef(false);
+  const nativePrint = useDossierNativePrint(dossierExportRef);
+  // State gates autosave until the loaded payload has committed. A mutable ref
+  // becomes visible to the initial empty render's effects too early.
+  const [restored, setRestored] = useState(false);
 
   const activeTemplate = useMemo(() => TEMPLATES.find((t) => t.id === template)!, [template]);
   const colors = colorsByTemplate[template];
@@ -560,7 +552,7 @@ function Titelblatt() {
     };
   }, [data.vorname, data.nachname, data.beruf, data.kicker, data.lehrbetrieb, data.ort]);
 
-  const hiddenBlocks = blocks.filter((b) => b.style.hidden);
+  const hiddenBlocks = blocks.filter((b) => b.style.hidden && b.id !== "ortDatum");
   // Intern bleibt 1.2 der bewährte Vorlagen-Standard. Für Nutzende ist dieser
   // Wert aber schlicht 100 %, damit der Regler wie ein normaler Zoom/Skalierungsregler funktioniert.
   const fontScaleUi = fontScale / FONT.DEFAULT_SCALE;
@@ -646,7 +638,7 @@ function Titelblatt() {
 
   // Entwurf laden (nach der Hydration, damit Server und Client übereinstimmen).
   useEffect(() => {
-    restored.current = true;
+    setRestored(true);
     setHistory(readHistory(HISTORY_KEYS.cover));
     if (!loadFromStorage()) setData(prefill);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -674,14 +666,14 @@ function Titelblatt() {
    * Zustand würde die frischere Arbeit sonst überschreiben.
    */
   useEffect(() => {
-    if (!visible || !restored.current) return;
+    if (!visible || !restored) return;
     if (changedElsewhere()) {
       loadFromStorage();
       setHistory(readHistory(HISTORY_KEYS.cover));
       setStatus({ kind: "ok", text: "Neuerer Stand aus einem anderen Fenster geladen" });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [visible, restored]);
 
   /** Der laufende Entwurf, so wie er gespeichert bzw. exportiert wird. */
   const snapshotPayload = useCallback(
@@ -729,7 +721,7 @@ function Titelblatt() {
 
   // Entwurf sichern
   useEffect(() => {
-    if (!restored.current) return;
+    if (!restored) return;
     // Im Hintergrund nicht speichern – sonst überschreibt ein schlafender Tab
     // die Arbeit des aktiven Fensters.
     if (!visible) return;
@@ -749,7 +741,7 @@ function Titelblatt() {
       keepSnapshot("Automatisch");
     }, 400);
     return () => clearTimeout(id);
-  }, [snapshotPayload, keepSnapshot, visible, markWritten]);
+  }, [snapshotPayload, keepSnapshot, visible, markWritten, restored]);
 
   /*
    * Beide Knöpfe setzen auch das Layout zurück. Sonst wirkt ein frisch
@@ -856,7 +848,7 @@ function Titelblatt() {
         import("html2canvas-pro"),
         import("jspdf"),
       ]);
-      const canvas = await html2canvas(exportRef.current, {
+      const canvas = await renderPdfRaster(html2canvas, exportRef.current, {
         scale: PDF.SCALE,
         backgroundColor: colors.bg ?? "#ffffff",
         useCORS: true,
@@ -890,22 +882,30 @@ function Titelblatt() {
     }
   };
 
-  const downloadDossierPdf = async () => {
+  const downloadDossierPdf = async (_format?: unknown, consent?: PdfAdvisoryConsent) => {
     if (!dossierExportRef.current || !canDownloadDossierPdf || downloading) return;
     setMenuOpen(false);
     setSelected(null);
     setDownloading(true);
     const name = [data.vorname, data.nachname].filter(Boolean).join(" ");
     try {
-      await downloadCombinedDossierPdf(dossierExportRef.current, `${dossierFileBase()}.pdf`, {
-        title: name ? `Bewerbungsdossier – ${name}` : "Bewerbungsdossier",
-        author: name,
-      });
+      await downloadCombinedDossierPdf(
+        dossierExportRef.current,
+        `${dossierFileBase()}.pdf`,
+        {
+          title: name ? `Bewerbungsdossier – ${name}` : "Bewerbungsdossier",
+          author: name,
+        },
+        consent,
+      );
       setStatus({ kind: "ok", text: "Ganzes Dossier als PDF heruntergeladen" });
       setDossierReviewOpen(false);
     } catch (error) {
       console.error(error);
-      setStatus({ kind: "error", text: "Dossier-PDF konnte nicht erstellt werden." });
+      setStatus({
+        kind: "error",
+        text: error instanceof Error ? error.message : "Dossier-PDF konnte nicht erstellt werden.",
+      });
       setDossierReviewOpen(false);
     } finally {
       setDownloading(false);
@@ -925,62 +925,47 @@ function Titelblatt() {
     setStatus({ kind: "ok", text: "Bewerbungsdossier gespeichert" });
   };
 
-  const importJson = (file: File | undefined) => {
+  const importJson = async (file: File | undefined) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onerror = () => setStatus({ kind: "error", text: "Datei konnte nicht gelesen werden." });
-    reader.onload = () => {
-      try {
-        const parsed: unknown = JSON.parse(String(reader.result));
-        const project = parseDossierProject(parsed);
-        if (project) {
-          keepSnapshot("Vor dem Laden", true);
-          const loaded = storeDossierProject(project);
-          if (loaded.cover) loadFromStorage();
-          if (loaded.cv) setStoredCvDocument(cvPdfDocumentFromSaved(project.cv));
-          setSaveState("saved");
-          setStatus({
-            kind: "ok",
-            text:
-              loaded.cover && loaded.cv
-                ? "Dossier geladen: Titelblatt und Lebenslauf"
-                : loaded.cover
-                  ? "Titelblatt aus dem Dossier geladen"
-                  : "Lebenslauf gespeichert – öffne ihn über die Übersicht",
-          });
-          return;
-        }
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-          throw new Error("kein Titelblatt-Entwurf");
-        }
-        const legacy = parsed as Record<string, unknown>;
-        if (!legacy.data || typeof legacy.data !== "object") {
-          throw new Error("kein Titelblatt-Entwurf");
-        }
-        keepSnapshot("Vor dem Laden", true);
-        setData(prefill({ ...emptyData, ...(legacy.data as Partial<CoverData>) }));
-        if (typeof legacy.template === "string") {
-          setTemplate(normalizeActiveTemplateId(legacy.template));
-        }
-        if (legacy.colors)
-          setColorsByTemplate((c) => ({
-            ...c,
-            ...(legacy.colors as Partial<Record<TemplateId, Record<string, string>>>),
-          }));
-        if (legacy.layout)
-          setLayoutByTemplate((l) => ({
-            ...l,
-            ...(legacy.layout as Partial<Record<TemplateId, StyleOverrides>>),
-          }));
-        setCustoms(sanitizeCustoms(legacy.customs));
-        if (typeof legacy.fontScale === "number") setFontScale(legacy.fontScale);
-        setDocumentFont(validFont(legacy.font));
-        setStatus({ kind: "ok", text: "Älteren Titelblatt-Entwurf geladen" });
-      } catch {
-        setStatus({ kind: "error", text: "Diese JSON-Datei ist kein gültiger Entwurf." });
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      let project = parseDossierProject(parsed);
+      if (!project) {
+        const legacy = parseLegacyDossierPart(parsed, "cover");
+        if (!legacy) throw new Error("kein Titelblatt-Entwurf");
+        project = {
+          kind: "cv-cover-charm-dossier",
+          version: 1,
+          savedAt: new Date().toISOString(),
+          cover: {
+            ...snapshotPayload(),
+            data: prefill({ ...emptyData, ...(legacy.data as Partial<CoverData>) }),
+            template:
+              typeof legacy.template === "string"
+                ? normalizeActiveTemplateId(legacy.template)
+                : template,
+            colors: {
+              ...colorsByTemplate,
+              ...migrateStoredColors(legacy.colors, Number(legacy.version) || 0),
+            },
+            layout: {
+              ...layoutByTemplate,
+              ...(normalizeDossierCoverLayout(legacy, template).layout as
+                | Partial<Record<TemplateId, StyleOverrides>>
+                | undefined),
+            },
+            customs: sanitizeCustoms(legacy.customs),
+            fontScale: typeof legacy.fontScale === "number" ? legacy.fontScale : fontScale,
+            font: validFont(legacy.font),
+          },
+        };
       }
-    };
-    reader.readAsText(file);
+      if (!confirmDossierProjectImport(project)) return;
+      await importDossierProjectSafely(project);
+      window.location.reload();
+    } catch {
+      setStatus({ kind: "error", text: "Diese JSON-Datei konnte nicht sicher geladen werden." });
+    }
   };
 
   const personCount = filled([
@@ -1083,75 +1068,43 @@ function Titelblatt() {
                 ))}
               </select>
             </label>
+            <EditorDownloadMenu
+              part="cover"
+              ready={saveState !== "idle"}
+              open={downloadMenuOpen}
+              onOpenChange={(open) => {
+                setDownloadMenuOpen(open);
+                if (open) setMenuOpen(false);
+              }}
+              busy={downloading || nativePrint.printing}
+              onPdf={downloadPdf}
+              onJson={downloadDossier}
+              onDossierPdf={() => {
+                setDossierWarnings(null);
+                setDossierReviewOpen(true);
+              }}
+              dossierPdfDisabled={!canDownloadDossierPdf}
+              dossierPdfHint={dossierPdfHint}
+            />
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
-                onClick={() => setMenuOpen((v) => !v)}
-                disabled={downloading}
+                onClick={() => {
+                  setDownloadMenuOpen(false);
+                  setMenuOpen((v) => !v);
+                }}
                 aria-expanded={menuOpen}
-                data-editor-ready={saveState === "idle" ? "false" : "true"}
-                className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 sm:px-4"
+                aria-label="Menü"
+                title="Menü"
+                className="inline-flex shrink-0 items-center rounded-md border border-input bg-background px-2.5 py-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {downloading ? "PDF…" : "Download"}
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                  <path
-                    d="M3 4.5l3 3 3-3"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
               {menuOpen && (
                 <div
                   data-editor-action-menu
                   className="absolute right-0 mt-2 w-72 overflow-hidden rounded-md border bg-popover shadow-lg"
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setDossierWarnings(null);
-                      setDossierReviewOpen(true);
-                    }}
-                    disabled={!canDownloadDossierPdf}
-                    title={
-                      canDownloadDossierPdf
-                        ? "Titelblatt, Motivationsschreiben und alle CV-Seiten gemeinsam herunterladen"
-                        : dossierPdfHint
-                    }
-                    className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <EditorMenuLabel icon={Files}>Ganzes Dossier als PDF</EditorMenuLabel>
-                    <span className="text-xs text-muted-foreground">
-                      Titelblatt + Motivationsschreiben + CV
-                    </span>
-                  </button>
-                  {!canDownloadDossierPdf ? (
-                    <p className="border-t bg-muted/30 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                      {dossierPdfHint}
-                    </p>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={downloadPdf}
-                    className="flex w-full items-center justify-between border-t px-3 py-2 text-left text-sm hover:bg-accent"
-                  >
-                    <EditorMenuLabel icon={FileDown}>Nur Titelblatt als PDF</EditorMenuLabel>
-                    <span className="text-xs text-muted-foreground">.pdf</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={downloadDossier}
-                    className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-accent"
-                  >
-                    <EditorMenuLabel icon={Save}>Dossier speichern</EditorMenuLabel>
-                    <span className="text-xs text-muted-foreground">
-                      Titelblatt + Motivationsschreiben + CV
-                    </span>
-                  </button>
                   <label className="flex cursor-pointer items-center justify-between border-t px-3 py-2 text-left text-sm hover:bg-accent">
                     <EditorMenuLabel icon={FolderOpen}>Dossier laden</EditorMenuLabel>
                     <span className="text-xs text-muted-foreground">.json</span>
@@ -1411,15 +1364,6 @@ function Titelblatt() {
                 onPhotoStyle={photoBlock ? (p) => patchStyle(photoBlock.id, p) : undefined}
                 onAddImage={addImage}
               />
-            </Section>
-
-            <Section
-              title="Ort & Datum"
-              open={open.ortDatum}
-              onToggle={() => toggleSection("ortDatum")}
-              hint={`${filled([data.ort, data.datum])} / 2`}
-            >
-              <FormOrtDatum data={data} onChange={patch} />
             </Section>
 
             <Section
@@ -1725,6 +1669,9 @@ function Titelblatt() {
         warnings={dossierWarnings}
         coverChanged={titleCoverChanged}
         downloading={downloading}
+        onNativePrint={nativePrint.print}
+        nativePrinting={nativePrint.printing}
+        nativePrintError={nativePrint.error}
         onClose={closeDossierReview}
         onDownload={downloadDossierPdf}
       />
@@ -1736,16 +1683,7 @@ function Titelblatt() {
         scope and can move the live cover photo immediately before rasterizing.
       */}
       {canDownloadDossierPdf && dossierReviewOpen ? (
-        <div
-          aria-hidden
-          style={{
-            position: "fixed",
-            left: "-20000px",
-            top: 0,
-            pointerEvents: "none",
-            zIndex: -1,
-          }}
-        >
+        <DossierNativePrintRoot>
           <DossierPdfCanvas
             ref={dossierExportRef}
             cover={currentCoverDocument}
@@ -1754,7 +1692,7 @@ function Titelblatt() {
             onCvLayoutWarnings={receiveDossierWarnings}
             onCvPageCount={setDossierCvPageCount}
           />
-        </div>
+        </DossierNativePrintRoot>
       ) : null}
     </div>
   );

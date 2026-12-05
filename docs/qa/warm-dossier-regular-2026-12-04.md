@@ -1,0 +1,7 @@
+# Warm: regular combined DOCX
+
+The ordinary dossier download now accepts a three-part Warm project when all three parts meet their independent reviewed profiles: explicit Sans, supported authored title page, plain letter in compact chrome, and a native classic CV with full flowing rows. This does not broaden mixed-template dossiers, unsupported typography or different section layouts. PDF and JSON still remain available.
+
+The normal browser DOCX and PDF routes were exercised with three- and five-page A4 dossiers. The long case uses separate letter/CV colours, two pages in each interior document, a unified letter, and a restored legacy place/date. Verify the original photos from both parts, automatic CV portrait/contact geometry, the title-page starting-date badge, the distinct first-page sender frame and the Warm bands, native text tags, and visible text across two Writer save/reopen cycles. The browser PDF and reflowable DOCX share the same page counts for these fixtures; individual CV rows can reflow at different points. JPEG swatch identification allows browser compression but portrait geometry still uses the existing three-pixel bound. The tracked uppercase place/date is checked after normalising individual PDF glyph spacing.
+
+The two pinned Writer builds are the export evidence. JSON download and reimport preserve data/photos and reproduce the native document XML. The two browser guard cases keep a legacy-font Warm dossier and a mixed Brief/Warm dossier out of the regular DOCX route. No new Microsoft Word Desktop verification is claimed.

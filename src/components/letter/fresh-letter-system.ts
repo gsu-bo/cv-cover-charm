@@ -53,7 +53,6 @@ export const FRESH_LETTER_SPECS: Record<FreshTemplateId, FreshLetterSpec> = {
     motifs: [
       rect("edge-band", 0, 0, 210, 9, "primary"),
       rect("edge-signal", 0, 0, 4, 9, "secondary"),
-      rect("edge-rule", 25, 15.5, 42, 1.1, "accent", { radiusMm: 0.55 }),
     ],
   },
   glow: {
@@ -103,7 +102,6 @@ export const FRESH_LETTER_SPECS: Record<FreshTemplateId, FreshLetterSpec> = {
     motifs: [
       rect("rail", 0, 0, 10, 297, "primary"),
       rect("soft-orb", 8, 18, 18, 18, "secondary", { opacity: 0.22, radiusMm: 9 }),
-      rect("rail-rule", 18, 22, 14, 1.2, "accent"),
     ],
   },
   violetPulse: {
@@ -281,10 +279,7 @@ export function freshLetterSpec(template: string): FreshLetterSpec | null {
   return isFreshLetterTemplate(template) ? FRESH_LETTER_SPECS[template] : null;
 }
 
-export function motifIntersectsReadingBox(
-  motif: FreshLetterMotif,
-  spec: FreshLetterSpec,
-): boolean {
+export function motifIntersectsReadingBox(motif: FreshLetterMotif, spec: FreshLetterSpec): boolean {
   const reading = {
     left: spec.left,
     right: LETTER_SHEET_MM.width - spec.right,

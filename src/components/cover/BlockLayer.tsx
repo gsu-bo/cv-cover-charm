@@ -1,5 +1,6 @@
+import { coverTextRole, coverTextPresentation } from "./presentation";
 import { useRef, useState } from "react";
-import type { Block, BlockStyle, CoverData, Line } from "./types";
+import type { Block, BlockStyle, CoverData, Line, TemplateId } from "./types";
 import { FONT_STACKS } from "./types";
 import { resolveColor } from "./layouts";
 import { ShapeElement } from "./ShapeElement";
@@ -7,6 +8,7 @@ import { resolveLayout } from "./resolve";
 import { clampBlockDragPosition } from "./drag-bounds";
 import { hasUserStyle } from "./user-style-precedence";
 import { FRAME, PAGE } from "@/default-config";
+import { dossierElementFieldId } from "@/lib/dossier-semantic-fields";
 
 const MM = 96 / 25.4; // px pro mm bei 96dpi
 const { WIDTH: PAGE_W } = PAGE;
@@ -46,20 +48,7 @@ const RESIZE_DIRECTION_LABEL: Record<ResizeDirection, string> = {
 
 export type Point = { x: number; y: number };
 
-type DossierTextRole = "name" | "subtitle" | "heading" | "body" | "muted";
 type LayeredStyle = BlockStyle & { layer?: "back" | "front" };
-
-/** Gemeinsame semantische Hierarchie für Titelblatt und Lebenslauf. */
-function dossierRole(block: Block): DossierTextRole | undefined {
-  if (block.kind !== "text") return undefined;
-  if (block.id === "name") return "name";
-  if (block.id === "beruf") return "subtitle";
-  if (["eyebrow", "kicker", "kontaktTitel", "anTitel", "beilagenTitel"].includes(block.id))
-    return "heading";
-  if (["ortDatum", "lehrbeginn"].includes(block.id)) return "muted";
-  if (["kontakt", "empfaenger", "beilagen"].includes(block.id)) return "body";
-  return undefined;
-}
 
 function initials(data: CoverData) {
   return [data.vorname, data.nachname]
@@ -172,9 +161,13 @@ type Props = {
   onMove: (id: string, patch: Partial<BlockStyle>) => void;
   /** Gemeinsame berechnete Dossier-Schrift für semantische Titelblattrollen. */
   dossierFont?: string;
+  textPresentationTemplate?: TemplateId;
+  semanticScope?: "cv";
   /** Globale Schriftskalierung (1 = Vorlagen-Standard). */
   fontScale?: number;
   editable?: boolean;
+  /** Leave the underlying document interactive outside the actual elements. */
+  passThrough?: boolean;
   /** Zeichenmodus: Ziehen erzeugt eine Freihandform statt zu verschieben. */
   drawing?: boolean;
   onDrawn?: (points: Point[]) => void;
@@ -200,8 +193,11 @@ export function BlockLayer({
   onSelect,
   onMove,
   dossierFont,
+  textPresentationTemplate,
+  semanticScope,
   fontScale = 1,
   editable = true,
+  passThrough = false,
   drawing = false,
   onDrawn,
   data,
@@ -481,13 +477,14 @@ export function BlockLayer({
         const empty = isPhoto
           ? !data!.foto && !initials(data!)
           : !isShape && !isImage && !b.src && b.lines.length === 0;
-        if (empty) return null;
+        const emptyPreview = empty && isText && b.custom && editable && passThrough;
+        if (empty && !emptyPreview) return null;
         const active = editable && selected === b.id;
         const st = b.style;
         const { size, y } = layout[b.id];
         const hasBadge = b.kind === "text" && !!st.bg;
         const textBorder = st.borderWidth ?? 0;
-        const role = dossierRole(b);
+        const role = coverTextRole(b, textPresentationTemplate);
         const customLayer = b.id.startsWith("custom-")
           ? ((st as LayeredStyle).layer ?? "front")
           : "content";
@@ -539,6 +536,12 @@ export function BlockLayer({
             className="absolute"
             style={{
               left: `${st.x}mm`,
+              ...(textPresentationTemplate === "modern" && hasBadge
+                ? {
+                    ["--cover-badge-radius" as string]:
+                      st.bgRadius >= 999 ? "9999px" : `${st.bgRadius}mm`,
+                  }
+                : {}),
               top: `${y}mm`,
               width: bleedRight ? `calc(${st.w}mm + ${EDGE_BLEED_PX}px)` : `${st.w}mm`,
               ["--dossier-font" as string]:
@@ -555,7 +558,12 @@ export function BlockLayer({
               ["--cover-user-text-decoration" as string]: st.underline ? "underline" : "none",
               ["--cover-user-text-align" as string]: st.align,
               zIndex,
-              pointerEvents: isShape && b.shape === "path" ? "none" : undefined,
+              pointerEvents:
+                isShape && b.shape === "path"
+                  ? "none"
+                  : passThrough && editable
+                    ? "auto"
+                    : undefined,
               cursor: editable && !drawing ? "move" : "default",
               touchAction: "none",
               outline: active ? "1px dashed rgba(59,130,246,0.9)" : "none",
@@ -572,6 +580,7 @@ export function BlockLayer({
               />
             ) : isImage ? (
               <div
+                data-cover-image-frame
                 style={{
                   position: "relative",
                   width: "100%",
@@ -603,6 +612,7 @@ export function BlockLayer({
             ) : isPhoto ? (
               data!.foto ? (
                 <div
+                  data-cover-image-frame
                   style={{
                     position: "relative",
                     width: "100%",
@@ -634,8 +644,17 @@ export function BlockLayer({
               )
             ) : (
               <div
+                data-dossier-field-id={
+                  semanticScope ? dossierElementFieldId(semanticScope, b.id) : undefined
+                }
                 style={{
-                  ...textStyle(st, size, colors),
+                  ...textStyle(
+                    textPresentationTemplate
+                      ? coverTextPresentation(b, textPresentationTemplate, colors).style
+                      : st,
+                    size,
+                    colors,
+                  ),
                   boxSizing: "border-box",
                   minHeight:
                     Math.max(st.h ?? 0, b.src ? st.w * (st.ratio ?? 0.6) : 0) > 0
@@ -656,8 +675,17 @@ export function BlockLayer({
                 }}
               >
                 {b.src && <img src={b.src} alt="" draggable={false} style={crop(st)} />}
+                {emptyPreview && (
+                  <span className="inline-block rounded border border-dashed bg-white/90 px-2 py-1 text-xs text-slate-700">
+                    Leeres Textfeld
+                  </span>
+                )}
                 {b.lines.map((l, i) => (
-                  <div key={i} style={b.src ? { position: "relative" } : undefined}>
+                  <div
+                    key={i}
+                    data-block-text-line={i}
+                    style={b.src ? { position: "relative" } : undefined}
+                  >
                     {hasBadge ? (
                       <span
                         style={{

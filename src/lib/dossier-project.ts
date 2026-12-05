@@ -1,3 +1,4 @@
+import { normalizeActiveTemplateId } from "@/components/cover/fresh-templates";
 import {
   applyPortableCvState,
   clearPortableCvState,
@@ -5,7 +6,14 @@ import {
   type PortableCvState,
 } from "@/components/cv/portable-state";
 import {
+  isFlatCoverLayout,
+  validDossierProjectPart,
+  validDossierProjectSettings,
+} from "@/lib/dossier-project-validation";
+import { coverPdfDocumentFromSaved } from "@/lib/dossier-pdf-document";
+import {
   applyPortableDossierChromeState,
+  dossierChromeStateFromLegacyLetter,
   normalizeDossierChromeState,
   readPortableDossierChromeState,
   type DossierChromeState,
@@ -112,12 +120,55 @@ export function createDossierProject(parts: {
   };
 }
 
+/** Maps the legacy block table to the template-keyed layout used by editors and exports. */
+export function normalizeDossierCoverLayout(
+  cover: Record<string, unknown>,
+  fallbackTemplate?: string,
+): Record<string, unknown> {
+  if (!isFlatCoverLayout(cover.layout)) return cover;
+  const template = normalizeActiveTemplateId(cover.template ?? fallbackTemplate);
+  // Flat snapshots include resolved defaults. Only differences should become
+  // user overrides, which take precedence over template CSS and Word defaults.
+  const blocks = coverPdfDocumentFromSaved({
+    ...cover,
+    template,
+    layout: {},
+    customs: [],
+    font: null,
+  })?.blocks;
+  const defaults = new Map(blocks?.map(({ id, style }) => [id, new Map(Object.entries(style))]));
+  const overrides = Object.entries(cover.layout).flatMap(([id, style]) => {
+    if (!isRecord(style)) return [];
+    const baseline = defaults.get(id);
+    const changes = Object.entries(style).filter(([key, value]) => {
+      // A resolved snapshot can carry either the template font or the document
+      // font. Neither is proof that the user set a font on the individual block.
+      const inheritedFont = baseline && key === "font" && value === cover.font;
+      return !inheritedFont && !Object.is(baseline?.get(key), value);
+    });
+    return changes.length ? [[id, Object.fromEntries(changes)]] : [];
+  });
+  return { ...cover, layout: { [template]: Object.fromEntries(overrides) } };
+}
+
 /** Erkennt das gemeinsame Format; additive Felder bleiben für alte v1-Dateien optional. */
 export function parseDossierProject(value: unknown): DossierProject | null {
   if (!isRecord(value)) return null;
   if (value.kind !== DOSSIER_PROJECT_KIND || value.version !== DOSSIER_PROJECT_VERSION) return null;
 
-  const cover = isRecord(value.cover) && isRecord(value.cover.data) ? value.cover : undefined;
+  // A malformed supplied part must never silently become a missing part during
+  // a full replacement: that would turn an invalid file into a destructive load.
+  for (const key of ["cover", "letter", "cv"] as const) {
+    if (value[key] !== undefined && !validDossierProjectPart(key, value[key])) {
+      return null;
+    }
+  }
+  if (!validDossierProjectSettings(value)) return null;
+
+  const cover =
+    isRecord(value.cover) && isRecord(value.cover.data)
+      ? normalizeDossierCoverLayout(value.cover)
+      : undefined;
   const letter = isRecord(value.letter) && isRecord(value.letter.data) ? value.letter : undefined;
   const cv = isRecord(value.cv) && isRecord(value.cv.data) ? value.cv : undefined;
   const chrome = isRecord(value.chrome) ? normalizeDossierChromeState(value.chrome) : undefined;
@@ -210,7 +261,10 @@ export function replaceDossierProject(project: DossierProject): {
 
   const restored = storeDossierProject(project);
   if (!project.chrome) {
-    applyPortableDossierChromeState(normalizeDossierChromeState(null), { replaceExisting: true });
+    applyPortableDossierChromeState(
+      dossierChromeStateFromLegacyLetter(project.letter) ?? normalizeDossierChromeState(null),
+      { replaceExisting: true },
+    );
   }
   if (!project.hyphenation) applyPortableDossierHyphenationState(null);
   return restored;

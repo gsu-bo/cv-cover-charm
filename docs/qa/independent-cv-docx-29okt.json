@@ -1,0 +1,585 @@
+{
+  "date": "2026-10-29",
+  "baseCommit": "67ff6342574d00942cd927a1cbf34577c6d85322",
+  "scope": "Independent reviewed Modern Sidebar CV DOCX",
+  "unitTests": {
+    "passed": 1461,
+    "failed": 0,
+    "files": 280
+  },
+  "browserTests": {
+    "startTime": "2026-10-29T18:05:27.900Z",
+    "duration": 53697.417,
+    "expected": 12,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "newCvBrowserCases": 7,
+  "existingWordBrowserCases": 5,
+  "typecheck": "pass",
+  "format": "pass",
+  "lint": {
+    "errors": 0,
+    "existingWarnings": 21
+  },
+  "productionBuild": "pass",
+  "photoDownloads": [
+    {
+      "filename": "cv-mirrored-mobile.docx",
+      "photo": {
+        "pictureId": "cv.person.photo",
+        "alt": "CV portrait",
+        "story": "word/document.xml",
+        "representation": "picture",
+        "extentMm": [28.0, 35.0],
+        "crop": {
+          "l": 0,
+          "t": 8333,
+          "r": 0,
+          "b": 8333
+        },
+        "shape": "roundRect",
+        "borderMm": 0,
+        "borderColor": null,
+        "media": "word/media/image-1.png",
+        "widthPx": 120,
+        "heightPx": 180,
+        "rgbaSha256": "eb771f4581e88abe918af19b18a50b3503d3f70c0617f101f492c0ca55f40b90"
+      }
+    },
+    {
+      "filename": "cv-with-corrupt-other-parts.docx",
+      "photo": {
+        "pictureId": "cv.person.photo",
+        "alt": "CV portrait",
+        "story": "word/document.xml",
+        "representation": "picture",
+        "extentMm": [28.0, 35.0],
+        "crop": {
+          "l": 0,
+          "t": 8333,
+          "r": 0,
+          "b": 8333
+        },
+        "shape": "roundRect",
+        "borderMm": 0,
+        "borderColor": null,
+        "media": "word/media/image-1.png",
+        "widthPx": 120,
+        "heightPx": 180,
+        "rgbaSha256": "eb771f4581e88abe918af19b18a50b3503d3f70c0617f101f492c0ca55f40b90"
+      }
+    },
+    {
+      "filename": "cv-with-unreadable-other-structures.docx",
+      "photo": {
+        "pictureId": "cv.person.photo",
+        "alt": "CV portrait",
+        "story": "word/document.xml",
+        "representation": "picture",
+        "extentMm": [28.0, 35.0],
+        "crop": {
+          "l": 0,
+          "t": 8333,
+          "r": 0,
+          "b": 8333
+        },
+        "shape": "roundRect",
+        "borderMm": 0,
+        "borderColor": null,
+        "media": "word/media/image-1.png",
+        "widthPx": 120,
+        "heightPx": 180,
+        "rgbaSha256": "eb771f4581e88abe918af19b18a50b3503d3f70c0617f101f492c0ca55f40b90"
+      }
+    },
+    {
+      "filename": "cv-without-other-parts.docx",
+      "photo": {
+        "pictureId": "cv.person.photo",
+        "alt": "CV portrait",
+        "story": "word/document.xml",
+        "representation": "picture",
+        "extentMm": [28.0, 35.0],
+        "crop": {
+          "l": 0,
+          "t": 8333,
+          "r": 0,
+          "b": 8333
+        },
+        "shape": "roundRect",
+        "borderMm": 0,
+        "borderColor": null,
+        "media": "word/media/image-1.png",
+        "widthPx": 120,
+        "heightPx": 180,
+        "rgbaSha256": "eb771f4581e88abe918af19b18a50b3503d3f70c0617f101f492c0ca55f40b90"
+      }
+    },
+    {
+      "filename": "independent-cv.docx",
+      "photo": {
+        "pictureId": "cv.person.photo",
+        "alt": "CV portrait",
+        "story": "word/document.xml",
+        "representation": "picture",
+        "extentMm": [28.0, 35.0],
+        "crop": {
+          "l": 0,
+          "t": 8333,
+          "r": 0,
+          "b": 8333
+        },
+        "shape": "roundRect",
+        "borderMm": 0,
+        "borderColor": null,
+        "media": "word/media/image-1.png",
+        "widthPx": 120,
+        "heightPx": 180,
+        "rgbaSha256": "eb771f4581e88abe918af19b18a50b3503d3f70c0617f101f492c0ca55f40b90"
+      }
+    }
+  ],
+  "nativeRenderAndTwoSaves": [
+    {
+      "fixture": "independent-cv",
+      "pdfPages": 1,
+      "completeNativeFieldTextVisible": true,
+      "saveCycles": [
+        {
+          "cycle": 1,
+          "taggedFields": 43,
+          "matchingFields": 43,
+          "completeNativeText": "pass",
+          "fieldIdentity": "pass",
+          "missingFields": [],
+          "tableIdentity": "fail"
+        },
+        {
+          "cycle": 2,
+          "taggedFields": 43,
+          "matchingFields": 43,
+          "completeNativeText": "pass",
+          "fieldIdentity": "pass",
+          "missingFields": [],
+          "tableIdentity": "fail"
+        }
+      ],
+      "fieldInventoryScope": "word/document.xml main body; header field evidence follows separately",
+      "visibleTextScope": "source main-body field text"
+    },
+    {
+      "fixture": "cv-without-other-parts",
+      "pdfPages": 1,
+      "completeNativeFieldTextVisible": true,
+      "saveCycles": [
+        {
+          "cycle": 1,
+          "taggedFields": 43,
+          "matchingFields": 43,
+          "completeNativeText": "pass",
+          "fieldIdentity": "pass",
+          "missingFields": [],
+          "tableIdentity": "fail"
+        },
+        {
+          "cycle": 2,
+          "taggedFields": 43,
+          "matchingFields": 43,
+          "completeNativeText": "pass",
+          "fieldIdentity": "pass",
+          "missingFields": [],
+          "tableIdentity": "fail"
+        }
+      ],
+      "fieldInventoryScope": "word/document.xml main body; header field evidence follows separately",
+      "visibleTextScope": "source main-body field text"
+    },
+    {
+      "fixture": "cv-mirrored-mobile",
+      "pdfPages": 1,
+      "completeNativeFieldTextVisible": true,
+      "saveCycles": [
+        {
+          "cycle": 1,
+          "taggedFields": 43,
+          "matchingFields": 43,
+          "completeNativeText": "pass",
+          "fieldIdentity": "pass",
+          "missingFields": [],
+          "tableIdentity": "fail"
+        },
+        {
+          "cycle": 2,
+          "taggedFields": 43,
+          "matchingFields": 43,
+          "completeNativeText": "pass",
+          "fieldIdentity": "pass",
+          "missingFields": [],
+          "tableIdentity": "fail"
+        }
+      ],
+      "fieldInventoryScope": "word/document.xml main body; header field evidence follows separately",
+      "visibleTextScope": "source main-body field text"
+    }
+  ],
+  "desktopWordAcceptance": "pending",
+  "knownResearchCiFailuresRetained": [
+    "stable-comparison: historical package pin",
+    "picture-identity: historical picture structures",
+    "app-body-content: experimental long mirrored native Save",
+    "integrated verlauf: hero-long pagination"
+  ],
+  "allStoryFieldIdentity": [
+    {
+      "fixture": "independent-cv",
+      "allSourceTaggedFields": 53,
+      "sourceControlOccurrences": 59,
+      "sourceLeafFields": 47,
+      "sourceGroupingFields": [
+        "cv.header.continuation.row:0",
+        "cv.header.continuation.row:1",
+        "cv.header.continuation.row:2",
+        "cv.header.first.row:0",
+        "cv.header.first.row:1",
+        "cv.header.first.row:2"
+      ],
+      "sourceStories": [
+        {
+          "part": "word/cv-header.xml",
+          "controlOccurrences": 8
+        },
+        {
+          "part": "word/cv-header-first.xml",
+          "controlOccurrences": 8
+        },
+        {
+          "part": "word/document.xml",
+          "controlOccurrences": 43
+        }
+      ],
+      "cycles": [
+        {
+          "cycle": 1,
+          "allSavedTaggedFields": 47,
+          "savedControlOccurrences": 63,
+          "matchingUniqueLeafFieldValues": 47,
+          "missingLeafFields": [],
+          "missingGroupingFields": [
+            "cv.header.continuation.row:0",
+            "cv.header.continuation.row:1",
+            "cv.header.continuation.row:2",
+            "cv.header.first.row:0",
+            "cv.header.first.row:1",
+            "cv.header.first.row:2"
+          ],
+          "stories": [
+            {
+              "part": "word/header3.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/header2.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/document.xml",
+              "controlOccurrences": 43
+            }
+          ]
+        },
+        {
+          "cycle": 2,
+          "allSavedTaggedFields": 47,
+          "savedControlOccurrences": 63,
+          "matchingUniqueLeafFieldValues": 47,
+          "missingLeafFields": [],
+          "missingGroupingFields": [
+            "cv.header.continuation.row:0",
+            "cv.header.continuation.row:1",
+            "cv.header.continuation.row:2",
+            "cv.header.first.row:0",
+            "cv.header.first.row:1",
+            "cv.header.first.row:2"
+          ],
+          "stories": [
+            {
+              "part": "word/header3.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/header2.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/document.xml",
+              "controlOccurrences": 43
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "cv-without-other-parts",
+      "allSourceTaggedFields": 53,
+      "sourceControlOccurrences": 59,
+      "sourceLeafFields": 47,
+      "sourceGroupingFields": [
+        "cv.header.continuation.row:0",
+        "cv.header.continuation.row:1",
+        "cv.header.continuation.row:2",
+        "cv.header.first.row:0",
+        "cv.header.first.row:1",
+        "cv.header.first.row:2"
+      ],
+      "sourceStories": [
+        {
+          "part": "word/cv-header.xml",
+          "controlOccurrences": 8
+        },
+        {
+          "part": "word/cv-header-first.xml",
+          "controlOccurrences": 8
+        },
+        {
+          "part": "word/document.xml",
+          "controlOccurrences": 43
+        }
+      ],
+      "cycles": [
+        {
+          "cycle": 1,
+          "allSavedTaggedFields": 47,
+          "savedControlOccurrences": 63,
+          "matchingUniqueLeafFieldValues": 47,
+          "missingLeafFields": [],
+          "missingGroupingFields": [
+            "cv.header.continuation.row:0",
+            "cv.header.continuation.row:1",
+            "cv.header.continuation.row:2",
+            "cv.header.first.row:0",
+            "cv.header.first.row:1",
+            "cv.header.first.row:2"
+          ],
+          "stories": [
+            {
+              "part": "word/header3.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/header2.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/document.xml",
+              "controlOccurrences": 43
+            }
+          ]
+        },
+        {
+          "cycle": 2,
+          "allSavedTaggedFields": 47,
+          "savedControlOccurrences": 63,
+          "matchingUniqueLeafFieldValues": 47,
+          "missingLeafFields": [],
+          "missingGroupingFields": [
+            "cv.header.continuation.row:0",
+            "cv.header.continuation.row:1",
+            "cv.header.continuation.row:2",
+            "cv.header.first.row:0",
+            "cv.header.first.row:1",
+            "cv.header.first.row:2"
+          ],
+          "stories": [
+            {
+              "part": "word/header3.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/header2.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/document.xml",
+              "controlOccurrences": 43
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fixture": "cv-mirrored-mobile",
+      "allSourceTaggedFields": 53,
+      "sourceControlOccurrences": 59,
+      "sourceLeafFields": 47,
+      "sourceGroupingFields": [
+        "cv.header.continuation.row:0",
+        "cv.header.continuation.row:1",
+        "cv.header.continuation.row:2",
+        "cv.header.first.row:0",
+        "cv.header.first.row:1",
+        "cv.header.first.row:2"
+      ],
+      "sourceStories": [
+        {
+          "part": "word/cv-header.xml",
+          "controlOccurrences": 8
+        },
+        {
+          "part": "word/cv-header-first.xml",
+          "controlOccurrences": 8
+        },
+        {
+          "part": "word/document.xml",
+          "controlOccurrences": 43
+        }
+      ],
+      "cycles": [
+        {
+          "cycle": 1,
+          "allSavedTaggedFields": 47,
+          "savedControlOccurrences": 63,
+          "matchingUniqueLeafFieldValues": 47,
+          "missingLeafFields": [],
+          "missingGroupingFields": [
+            "cv.header.continuation.row:0",
+            "cv.header.continuation.row:1",
+            "cv.header.continuation.row:2",
+            "cv.header.first.row:0",
+            "cv.header.first.row:1",
+            "cv.header.first.row:2"
+          ],
+          "stories": [
+            {
+              "part": "word/header3.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/header2.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/document.xml",
+              "controlOccurrences": 43
+            }
+          ]
+        },
+        {
+          "cycle": 2,
+          "allSavedTaggedFields": 47,
+          "savedControlOccurrences": 63,
+          "matchingUniqueLeafFieldValues": 47,
+          "missingLeafFields": [],
+          "missingGroupingFields": [
+            "cv.header.continuation.row:0",
+            "cv.header.continuation.row:1",
+            "cv.header.continuation.row:2",
+            "cv.header.first.row:0",
+            "cv.header.first.row:1",
+            "cv.header.first.row:2"
+          ],
+          "stories": [
+            {
+              "part": "word/header3.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/header2.xml",
+              "controlOccurrences": 10
+            },
+            {
+              "part": "word/document.xml",
+              "controlOccurrences": 43
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "allStoryFieldIdentityScope": "All word/*.xml parts. Unique leaf field IDs map to sets of visible text values; grouping SDTs are reported separately. Duplicate occurrences may change.",
+  "publishedBranches": ["dev"],
+  "validatedProductCommit": "da0adfa69c99daf26cd935494182a3311c46cf52",
+  "ci": {
+    "release": {
+      "runId": 40928354152,
+      "url": "https://github.com/modebrecht/cv-cover-charm/actions/runs/40928354152",
+      "status": "success",
+      "unitPassed": 1461,
+      "dossierFlowPassed": 78,
+      "browserPassed": 194,
+      "browserFailed": 0,
+      "browserGroupsPassed": 11,
+      "combinedStatus": "M6 Release Candidate: success",
+      "browserGroups": [
+        {
+          "name": "dossier-flow",
+          "passed": 78
+        },
+        {
+          "name": "letter-m1-m5",
+          "passed": 13
+        },
+        {
+          "name": "letter-m8-edge",
+          "passed": 9
+        },
+        {
+          "name": "cv-pdf-core",
+          "passed": 33
+        },
+        {
+          "name": "cv-pdf-parity",
+          "passed": 11
+        },
+        {
+          "name": "cv-pdf-dom",
+          "passed": 1
+        },
+        {
+          "name": "cv-pdf-paint",
+          "passed": 1
+        },
+        {
+          "name": "cv-m9-pagination",
+          "passed": 3
+        },
+        {
+          "name": "m9-responsive",
+          "passed": 4
+        },
+        {
+          "name": "templates-layout",
+          "passed": 23
+        },
+        {
+          "name": "fresh-dossier-templates",
+          "passed": 18
+        }
+      ]
+    },
+    "fit": {
+      "runId": 40928354129,
+      "status": "success",
+      "passed": 35
+    },
+    "nativeResearch": {
+      "runId": 40928354133,
+      "passedGroups": 11,
+      "failedGroups": 4,
+      "failures": "Existing confirmed research failures; no baseline update"
+    },
+    "webGallery": {
+      "runId": 40928354305,
+      "status": "success"
+    },
+    "contactIntegrity": {
+      "runId": 40928354210,
+      "status": "success"
+    },
+    "pages": {
+      "runId": 40928352918,
+      "status": "success"
+    }
+  }
+}

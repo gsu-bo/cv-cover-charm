@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
   dossierProjectFileName,
   parseDossierProjectText,
+  parseLegacyDossierPart,
   serializeDossierProject,
 } from "../../src/lib/dossier-project-file";
 import {
@@ -67,6 +68,88 @@ describe("dossier JSON project files", () => {
   test("rejects malformed or unrelated JSON before changing browser state", () => {
     expect(parseDossierProjectText("{ nope")).toBeNull();
     expect(parseDossierProjectText(JSON.stringify({ hello: "world" }))).toBeNull();
+  });
+
+  test("a malformed supplied document cannot silently become a destructive partial project", () => {
+    for (const part of ["cover", "letter", "cv"]) {
+      for (const bad of [null, [], { data: [] }, { version: 6 }, { data: "not data" }]) {
+        expect(parseDossierProjectText(JSON.stringify({ ...project, [part]: bad }))).toBeNull();
+      }
+    }
+    for (const bad of [
+      { ...project, cover: { data: { vorname: 42 } } },
+      { ...project, cv: { data: { person: [], schule: [] } } },
+      { ...project, cv: { data: { schule: "bad" } } },
+      { ...project, cv: { data: { hobbys: [{}] } } },
+      { ...project, letter: { data: { text: {} } } },
+      { ...project, letter: { data: { images: [{ src: {} }] } } },
+    ])
+      expect(parseDossierProjectText(JSON.stringify(bad))).toBeNull();
+  });
+
+  test("legacy editor files need record data and cannot disguise foreign project formats", () => {
+    for (const part of ["cover", "cv"] as const) {
+      for (const bad of [
+        [],
+        null,
+        { data: [] },
+        { kind: "future", data: {} },
+        { kind: "cv-cover-charm-dossier", version: 99, data: {} },
+      ]) {
+        expect(parseLegacyDossierPart(bad, part)).toBeNull();
+      }
+    }
+  });
+
+  test("legacy editor files are validated before normalization", () => {
+    const cover = { version: 3, data: { vorname: "Lea" } };
+    const cv = {
+      version: 2,
+      data: { person: { vorname: "Lea" } },
+      design: { bgOpacity: 0.06, template: "modern" },
+      portableState: null,
+    };
+    expect(parseLegacyDossierPart(cover, "cover")).toEqual(cover);
+    expect(parseLegacyDossierPart(cv, "cv")).toEqual(cv);
+    expect(parseLegacyDossierPart({ data: {} }, "cover")).toEqual({ data: {} });
+    expect(parseLegacyDossierPart(cv, "cover")).toBeNull();
+    expect(parseLegacyDossierPart(cover, "cv")).toBeNull();
+
+    const letter = { data: { absenderName: "Lea", betreff: "Bewerbung" } };
+    expect(parseLegacyDossierPart(letter, "cover")).toBeNull();
+    expect(parseLegacyDossierPart(letter, "cv")).toBeNull();
+    expect(parseLegacyDossierPart({ data: { beilagen: "kaputt" } }, "cover")).toBeNull();
+    expect(parseLegacyDossierPart({ ...cv, data: { person: [] } }, "cv")).toBeNull();
+    expect(parseLegacyDossierPart({ ...cv, portableState: [] }, "cv")).toBeNull();
+    expect(parseLegacyDossierPart({ ...cv, design: { titleScale: "kaputt" } }, "cv")).toBeNull();
+  });
+
+  test("full replacement migrates legacy letter chrome while explicit project chrome wins", () => {
+    const storage = installStorage({});
+    const legacy: DossierProject = {
+      ...project,
+      letter: {
+        data: {},
+        design: {
+          template: "brief",
+          headerMode: "contact",
+          footerMode: "attachments",
+          headerInlineSeparator: "icons",
+        },
+      },
+    };
+    replaceDossierProject(legacy);
+    const migrated = JSON.parse(storage.get("bewerbungsdossier:chrome:v1") ?? "null");
+    expect(migrated.shared.headerMode).toBe("contact");
+    expect(migrated.shared.footerMode).toBe("details");
+    expect(migrated.shared.headerInlineSeparator).toBe("dot");
+    replaceDossierProject({
+      ...legacy,
+      chrome: { ...migrated, shared: { ...migrated.shared, headerMode: "none" } },
+    });
+    expect(JSON.parse(storage.get("bewerbungsdossier:chrome:v1") ?? "null").shared.headerMode).toBe(
+      "none",
+    );
   });
 
   test("replace restore removes stale parts and portable CV sidecars", () => {

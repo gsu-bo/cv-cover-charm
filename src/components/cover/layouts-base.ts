@@ -290,7 +290,6 @@ function defsFor(template: TemplateId, data: CoverData): Def[] {
           gap: 1.5,
         }),
       },
-      rule({ y: 216, x: 85, w: 40, color: "accent", opacity: 0.6 }),
     ];
   }
 
@@ -3510,6 +3509,7 @@ export function buildCustomBlocks(
       id: c.id,
       label: c.label || (kind === "shape" ? "Form" : kind === "image" ? "Bild" : "Eigenes Feld"),
       kind,
+      custom: true,
       shape: c.shape,
       path: c.path,
       src: c.src,

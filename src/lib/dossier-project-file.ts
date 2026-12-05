@@ -1,4 +1,5 @@
 import { downloadBlob, safeFileName } from "@/lib/download";
+import { validDossierProjectPart, validDossierProjectSettings } from "./dossier-project-validation";
 import {
   COVER_STORAGE_KEY,
   CV_STORAGE_KEY,
@@ -14,6 +15,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 function stringField(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+/** Older editor files lack a format identifier. Validate before their
+ * editor-specific migrations can replace invalid values with defaults. */
+export function parseLegacyDossierPart(
+  value: unknown,
+  part: "cover" | "cv",
+): Record<string, unknown> | null {
+  if (!isRecord(value) || Object.hasOwn(value, "kind") || !isRecord(value.data)) return null;
+  if (!validDossierProjectPart(part, value)) return null;
+  const settings =
+    part === "cv" ? { ...value, portableState: value.portableState ?? undefined } : value;
+  if (!validDossierProjectSettings({ [part]: settings })) return null;
+  return value;
 }
 
 function projectPersonName(project: DossierProject): string {
@@ -73,4 +88,14 @@ export function dossierProjectPartLabels(project: DossierProject): string[] {
   if (project.letter) parts.push("Motivationsschreiben");
   if (project.cv) parts.push("Lebenslauf");
   return parts;
+}
+
+export function confirmDossierProjectImport(project: DossierProject, { replace = false } = {}) {
+  const parts = dossierProjectPartLabels(project).join(", ") || "keine Dossierteile";
+  const effect = replace
+    ? "Der aktuelle Dossierstand in diesem Browser wird vollständig durch die Datei ersetzt."
+    : "Die aufgeführten Teile ersetzen die entsprechenden Entwürfe. Enthaltene Dossier-Einstellungen werden übernommen.";
+  return window.confirm(
+    `Gespeichertes Dossier öffnen?\n\nIn der Datei: ${parts}.\n\n${effect}\n\nDie Datei wird nur auf diesem Gerät gelesen und nicht hochgeladen.`,
+  );
 }

@@ -6,6 +6,7 @@ import { freshLetterSpec } from "../../src/components/letter/fresh-letter-system
 import {
   LETTER_PAGE_MM,
   letterArchetypeFor,
+  letterDefaultPageMargins,
   letterPageGeometry,
   type LetterArchetype,
 } from "../../src/components/letter/layout-system";
@@ -42,10 +43,10 @@ function designFor(
 
 function minimumContentHeightFor(template: LetterTemplateId, headerMode: LetterHeaderMode) {
   if (template === "freundlich" && headerMode === "compact") {
-    return 220;
+    return 200;
   }
   if (headerMode === "contact") {
-    return 230;
+    return 220;
   }
   return 240;
 }
@@ -85,7 +86,7 @@ describe("central motivation-letter layout system", () => {
     const groups = new Map<LetterArchetype, Set<string>>();
 
     for (const template of LETTER_TEMPLATE_IDS) {
-      if (FRESH_IDS.has(template) || template === "freundlich") continue;
+      if (FRESH_IDS.has(template) || template === "freundlich" || template === "brief") continue;
 
       const archetype = letterArchetypeFor(template);
       const geometry = letterPageGeometry(DEMO_LETTER, designFor(template, "compact", "compact"));
@@ -98,6 +99,23 @@ describe("central motivation-letter layout system", () => {
     for (const signatures of groups.values()) expect(signatures.size).toBe(1);
   });
 
+  test("standard Brief uses 20 mm sides on both pages and keeps saved custom margins", () => {
+    const design = designFor("brief", "compact", "compact");
+    const defaults = letterDefaultPageMargins(DEMO_LETTER, design, { pageMargins: null });
+    expect(defaults).toMatchObject({ left: 20, right: 20 });
+    for (const pageIndex of [0, 1]) {
+      expect(
+        letterPageGeometry(DEMO_LETTER, design, { pageIndex, pageMargins: null }).content,
+      ).toMatchObject({ left: 20, right: 20, width: 170 });
+      expect(
+        letterPageGeometry(DEMO_LETTER, design, {
+          pageIndex,
+          pageMargins: { ...defaults, left: 27, right: 29 },
+        }).content,
+      ).toMatchObject({ left: 27, right: 29, width: 154 });
+    }
+  });
+
   test("Warm compact first page reserves its real visual masthead", () => {
     const compact = letterPageGeometry(DEMO_LETTER, designFor("freundlich", "compact", "compact"));
     const contact = letterPageGeometry(DEMO_LETTER, designFor("freundlich", "contact", "compact"));
@@ -107,7 +125,7 @@ describe("central motivation-letter layout system", () => {
       { pageIndex: 1 },
     );
 
-    expect(compact.content.top).toBe(WARM_FIRST_PAGE_HEADER_HEIGHT_MM);
+    expect(compact.content.top).toBe(WARM_FIRST_PAGE_HEADER_HEIGHT_MM + 20);
     expect(contact.content.top).toBeLessThan(compact.content.top);
     expect(continuation.content.top).toBeLessThan(compact.content.top);
   });
@@ -170,9 +188,9 @@ describe("central motivation-letter layout system", () => {
     });
 
     expect(compact.footer.height).toBe(4);
-    expect(compact.content.top).toBe(22);
-    expect(stackedContact.content.top).toBe(41);
-    expect(inlineContact.content.top).toBe(35);
+    expect(compact.content.top).toBe(24);
+    expect(stackedContact.content.top).toBe(52);
+    expect(inlineContact.content.top).toBe(46);
   });
 
   test("no-footer and attachment-footer reserve only their functional bottom space", () => {
@@ -210,6 +228,7 @@ describe("central motivation-letter layout system", () => {
     expect(finalContinuation.effectiveHeaderMode).toBe("contact");
     expect(finalContinuation.effectiveFooterMode).toBe("attachments");
     expect(finalContinuation.footer.showAttachments).toBe(true);
-    expect(finalContinuation.content.top).toBe(firstOfTwo.content.top);
+    expect(firstOfTwo.content.top).toBe(52);
+    expect(finalContinuation.content.top).toBe(52);
   });
 });
