@@ -1231,24 +1231,29 @@ test.describe("M5.8 dossier regression", () => {
     await expect(body.locator(":scope > :nth-child(3)[data-letter-table] td")).toHaveCount(6);
   });
 
-  test("mobile overview links to missing documents without opening a download dialog", async ({
+  test("mobile overview shows three document cards without generic status or repeated links", async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
+    await page.setViewportSize({ width: 360, height: 640 });
     await page.goto(BASE_URL, { waitUntil: "networkidle" });
-    const card = page.getByRole("button", { name: /Gesamtdossier herunterladen/ });
+    const download = page.getByRole("button", { name: "Gesamtdossier herunterladen" });
     const save = page.getByRole("button", { name: "Projekt sichern", exact: true });
-    const missing = page.getByRole("navigation", { name: "Offene Dossierteile bearbeiten" });
-    await expect(card).toBeDisabled();
-    await expect(card).toContainText("Titelblatt, Motivationsschreiben und Lebenslauf");
-    await expect(save).toBeDisabled();
-    await expect(missing.getByRole("link")).toHaveText([
-      "Titelblatt bearbeiten",
-      "Motivationsschreiben bearbeiten",
-      "Lebenslauf bearbeiten",
+    const cards = page.getByRole("navigation", { name: "Dossierteile", exact: true });
+    await expect(cards.getByRole("link")).toHaveCount(3);
+    await expect(cards.getByRole("link")).toHaveText([
+      "Titelblatt",
+      "Lebenslauf",
+      "Motivationsschreiben",
     ]);
+    await expect(cards.getByRole("link", { name: /Motivationsschreiben/ })).toBeInViewport();
+    await expect(download).toBeInViewport();
+    await expect(download).toBeDisabled();
+    await expect(download).toHaveAccessibleDescription(/alle drei Dokumente ausgefüllt/);
+    await expect(save).toBeDisabled();
+    await expect(page.getByText(/Designsprache/)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /bearbeiten$/ })).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "Dossier herunterladen" })).toHaveCount(0);
-    await missing.getByRole("link", { name: "Lebenslauf bearbeiten" }).click();
+    await cards.getByRole("link", { name: /Lebenslauf/ }).click();
     await expect(page).toHaveURL(/\/lebenslauf$/);
   });
 
@@ -1259,10 +1264,10 @@ test.describe("M5.8 dossier regression", () => {
 
     const dossierCard = page.getByRole("button", { name: /Gesamtdossier herunterladen/ });
     await expect(dossierCard).toBeDisabled();
-    await expect(dossierCard).toContainText("Noch offen: Motivationsschreiben");
+    const cards = page.getByRole("navigation", { name: "Dossierteile", exact: true });
     await expect(
-      page.getByRole("navigation", { name: "Offene Dossierteile bearbeiten" }).getByRole("link"),
-    ).toHaveAttribute("href", "/anschreiben");
+      cards.getByRole("link", { name: "Motivationsschreiben", exact: true }),
+    ).toBeVisible();
     const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
     await expect(dialog).toHaveCount(0);
     const [backup] = await Promise.all([
@@ -1276,6 +1281,13 @@ test.describe("M5.8 dossier regression", () => {
     }, letterPayload());
 
     await page.reload();
+    await expect(cards.getByRole("link")).toHaveText([
+      "Titelblatt",
+      "Lebenslauf",
+      "Motivationsschreiben",
+    ]);
+    await expect(dossierCard).toBeEnabled();
+    await expect(page.locator("#dossier-download-hint")).toHaveCount(0);
     await dossierCard.click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("radio")).toHaveCount(2);

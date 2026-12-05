@@ -44,6 +44,7 @@ export const DEFAULTS = {
   LOCATION: "Hubersdorf",
   /** Vorlage, die beim ersten Öffnen gewählt ist. */
   TEMPLATE: CANONICAL_DOSSIER_PRESENTATION.template,
+  DOCUMENT_FONT: "freundlich",
   /**
    * Zeile über dem Beruf. Im Formular überschreibbar – hier steht nur, was
    * beim leeren Formular drinsteht.

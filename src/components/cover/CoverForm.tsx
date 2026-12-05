@@ -95,43 +95,41 @@ export function FormBewerbung({ data, onChange }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-md border border-dashed p-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
+      {dossierSource && (dossierSource.hasPersonal || dossierSource.hasApplication) && (
+        <div className="rounded-md border border-dashed p-2.5">
+          <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-semibold">Vom Dossier übernehmen</div>
-            <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-              Lebenslauf zuerst für persönliche Angaben; das Motivationsschreiben ergänzt fehlende
-              Kontaktdaten sowie Betrieb und Bewerbung.
+            <button
+              type="button"
+              onClick={takeFromDossier}
+              disabled={!dossierSource?.hasPersonal && !dossierSource?.hasApplication}
+              className="shrink-0 rounded-md border border-input px-2.5 py-1.5 text-xs font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Alles übernehmen
+            </button>
+          </div>
+          <div className="mt-1.5 space-y-0.5 text-[11px] text-muted-foreground">
+            <div>
+              Persönliche Angaben: {dossierSource?.personalSource ?? "noch nicht verfügbar"}
+            </div>
+            <div>
+              Betrieb und Bewerbung: {dossierSource?.applicationSource ?? "noch nicht verfügbar"}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={takeFromDossier}
-            disabled={!dossierSource?.hasPersonal && !dossierSource?.hasApplication}
-            className="shrink-0 rounded-md border border-input px-2.5 py-1.5 text-xs font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Alles übernehmen
-          </button>
+          {transferNote ? (
+            <div
+              role="status"
+              className={`mt-2 rounded-md border px-2.5 py-1.5 text-[11px] ${
+                transferNote.kind === "error"
+                  ? "border-destructive/40 text-destructive"
+                  : "border-border bg-muted/40 text-muted-foreground"
+              }`}
+            >
+              {transferNote.text}
+            </div>
+          ) : null}
         </div>
-        <div className="mt-1.5 space-y-0.5 text-[11px] text-muted-foreground">
-          <div>Persönliche Angaben: {dossierSource?.personalSource ?? "noch nicht verfügbar"}</div>
-          <div>
-            Betrieb und Bewerbung: {dossierSource?.applicationSource ?? "noch nicht verfügbar"}
-          </div>
-        </div>
-        {transferNote ? (
-          <div
-            role="status"
-            className={`mt-2 rounded-md border px-2.5 py-1.5 text-[11px] ${
-              transferNote.kind === "error"
-                ? "border-destructive/40 text-destructive"
-                : "border-border bg-muted/40 text-muted-foreground"
-            }`}
-          >
-            {transferNote.text}
-          </div>
-        ) : null}
-      </div>
+      )}
 
       <Field label="Titelzeile">
         <input

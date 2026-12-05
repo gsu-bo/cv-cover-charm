@@ -312,3 +312,46 @@ test("mobile next links preserve drafts and leave no extra row below the toolbar
   await expect(page).toHaveURL(`${BASE_URL}/`);
   await expect(page.getByRole("heading", { name: "Bewerbungsdossier" })).toBeVisible();
 });
+
+test("mobile CV starts with personal information and keeps styling folded", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(`${BASE_URL}/lebenslauf`, { waitUntil: "domcontentloaded" });
+  await expect(page.locator("button[data-editor-ready='true']").first()).toBeVisible();
+  const form = page.locator("[data-editor-form-scroll]");
+  const firstName = form.getByRole("textbox", { name: "Vorname", exact: true });
+  const lastName = form.getByRole("textbox", { name: "Nachname", exact: true });
+  await expect(firstName).toBeInViewport();
+  await expect(lastName).toBeInViewport();
+  const design = form.locator("summary").filter({ hasText: /^Gestaltung$/ });
+  const titleSize = form.getByRole("slider", { name: "Schriftgrösse Dokumenttitel" });
+  const photo = form.locator("summary").filter({ hasText: /^Foto$/ });
+  await expect(titleSize).toBeHidden();
+  await expect(form.getByText("Foto hochladen", { exact: true })).toBeHidden();
+  await firstName.fill("Lea");
+  await lastName.fill("Müller");
+  await expect(firstName).toHaveValue("Lea");
+  await expect(lastName).toHaveValue("Müller");
+  await design.click();
+  await expect(titleSize).toBeVisible();
+  await photo.click();
+  await expect(form.getByText("Foto hochladen", { exact: true })).toBeVisible();
+});
+
+test("mobile letter starts with subject and body and keeps typography folded", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(`${BASE_URL}/anschreiben`, { waitUntil: "domcontentloaded" });
+  await expect(page.locator("button[data-editor-ready='true']").first()).toBeVisible();
+  const form = page.locator("[data-editor-form-scroll]");
+  const subject = form.getByRole("textbox", { name: "Titel / Betreff", exact: true });
+  const body = form.getByRole("textbox", { name: "Brieftext", exact: true });
+  const typeSettings = form.locator("[data-letter-context-font-sizes='brief']");
+  await expect(subject).toBeInViewport();
+  await expect(body).toBeInViewport();
+  await expect(typeSettings).toBeHidden();
+  await subject.fill("Bewerbung als Mediamatikerin EFZ");
+  await body.fill("Guten Tag\n\nIch bewerbe mich für Ihre Lehrstelle.");
+  await expect(subject).toHaveValue("Bewerbung als Mediamatikerin EFZ");
+  await expect(body).toContainText("Ich bewerbe mich für Ihre Lehrstelle.");
+  await form.locator("summary").filter({ hasText: /^Typografie$/ }).click();
+  await expect(typeSettings).toBeVisible();
+});
