@@ -7,6 +7,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ThemeToggle } from "@/components/cover/ThemeToggle";
 import { FolderOpen, History, MoveDiagonal2, RotateCcw, Menu, Sparkles } from "lucide-react";
+import { savedLetterReadyForDossier } from "@/lib/dossier-download-readiness";
 import { EditorDownloadMenu } from "@/components/dossier/EditorDownloadMenu";
 import { EditorMenuLabel } from "@/components/dossier/EditorMenuLabel";
 import { DossierChromeControls } from "@/components/dossier/DossierChromeControls";
@@ -40,6 +41,11 @@ import { DossierExportDialog } from "@/components/dossier/DossierExportDialog";
 import { DossierPdfCanvas } from "@/components/dossier/DossierPdfCanvas";
 import { DossierNativePrintRoot } from "@/components/dossier/DossierNativePrintRoot";
 import { useDossierNativePrint } from "@/components/dossier/useDossierNativePrint";
+import {
+  EditorFormToggle,
+  EditorNextDocument,
+  MobileEditorDocumentTitle,
+} from "@/components/dossier/EditorDocumentNavigation";
 import { ResizableEditorPanel } from "@/components/dossier/ResizableEditorPanel";
 import {
   coverPdfDocumentFromSaved,
@@ -416,12 +422,8 @@ function Lebenslauf() {
   const coverReadyForDossier =
     !!storedCoverDocument && coverPdfHasContent(storedCoverDocument.data);
   const cvReadyForDossier = cvPdfHasContent(data);
-  const canDownloadDossierPdf = coverReadyForDossier && cvReadyForDossier;
-  const dossierPdfHint = !coverReadyForDossier
-    ? cvReadyForDossier
-      ? "Zuerst das Titelblatt bearbeiten."
-      : "Zuerst Titelblatt und Lebenslauf bearbeiten."
-    : "Zuerst den Lebenslauf bearbeiten.";
+  const canDownloadDossierPdf =
+    coverReadyForDossier && savedLetterReadyForDossier() && cvReadyForDossier;
 
   const patchStyle = useCallback(
     (id: string, p: Partial<BlockStyle>) =>
@@ -615,23 +617,27 @@ function Lebenslauf() {
     [payload],
   );
 
-  useEffect(() => {
-    if (!restored) return;
-    if (!visible) return;
-    setSaveState("saving");
-    const id = setTimeout(() => {
-      try {
-        const text = JSON.stringify(payload());
-        localStorage.setItem(STORAGE_KEY, text);
-        markWritten(text);
-        setSaveState("saved");
-      } catch {
-        setSaveState("error");
-      }
+  const saveDraftNow = useCallback(() => {
+    if (!restored || !visible) return false;
+    try {
+      const serialized = JSON.stringify(payload());
+      localStorage.setItem(STORAGE_KEY, serialized);
+      markWritten(serialized);
+      setSaveState("saved");
       keepSnapshot("Automatisch");
-    }, 400);
-    return () => clearTimeout(id);
-  }, [payload, keepSnapshot, visible, markWritten, restored]);
+      return true;
+    } catch {
+      setSaveState("error");
+      return false;
+    }
+  }, [restored, visible, payload, markWritten, keepSnapshot]);
+
+  useEffect(() => {
+    if (!restored || !visible) return;
+    setSaveState("saving");
+    const timer = window.setTimeout(saveDraftNow, 400);
+    return () => window.clearTimeout(timer);
+  }, [restored, visible, saveDraftNow]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -1225,7 +1231,7 @@ function Lebenslauf() {
   );
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-muted/30">
+    <div className="dossier-editor-viewport flex h-screen flex-col overflow-hidden bg-muted/30">
       <header className="z-30 shrink-0 border-b bg-background/95 backdrop-blur">
         <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
           <Link
@@ -1245,25 +1251,7 @@ function Lebenslauf() {
             </svg>
             <span className="hidden sm:inline">Übersicht</span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setPanelOpen((v) => !v)}
-            aria-expanded={panelOpen}
-            className="inline-flex shrink-0 items-center gap-2 rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent"
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M2 3.5h12M2 8h12M2 12.5h7"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span className="hidden sm:inline">
-              {panelOpen ? "Formular schliessen" : "Formular"}
-            </span>
-          </button>
+          <EditorFormToggle open={panelOpen} onToggle={() => setPanelOpen((value) => !value)} />
 
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-sm font-semibold sm:text-base">Lebenslauf</h1>
@@ -1327,7 +1315,7 @@ function Lebenslauf() {
                 setDossierReviewOpen(true);
               }}
               dossierPdfDisabled={!canDownloadDossierPdf}
-              dossierPdfHint={dossierPdfHint}
+              dossierIncomplete={!canDownloadDossierPdf}
             />
             <div className="relative" ref={menuRef}>
               <button
@@ -1501,6 +1489,7 @@ function Lebenslauf() {
           </div>
         </div>
       </header>
+      <MobileEditorDocumentTitle>Lebenslauf</MobileEditorDocumentTitle>
 
       <div className="relative flex min-h-0 flex-1">
         <ResizableEditorPanel open={panelOpen}>
@@ -2602,6 +2591,7 @@ function Lebenslauf() {
                 </div>
               </Section>
             </div>
+            <EditorNextDocument part="cv" onSave={saveDraftNow} />
           </div>
         </ResizableEditorPanel>
 

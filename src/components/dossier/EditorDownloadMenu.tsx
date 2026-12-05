@@ -23,6 +23,7 @@ type Props = {
   onDossierPdf: () => void | Promise<void>;
   dossierPdfDisabled?: boolean;
   dossierPdfHint?: string;
+  dossierIncomplete: boolean;
   children?: ReactNode;
 };
 
@@ -40,6 +41,7 @@ export function EditorDownloadMenu({
   onDossierPdf,
   dossierPdfDisabled,
   dossierPdfHint,
+  dossierIncomplete,
   children,
 }: Props) {
   const [word, setWord] = useState<{ available: boolean; reason: string } | null>(null);
@@ -68,7 +70,7 @@ export function EditorDownloadMenu({
       setWordBusy(false);
     }
   };
-  const wordDisabled = downloading || !word?.available;
+  const wordDisabled = downloading || dossierIncomplete || !word?.available;
   const partWordDisabled = downloading || !partWord?.available;
   const itemClass = "min-h-11 cursor-pointer px-3 py-2";
   return (
@@ -122,7 +124,7 @@ export function EditorDownloadMenu({
         <DropdownMenuItem
           className={itemClass}
           disabled={downloading || dossierPdfDisabled}
-          title={dossierPdfHint}
+          title={dossierIncomplete ? undefined : dossierPdfHint}
           onSelect={() => void onDossierPdf()}
         >
           <FileDown aria-hidden="true" /> Dossier PDF
@@ -130,7 +132,7 @@ export function EditorDownloadMenu({
         <DropdownMenuItem
           className={itemClass}
           disabled={wordDisabled}
-          title={word?.reason}
+          title={dossierIncomplete ? undefined : word?.reason}
           onSelect={(event) => {
             event.preventDefault();
             void downloadWord();
@@ -141,15 +143,28 @@ export function EditorDownloadMenu({
         {pdfDisabled && pdfHint ? (
           <p className="px-3 py-2 text-xs text-muted-foreground">PDF: {pdfHint}</p>
         ) : null}
-        {dossierPdfDisabled && dossierPdfHint ? (
-          <p className="px-3 py-2 text-xs text-muted-foreground">Dossier PDF: {dossierPdfHint}</p>
-        ) : null}
         {partWord && !partWord.available ? (
           <p className="px-3 py-2 text-xs text-muted-foreground">DOCX: {partWord.reason}</p>
         ) : null}
-        {word && !word.available && (partWord?.available || word.reason !== partWord?.reason) ? (
-          <p className="px-3 py-2 text-xs text-muted-foreground">Dossier DOCX: {word.reason}</p>
-        ) : null}
+        {dossierIncomplete ? (
+          <p className="px-3 py-2 text-xs text-muted-foreground">
+            Das ganze Dossier kannst du herunterladen, sobald Titelblatt, Motivationsschreiben und
+            Lebenslauf ausgefüllt sind.
+          </p>
+        ) : (
+          <>
+            {dossierPdfDisabled && dossierPdfHint ? (
+              <p className="px-3 py-2 text-xs text-muted-foreground">
+                Dossier PDF: {dossierPdfHint}
+              </p>
+            ) : null}
+            {word &&
+            !word.available &&
+            (partWord?.available || word.reason !== partWord?.reason) ? (
+              <p className="px-3 py-2 text-xs text-muted-foreground">Dossier DOCX: {word.reason}</p>
+            ) : null}
+          </>
+        )}
         {wordBusy ? (
           <p className="px-3 py-2 text-xs" role="status">
             DOCX wird erstellt…

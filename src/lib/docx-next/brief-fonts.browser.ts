@@ -68,11 +68,16 @@ export async function prepareBriefFontProfile(
     allowItalic = false,
     fontKey = "sans",
     allowInlineTitle = false,
-  }: { allowItalic?: boolean; fontKey?: "sans" | "times"; allowInlineTitle?: boolean } = {},
+  }: {
+    allowItalic?: boolean;
+    fontKey?: "sans" | "times" | "freundlich";
+    allowInlineTitle?: boolean;
+  } = {},
 ) {
   const profiles = fontKey === "times" ? TIMES_PROFILES : SANS_PROFILES;
   const wordFace = profiles[0].name;
-  const fontLabel = fontKey === "times" ? "Times New Roman" : "Sans";
+  const fontLabel =
+    fontKey === "freundlich" ? "Cabin" : fontKey === "times" ? "Times New Roman" : "Sans";
   if (typeof document === "undefined" || typeof FontFace === "undefined" || !document.fonts)
     throw new Error("Brief DOCX Next: Schriftmessung benötigt einen unterstützten Browser.");
   const visible = blocks.filter(
@@ -108,6 +113,29 @@ export async function prepareBriefFontProfile(
   await fontDeadline(document.fonts.ready);
   const styles =
     allowItalic && visible.some((b) => b.style.italic) ? ["normal", "italic"] : ["normal"];
+  if (fontKey === "freundlich") {
+    // Measure the exact bundled preview face. The Word output names Trebuchet MS,
+    // whose metrics are verified separately in the document application.
+    const requests = styles.flatMap((style) =>
+      [400, 700].map((weight) => `${style} ${weight} 48px "Cabin"`),
+    );
+    const loaded = await fontDeadline(
+      Promise.all(requests.map((request) => document.fonts.load(request, PROBE))),
+    );
+    const verify = () => {
+      if (
+        loaded.some((faces) => !faces.some((face) => face.status === "loaded")) ||
+        !requests.every((request) => document.fonts.check(request, PROBE))
+      )
+        throw Error("DOCX Next: Die Vorschau-Schrift Cabin konnte nicht geladen werden.");
+    };
+    verify();
+    return {
+      profile: "brief-freundlich-v1; browser=Cabin; Word=Trebuchet MS",
+      verify,
+      dispose: () => {},
+    };
+  }
   const fingerprint = (family: string, weight: number, text: string, style: string) => {
     canvas.font = `${style} ${weight} 48px ${family}`;
     const m = canvas.measureText(text);

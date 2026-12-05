@@ -122,11 +122,8 @@ test("import merges a legacy rich letter in the editor, preserves layout and is 
   });
   const current = await stored(page);
   await page.goto(base, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Gesamtdossier herunterladen/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Dossier herunterladen" });
-  await dialog.getByRole("radio", { name: "Projektdatei (JSON)" }).click();
   const pending = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Projekt speichern", exact: true }).click();
+  await page.getByRole("button", { name: "Projekt sichern", exact: true }).click();
   const file = await (await pending).path();
   const exported = JSON.parse(await readFile(file!, "utf8"));
   page.once("dialog", (d) => void d.accept());

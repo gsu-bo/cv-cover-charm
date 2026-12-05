@@ -272,12 +272,24 @@ export function buildDossierDocModel(
       !!v.text.trim() &&
       v.sizePt >= 8 && v.sizePt <= 16 &&
       typeof v.bold === "boolean" && typeof v.italic === "boolean");
+  const reviewedBriefCvFontPacket =
+    capturedInteriorMetrics?.profile.startsWith("brief-freundlich-v1;") &&
+    includeCv &&
+    options.cvReadingRhythm === "brief-preview" &&
+    fontForKey(cv.design.font, "Arial") === "Trebuchet MS" &&
+    Object.keys(capturedInteriorMetrics.headers).length === 0 &&
+    Object.keys(capturedInteriorMetrics.plainCvRules ?? {}).length === 0 &&
+    Object.entries(capturedInteriorMetrics.textRoles ?? {}).every(
+      ([id, role]) => id.startsWith("cv.") && role.style.font === "Trebuchet MS",
+    );
   if (
     capturedInteriorMetrics &&
     (capturedInteriorMetrics.version !== 1 ||
       capturedInteriorMetrics.sourceKey !== JSON.stringify(input) ||
       (!capturedInteriorMetrics.profile.startsWith("brief-sans-v1;") &&
-        !serifClassicRolePacket && !serifEntryAdvancePacket))
+        !reviewedBriefCvFontPacket &&
+        !serifClassicRolePacket &&
+        !serifEntryAdvancePacket))
   )
     throw Error("DOCX Next: Innenlayout-Messwerte fehlen oder sind veraltet.");
   if (options.interiorTextMetrics && options.coverComposition !== "authored-frames")

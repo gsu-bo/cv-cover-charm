@@ -17,6 +17,7 @@ import { DossierPdfCanvas } from "@/components/dossier/DossierPdfCanvas";
 import { DossierNativePrintRoot } from "@/components/dossier/DossierNativePrintRoot";
 import { useDossierNativePrint } from "@/components/dossier/useDossierNativePrint";
 import { ProjectLoadButton } from "@/components/dossier/ProjectFileControls";
+import { letterReadiness } from "@/components/letter/preflight";
 import type { CvLayoutWarning } from "@/components/cv/CvCanvas";
 import {
   coverPdfDocumentFromSaved,
@@ -24,7 +25,6 @@ import {
   cvPdfDocumentFromSaved,
   cvPdfHasContent,
   letterPdfDocumentFromSaved,
-  letterPdfHasContent,
   type CoverPdfDocument,
   type CvPdfDocument,
   type LetterPdfDocument,
@@ -69,6 +69,7 @@ type DossierReadiness = {
   cover: boolean;
   letter: boolean;
   cv: boolean;
+  missingLetterFields: string[];
   complete: boolean;
 };
 
@@ -82,18 +83,25 @@ function readDossierDocuments(): DossierDocuments {
 
 function dossierReadiness(documents: DossierDocuments): DossierReadiness {
   const cover = !!documents.cover && coverPdfHasContent(documents.cover.data);
-  const letter = !!documents.letter && letterPdfHasContent(documents.letter.data);
+  const letterState = documents.letter ? letterReadiness(documents.letter.data) : null;
+  const letter = letterState?.started ?? false;
+  const missingLetterFields = letterState?.started ? letterState.missing : [];
   const cv = !!documents.cv && cvPdfHasContent(documents.cv.data);
-  return { cover, letter, cv, complete: cover && letter && cv };
+  return {
+    cover,
+    letter,
+    cv,
+    missingLetterFields,
+    complete: cover && letter && missingLetterFields.length === 0 && cv,
+  };
 }
 
-function missingDossierParts(readiness: DossierReadiness): string[] {
-  const parts: string[] = [];
-  if (!readiness.cover) parts.push("Titelblatt");
-  if (!readiness.letter) parts.push("Motivationsschreiben");
-  if (!readiness.cv) parts.push("Lebenslauf");
-  return parts;
-}
+const DOSSIER_PARTS = [
+  { key: "cover", label: "Titelblatt", to: "/titelblatt" },
+  { key: "letter", label: "Motivationsschreiben", to: "/anschreiben" },
+  { key: "cv", label: "Lebenslauf", to: "/lebenslauf" },
+] as const;
+const formatMissingItems = new Intl.ListFormat("de-CH");
 
 /** Eine Kachel des Startbildschirms. */
 function Card({
@@ -103,6 +111,8 @@ function Card({
   text,
   hint,
   art,
+  details,
+  actions,
   disabled = false,
 }: {
   to?: string;
@@ -111,6 +121,8 @@ function Card({
   text: string;
   hint: string;
   art: ReactNode;
+  details?: string;
+  actions?: ReactNode;
   disabled?: boolean;
 }) {
   const content = (
@@ -132,6 +144,7 @@ function Card({
         >
           {hint}
         </span>
+        {details ? <span className="text-sm text-muted-foreground">{details}</span> : null}
       </div>
     </>
   );
@@ -139,7 +152,22 @@ function Card({
   const className =
     "group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card text-left shadow-sm transition-[transform,box-shadow,border-color] duration-300 ease-out hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-  if (disabled || (!to && !onClick)) {
+  if (onClick && disabled) {
+    return (
+      <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
+        <button
+          type="button"
+          disabled
+          className="flex flex-1 cursor-not-allowed flex-col text-left"
+        >
+          {content}
+        </button>
+        {actions}
+      </div>
+    );
+  }
+
+  if (!to && !onClick) {
     return (
       <div
         className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card text-left opacity-75 shadow-sm"
@@ -442,12 +470,20 @@ function Start() {
   }, [refreshDocuments]);
 
   const readiness = useMemo(() => dossierReadiness(documents), [documents]);
-  const missingParts = useMemo(() => missingDossierParts(readiness), [readiness]);
+  const missingParts = DOSSIER_PARTS.filter((part) => !readiness[part.key]);
+  const missingLinks = DOSSIER_PARTS.filter(
+    (part) =>
+      !readiness[part.key] || (part.key === "letter" && readiness.missingLetterFields.length),
+  );
+  const missingLetterNote = readiness.missingLetterFields.length
+    ? `Im Motivationsschreiben fehlen: ${formatMissingItems.format(readiness.missingLetterFields)}.`
+    : undefined;
   const projectAvailable = !!(documents.cover || documents.letter || documents.cv);
 
   const openDossierReview = () => {
     const freshDocuments = readDossierDocuments();
     setDocuments(freshDocuments);
+    if (!dossierReadiness(freshDocuments).complete) return;
     setDossierNote(null);
     setWarnings(null);
     setCvPageCount(0);
@@ -510,11 +546,12 @@ function Start() {
   };
 
   const downloadProject = () => {
-    const project = downloadDossierProjectFromBrowser();
-    if (!project) {
+    const freshDocuments = readDossierDocuments();
+    if (!freshDocuments.cover && !freshDocuments.letter && !freshDocuments.cv) {
       setDossierNote("Noch keine Dossierdaten zum Sichern vorhanden.");
       return;
     }
+    downloadDossierProjectFromBrowser();
     setReviewOpen(false);
     setDossierNote("Projekt wurde als JSON-Datei gespeichert.");
   };
@@ -595,10 +632,50 @@ function Start() {
           <Card
             onClick={openDossierReview}
             title="Gesamtdossier herunterladen"
-            text="PDF oder DOCX exportieren – oder den aktuellen Stand als JSON-Projektdatei sichern."
-            hint="Format wählen →"
+            text="Das fertige Dossier als PDF oder Word-Datei herunterladen."
+            hint={
+              readiness.complete
+                ? "Format wählen →"
+                : missingParts.length
+                  ? `Noch offen: ${formatMissingItems.format(missingParts.map((part) => part.label))}`
+                  : (missingLetterNote ?? "")
+            }
+            details={missingParts.length ? missingLetterNote : undefined}
+            disabled={!readiness.complete}
+            actions={
+              missingLinks.length ? (
+                <nav
+                  aria-label="Offene Dossierteile bearbeiten"
+                  className="flex flex-wrap gap-x-4 gap-y-1 px-5 pb-5 text-sm"
+                >
+                  {missingLinks.map((part) => (
+                    <Link
+                      key={part.key}
+                      to={part.to}
+                      className="rounded-sm py-1 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {part.label} bearbeiten
+                    </Link>
+                  ))}
+                </nav>
+              ) : undefined
+            }
             art={<DossierArt />}
           />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <button
+            type="button"
+            disabled={!projectAvailable || downloading}
+            onClick={downloadProject}
+            className="rounded-md border border-input bg-background px-3 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Projekt sichern
+          </button>
+          <span className="text-xs text-muted-foreground">
+            Speichert deinen Zwischenstand als JSON-Datei zum Weiterbearbeiten.
+          </span>
         </div>
 
         {dossierNote ? (
@@ -608,12 +685,6 @@ function Start() {
           >
             {dossierNote}
           </p>
-        ) : !readiness.complete ? (
-          <p className="text-xs text-muted-foreground">
-            PDF und DOCX sind verfügbar, sobald {missingParts.join(", ")} ausgefüllt
-            {missingParts.length === 1 ? " ist" : " sind"}. Die JSON-Projektdatei kannst du
-            jederzeit sichern.
-          </p>
         ) : null}
 
         <p className="text-xs text-muted-foreground">
@@ -622,12 +693,12 @@ function Start() {
       </main>
 
       <DossierExportDialog
-        open={reviewOpen}
+        open={reviewOpen && readiness.complete}
         cvPageCount={cvPageCount}
         warnings={warnings}
         coverChanged={false}
         downloading={downloading}
-        jsonAvailable={projectAvailable}
+        showProjectOption={false}
         pdfAvailable={readiness.complete}
         onNativePrint={nativePrint.print}
         nativePrinting={nativePrint.printing}

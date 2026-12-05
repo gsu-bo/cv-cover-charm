@@ -143,7 +143,7 @@ async function seedCompleteDossier(page: import("@playwright/test").Page) {
   });
 }
 
-test("unreviewed geometry family profiles stay blocked for Word", async ({ page }) => {
+test("unreviewed mixed geometry layouts still stay blocked for Word", async ({ page }) => {
   await seedCompleteDossier(page);
 
   for (const item of CASES) {
@@ -151,7 +151,7 @@ test("unreviewed geometry family profiles stay blocked for Word", async ({ page 
       const cover = JSON.parse(localStorage.getItem("titelblatt:v3") ?? "null");
       const letter = JSON.parse(localStorage.getItem("anschreiben:v1") ?? "null");
       const cv = JSON.parse(localStorage.getItem("lebenslauf:v1") ?? "null");
-      cover.template = id;
+      cover.template = id === "modern" ? "brief" : "modern";
       cover.colors = colors;
       letter.design.template = id;
       letter.design.colors = colors;
@@ -168,18 +168,6 @@ test("unreviewed geometry family profiles stay blocked for Word", async ({ page 
     await expect(exportCard).toBeEnabled();
     await exportCard.click();
 
-    // These two templates have reviewed Sans profiles; this legacy fixture deliberately
-    // does not pick Sans. The format must still be disabled and PDF/JSON usable.
-    if (item.id === "serioes" || item.id === "human")
-      await expectUnreviewedDocxBlocked(
-        page,
-        /Bitte in Brief und Lebenslauf die Schrift «Sans» wählen/,
-      );
-    else if (item.id === "klassisch")
-      await expectUnreviewedDocxBlocked(
-        page,
-        /Bitte in Brief und Lebenslauf die Schrift «Times» wählen/,
-      );
-    else await expectUnreviewedDocxBlocked(page);
+    await expectUnreviewedDocxBlocked(page, /gemischte oder nicht unterstützte Dossiers/);
   }
 });

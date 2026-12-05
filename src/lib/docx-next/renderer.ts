@@ -76,6 +76,8 @@ export type RenderOptions = {
   /** Omit unrelated dossier stories and assets for a single-document download. */
   part?: DocumentPart["id"];
   normalizeImage?: ImageNormalizer;
+  /** Regular editor downloads use one Word text face across all authored stories. */
+  wordTextFont?: "Trebuchet MS";
   allowUnacceptedModelIssues?: boolean;
   /** Supply the four bundled faces for the internal Cabin CV trial outside a browser. */
   cabinFontLoader?: DossierDocxFontLoader;
@@ -171,6 +173,8 @@ export async function renderDossierDocx(
     );
   validateDossierDocModel(model);
   const embeddedCabin = model.fonts.embedding === "cabin";
+  if (embeddedCabin && options.wordTextFont)
+    throw Error("DOCX Next: The regular Word face cannot be combined with embedded Cabin.");
   if (embeddedCabin && !options.allowUnacceptedModelIssues)
     throw new Error("DOCX Next Cabin embedding requires diagnostic opt-in");
   const cabinParts = embeddedCabin ? await loadCabinFontParts(options.cabinFontLoader) : [];
@@ -1207,6 +1211,26 @@ export async function renderDossierDocx(
     type: "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
     target: "docProps/core.xml",
   });
+  if (options.wordTextFont) {
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+    const face = xml(options.wordTextFont);
+    // Only generated run-font markup is touched; glyph numbering and symbols
+    // are not text fonts. Keep the validated layout composition independent.
+    for (const [name, part] of pkg.parts) {
+      if (!/^word\/(document|styles|header-?[^/]*|footer-?[^/]*)\.xml$/.test(name)) continue;
+      const content = decoder.decode(part.bytes).replace(
+        /<w:rFonts\b[^>]*\/>/g,
+        `<w:rFonts w:ascii="${face}" w:hAnsi="${face}" w:eastAsia="${face}" w:cs="${face}"/>`,
+      );
+      pkg.parts.set(name, { ...part, bytes: encoder.encode(content) });
+    }
+    const fontTable = pkg.parts.get("word/fontTable.xml")!;
+    pkg.parts.set(fontTable.name, {
+      ...fontTable,
+      bytes: encoder.encode(fontTableXml(new Set([options.wordTextFont]))),
+    });
+  }
   validateWordPackage(pkg, model);
   return pkg.blob();
 }

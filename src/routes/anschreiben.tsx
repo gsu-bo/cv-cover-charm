@@ -1,3 +1,4 @@
+import { letterReadiness } from "@/components/letter/preflight";
 import { CoverElementImport } from "@/components/dossier/CoverElementImport";
 import { copyCoverElements } from "@/components/dossier/cover-element-copy";
 import { useLetterElementTools } from "@/components/letter/LetterElementTools";
@@ -36,6 +37,11 @@ import {
 } from "@/lib/history";
 import { TEMPLATES } from "@/components/cover/types";
 import { DEFAULTS } from "@/default-config";
+import {
+  EditorFormToggle,
+  EditorNextDocument,
+  MobileEditorDocumentTitle,
+} from "@/components/dossier/EditorDocumentNavigation";
 import { ResizableEditorPanel } from "@/components/dossier/ResizableEditorPanel";
 import { AttachmentListEditor } from "@/components/dossier/AttachmentListEditor";
 import { SaveStatus, type SaveState } from "@/components/dossier/SaveStatus";
@@ -473,23 +479,27 @@ function Anschreiben() {
     [historyPayload],
   );
 
+  const saveDraftNow = useCallback(() => {
+    if (!hydrated || !visible) return false;
+    try {
+      const serialized = JSON.stringify(snapshotPayload());
+      localStorage.setItem(LETTER_STORAGE_KEY, serialized);
+      markWritten(serialized);
+      setSaveState("saved");
+      keepSnapshot("Automatisch");
+      return true;
+    } catch {
+      setSaveState("error");
+      return false;
+    }
+  }, [hydrated, visible, snapshotPayload, markWritten, keepSnapshot]);
+
   useEffect(() => {
     if (!hydrated || !visible) return;
     setSaveState("saving");
-    const timer = window.setTimeout(() => {
-      try {
-        const saved = snapshotPayload();
-        const raw = JSON.stringify(saved);
-        window.localStorage.setItem(LETTER_STORAGE_KEY, raw);
-        markWritten(raw);
-        setSaveState("saved");
-        keepSnapshot("Automatisch");
-      } catch {
-        setSaveState("error");
-      }
-    }, 250);
+    const timer = window.setTimeout(saveDraftNow, 250);
     return () => window.clearTimeout(timer);
-  }, [hydrated, visible, snapshotPayload, markWritten, keepSnapshot]);
+  }, [hydrated, visible, saveDraftNow]);
 
   useEffect(() => {
     if (!transferNote) return;
@@ -552,20 +562,10 @@ function Anschreiben() {
   const coverReadyForDossier =
     !!storedCoverDocument && coverPdfHasContent(storedCoverDocument.data);
   const cvReadyForDossier = !!storedCvDocument && cvPdfHasContent(storedCvDocument.data);
-  const letterReadyForDossier =
-    letterHasStarted(data) && letterPagination.ready && !letterPagination.issue;
-  const canDownloadDossierPdf = coverReadyForDossier && letterReadyForDossier && cvReadyForDossier;
-  const dossierPdfHint = !coverReadyForDossier
-    ? cvReadyForDossier
-      ? "Zuerst das Titelblatt bearbeiten."
-      : "Zuerst Titelblatt und Lebenslauf bearbeiten."
-    : !cvReadyForDossier
-      ? "Zuerst den Lebenslauf bearbeiten."
-      : !letterHasStarted(data)
-        ? "Zuerst das Motivationsschreiben bearbeiten."
-        : letterPagination.issue
-          ? letterPagination.issue.message
-          : "Motivationsschreiben wird noch vorbereitet.";
+  const dossierIncomplete =
+    !coverReadyForDossier || !letterReadiness(data).readyToSend || !cvReadyForDossier;
+  const canDownloadDossierPdf =
+    !dossierIncomplete && letterPagination.ready && !letterPagination.issue;
 
   const patch = (value: Partial<LetterData>) => setData((current) => ({ ...current, ...value }));
   const completeBody = usesCompleteLetterEditor(data);
@@ -830,7 +830,7 @@ function Anschreiben() {
   const anySource = dossierHasMeaningfulSource(source);
 
   return (
-    <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-background">
+    <div className="dossier-editor-viewport flex h-screen min-h-0 flex-col overflow-hidden bg-background">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b px-3 sm:px-4">
         <Link
           to="/"
@@ -849,14 +849,11 @@ function Anschreiben() {
           </svg>
           <span className="hidden sm:inline">Übersicht</span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setPanelOpen((value) => !value)}
-          className="rounded-md border px-2.5 py-1.5 text-xs font-medium md:hidden"
-          aria-pressed={panelOpen}
-        >
-          Formular
-        </button>
+        <EditorFormToggle
+          open={panelOpen}
+          onToggle={() => setPanelOpen((value) => !value)}
+          mobileOnly
+        />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-sm font-semibold sm:text-base">Motivationsschreiben</h1>
         </div>
@@ -889,9 +886,10 @@ function Anschreiben() {
           onJson={downloadDossierProject}
           onDossierPdf={() => downloadWholeDossier()}
           dossierPdfDisabled={!canDownloadDossierPdf || dossierPreflight?.status !== "pass"}
+          dossierIncomplete={dossierIncomplete}
           dossierPdfHint={
             !canDownloadDossierPdf
-              ? dossierPdfHint
+              ? (letterPagination.issue?.message ?? "Motivationsschreiben wird noch vorbereitet.")
               : (dossierPreflight?.issues.find(
                   (issue) => issue.severity === dossierPreflight.status,
                 )?.message ?? "Layout wird geprüft…")
@@ -1091,6 +1089,7 @@ function Anschreiben() {
           ) : null}
         </div>
       </header>
+      <MobileEditorDocumentTitle>Motivationsschreiben</MobileEditorDocumentTitle>
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <ResizableEditorPanel open={panelOpen}>
@@ -1780,6 +1779,7 @@ function Anschreiben() {
                 ) : null}
               </div>
             </Section>
+            <EditorNextDocument part="letter" onSave={saveDraftNow} />
           </div>
         </ResizableEditorPanel>
 
