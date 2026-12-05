@@ -286,6 +286,9 @@ export function validateDossierDocModel(model: DossierDocModel): void {
           (![s.rule.gapMm, s.rule.heightMm, s.rule.opacity].every(Number.isFinite) ||
             s.rule.gapMm < 0 ||
             s.rule.heightMm <= 0 ||
+            (s.rule.opticalOffsetMm !== undefined &&
+              (!Number.isFinite(s.rule.opticalOffsetMm) ||
+                Math.abs(s.rule.opticalOffsetMm) > (s.heightMm - s.rule.heightMm) / 2)) ||
             s.rule.opacity < 0 ||
             s.rule.opacity > 1 ||
             !/^[0-9A-F]{6}$/.test(s.rule.color))

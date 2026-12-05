@@ -307,6 +307,8 @@ export type TemplateDefinition = {
       >>;
       /** Use the measured horizontal rule, preserving its native spacing. */
       reviewedDefaultStraightRubricRuleLeadMm?: number;
+      /** Native rule paint offset inside its existing line; never moves editable text. */
+      reviewedDefaultRubricPaintOffsetPt?: 1;
       /** Tighter default contact and narrower two-track entry placement. */
       reviewedDefaultContactLeading?: number;
       reviewedDefaultDateContentGapMm?: number;
@@ -3248,6 +3250,7 @@ export const STUDIO_2: TemplateDefinition = {
     appClassicFlow: {
       owner: "studio2", label: "Studio 2",
       reviewedDefaultStraightRubricRuleLeadMm: 0,
+      reviewedDefaultRubricPaintOffsetPt: 1,
       reviewedDatedRowBoundaries: "half-point",
       reviewedDefaultRubricLeadTwips: { family: 250, school: 58, experience: 0, languages: 0,
         listOpening: 0, listFollowing: 0, references: 69 },
@@ -6487,6 +6490,7 @@ export const NEON: TemplateDefinition = {
       reviewedOpeningBodyLeadMm: 3 * 25.4 / 72,
       owner: "neon",
       label: "Neon", measurePlainClassicFlow: true, extraClassicTextWeights: [750, 760, 780], maxVerticalPortraitGapMm: 2,
+      reviewedDefaultRubricPaintOffsetPt: 1,
       reviewedClassicEntryGapsMm: { title: 0.5, trailing: 0.6, language: 0.232, defaultPaletteOnly: true },
       chrome: {
         footerOpacity: 1,

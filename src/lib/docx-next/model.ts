@@ -75,7 +75,7 @@ export type Paragraph = {
     /** Reviewed solid-on-paper stops for a non-semantic leading rubric wash. */
     gradientFill?: readonly { color: string; offsetPct: number }[];
     outlineOpacity?: number;
-    rule?: { color: string; gapMm: number; heightMm: number; opacity: number };
+    rule?: { color: string; gapMm: number; heightMm: number; opacity: number; opticalOffsetMm?: number };
   };
 };
 export type ImageBlock = {

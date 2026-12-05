@@ -1025,6 +1025,7 @@ export function buildDossierDocModel(
   let reviewedExperienceLeadMm = 0;
   let reviewedOpeningBodyLeadMm = 0;
   let useReviewedDatedRowBoundaries = false;
+  let reviewedRubricPaintOffsetMm = 0;
   const nativeRubricLeads = new Map<string, number>();
   const opticalRubricMargins = new Map<string, { before?: number; after?: number }>();
   const cvInk = color(cvPalette?.ink ?? cd.colors.ink, theme.ink),
@@ -1143,6 +1144,10 @@ export function buildDossierDocModel(
         ? mastheadProfile : undefined;
     const defaultVisibleFlow =
       useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length;
+    if (defaultVisibleFlow && !cd.useElements && cd.headingRule == null &&
+        appCvProfile?.owner === template.id) {
+      reviewedRubricPaintOffsetMm = (appCvProfile.reviewedDefaultRubricPaintOffsetPt ?? 0) * 25.4 / 72;
+    }
     if (defaultVisibleFlow && !cd.useElements && photoPosition === "left" && !!person.foto) {
       reviewedFirstPageLeadMm = appCvProfile?.reviewedDefaultFirstPageLeadMm ?? 0;
       reviewedExperienceLeadMm = appCvProfile?.reviewedExperienceLeadMm ?? 0;
@@ -2936,6 +2941,15 @@ export function buildDossierDocModel(
         first = false;
       }
       delete block.ruleColor;
+    }
+  }
+  if (reviewedRubricPaintOffsetMm > 0) {
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || block.role !== "heading") continue;
+      const surface = block.flowSurface;
+      if (!surface?.rule || surface.heightMm - surface.rule.heightMm < 2 * reviewedRubricPaintOffsetMm)
+        continue;
+      surface.rule = { ...surface.rule, opticalOffsetMm: reviewedRubricPaintOffsetMm };
     }
   }
   if (nativeRubricLeads.size) {
