@@ -61,7 +61,7 @@ describe("templateFIX Sunrise + Forest Flow", () => {
     expect(forestDefaults).toContain("kontakt: {");
     expect(forestDefaults).toContain("y: 203,");
     expect(forestDefaults).toContain("foto: { x: 143, y: 27");
-    expect(css).toContain('data-block-id="name"');
+    expect(forestDefaults).toContain('name: { x: 72, y: 111, w: 112, align: "left"');
     expect(css).toContain('data-block-id="kontakt"');
     expect(css).not.toContain("left: 72mm !important;");
     expect(css).not.toContain("left: 7mm !important;");

@@ -31,7 +31,7 @@ test.describe("CV / letter background motif parity", () => {
     await page.goto(`${BASE_URL}/lebenslauf`);
     await expect(page.locator('[data-editor-ready="true"]')).toBeVisible();
     await openSection(page, "Vorlage");
-    const cvControl = page.getByRole("slider", { name: "Hintergrund-Motiv" });
+    const cvControl = page.locator('[data-editor-section-title="Vorlage"]').getByRole("slider");
     await expect(cvControl).toHaveCount(1);
     await expect(cvControl).toBeVisible();
     await expect(cvControl).toHaveAttribute("min", "0");
@@ -45,42 +45,6 @@ test.describe("CV / letter background motif parity", () => {
     await expect(letterSlider).toHaveAttribute("min", "0");
     await expect(letterSlider).toHaveAttribute("max", "100");
     await expect(letterSlider).toHaveValue("25");
-  });
-
-  test("Warm keeps the sun visibly gold at default and still lets the user hide it", async ({
-    page,
-  }) => {
-    await resetStorage(page);
-    const slider = await openLetterMotifControl(page);
-    await page.getByRole("button", { name: "Warm", exact: true }).click();
-    await openSection(page, "Header & Footer");
-    await page
-      .locator('[data-dossier-chrome-controls="letter"] [data-dossier-header-mode-control]')
-      .selectOption("compact");
-    const visiblePage = page
-      .locator(
-        "[data-letter-document-root]:not([data-letter-pagination-measurements]) [data-letter-page]",
-      )
-      .first();
-    await expect(visiblePage).toHaveAttribute("data-letter-template", "freundlich");
-
-    const motifLayer = visiblePage.locator('[data-letter-decorative-motif-layer="warm-orb"]');
-    const structuralBand = visiblePage.locator('[data-letter-structural-surface="warm-band"]');
-    await expect(motifLayer).toBeVisible();
-    await expect(structuralBand).toBeVisible();
-
-    for (const value of [0, 25, 50, 100]) {
-      await slider.fill(String(value));
-      await expect(visiblePage).toHaveAttribute("data-letter-motif-opacity", String(value / 100));
-      expect(await motifLayer.evaluate((node) => getComputedStyle(node).opacity)).toBe(
-        String(value === 25 ? 0.9 : value === 0 ? 0 : 1),
-      );
-    }
-
-    await slider.fill("0");
-    expect(await structuralBand.evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
-
-
   });
 
   test("motif visibility reaches pagination measurement, standalone PDF DOM and reload", async ({

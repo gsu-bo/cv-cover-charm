@@ -609,10 +609,15 @@ export function LetterCanvas({
             data-dossier-field-id={LETTER_FIELD_IDS.betreff}
             data-letter-pdf-text="subject"
             className="text-[12pt] font-semibold leading-tight"
-            style={design.template === "neon" ? {
-              fontSize: subjectSize === undefined ? `${NEON_INTERIOR.subjectPt}pt` : undefined,
-              color: subjectColor ? undefined : NEON_INTERIOR.violet,
-            } : undefined}
+            style={
+              design.template === "neon"
+                ? {
+                    fontSize:
+                      subjectSize === undefined ? `${NEON_INTERIOR.subjectPt}pt` : undefined,
+                    color: subjectColor ? undefined : NEON_INTERIOR.violet,
+                  }
+                : undefined
+            }
           >
             {data.betreff || (exportMode ? "" : "Bewerbung um eine Lehrstelle als …")}
           </div>

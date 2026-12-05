@@ -6,13 +6,7 @@
  * no decorative footer stripe and restrained section marks. Detached Fresh
  * micro-rules are owned centrally by dossier/chrome-policy.css. */
 
-/* Shared interior cleanup. */
-[data-letter-template="studio2"] [data-letter-text-layer],
-[data-letter-template="studio3"] [data-letter-text-layer] {
-  left: 25mm !important;
-  right: 24mm !important;
-}
-
+/* Shared interior cleanup. Letter text insets live in fresh-letter-system. */
 [data-letter-template="studio2"] [data-dossier-contact-header-background],
 [data-letter-template="studio2"] [data-dossier-compact-header],
 [data-letter-template="studio2"] [data-dossier-continuation-contact-header],

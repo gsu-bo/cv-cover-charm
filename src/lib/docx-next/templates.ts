@@ -220,6 +220,13 @@ export type TemplateDefinition = {
       baseMotifs?: readonly TemplateMotif[];
       useResolvedMotifAccent?: true;
       senderMasthead?: { heightMm: number; widthMm: number };
+      /** Calibrate the native plain compact flow without freezing any line breaks. */
+      compactTextOptics?: {
+        topLeadMm: number;
+        bodyTrackingPt: number;
+        salutationGapMm: number;
+        senderOffsetMm?: number;
+      };
       motifs: readonly TemplateMotif[];
       motifGroupColorSlots?: readonly string[];
     };
@@ -543,6 +550,7 @@ export const WARM: TemplateDefinition = {
       owner: "freundlich",
       label: "Warm",
       senderMasthead: { heightMm: 52, widthMm: 82 },
+      compactTextOptics: { topLeadMm: 1, bodyTrackingPt: 0.05, salutationGapMm: 4.5, senderOffsetMm: -0.55 },
       chrome: {
         footerOpacity: 1,
         useResolvedPaletteDefaults: true,
@@ -3085,6 +3093,7 @@ export const STUDIO_3: TemplateDefinition = {
     appSourceFlow: {
       owner: "studio3",
       label: "Studio 3",
+      compactTextOptics: { topLeadMm: 0.2, bodyTrackingPt: 0, salutationGapMm: 4.5 },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       baseMotifs: [
         {
@@ -3261,6 +3270,7 @@ export const STUDIO_2: TemplateDefinition = {
     ...STUDIO_3.letter,
     appSourceFlow: {
       owner: "studio2", label: "Studio 2",
+      compactTextOptics: { topLeadMm: 0.2, bodyTrackingPt: 0, salutationGapMm: 4.5 },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       baseMotifs: [
         { shape: "rect", xFraction: 0, widthFraction: 1, topMm: 0, heightMm: 22, fillSlot: "primary" },
@@ -4569,7 +4579,7 @@ export const COLORFUL: TemplateDefinition = {
   ...BRIEF,
   id: "colorful",
   regularSameTemplateDossier: { owner: "colorful" },
-  appCoverFont: { owner: "colorful", font: "sans" },
+  appCoverFont: { owner: "colorful", font: "sans", measureCssRoles: true },
   archetype: "graphic",
   typography: { font: "Arial", bodyPt: 10.5, namePt: 24, headingPt: 12, heroPt: 34 },
   colors: { ink: "161616", accent: "EF4444", paper: "FFFDF7" },
@@ -4707,6 +4717,8 @@ export const BLOCKIG: TemplateDefinition = {
     owner: "blockig",
     font: "sans",
     stackedBackdrop: true,
+    measureCssRoles: true,
+    previewAnchorFlow: true,
     filledBackdropIds: ["decor-bottom-block"],
   },
   colors: { ink: "111111", accent: "F97316", paper: "F4F4F2" },

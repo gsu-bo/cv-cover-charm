@@ -375,7 +375,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "colorful",
-    authoredCoverPresentation: "template-values",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Colorful",
     description: "Kräftige Farbflächen, fröhlich",
     slots: [
@@ -388,7 +388,7 @@ export const TEMPLATES: TemplateDefinition[] = [
   },
   {
     id: "blockig",
-    authoredCoverPresentation: "template-values",
+    authoredCoverPresentation: "template-values-with-css-roles",
     name: "Blockig",
     description: "Grosse Rechtecke, Bauhaus-Raster",
     slots: [

@@ -92,6 +92,12 @@ export function coverTextPresentationForDocx(
   const profile = TEMPLATES.find((item) => item.id === template)?.authoredCoverPresentation;
   if (profile === "template-values") return { style: block.style, paintOpacity: 1 };
   const presentation = coverTextPresentation(block, template, colors);
+  if (template === "blockig" || template === "colorful") {
+    // Adopt the Web typographic roles, but keep the already-reviewed authored
+    // ink/alpha when type sits over editable paint with an unknown background.
+    presentation.style.opacity = block.style.opacity;
+    presentation.paintOpacity = 1;
+  }
   if (template === "verlauf" && block.id === "lehrbeginn" && presentation.style.bg)
     presentation.style.bg = "#ffffff";
   // These Fresh heroes default to left alignment in CSS; explicit saved
