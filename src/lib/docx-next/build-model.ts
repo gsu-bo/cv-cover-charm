@@ -1329,6 +1329,7 @@ export function buildDossierDocModel(
       cvSections.sort((a, b) => cvSectionLayout(data, a).page - cvSectionLayout(data, b).page);
     let initialBodyRubric = true;
     let previousFamilyRubric = false;
+    let previousBodySection: CvLayoutSectionKey | undefined;
     for (const key of cvSections) {
       let blocks: DocBlock[] = [],
         title = "";
@@ -1779,6 +1780,10 @@ export function buildDossierDocModel(
         });
       }
       if (key !== "person" && blocks.length) {
+        if (previousBodySection === "sprachen" && (key === "hobbys" || key === "staerken") &&
+            reviewedRubricLead?.betweenLanguagesAndLists !== undefined)
+          sectionHeading.beforeMm = Math.max(0, sectionHeading.beforeMm + reviewedRubricLead.betweenLanguagesAndLists);
+        previousBodySection = key;
         if (initialBodyRubric && reviewedDefaultMasthead?.firstRubricExtraMm !== undefined)
           sectionHeading.beforeMm += reviewedDefaultMasthead.firstRubricExtraMm;
         if (previousFamilyRubric && reviewedFamilyAndLanguageFlow)

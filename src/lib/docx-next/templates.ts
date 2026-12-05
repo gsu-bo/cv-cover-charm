@@ -300,7 +300,7 @@ export type TemplateDefinition = {
       /** Reuse the authored section-to-section spacing in native Classic flow. */
       measureRubricLead?: true;
       /** Native line boxes need a small lead correction for reviewed Classic rubrics. */
-      reviewedRubricLeadMm?: Readonly<{ first?: number; following?: number; portraitGapCap?: number; defaultPaletteOnly?: true; includePlainHeadings?: true }>;
+      reviewedRubricLeadMm?: Readonly<{ first?: number; following?: number; betweenLanguagesAndLists?: number; portraitGapCap?: number; defaultPaletteOnly?: true; includePlainHeadings?: true }>;
       /** Native title typography stays inside the authored light paper. */
       measuredTitleOnPaper?: true;
       softGradientRubric?: true;
@@ -3977,6 +3977,8 @@ export const DIAGONAL: TemplateDefinition = {
     sectionSpaceMm: 4, headingRule: false, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "diagonal", label: "Diagonal",
+      reviewedRubricLeadMm: { first: -0.34, following: -0.12, betweenLanguagesAndLists: -0.69,
+        defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true, cornerCompactChrome: true },
       measureClassicBody: true, measurePlainClassicFlow: true, measuredTitleOnPaper: true, measureRubricPaint: true,
       singleReferenceFlow: true, compositeMotifs: true,
