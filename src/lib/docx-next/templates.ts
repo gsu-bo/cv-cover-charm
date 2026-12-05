@@ -3314,8 +3314,10 @@ export const STUDIO_2: TemplateDefinition = {
       reviewedDefaultStraightRubricRuleLeadMm: 0,
       reviewedDefaultRubricPaintOffsetPt: 1,
       reviewedDatedRowBoundaries: "half-point",
+      // Keep the normal lower list and references baseline aligned with the
+      // preview, without changing the lead into the first list.
       reviewedDefaultRubricLeadTwips: { family: 250, school: 58, experience: 0, languages: 0,
-        listOpening: 0, listFollowing: 0, references: 69 },
+        listOpening: 0, listFollowing: 70, references: 69 },
       reviewedRubricLeadMm: { first: 2.05, following: -0.7, defaultPaletteOnly: true, includePlainHeadings: true },
       chrome: { footerOpacity: 0, useResolvedPaletteDefaults: true, geometryOnly: true },
       measureClassicBody: true,
