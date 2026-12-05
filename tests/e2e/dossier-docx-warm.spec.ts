@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectUnreviewedDocxBlocked } from "./support/native-docx-fixture";
 
-const BASE_URL = "http://127.0.0.1:4173";
+const BASE_URL = process.env.E2E_BASE_URL ?? "http://127.0.0.1:4173";
 
 async function seedWarmDossier(page: import("@playwright/test").Page) {
   await page.goto(BASE_URL, { waitUntil: "domcontentloaded" });
@@ -163,4 +163,57 @@ test.describe("Warm DOCX reference download", () => {
     const option = await openDocxOption(page);
     await expect(option).toBeDisabled();
   });
+});
+
+async function openWarmSection(page: Page, title: string) {
+  const section = page.locator(`[data-editor-section-title="${title}"]`);
+  const toggle = section.locator("[data-editor-section-toggle]");
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+}
+
+test("Warm first-page sun stays gold in the actual letter and CV preview", async ({ page }) => {
+  for (const [route, scope] of [
+    ["anschreiben", "letter"],
+    ["lebenslauf", "cv"],
+  ] as const) {
+    await page.goto(`${BASE_URL}/${route}`);
+    await expect(page.locator('[data-editor-ready="true"]')).toBeVisible();
+    await openWarmSection(page, "Vorlage");
+    await page.getByRole("button", { name: "Warm", exact: true }).click();
+    await openWarmSection(page, "Header & Footer");
+    await page
+      .locator(`[data-dossier-chrome-controls="${scope}"] [data-dossier-header-mode-control]`)
+      .selectOption("compact");
+
+    const sheet =
+      scope === "letter"
+        ? page
+            .locator(
+              "[data-letter-document-root]:not([data-letter-pagination-measurements]) [data-letter-page]",
+            )
+            .first()
+        : page.locator('[data-export-mode="false"] [data-cv-page]').first();
+    const sun = sheet.locator(
+      scope === "letter" ? "[data-letter-warm-orb]" : "[data-warm-compact-cv-sun]",
+    );
+    const layer = scope === "letter" ? sun.locator("..") : sun;
+    const slider = page.locator('[data-editor-section-title="Vorlage"]').getByRole("slider");
+
+    await expect(slider).toHaveValue("25");
+    await expect(sun).toHaveCSS("background-color", "rgb(245, 158, 11)");
+    await expect(layer).toHaveCSS("opacity", "0.9");
+    await slider.fill("100");
+    await expect(layer).toHaveCSS("opacity", "1");
+    await slider.fill("0");
+    if (scope === "letter") {
+      await expect(layer).toHaveCSS("opacity", "0");
+      await expect(sheet.locator('[data-letter-structural-surface="warm-band"]')).toHaveCSS(
+        "opacity",
+        "1",
+      );
+    } else {
+      await expect(sun).toHaveCount(0);
+    }
+  }
 });
