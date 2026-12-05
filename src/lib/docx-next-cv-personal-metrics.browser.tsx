@@ -264,7 +264,8 @@ export async function captureClassicEntryAdvances(
     if (!canvas) return result;
     for (const node of host.querySelectorAll<HTMLElement>("[data-cv-page] [data-dossier-field-id]")) {
       const id = node.dataset.dossierFieldId!;
-      if (!id.startsWith("cv.entry.") || id.endsWith(".date")) continue;
+      if (!id.startsWith("cv.entry.") ||
+          (id.endsWith(".date") && !profile.measureDefaultEntryDateAdvance)) continue;
       if (seen.has(id)) { delete result[id]; continue; }
       seen.add(id);
       const text = (node.textContent ?? "").trim();

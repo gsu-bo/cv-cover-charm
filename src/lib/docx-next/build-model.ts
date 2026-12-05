@@ -259,14 +259,16 @@ export function buildDossierDocModel(
     capturedInteriorMetrics?.profile.startsWith("brief-times-v1;") &&
     includeCv && settings.cvLayout === "classic" &&
     options.cvContentComposition === "reading-rows" &&
-    cv.design.font === "times" && registeredAppCvProfile(cv.design.template)?.owner === "edelDark" &&
+    cv.design.font === "times" && registeredAppCvProfile(cv.design.template)?.font === "times" &&
     registeredAppCvProfile(cv.design.template)?.measureDefaultEntryAdvance &&
     Object.keys(capturedInteriorMetrics.headers).length === 0 &&
     Object.keys(capturedInteriorMetrics).every((key) =>
       ["version", "sourceKey", "profile", "headers", "cvEntryAdvances"].includes(key)) &&
     !!Object.keys(capturedInteriorMetrics.cvEntryAdvances ?? {}).length &&
     Object.entries(capturedInteriorMetrics.cvEntryAdvances ?? {}).every(([id, v]) =>
-      id.startsWith("cv.entry.") && !id.endsWith(".date") && !!v.text.trim() &&
+      id.startsWith("cv.entry.") &&
+      (!id.endsWith(".date") || registeredAppCvProfile(cv.design.template)?.measureDefaultEntryDateAdvance) &&
+      !!v.text.trim() &&
       v.sizePt >= 8 && v.sizePt <= 16 &&
       typeof v.bold === "boolean" && typeof v.italic === "boolean");
   if (
@@ -2911,8 +2913,11 @@ export function buildDossierDocModel(
           metric.bold !== run.style.bold || metric.italic !== run.style.italic ||
           Math.abs(run.style.trackingPt ?? 0) > 0.05) continue;
       const quantizedSize = Math.round(run.style.sizePt * 2) / 2;
-      const pct = Math.round((metric.sizePt / quantizedSize) * 100);
-      if (!Number.isFinite(pct) || pct < 90 || pct > (appCvProfile.reviewedEntryAdvanceMaxPct ?? 113) || pct === 100) continue;
+      const requested = Math.round((metric.sizePt / quantizedSize) * 100);
+      const maximum = appCvProfile.reviewedEntryAdvanceMaxPct ?? 113;
+      const pct = appCvProfile.reviewBoundedTitleAdvance && block.id.endsWith(".title") &&
+        requested <= 148 ? Math.min(requested, maximum) : requested;
+      if (!Number.isFinite(pct) || pct < 90 || pct > maximum || pct === 100) continue;
       run.style.horizontalScalePct = pct;
     }
   }

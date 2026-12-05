@@ -326,6 +326,10 @@ export type TemplateDefinition = {
       measureDefaultEntryAdvance?: true;
       /** Optional reviewed ceiling for a document's editable size correction. */
       reviewedEntryAdvanceMaxPct?: 129;
+      /** Include ordinary italic date rails with tested native horizontal advance. */
+      measureDefaultEntryDateAdvance?: true;
+      /** Allow bounded optical width without resizing a short title's editable font. */
+      reviewBoundedTitleAdvance?: true;
       /** This reviewed native entry treatment is enabled only for the default palette. */
       measureClassicEntriesDefaultPaletteOnly?: true;
       /** Use measured compact contact columns when the automatic portrait has room. */
@@ -708,6 +712,9 @@ export const PRISM: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 4, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      reviewBoundedTitleAdvance: true,
       owner: "prism", label: "Prism", measureClassicEntriesOnly: true,
       reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: {
@@ -1049,6 +1056,9 @@ export const ORBIT: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      reviewBoundedTitleAdvance: true,
       owner: "orbit", label: "Orbit", measureClassicEntriesOnly: true,
       reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: {
@@ -1831,6 +1841,10 @@ export const MONO_LUXE: TemplateDefinition = {
     headingRule: true,
     sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       owner: "monoLuxe",
       label: "Mono Luxe",
       reviewedNativeRubricBeforeTwips: { family: 41, school: 58, experience: 34, languages: 49, listOpening: 131, listFollowing: 64, references: 65 },
@@ -1978,6 +1992,8 @@ export const LEDGER: TemplateDefinition = {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       reviewedDefaultRubricCasing: "caps",
+      measureDefaultEntryDateAdvance: true,
+      reviewBoundedTitleAdvance: true,
       measureDefaultEntryAdvance: true,
       reviewedEntryAdvanceMaxPct: 129,
       owner: "ledger", label: "Ledger",
@@ -2255,6 +2271,9 @@ export const RIBBON: TemplateDefinition = {
   cv: {
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      reviewBoundedTitleAdvance: true,
       owner: "ribbon", label: "Ribbon", measureClassicEntriesOnly: true,
       reviewedRubricLeadMm: { first: -1.1, following: 0.43, portraitGapCap: 2 },
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
@@ -4615,6 +4634,7 @@ export const COLORFUL: TemplateDefinition = {
     ...BRIEF.cv,
     appClassicFlow: {
       reviewedDefaultRubricCasing: "caps-and-tracking",
+      reviewBoundedTitleAdvance: true,
       owner: "colorful",
       measureDefaultEntryAdvance: true, reviewedEntryAdvanceMaxPct: 129,
       label: "Colorful", measureClassicContactWithPortrait: true, measureClassicEntriesOnly: true,
@@ -5476,6 +5496,9 @@ export const STUDIO: TemplateDefinition = {
     ...BRIEF.cv,
     appClassicFlow: {
       reviewedDefaultRubricCasing: "caps",
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
       owner: "studio",
       reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Studio",
@@ -6045,6 +6068,9 @@ export const KOLUMNE: TemplateDefinition = {
     headingRule: false,
     sidebarFraction: 0.3,
     appClassicFlow: {
+      measureDefaultEntryAdvance: true,
+      reviewedEntryAdvanceMaxPct: 129,
+      measureDefaultEntryDateAdvance: true,
       owner: "terracotta",
       reviewedDefaultStraightRubricRuleLeadMm: 0,
       label: "Kolumne",
