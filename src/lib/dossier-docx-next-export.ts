@@ -537,6 +537,18 @@ export async function createSavedDossierDocxNext(
       (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free")
         ? await captureClassicDatedEntryGaps(source).catch(() => undefined)
         : undefined;
+    const reviewedStraightRules =
+      profileCv?.reviewedDefaultStraightRubricRuleLeadMm &&
+      classicChrome?.headerMode === "compact" && !classicChrome.headerDifferentFirstPage &&
+      !source.settings.margins?.cv &&
+      !source.cv.design.paperColor && !Object.keys(source.cv.design.colors).length &&
+      (source.cv.design.bodyScale ?? 1) === 1 && (source.cv.design.headingScale ?? 1) === 1 &&
+      !Object.keys(source.settings.fieldStyles ?? {}).some((id) => id.startsWith("cv.")) &&
+      !Object.keys(source.cv.elementStyles ?? {}).length &&
+      (!source.cv.data.person.foto || classicCvPhotoPosition(source) !== "free")
+        ? (await capturePlainClassicTextMetrics(source, fonts.profile, { rulesOnly: true })
+            .catch(() => undefined))?.plainCvRules
+        : undefined;
     const modernPlainText =
       classicCv &&
       source.cv.design.template === "modern" &&
@@ -600,6 +612,13 @@ export async function createSavedDossierDocxNext(
         cvDatedEntryGaps: authoredDatedEntryGaps,
       };
     }
+    if (reviewedStraightRules && Object.keys(reviewedStraightRules).length) {
+      interior = {
+        ...(interior ?? { version: 1, sourceKey: interiorMetricsKey(source), profile: fonts.profile, headers: {} }),
+        reviewedStraightCvRules: reviewedStraightRules,
+      };
+    }
+
     const sidebar = sidebarCv
       ? await captureCvSidebarTextMetrics(source, fonts.profile, twoPageCv)
       : undefined;

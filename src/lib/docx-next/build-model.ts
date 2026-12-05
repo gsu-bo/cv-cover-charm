@@ -1002,6 +1002,7 @@ export function buildDossierDocModel(
   const data = cv.data,
     cd = cv.design,
     person = data.person;
+  let reviewedMeasuredTitleAfterMm: number | undefined;
   const cvInk = color(cvPalette?.ink ?? cd.colors.ink, theme.ink),
     cvAccent = color(cvPalette?.accent ?? cd.colors.accent ?? cd.colors.primary, theme.accent);
   if (includeCv) {
@@ -1067,6 +1068,7 @@ export function buildDossierDocModel(
 
     const cvChromeForReviewedLead = settings.chrome && (appCvProfile?.reviewedRubricLeadMm || appCvProfile?.reviewedClassicEntryGapsMm ||
       template.cv.reviewedDefaultCvPortraitGapMm !== undefined ||
+      template.cv.reviewedDefaultCvTitleAfterMm !== undefined ||
       appCvProfile?.reviewedDefaultContactLeading !== undefined ||
       appCvProfile?.reviewedDefaultDateContentGapMm !== undefined ||
       appCvProfile?.reviewedFamilyAndLanguageFlow)
@@ -1113,6 +1115,12 @@ export function buildDossierDocModel(
       ? appCvProfile?.reviewedDefaultDateContentGapMm : undefined;
     const reviewedFamilyAndLanguageFlow = defaultVisibleFlow
       ? appCvProfile?.reviewedFamilyAndLanguageFlow : undefined;
+    const reviewedDefaultTitleAfterMm =
+      useReviewedRhythm && !cd.paperColor && !Object.keys(cd.colors).length
+        ? reviewedDefaultMasthead?.titleAfterMm ?? template.cv.reviewedDefaultCvTitleAfterMm
+        : undefined;
+    if (cd.docTitleMarginBottomPx == null && template.cv.reviewedDefaultCvTitleAfterMm !== undefined)
+      reviewedMeasuredTitleAfterMm = reviewedDefaultTitleAfterMm;
     const measuredPortraitCard = !!(appCvProfile?.measuredHeaderCard && cvClassicBody);
     // A left square anchor already pushes the glyphs out of the portrait rail.
     // A separate paragraph inset would then add the card's left padding twice.
@@ -1142,8 +1150,8 @@ export function buildDossierDocModel(
           {
             role: "title",
             keepNext: true,
-            afterMm: cd.docTitleMarginBottomPx == null && reviewedDefaultMasthead
-              ? reviewedDefaultMasthead.titleAfterMm : ((cd.docTitleMarginBottomPx ?? 10) * 25.4) / 96,
+            afterMm: cd.docTitleMarginBottomPx == null && reviewedDefaultTitleAfterMm !== undefined
+              ? reviewedDefaultTitleAfterMm : ((cd.docTitleMarginBottomPx ?? 10) * 25.4) / 96,
             indentMm: cvFlow.indentMm + nameInsetLeft,
             ...(headerContentInsetRight ? { rightIndentMm: headerContentInsetRight } : {}),
           },
@@ -2757,6 +2765,8 @@ export function buildDossierDocModel(
       block.lineHeight = role.lineHeightPt / role.style.sizePt;
     }
     if (role.afterMm !== undefined) block.afterMm = role.afterMm;
+    if (block.id === "cv.documentTitle" && reviewedMeasuredTitleAfterMm !== undefined)
+      block.afterMm = reviewedMeasuredTitleAfterMm;
     const plainRule = capturedInteriorMetrics?.plainCvRules?.[block.id];
     const flowWidthMm =
       cvPart.page.widthMm - cvPart.page.margins.left - cvPart.page.margins.right -
@@ -2778,6 +2788,30 @@ export function buildDossierDocModel(
     applyMeasuredCvHeaderGap(cvPart.blocks, cvClassicBody?.headerAfterMm);
   if (readingRows && capturedInteriorMetrics?.cvFlowScale !== undefined)
     cvPart.blocks = scaleCvReadingFlow(cvPart, capturedInteriorMetrics.cvFlowScale);
+  const straightRubricLead = appCvProfile?.reviewedDefaultStraightRubricRuleLeadMm;
+  if (includeCv && readingRows && straightRubricLead !== undefined) {
+    let first = true;
+    for (const block of walkBlocks(cvPart.blocks)) {
+      if (block.kind !== "paragraph" || block.role !== "heading" || !block.ruleColor ||
+          block.leadingRule || block.flowSurface || block.align !== "left" || !block.runs.length ||
+          block.runs.some((run) => run.style.font !== "Arial")) continue;
+      const rule = capturedInteriorMetrics?.reviewedStraightCvRules?.[block.id];
+      const width = cvPart.page.widthMm - cvPart.page.margins.left -
+        cvPart.page.margins.right - (block.indentMm ?? 0);
+      if (rule?.variant !== "rule" || !rule.rule || rule.widthMm + rule.rule.gapMm >= width ||
+          Math.abs(rule.rowWidthMm - width) > 2 ||
+          nativeTextWidthMm(block) > rule.widthMm + rule.rule.gapMm) continue;
+      block.flowSurface = { ...rule, rowWidthMm: width };
+      // Native straight borders consume 2pt gap and 0.5pt stroke. The
+      // line-relative, non-text surface consumes neither, so keep that space.
+      block.afterMm += (2.5 * 25.4) / 72;
+      if (first) {
+        block.beforeMm += straightRubricLead;
+        first = false;
+      }
+      delete block.ruleColor;
+    }
+  }
   const reviewedCompactRows =
     readingRows && cvVariant === "classic" && appCvProfile?.reviewedCompactRowBoundaries &&
     !cd.paperColor && !Object.keys(cd.colors).length && (cd.bodyScale ?? 1) === 1 &&

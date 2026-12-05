@@ -41,6 +41,7 @@ export type InteriorTextMetrics = {
     }
   >;
   cvDatedEntryGaps?: Record<string, DatedRowGaps>;
+  reviewedStraightCvRules?: Record<string, NonNullable<Paragraph["flowSurface"]>>;
   plainCvRules?: Record<string, NonNullable<Paragraph["flowSurface"]>>;
   rubrics?: Record<
     string,

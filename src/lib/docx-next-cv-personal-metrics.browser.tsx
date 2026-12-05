@@ -249,7 +249,7 @@ export async function captureClassicDatedEntryGaps(
 export async function capturePlainClassicTextMetrics(
   source: DossierAppSnapshot,
   profile: string,
-  options: { includeFlowScale?: true; entriesOnly?: true } = {},
+  options: { includeFlowScale?: true; entriesOnly?: true; rulesOnly?: true } = {},
 ): Promise<InteriorTextMetrics | undefined> {
   const classicProfile = registeredAppCvProfile(source.cv.design.template);
   const classicFont = classicProfile?.font ?? "sans";
@@ -257,7 +257,8 @@ export async function capturePlainClassicTextMetrics(
   if (
     (!["brief", "modern"].includes(source.cv.design.template) &&
       !classicProfile?.measurePlainClassicFlow &&
-      !(options.entriesOnly && classicProfile?.measureClassicEntriesOnly)) ||
+      !(options.entriesOnly && classicProfile?.measureClassicEntriesOnly) &&
+      !(options.rulesOnly && classicProfile?.reviewedDefaultStraightRubricRuleLeadMm)) ||
     source.settings.cvLayout !== "classic" ||
     source.cv.design.useElements ||
     (!options.entriesOnly && source.cv.design.sectionTitlePill) ||
@@ -294,6 +295,7 @@ export async function capturePlainClassicTextMetrics(
         const id = node.dataset.dossierFieldId!;
         if (!/^(cv\.(entry|section)\.|cv\.documentTitle$|cv\.person\.name$)/.test(id)) continue;
         if (options.entriesOnly && !id.startsWith("cv.entry.")) continue;
+        if (options.rulesOnly && !node.hasAttribute("data-cv-section-title")) continue;
         if (seen.has(id)) {
           delete textRoles[id];
           delete plainCvRules[id];
@@ -312,7 +314,8 @@ export async function capturePlainClassicTextMetrics(
           (![400, 500, 600, 700, 800, 900].includes(weight) &&
             !(options.includeFlowScale &&
               (weight === 650 || registeredAppCvProfile(source.cv.design.template)
-                ?.extraClassicTextWeights?.includes(weight)))) ||
+                ?.extraClassicTextWeights?.includes(weight))) &&
+            !(options.rulesOnly && [650, 750, 760, 780].includes(weight))) ||
           !Number.isFinite(sizePt) ||
           sizePt < 5 ||
           sizePt > 72 ||
@@ -371,7 +374,7 @@ export async function capturePlainClassicTextMetrics(
           classicFont === "times" ||
           !node.hasAttribute("data-cv-section-title") ||
           source.cv.design.headingRule === "short" ||
-          source.cv.design.headingRule === "none"
+          (!options.rulesOnly && source.cv.design.headingRule === "none")
         )
           continue;
         const rule = node.parentElement?.querySelector<HTMLElement>('[data-cv-accent="section"]');
@@ -391,7 +394,7 @@ export async function capturePlainClassicTextMetrics(
           !bar.width ||
           !bar.height ||
           range.getClientRects().length !== 1 ||
-          Math.abs(node.parentElement!.getBoundingClientRect().left - main.left) > 1 ||
+          (!options.rulesOnly && Math.abs(node.parentElement!.getBoundingClientRect().left - main.left) > 1) ||
           Math.abs(bar.right - main.right) > 1
         )
           continue;

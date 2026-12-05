@@ -240,6 +240,8 @@ export type TemplateDefinition = {
   cv: {
     /** Vertical square-wrap clearance for a verified default native Classic portrait. */
     reviewedDefaultCvPortraitGapMm?: number;
+    /** Reviewed default gap between the small eyebrow and native name. */
+    reviewedDefaultCvTitleAfterMm?: number;
     /** Standard Classic masthead, without imposing these defaults on user styling. */
     reviewedDefaultCvMasthead?: {
       nameScale: number;
@@ -270,6 +272,8 @@ export type TemplateDefinition = {
       measureClassicEntriesOnly?: true;
       /** Compact native helper paragraphs around reviewed default reading rows. */
       reviewedCompactRowBoundaries?: true;
+      /** Use the measured horizontal rule, preserving its native spacing. */
+      reviewedDefaultStraightRubricRuleLeadMm?: number;
       /** Tighter default contact and narrower two-track entry placement. */
       reviewedDefaultContactLeading?: number;
       reviewedDefaultDateContentGapMm?: number;
@@ -1904,6 +1908,7 @@ export const LEDGER: TemplateDefinition = {
     },
   },
   cv: {
+    reviewedDefaultCvTitleAfterMm: 1.06,
     sectionSpaceMm: 3.6, headingRule: true, sidebarFraction: 0.3,
     appClassicFlow: {
       owner: "ledger", label: "Ledger",
@@ -4518,6 +4523,7 @@ export const COLORFUL: TemplateDefinition = {
     appClassicFlow: {
       owner: "colorful",
       label: "Colorful", measureClassicContactWithPortrait: true, measureClassicEntriesOnly: true,
+      reviewedDefaultStraightRubricRuleLeadMm: 0.74,
       reviewedCompactRowBoundaries: true,
       chrome: { footerOpacity: 1, useResolvedPaletteDefaults: true, motifsBelowBands: true },
       measureClassicBody: true,
